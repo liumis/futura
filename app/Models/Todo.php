@@ -92,7 +92,7 @@ class Todo extends Model
             }
 
             // Dashboard / quick-dismiss can force Done without stepper rules.
-            if ($todo->ignoreStatusWorkflow ?? false) {
+            if ($todo->ignoreStatusWorkflow) {
                 return;
             }
 

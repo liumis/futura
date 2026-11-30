@@ -1123,7 +1123,18 @@ class TaskResource extends Resource
                     ->color('gray')
                     ->button()
                     ->dropdownPlacement('bottom-start')
-                    ->disabled(fn (Get $get): bool => ! $canEdit($get)
+                    ->visible(fn (Get $get): bool => $canEdit($get)
+                        && count((array) ($get('status_options') ?? [])) > 1),
+
+                Action::make('statusCurrentReadonly')
+                    ->label(function (Get $get): string {
+                        $status = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
+
+                        return (string) ($status->getLabel() ?? $status->value);
+                    })
+                    ->color('gray')
+                    ->disabled()
+                    ->visible(fn (Get $get): bool => ! $canEdit($get)
                         || count((array) ($get('status_options') ?? [])) <= 1),
 
                 Action::make('stepStatusForward')

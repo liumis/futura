@@ -43,6 +43,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Allow destructive database commands
+    |--------------------------------------------------------------------------
+    |
+    | When false (default), migrate:fresh / wipe-style Artisan commands are blocked.
+    |
+    */
+    'allow_destructive_db' => (bool) env('ALLOW_DESTRUCTIVE_DB', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------
     |

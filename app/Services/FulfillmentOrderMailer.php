@@ -200,7 +200,8 @@ class FulfillmentOrderMailer
     private static function applyFrom(mixed $message, ShippingSetting $settings): void
     {
         $user = auth()->user() instanceof User ? auth()->user() : null;
-        $templateFromName = trim((string) ($settings->fulfillmentMailTemplate?->from_name ?? ''));
+        $template = $settings->fulfillmentMailTemplate;
+        $templateFromName = trim((string) ($template instanceof MailTemplate ? $template->from_name : ''));
         $userName = '';
 
         if ($user instanceof User) {

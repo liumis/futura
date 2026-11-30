@@ -48,8 +48,8 @@ class SystemMail
         return Cache::remember(self::FROM_CACHE_KEY, 3600, function (): array {
             $settings = SystemSetting::query()->first();
 
-            $address = trim((string) ($settings?->default_from_email ?? ''));
-            $name = trim((string) ($settings?->default_from_name ?? ''));
+            $address = trim((string) ($settings !== null ? $settings->default_from_email : ''));
+            $name = trim((string) ($settings !== null ? $settings->default_from_name : ''));
 
             if ($address === '') {
                 $address = trim((string) config('mail.from.address', ''));

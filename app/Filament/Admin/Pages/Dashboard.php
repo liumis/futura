@@ -444,7 +444,16 @@ class Dashboard extends Page
                         ->color('gray')
                         ->button()
                         ->dropdownPlacement('bottom-start')
-                        ->disabled(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) <= 1),
+                        ->visible(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) > 1),
+                    Action::make('quickStatusCurrentReadonly')
+                        ->label(function (Get $get): string {
+                            $status = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
+
+                            return (string) ($status->getLabel() ?? $status->value);
+                        })
+                        ->color('gray')
+                        ->disabled()
+                        ->visible(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) <= 1),
                     Action::make('quickStatusForward')
                         ->label(function (Get $get): string {
                             $todo = $this->mountedEditTask();

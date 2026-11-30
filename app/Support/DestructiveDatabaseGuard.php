@@ -50,7 +50,7 @@ final class DestructiveDatabaseGuard
 
     public static function isExplicitlyAllowed(): bool
     {
-        return filter_var(env('ALLOW_DESTRUCTIVE_DB', false), FILTER_VALIDATE_BOOLEAN);
+        return filter_var(config('app.allow_destructive_db', false), FILTER_VALIDATE_BOOLEAN);
     }
 
     public static function backupSqliteIfPresent(): ?string
