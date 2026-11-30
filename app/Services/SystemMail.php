@@ -151,14 +151,15 @@ class SystemMail
             }
 
             // Must load via the model so the encrypted cast decrypts the key.
-            $stored = trim((string) (SystemSetting::query()->first()?->resend_api_key ?? ''));
+            $settings = SystemSetting::query()->first();
+            $stored = trim((string) ($settings !== null ? $settings->resend_api_key : ''));
         } catch (\Throwable) {
             return;
         }
 
         $key = $stored !== ''
             ? $stored
-            : trim((string) (config('services.resend.key') ?: env('RESEND_API_KEY', '')));
+            : trim((string) config('services.resend.key', ''));
 
         if ($key === '') {
             return;
