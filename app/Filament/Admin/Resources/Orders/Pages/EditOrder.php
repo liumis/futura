@@ -132,8 +132,13 @@ class EditOrder extends EditRecord
                     $subject = filled($data['email_subject'] ?? null) ? trim((string) $data['email_subject']) : null;
 
                     try {
+                        $orderForMail = $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']);
+                        if (! $orderForMail instanceof Order) {
+                            throw new \RuntimeException('Order could not be reloaded for email.');
+                        }
+
                         FulfillmentOrderMailer::send(
-                            $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']),
+                            $orderForMail,
                             $data['email_body'] ?? null,
                             OrderResource::normalizeAmounts(
                                 is_array($this->data['order_amounts'] ?? null)
@@ -266,6 +271,9 @@ class EditOrder extends EditRecord
             'package',
             'invoices',
         ]);
+        if (! $order instanceof Order) {
+            throw new \RuntimeException('Order could not be reloaded for summary.');
+        }
 
         $data = $this->form->getRawState();
         $amounts = OrderResource::normalizeAmounts(
@@ -367,8 +375,13 @@ class EditOrder extends EditRecord
         ?string $subject = null,
     ): void {
         try {
+            $orderForMail = $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']);
+            if (! $orderForMail instanceof Order) {
+                throw new \RuntimeException('Order could not be reloaded for email.');
+            }
+
             FulfillmentOrderMailer::send(
-                $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']),
+                $orderForMail,
                 $emailBody,
                 OrderResource::normalizeAmounts(
                     is_array($this->data['order_amounts'] ?? null)
@@ -470,14 +483,18 @@ class EditOrder extends EditRecord
             is_array($amounts) ? $amounts : [],
             is_array($notes) ? $notes : [],
         );
-        OrderResource::recalculateOrderAmount($this->record->fresh());
+        $freshOrder = $this->record->fresh();
+        if (! $freshOrder instanceof Order) {
+            throw new \RuntimeException('Order could not be reloaded after save.');
+        }
 
-        $order = $this->record->fresh();
-        $order->loadCount('orderItems');
+        OrderResource::recalculateOrderAmount($freshOrder);
+
+        $freshOrder->loadCount('orderItems');
         ActivityLogger::log(
             ActivityLogEvent::OrderLineItemsSynced,
-            'Order #'.$order->id.' line items updated ('.$order->order_items_count.' lines)',
-            $order,
+            'Order #'.$freshOrder->id.' line items updated ('.$freshOrder->order_items_count.' lines)',
+            $freshOrder,
         );
 
         if (! $this->sendEmailAfterSave) {
@@ -489,7 +506,7 @@ class EditOrder extends EditRecord
 
         try {
             FulfillmentOrderMailer::send(
-                $order->load(['orderItems.product.color.collection', 'user']),
+                $freshOrder->load(['orderItems.product.color.collection', 'user']),
                 $this->pendingEmailBody,
                 OrderResource::normalizeAmounts(is_array($amounts) ? $amounts : []),
                 null,
