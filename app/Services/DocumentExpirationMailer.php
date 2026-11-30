@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -37,38 +38,26 @@ class DocumentExpirationMailer
             'Open in admin: '.$url,
         ], static fn (string $line): bool => trim($line) !== ''));
 
-        if (EmailTestMode::isEnabled()) {
+        $from = SystemMail::resolveFrom();
+        $fromFormatted = sprintf('%s <%s>', $from['name'], $from['address']);
+
+        if (! SystemMail::canSend(SystemEmailType::DocumentExpiration)) {
             EmailLogWriter::logManual(
                 to: $email,
                 subject: $subject,
                 body: $body,
-                from: self::fromAddress()['formatted'],
-                bodyAppendix: EmailTestMode::blockedMessage(),
+                from: $fromFormatted,
+                bodyAppendix: EmailTestMode::isEnabled()
+                    ? EmailTestMode::blockedMessage()
+                    : SystemMail::disabledMessage(SystemEmailType::DocumentExpiration),
             );
 
             return;
         }
 
-        $from = self::fromAddress();
-
         Mail::raw($body, function ($message) use ($email, $subject, $from): void {
             $message->to($email)->subject($subject);
             $message->from($from['address'], $from['name']);
         });
-    }
-
-    /**
-     * @return array{address: string, name: string, formatted: string}
-     */
-    protected static function fromAddress(): array
-    {
-        $address = (string) config('mail.from.address');
-        $name = (string) (config('mail.from.name') ?: $address);
-
-        return [
-            'address' => $address,
-            'name' => $name,
-            'formatted' => sprintf('%s <%s>', $name, $address),
-        ];
     }
 }

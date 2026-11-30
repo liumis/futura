@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\InvoiceLanguage;
+use App\Enums\SystemEmailType;
 use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -85,7 +86,7 @@ class InvoiceMailer
             throw new \RuntimeException('Email text is required.');
         }
 
-        EmailTestMode::ensureCanSend();
+        SystemMail::ensureCanSend(SystemEmailType::Invoice);
 
         $attachment = $attachInvoice ? self::resolveAttachment($invoice, $language) : null;
 
@@ -94,7 +95,7 @@ class InvoiceMailer
             $message->to($email);
             $message->subject($subject);
 
-            self::applyFrom($message);
+            SystemMail::applyFrom($message);
 
             if ($attachment !== null) {
                 $message->attachData(
@@ -168,23 +169,4 @@ class InvoiceMailer
         throw new \RuntimeException('No SharePoint invoice file is available to attach.');
     }
 
-    private static function applyFrom(mixed $message): void
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            throw new \RuntimeException('You must be logged in to send invoice emails.');
-        }
-
-        if (blank($user->email)) {
-            throw new \RuntimeException('Your user account has no email address.');
-        }
-
-        $name = trim(implode(' ', array_filter([$user->name, $user->surname])));
-
-        $message->from(
-            $user->email,
-            $name !== '' ? $name : (string) $user->email,
-        );
-    }
 }

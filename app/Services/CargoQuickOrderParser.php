@@ -184,7 +184,7 @@ class CargoQuickOrderParser
         $currentCollectionConfidence = 'high';
 
         foreach ($lines as $line) {
-            $line = trim($line);
+            $line = rtrim(trim($line), " \t,;");
             if ($line === '') {
                 continue;
             }
@@ -201,45 +201,60 @@ class CargoQuickOrderParser
                 continue;
             }
 
-            if ($currentCollection !== null) {
-                $underCollection = $this->parseColorQtyLine($line);
-                if ($underCollection !== null) {
+            $segments = $this->splitLineIntoItemSegments($line);
+            $lineCollection = $currentCollection;
+            $lineCollectionConfidence = $currentCollectionConfidence;
+
+            foreach ($segments as $segment) {
+                $segment = rtrim(trim($segment), " \t,;");
+                if ($segment === '') {
+                    continue;
+                }
+
+                if ($lineCollection !== null) {
+                    $underCollection = $this->parseColorQtyLine($segment);
+                    if ($underCollection !== null) {
+                        $candidates[] = [
+                            'code' => $lineCollection.' '.$underCollection['color'],
+                            'amount' => $underCollection['amount'],
+                            'unit' => $underCollection['unit'],
+                            'collection_hint' => $lineCollection,
+                            'collection_confidence' => $lineCollectionConfidence,
+                        ];
+
+                        continue;
+                    }
+                }
+
+                // Bare color code / short token under an active collection
+                if ($lineCollection !== null && preg_match('/^(?P<color>\d{1,8}|[A-Za-z][A-Za-z0-9 ]{0,40})$/u', $segment, $m)) {
                     $candidates[] = [
-                        'code' => $currentCollection.' '.$underCollection['color'],
-                        'amount' => $underCollection['amount'],
-                        'unit' => $underCollection['unit'],
-                        'collection_hint' => $currentCollection,
-                        'collection_confidence' => $currentCollectionConfidence,
+                        'code' => $lineCollection.' '.trim($m['color']),
+                        'amount' => 1.0,
+                        'unit' => '',
+                        'collection_hint' => $lineCollection,
+                        'collection_confidence' => $lineCollectionConfidence,
                     ];
 
                     continue;
                 }
-            }
 
-            // Bare color code / short token under an active collection
-            if ($currentCollection !== null && preg_match('/^(?P<color>\d{1,8}|[A-Za-z][A-Za-z0-9 ]{0,40})$/u', $line, $m)) {
-                $candidates[] = [
-                    'code' => $currentCollection.' '.trim($m['color']),
-                    'amount' => 1.0,
-                    'unit' => '',
-                    'collection_hint' => $currentCollection,
-                    'collection_confidence' => $currentCollectionConfidence,
-                ];
-
-                continue;
-            }
-
-            if (mb_strlen($line) < 2) {
-                continue;
-            }
-
-            $parsed = $this->parseLine($line, $collections);
-            if ($parsed !== null) {
-                if ($currentCollection !== null && ! isset($parsed['collection_hint'])) {
-                    $parsed['collection_hint'] = $currentCollection;
-                    $parsed['collection_confidence'] = $currentCollectionConfidence;
+                if (mb_strlen($segment) < 2) {
+                    continue;
                 }
-                $candidates[] = $parsed;
+
+                $parsed = $this->parseLine($segment, $collections);
+                if ($parsed !== null) {
+                    if ($lineCollection !== null && ! isset($parsed['collection_hint'])) {
+                        $parsed['collection_hint'] = $lineCollection;
+                        $parsed['collection_confidence'] = $lineCollectionConfidence;
+                    }
+                    if (isset($parsed['collection_hint'])) {
+                        $lineCollection = (string) $parsed['collection_hint'];
+                        $lineCollectionConfidence = (string) ($parsed['collection_confidence'] ?? $lineCollectionConfidence);
+                    }
+                    $candidates[] = $parsed;
+                }
             }
         }
 
@@ -351,11 +366,40 @@ class CargoQuickOrderParser
     }
 
     /**
+     * Split one physical paste line into multiple order positions.
+     * Keeps decimal commas (e.g. 2,5) intact; splits on "," / ";" before a new color/SKU.
+     *
+     * @return list<string>
+     */
+    protected function splitLineIntoItemSegments(string $line): array
+    {
+        $line = rtrim(trim($line), " \t,;");
+        if ($line === '') {
+            return [];
+        }
+
+        $segments = preg_split(
+            '/\s*[,;]\s*(?=(?:\d{1,8}|[A-Za-z][A-Za-z0-9\-\/]{2,})\s*(?:(?:—|-|–|:|=)\s*)?\d)/u',
+            $line,
+        );
+
+        if ($segments === false || count($segments) <= 1) {
+            return [$line];
+        }
+
+        return array_values(array_filter(
+            array_map(static fn (string $segment): string => rtrim(trim($segment), " \t,;"), $segments),
+            static fn (string $segment): bool => $segment !== '',
+        ));
+    }
+
+    /**
      * @return array{color: string, amount: float, unit: string}|null
      */
     protected function parseColorQtyLine(string $line): ?array
     {
         $unit = $this->unitRegex();
+        $line = rtrim(trim($line), " \t,;");
 
         if (preg_match(
             '/^(?P<color>.+?)\s*(?:—|-|–|:|=)\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
@@ -513,7 +557,8 @@ class CargoQuickOrderParser
             ];
         }
 
-        // Full SKU + qty (optional unit, including rit)
+        // Full SKU + qty (optional unit, including rit). First match only —
+        // multi-SKU lines are split earlier in extractCandidates().
         if (preg_match(
             '/(?P<code>[A-Za-z][A-Za-z0-9\-\/]{5,})\s*(?:—|-|–|:|=|,)?\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\b/iu',
             $line,
@@ -771,11 +816,13 @@ class CargoQuickOrderParser
                 }
 
                 $collectionColorKey = $collection.$colorKey;
-                if (
-                    ! isset($collectionColors[$collectionColorKey])
-                    || (int) $product->current_amount > (int) $collectionColors[$collectionColorKey]->current_amount
-                ) {
+                if (! isset($collectionColors[$collectionColorKey])) {
                     $collectionColors[$collectionColorKey] = $product;
+                } else {
+                    $collectionColors[$collectionColorKey] = $this->preferRollProduct(
+                        $collectionColors[$collectionColorKey],
+                        $product,
+                    );
                 }
 
                 $codes[$collectionColorKey] = $collectionColors[$collectionColorKey];
@@ -904,10 +951,10 @@ class CargoQuickOrderParser
             $uniqueByColor = [];
             foreach ($hits as $hit) {
                 $cid = (int) ($hit->color_id ?? 0);
-                if (! isset($uniqueByColor[$cid])
-                    || (int) $hit->current_amount > (int) $uniqueByColor[$cid]->current_amount
-                ) {
+                if (! isset($uniqueByColor[$cid])) {
                     $uniqueByColor[$cid] = $hit;
+                } else {
+                    $uniqueByColor[$cid] = $this->preferRollProduct($uniqueByColor[$cid], $hit);
                 }
             }
             $unique = array_values($uniqueByColor);
@@ -948,6 +995,29 @@ class CargoQuickOrderParser
             'confidence' => 'none',
             'warning' => 'Not matched',
         ];
+    }
+
+    /**
+     * When the same colour exists as 30 m and 25 m rolls, prefer 30 m first
+     * (clear remaining 30 m stock). Fall back to in-stock 25 m, then any 30 m.
+     */
+    protected function preferRollProduct(Product $current, Product $candidate): Product
+    {
+        $score = static function (Product $product): array {
+            $size = $product->sizeMeters() ?? 0.0;
+            $stock = max(0, (int) $product->current_amount);
+            $is30 = abs($size - 30.0) < 0.01;
+            $hasStock = $stock > 0;
+
+            return [
+                $is30 && $hasStock ? 2 : ($hasStock ? 1 : 0),
+                $is30 ? 1 : 0,
+                $stock,
+                $size,
+            ];
+        };
+
+        return $score($candidate) > $score($current) ? $candidate : $current;
     }
 
     protected function softCollectionWarning(string $hint, string $confidence): string

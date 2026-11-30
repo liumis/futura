@@ -63,6 +63,10 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 1. Create an application in [Laravel Cloud](https://cloud.laravel.com) from this GitHub repository (`liumis/futura`), branch `main`.
 2. Set the environment PHP runtime to **8.4** (General settings). Laravel 12 / Filament 5 will not build on 8.1.
 3. Attach a MySQL database. Cloud injects `DB_*` — do not set `DB_CONNECTION=sqlite` in production.
+
+### Local SQLite safety
+
+`migrate:fresh`, `migrate:refresh`, and `db:wipe` are **blocked** against on-disk databases unless `ALLOW_DESTRUCTIVE_DB=true` in `.env`. When allowed, a copy is written to `database/backups/` first. Manual backup: `php artisan app:backup-sqlite`. PHPUnit uses `:memory:` and is not blocked.
 3. Deploy command: `php artisan app:cloud-deploy-database`  
    This runs migrations, then imports `database/snapshots/prod-bootstrap.sql.gz` (current data as a MySQL dump) if that dump has not been imported yet. To reload a newer dump, set `PROD_BOOTSTRAP_FORCE=true` for one deploy, then remove it.
 3b. Frontend theme: panels load `public/css/filament-admin-theme.css` (committed). After editing `resources/css/filament/admin/theme.css`, run `npm run build` (copies into `public/css/`) and commit that file. Do not rely on Cloud’s Vite output for the admin theme.

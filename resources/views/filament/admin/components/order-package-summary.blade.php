@@ -6,6 +6,7 @@
         resolvePackageFromProducts: @js($resolvePackageFromProducts ?? false),
         packageCount: 0,
         paletteCount: 0,
+        autoPaletteCount: 0,
         totals: {
             totalWeight: 0,
             plastic: 0,
@@ -85,6 +86,16 @@
 
             return this.packageProfiles[id] ?? this.packageProfiles[String(id)] ?? null;
         },
+        resolvePaletteCount(autoCount) {
+            const raw = $wire.get('data.pallet_count') ?? $wire.data?.pallet_count ?? null;
+            const override = parseInt(raw || 0, 10);
+
+            if (Number.isFinite(override) && override > 0) {
+                return override;
+            }
+
+            return autoCount;
+        },
         update() {
             const selected = this.selectedPackage();
             const items = this.totalItems();
@@ -92,6 +103,7 @@
             if (! selected) {
                 this.packageCount = 0;
                 this.paletteCount = 0;
+                this.autoPaletteCount = 0;
                 this.totals = {
                     totalWeight: 0,
                     plastic: 0,
@@ -105,7 +117,8 @@
 
             const itemsOnPalette = Math.max(1, parseInt(selected.items_on_palette || 0, 10));
             this.packageCount = items;
-            this.paletteCount = items > 0 ? Math.max(1, Math.ceil(items / itemsOnPalette)) : 0;
+            this.autoPaletteCount = items > 0 ? Math.max(1, Math.ceil(items / itemsOnPalette)) : 0;
+            this.paletteCount = this.resolvePaletteCount(this.autoPaletteCount);
 
             this.totals.plastic = this.packageCount * (parseFloat(selected.plastic_weight || 0) || 0);
             this.totals.cardboardI = this.packageCount * (parseFloat(selected.cardboard_i_weight || 0) || 0);
@@ -119,6 +132,7 @@
         update();
         $wire.$watch('data.order_amounts', () => update(), { deep: true });
         $wire.$watch('data.package_id', () => update());
+        $wire.$watch('data.pallet_count', () => update());
     "
     class="fi-order-package-summary rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900"
 >
@@ -133,6 +147,11 @@
         <div class="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
             <div class="text-xs text-gray-500 dark:text-gray-400">Palletes</div>
             <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-white" x-text="paletteCount"></div>
+            <div
+                class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                x-show="autoPaletteCount > 0 && paletteCount !== autoPaletteCount"
+                x-text="'Auto would be ' + autoPaletteCount"
+            ></div>
         </div>
 
         <div class="rounded-lg border border-gray-200 p-3 dark:border-gray-700">

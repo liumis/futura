@@ -126,6 +126,13 @@ class OrderResource extends Resource
                                 ->searchable()
                                 ->live(),
                         ),
+                        Forms\Components\TextInput::make('pallet_count')
+                            ->label('Pallets')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->helperText('Leave empty for auto (from rolls ÷ items on palette). Override when stacking denser, e.g. 35 rolls on 2 pallets.')
+                            ->live(onBlur: true),
                     ]
                     : []),
 

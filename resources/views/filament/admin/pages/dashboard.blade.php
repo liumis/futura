@@ -136,6 +136,11 @@
             gap: 4px;
             padding-top: 2px;
         }
+        .dash-row__side-top {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
         .dash-row__meta {
             font-size: 8px;
             letter-spacing: 0.12em;
@@ -314,15 +319,19 @@
             width: 18px;
             height: 18px;
             padding: 0;
-            border: none;
-            background: transparent;
-            color: #6B6B6B;
+            border: 1px solid #C9C9C9;
+            background: #ffffff;
+            color: #222222;
             font-size: 14px;
             font-family: inherit;
+            font-weight: 500;
             line-height: 1;
             cursor: pointer;
+            flex-shrink: 0;
         }
         .dash-row__dismiss:hover {
+            border-color: #222222;
+            background: #F2F2F2;
             color: #222222;
         }
         .dash-row__badge--viewed {
@@ -527,7 +536,19 @@
                                     @endif
                                 </div>
                                 <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $todo->deadline?->format('Y-m-d') ?? '—' }}</span>
+                                    <div class="dash-row__side-top">
+                                        <span class="dash-row__meta">{{ $todo->deadline?->format('Y-m-d') ?? '—' }}</span>
+                                        <button
+                                            type="button"
+                                            class="dash-row__dismiss"
+                                            title="Mark as Done"
+                                            aria-label="Mark as Done"
+                                            @click.stop.prevent
+                                            wire:click.stop="markTaskDone({{ $todo->getKey() }})"
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
                                     @if ($row['badge'])
                                         <span class="dash-row__badge">
                                             @if ($row['late'])
@@ -535,19 +556,6 @@
                                             @endif
                                             {{ $row['badge'] }}
                                         </span>
-                                    @endif
-                                    @if ($row['can_mark_done'] ?? false)
-                                        <button
-                                            type="button"
-                                            class="dash-row__dismiss"
-                                            title="Mark as Done"
-                                            aria-label="Mark as Done"
-                                            @click.stop
-                                            wire:click.stop="markTaskDone({{ $todo->getKey() }})"
-                                            wire:confirm="Mark this task as Done?"
-                                        >
-                                            ×
-                                        </button>
                                     @endif
                                 </div>
                             </div>

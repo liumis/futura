@@ -21,6 +21,8 @@ class ShippingSettingObserver
                 'euroaluse_price',
                 'default_buffer',
                 'fulfillment_warehouse_email',
+                'fulfillment_from_email',
+                'fulfillment_cc_email',
                 'fulfillment_mail_template_id',
             ])],
         );

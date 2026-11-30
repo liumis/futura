@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Models\MailTemplate;
 use App\Models\Order;
 use App\Models\ShippingSetting;
@@ -30,19 +31,37 @@ class FulfillmentOrderMailer
                 ->all();
         }
 
-        return self::buildBody($order->id, $amounts, $customer);
+        $stats = OrderPackageCalculator::calculate($order);
+
+        return self::buildBody(
+            $order->id,
+            $amounts,
+            $customer,
+            $stats['palletes'] > 0 ? $stats['palletes'] : null,
+        );
     }
 
-    public static function send(Order $order, ?string $body = null, array $amounts = []): void
-    {
+    /**
+     * @param  array<string|int, int>  $amounts
+     * @param  list<string>|null  $toEmails  null = shipping settings warehouse email
+     * @param  list<string>|null  $ccEmails  null = shipping settings fulfillment CC
+     */
+    public static function send(
+        Order $order,
+        ?string $body = null,
+        array $amounts = [],
+        ?array $toEmails = null,
+        ?array $ccEmails = null,
+    ): void {
         $settings = self::settings();
-        $email = trim((string) ($settings->fulfillment_warehouse_email ?? ''));
+        $to = $toEmails !== null ? self::normalizeEmails($toEmails) : self::defaultToEmails();
+        $cc = $ccEmails !== null ? self::normalizeEmails($ccEmails) : self::defaultCcEmails();
 
-        if ($email === '') {
-            throw new \RuntimeException('Fulfillment warehouse email is not set on the default shipping provider.');
+        if ($to === []) {
+            throw new \RuntimeException('Fulfillment warehouse email is not set. Add at least one To address, or configure it on Shipping settings.');
         }
 
-        $order->loadMissing(['orderItems.product.color.collection', 'user']);
+        $order->loadMissing(['orderItems.product.color.collection', 'user', 'package']);
 
         if ($amounts === []) {
             $amounts = $order->orderItems
@@ -51,15 +70,31 @@ class FulfillmentOrderMailer
                 ->all();
         }
 
-        $body = filled($body) ? trim($body) : self::buildBody($order->id, $amounts, $order->user);
+        $stats = OrderPackageCalculator::calculate($order);
+        $body = filled($body) ? trim($body) : self::buildBody(
+            $order->id,
+            $amounts,
+            $order->user,
+            $stats['palletes'] > 0 ? $stats['palletes'] : null,
+        );
         $body = self::finalizeBodyForOrder($body, $order->id);
 
-        EmailTestMode::ensureCanSend();
+        SystemMail::ensureCanSend(SystemEmailType::FulfillmentOrder);
 
-        Mail::raw($body, function ($message) use ($settings, $email, $order): void {
-            $message->to($email);
+        // Avoid duplicating an address in both To and CC.
+        $cc = array_values(array_filter(
+            $cc,
+            static fn (string $email): bool => ! in_array($email, $to, true),
+        ));
 
-            self::applyFrom($message, $settings->fulfillmentMailTemplate);
+        Mail::raw($body, function ($message) use ($settings, $to, $cc, $order): void {
+            $message->to($to);
+
+            if ($cc !== []) {
+                $message->cc($cc);
+            }
+
+            self::applyFrom($message, $settings);
             $message->subject(self::resolveSubject($settings->fulfillmentMailTemplate, $order->id));
         });
 
@@ -69,20 +104,68 @@ class FulfillmentOrderMailer
     }
 
     /**
+     * @return list<string>
+     */
+    public static function defaultToEmails(): array
+    {
+        return self::normalizeEmails([
+            trim((string) (self::settings()->fulfillment_warehouse_email ?? '')),
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function defaultCcEmails(): array
+    {
+        return self::ccAddresses(self::settings());
+    }
+
+    /**
+     * @param  list<string>|string|null  $value
+     * @return list<string>
+     */
+    public static function normalizeEmails(array|string|null $value): array
+    {
+        if ($value === null) {
+            return [];
+        }
+
+        $parts = is_array($value)
+            ? $value
+            : (preg_split('/[,;\\s]+/', (string) $value) ?: []);
+
+        $emails = [];
+
+        foreach ($parts as $part) {
+            $email = strtolower(trim((string) $part));
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $emails[] = $email;
+            }
+        }
+
+        return array_values(array_unique($emails));
+    }
+
+    /**
      * @param  array<string|int, int>  $amounts
      */
-    public static function buildBody(int $orderId, array $amounts, ?User $customer = null): string
+    public static function buildBody(int $orderId, array $amounts, ?User $customer = null, ?int $palletCount = null): string
     {
         $settings = self::settings();
         $templateText = trim((string) ($settings->fulfillmentMailTemplate?->text ?? ''));
         $customerBlock = self::formatCustomerBlock($customer);
         $itemsList = WarehouseOrderMailer::formatItemsList($amounts);
+        $palletLine = ($palletCount !== null && $palletCount > 0)
+            ? 'Stack on '.$palletCount.' pallet(s).'
+            : null;
 
         $parts = array_values(array_filter([
             str_replace('{order_id}', self::orderReference($orderId), $templateText),
             $customerBlock,
             $itemsList,
-        ], fn (string $part): bool => trim($part) !== ''));
+            $palletLine,
+        ], fn (?string $part): bool => filled($part) && trim((string) $part) !== ''));
 
         if ($parts === []) {
             return 'Order #'.self::orderReference($orderId);
@@ -114,37 +197,37 @@ class FulfillmentOrderMailer
         return str_replace('{order_id}', self::orderReference($orderId), $subject);
     }
 
-    private static function applyFrom(mixed $message, ?MailTemplate $template): void
+    private static function applyFrom(mixed $message, ShippingSetting $settings): void
     {
-        $user = auth()->user();
+        $user = auth()->user() instanceof User ? auth()->user() : null;
+        $templateFromName = trim((string) ($settings->fulfillmentMailTemplate?->from_name ?? ''));
+        $userName = '';
 
-        if (! $user instanceof User) {
-            throw new \RuntimeException('You must be logged in to send fulfillment order emails.');
+        if ($user instanceof User) {
+            $userName = trim(implode(' ', array_filter([$user->name, $user->surname])));
+            if ($userName === '') {
+                $userName = trim((string) ($user->email ?? ''));
+            }
         }
 
-        if (blank($user->email)) {
-            throw new \RuntimeException('Your user account has no email address.');
-        }
-
-        $userName = self::senderDisplayName($user);
-        $templateFromName = trim((string) ($template?->from_name ?? ''));
-
-        $fromName = $templateFromName !== ''
+        $fromName = $templateFromName !== '' && $userName !== ''
             ? $templateFromName.' | '.$userName
-            : $userName;
+            : ($templateFromName !== '' ? $templateFromName : null);
 
-        $message->from($user->email, $fromName);
+        SystemMail::applyFrom(
+            $message,
+            trim((string) ($settings->fulfillment_from_email ?? '')) ?: null,
+            $fromName,
+            $user,
+        );
     }
 
-    private static function senderDisplayName(User $user): string
+    /**
+     * @return list<string>
+     */
+    private static function ccAddresses(ShippingSetting $settings): array
     {
-        $name = trim(implode(' ', array_filter([$user->name, $user->surname])));
-
-        if ($name !== '') {
-            return $name;
-        }
-
-        return (string) $user->email;
+        return self::normalizeEmails((string) ($settings->fulfillment_cc_email ?? ''));
     }
 
     private static function formatCustomerBlock(?User $customer): string

@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Enums;
+
+enum SystemEmailType: string
+{
+    case FulfillmentOrder = 'fulfillment_order';
+    case OrderShipped = 'order_shipped';
+    case WarehouseOrder = 'warehouse_order';
+    case CustomsDocs = 'customs_docs';
+    case Invoice = 'invoice';
+    case Payslip = 'payslip';
+    case BonusApproval = 'bonus_approval';
+    case PaymentReportApproval = 'payment_report_approval';
+    case DocumentConfirmation = 'document_confirmation';
+    case DocumentExpiration = 'document_expiration';
+    case DokobitSigningInvite = 'dokobit_signing_invite';
+    case TaskStatusChanged = 'task_status_changed';
+    case TaskComment = 'task_comment';
+    case PasswordReset = 'password_reset';
+    case DraftOrderReminder = 'draft_order_reminder';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::FulfillmentOrder => 'Fulfillment order (warehouse)',
+            self::OrderShipped => 'Order shipped (customer)',
+            self::WarehouseOrder => 'Warehouse order (supplier)',
+            self::CustomsDocs => 'Customs documents',
+            self::Invoice => 'Invoice',
+            self::Payslip => 'Payslip PDF',
+            self::BonusApproval => 'Bonus approval',
+            self::PaymentReportApproval => 'Payment report approval',
+            self::DocumentConfirmation => 'Document confirmation',
+            self::DocumentExpiration => 'Document expiration',
+            self::DokobitSigningInvite => 'Dokobit signing invite',
+            self::TaskStatusChanged => 'Task status changed',
+            self::TaskComment => 'Task comment',
+            self::PasswordReset => 'Password reset',
+            self::DraftOrderReminder => 'Draft order reminder',
+        };
+    }
+
+    public function group(): string
+    {
+        return match ($this) {
+            self::FulfillmentOrder, self::OrderShipped, self::WarehouseOrder, self::CustomsDocs => 'Orders & stock',
+            self::Invoice => 'Finances',
+            self::Payslip, self::BonusApproval, self::PaymentReportApproval, self::DocumentConfirmation, self::DocumentExpiration, self::DokobitSigningInvite => 'HR & documents',
+            self::TaskStatusChanged, self::TaskComment => 'Tasks',
+            self::PasswordReset, self::DraftOrderReminder => 'Auth & reminders',
+        };
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public static function defaultToggles(): array
+    {
+        $toggles = [];
+
+        foreach (self::cases() as $case) {
+            $toggles[$case->value] = true;
+        }
+
+        return $toggles;
+    }
+}

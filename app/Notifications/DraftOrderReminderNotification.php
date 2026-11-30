@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Enums\SystemEmailType;
+use App\Services\SystemMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -22,15 +24,17 @@ class DraftOrderReminderNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return SystemMail::canSend(SystemEmailType::DraftOrderReminder) ? ['mail'] : [];
     }
 
     public function toMail(object $notifiable): MailMessage
     {
         $name = trim((string) ($notifiable->name ?? ''));
         $greeting = $name !== '' ? 'Hello '.$name.',' : 'Hello,';
+        $from = SystemMail::defaultFrom();
 
         return (new MailMessage)
+            ->from($from['address'], $from['name'])
             ->subject('Reminder: complete your draft order #'.$this->orderId)
             ->greeting($greeting)
             ->line('You have a draft order that has not been submitted yet.')

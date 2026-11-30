@@ -15,6 +15,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Todo extends Model
 {
     /**
+     * Soft flag (not persisted) — skip status stepper guard on the next save.
+     */
+    public bool $ignoreStatusWorkflow = false;
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
@@ -83,6 +88,11 @@ class Todo extends Model
 
         static::updating(function (Todo $todo): void {
             if (! $todo->isDirty('status')) {
+                return;
+            }
+
+            // Dashboard / quick-dismiss can force Done without stepper rules.
+            if ($todo->ignoreStatusWorkflow ?? false) {
                 return;
             }
 

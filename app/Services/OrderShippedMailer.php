@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -34,12 +35,12 @@ class OrderShippedMailer
 
         $body = filled($body) ? trim($body) : self::buildBody($order, $trackingNumber);
 
-        EmailTestMode::ensureCanSend();
+        SystemMail::ensureCanSend(SystemEmailType::OrderShipped);
 
         Mail::raw($body, function ($message) use ($email, $order): void {
             $message->to($email);
 
-            self::applyFrom($message);
+            SystemMail::applyFrom($message);
             $message->subject('Your order #'.$order->id.' has been shipped');
         });
     }
@@ -63,23 +64,4 @@ class OrderShippedMailer
         return implode("\n\n", $parts);
     }
 
-    private static function applyFrom(mixed $message): void
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            throw new \RuntimeException('You must be logged in to send order emails.');
-        }
-
-        if (blank($user->email)) {
-            throw new \RuntimeException('Your user account has no email address.');
-        }
-
-        $name = trim(implode(' ', array_filter([$user->name, $user->surname])));
-
-        $message->from(
-            $user->email,
-            $name !== '' ? $name : (string) $user->email,
-        );
-    }
 }

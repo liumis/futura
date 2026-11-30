@@ -33,9 +33,9 @@ use App\Support\Money;
 use BackedEnum;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -44,9 +44,9 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set as SchemaSet;
+use Filament\Support\Enums\IconPosition;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Throwable;
 use UnitEnum;
@@ -80,15 +80,13 @@ class Dashboard extends Page
     }
 
     /**
-     * @return Collection<int, array{todo: Todo, late: bool, approaching: bool, badge: ?string, can_mark_done: bool, url: string}>
+     * @return Collection<int, array{todo: Todo, late: bool, approaching: bool, badge: ?string, url: string}>
      */
     public function getTasks(): Collection
     {
         if (! $this->canSeeModule(AdminModule::Tasks)) {
             return collect();
         }
-
-        $actor = auth()->user() instanceof User ? auth()->user() : null;
 
         return Todo::query()
             ->notArchived()
@@ -98,7 +96,7 @@ class Dashboard extends Page
             ->orderBy('deadline')
             ->limit(20)
             ->get()
-            ->map(function (Todo $todo) use ($actor): array {
+            ->map(function (Todo $todo): array {
                 $deadline = $todo->deadline;
                 $late = $deadline !== null && $deadline->lt(now());
                 $approaching = ! $late && $deadline !== null && $deadline->lte(now()->addDays(2));
@@ -108,12 +106,6 @@ class Dashboard extends Page
                     'late' => $late,
                     'approaching' => $approaching,
                     'badge' => $late ? 'Late' : ($approaching ? 'Soon' : null),
-                    'can_mark_done' => TodoStatusWorkflow::canTransition(
-                        $todo,
-                        $todo->status,
-                        TodoStatus::Done,
-                        $actor,
-                    ),
                     'url' => TaskResource::getUrl('edit', ['record' => $todo]),
                 ];
             });
@@ -383,44 +375,17 @@ class Dashboard extends Page
                 ];
             })
             ->form(fn (): array => [
-                Placeholder::make('current_status')
-                    ->label('Status')
-                    ->content(function (Get $get): HtmlString {
-                        $status = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
-                        $label = e((string) ($status->getLabel() ?? $status->value));
-
-                        return new HtmlString(
-                            '<span style="display:inline-flex;align-items:center;border:1px solid #C9C9C9;padding:0.35rem 0.75rem;font-size:0.75rem;letter-spacing:0.12em;text-transform:uppercase;color:#222222;">'
-                            .$label
-                            .'</span>'
-                        );
-                    }),
                 Hidden::make('status_options')
                     ->dehydrated(false),
                 Hidden::make('status')
                     ->dehydrated(false)
-                    ->live()
-                    ->visible(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) <= 1),
-                Select::make('status')
-                    ->label('Move to')
-                    ->options(fn (Get $get): array => (array) ($get('status_options') ?? []))
-                    ->native(false)
-                    ->live()
-                    ->dehydrated(false)
-                    ->visible(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) > 1)
-                    ->afterStateUpdated(function (mixed $state, mixed $old, Get $get, SchemaSet $set): void {
-                        if ($this->applyingTaskStatus || $state === $old || blank($state)) {
-                            return;
-                        }
-
-                        $this->applyQuickTaskStatusSelect($state, $get, $set);
-                    }),
+                    ->live(),
                 Actions::make([
                     Action::make('quickStatusBack')
                         ->label(function (Get $get): string {
                             $todo = $this->mountedEditTask();
                             if ($todo === null) {
-                                return '← Back';
+                                return 'Back';
                             }
 
                             $back = TodoStatusWorkflow::stepBack(
@@ -429,8 +394,9 @@ class Dashboard extends Page
                                 auth()->user() instanceof User ? auth()->user() : null,
                             );
 
-                            return $back ? '← '.$back->getLabel() : '← Back';
+                            return $back?->getLabel() ?? 'Back';
                         })
+                        ->icon('heroicon-m-arrow-left')
                         ->color('gray')
                         ->disabled(function (Get $get): bool {
                             $todo = $this->mountedEditTask();
@@ -447,11 +413,43 @@ class Dashboard extends Page
                         ->action(function (Get $get, SchemaSet $set): void {
                             $this->applyQuickTaskStatusStep($get, $set, back: true);
                         }),
+                    ActionGroup::make(
+                        collect(TodoStatus::cases())
+                            ->map(function (TodoStatus $status): Action {
+                                return Action::make('quickJumpStatus_'.$status->value)
+                                    ->label($status->getLabel() ?? $status->value)
+                                    ->visible(function (Get $get) use ($status): bool {
+                                        $current = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
+                                        if ($current === $status) {
+                                            return false;
+                                        }
+
+                                        $options = (array) ($get('status_options') ?? []);
+
+                                        return array_key_exists($status->value, $options);
+                                    })
+                                    ->action(function (Get $get, SchemaSet $set) use ($status): void {
+                                        $this->applyQuickTaskStatusSelect($status->value, $get, $set);
+                                    });
+                            })
+                            ->all()
+                    )
+                        ->label(function (Get $get): string {
+                            $status = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
+
+                            return (string) ($status->getLabel() ?? $status->value);
+                        })
+                        ->icon('heroicon-m-chevron-down')
+                        ->iconPosition(IconPosition::After)
+                        ->color('gray')
+                        ->button()
+                        ->dropdownPlacement('bottom-start')
+                        ->disabled(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) <= 1),
                     Action::make('quickStatusForward')
                         ->label(function (Get $get): string {
                             $todo = $this->mountedEditTask();
                             if ($todo === null) {
-                                return 'Forward →';
+                                return 'Forward';
                             }
 
                             $forward = TodoStatusWorkflow::stepForward(
@@ -460,8 +458,10 @@ class Dashboard extends Page
                                 auth()->user() instanceof User ? auth()->user() : null,
                             );
 
-                            return $forward ? $forward->getLabel().' →' : 'Forward →';
+                            return $forward?->getLabel() ?? 'Forward';
                         })
+                        ->icon('heroicon-m-arrow-right')
+                        ->iconPosition(IconPosition::After)
                         ->color('primary')
                         ->disabled(function (Get $get): bool {
                             $todo = $this->mountedEditTask();
@@ -478,7 +478,10 @@ class Dashboard extends Page
                         ->action(function (Get $get, SchemaSet $set): void {
                             $this->applyQuickTaskStatusStep($get, $set, back: false);
                         }),
-                ])->key('quickStatus'),
+                ])
+                    ->label('Status')
+                    ->extraAttributes(['class' => 'fi-status-stepper'])
+                    ->key('quickStatus'),
                 ...$this->taskQuickFormSchema(),
             ])
             ->action(function (array $data, array $arguments): void {
@@ -694,19 +697,9 @@ class Dashboard extends Page
             return;
         }
 
-        $actor = auth()->user() instanceof User ? auth()->user() : null;
-
-        if (! TodoStatusWorkflow::canTransition($todo, $todo->status, TodoStatus::Done, $actor)) {
-            Notification::make()
-                ->title('Cannot mark as Done')
-                ->body('This task cannot be moved to Done from its current status.')
-                ->warning()
-                ->send();
-
-            return;
-        }
-
         try {
+            // Quick dismiss from dashboard — hide immediately regardless of stepper rules.
+            $todo->ignoreStatusWorkflow = true;
             $todo->update(['status' => TodoStatus::Done]);
         } catch (Throwable $exception) {
             Notification::make()

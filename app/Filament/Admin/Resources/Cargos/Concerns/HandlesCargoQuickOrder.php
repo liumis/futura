@@ -50,7 +50,7 @@ trait HandlesCargoQuickOrder
                             Forms\Components\Textarea::make('raw_text')
                                 ->label('Paste order text')
                                 ->placeholder("agnona\n101 - 2 rit\nArctic - 50\n\nagnana 102 - 1\nAGNONA102ARCTIC30 — 3")
-                                ->helperText('Default = rolls (rit). Qty ≥ 25 without unit = meters. Typos in collection names are fuzzy-matched.')
+                                ->helperText('Default = rolls (rit). Qty ≥ 25 without unit = meters. Without size, prefer 30 m rolls (then 25 m). Typos in collection names are fuzzy-matched.')
                                 ->rows(14)
                                 ->required()
                                 ->columnSpanFull(),

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Enums\TodoStatus;
 use App\Models\Todo;
 use App\Models\TodoComment;
@@ -47,6 +48,7 @@ class TodoNotificationMailer
                 $todo,
                 $subject,
                 $body,
+                SystemEmailType::TaskStatusChanged,
                 $actorId ? (int) $actorId : null,
                 confirmOnlyResponsible: $awaitingConfirm,
             );
@@ -78,7 +80,7 @@ class TodoNotificationMailer
                 $content !== '' ? $content : '(empty comment)',
             ]);
 
-            self::dispatch($todo, $subject, $body, $actorId);
+            self::dispatch($todo, $subject, $body, SystemEmailType::TaskComment, $actorId);
         } catch (Throwable $e) {
             report($e);
         }
@@ -91,11 +93,12 @@ class TodoNotificationMailer
         Todo $todo,
         string $subject,
         string $body,
+        SystemEmailType $type,
         ?int $excludeUserId = null,
         bool $confirmOnlyResponsible = false,
     ): void {
         foreach (self::recipients($todo, $excludeUserId, $confirmOnlyResponsible) as $recipient) {
-            self::sendTo($recipient, $subject, $body);
+            self::sendTo($recipient, $subject, $body, $type);
         }
     }
 
@@ -143,22 +146,25 @@ class TodoNotificationMailer
             ->values();
     }
 
-    protected static function sendTo(User $recipient, string $subject, string $body): void
+    protected static function sendTo(User $recipient, string $subject, string $body, SystemEmailType $type): void
     {
         $email = trim((string) $recipient->email);
         if ($email === '') {
             return;
         }
 
-        $from = self::fromAddress();
+        $from = SystemMail::resolveFrom();
+        $fromFormatted = sprintf('%s <%s>', $from['name'], $from['address']);
 
-        if (EmailTestMode::isEnabled()) {
+        if (! SystemMail::canSend($type)) {
             EmailLogWriter::logManual(
                 to: $email,
                 subject: $subject,
                 body: $body,
-                from: $from['formatted'],
-                bodyAppendix: EmailTestMode::blockedMessage(),
+                from: $fromFormatted,
+                bodyAppendix: EmailTestMode::isEnabled()
+                    ? EmailTestMode::blockedMessage()
+                    : SystemMail::disabledMessage($type),
             );
 
             return;
@@ -175,26 +181,12 @@ class TodoNotificationMailer
      */
     protected static function fromAddress(): array
     {
-        $user = auth()->user();
-
-        if ($user instanceof User && filled($user->email)) {
-            $name = $user->fullName();
-            $name = $name !== '' ? $name : (string) $user->email;
-
-            return [
-                'address' => (string) $user->email,
-                'name' => $name,
-                'formatted' => sprintf('%s <%s>', $name, $user->email),
-            ];
-        }
-
-        $address = (string) config('mail.from.address');
-        $name = (string) (config('mail.from.name') ?: $address);
+        $from = SystemMail::resolveFrom();
 
         return [
-            'address' => $address,
-            'name' => $name,
-            'formatted' => sprintf('%s <%s>', $name, $address),
+            'address' => $from['address'],
+            'name' => $from['name'],
+            'formatted' => sprintf('%s <%s>', $from['name'], $from['address']),
         ];
     }
 

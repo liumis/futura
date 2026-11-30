@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Enums\EmployeeMonthlyPaymentStatus;
 use App\Enums\EmployeePaymentReportStatus;
 use App\Filament\Admin\Pages\MonthlyPayment;
@@ -210,16 +211,19 @@ class EmployeePaymentReportApprover
             $url,
         ]);
 
-        $fromAddress = (string) config('mail.from.address');
-        $fromName = (string) (config('mail.from.name') ?: $fromAddress);
+        $from = SystemMail::resolveFrom();
+        $fromAddress = $from['address'];
+        $fromName = $from['name'];
 
-        if (EmailTestMode::isEnabled()) {
+        if (! SystemMail::canSend(SystemEmailType::PaymentReportApproval)) {
             EmailLogWriter::logManual(
                 to: $email,
                 subject: $subject,
                 body: $body,
                 from: sprintf('%s <%s>', $fromName, $fromAddress),
-                bodyAppendix: EmailTestMode::blockedMessage(),
+                bodyAppendix: EmailTestMode::isEnabled()
+                    ? EmailTestMode::blockedMessage()
+                    : SystemMail::disabledMessage(SystemEmailType::PaymentReportApproval),
             );
 
             return;

@@ -36,7 +36,11 @@ class OrderPackageCalculator
 
         $packages = $items;
         $itemsOnPalette = max(1, (int) $package->items_on_palette);
-        $palletes = max(1, (int) ceil($packages / $itemsOnPalette));
+        $autoPalletes = max(1, (int) ceil($packages / $itemsOnPalette));
+        $override = $order->pallet_count;
+        $palletes = (filled($override) && (int) $override > 0)
+            ? (int) $override
+            : $autoPalletes;
 
         $plastic = $packages * (float) $package->plastic_weight;
         $cardboardI = $packages * (float) $package->cardboard_i_weight;
@@ -132,6 +136,51 @@ class OrderPackageCalculator
         }
 
         return implode('; ', $parts);
+    }
+
+    /**
+     * Auto pallet count from item qty + package profile (ignores order override).
+     */
+    public static function autoPalletCount(int $items, ?Package $package): int
+    {
+        if ($package === null || $items <= 0) {
+            return 0;
+        }
+
+        $itemsOnPalette = max(1, (int) $package->items_on_palette);
+
+        return max(1, (int) ceil($items / $itemsOnPalette));
+    }
+
+    /**
+     * Resolve pallet count from optional override, else auto from amounts + package.
+     *
+     * @param  array<string|int, int>  $amounts
+     */
+    public static function resolvePalletCountFromAmounts(array $amounts, ?int $packageId = null, ?int $override = null): int
+    {
+        $items = 0;
+        foreach ($amounts as $qty) {
+            $qty = (int) $qty;
+            if ($qty > 0) {
+                $items += $qty;
+            }
+        }
+
+        if ($items <= 0) {
+            return 0;
+        }
+
+        if ($override !== null && $override > 0) {
+            return $override;
+        }
+
+        $package = filled($packageId) ? Package::query()->find($packageId) : null;
+        if ($package === null) {
+            $package = Package::query()->orderBy('id')->first();
+        }
+
+        return self::autoPalletCount($items, $package);
     }
 
     public static function resolvePackage(Order $order): ?Package

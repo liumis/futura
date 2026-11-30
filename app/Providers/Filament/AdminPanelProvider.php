@@ -100,10 +100,10 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->passwordReset()
             ->login(Login::class)
-            ->brandName('FuturaTextiles SS')
-            ->brandLogo(asset('images/logo.png'))
-            ->brandLogoHeight('2.35rem')
-            ->favicon(asset('images/favicon.png'))
+            ->brandName('futura textiles')
+            ->brandLogo(asset('images/logo-futura-textiles.svg'))
+            ->brandLogoHeight('1.35rem')
+            ->favicon(asset('images/favicon-futura.svg'))
             ->colors([
                 'primary' => Color::hex('#222222'),
                 'warning' => Color::hex('#EB8027'),

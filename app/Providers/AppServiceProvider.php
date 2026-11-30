@@ -6,6 +6,7 @@ use App\Contracts\CalendarProviderInterface;
 use App\Filament\Auth\Http\Responses\LoginResponse;
 use App\Listeners\BrandOutgoingEmail;
 use App\Listeners\LogSentEmail;
+use App\Listeners\PreventDestructiveDatabaseCommands;
 use App\Listeners\PreventEmailSendingInTestMode;
 use App\Models\BankStatementImport;
 use App\Models\Cargo;
@@ -100,6 +101,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Table as FilamentTable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
@@ -262,5 +264,6 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(MessageSending::class, BrandOutgoingEmail::class);
         Event::listen(MessageSending::class, PreventEmailSendingInTestMode::class);
         Event::listen(MessageSent::class, LogSentEmail::class);
+        Event::listen(CommandStarting::class, PreventDestructiveDatabaseCommands::class);
     }
 }

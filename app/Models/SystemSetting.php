@@ -2,7 +2,8 @@
 
 namespace App\Models;
 
-use App\Services\EmailTestMode;
+use App\Enums\SystemEmailType;
+use App\Services\SystemMail;
 use Illuminate\Database\Eloquent\Model;
 
 class SystemSetting extends Model
@@ -12,6 +13,9 @@ class SystemSetting extends Model
      */
     protected $fillable = [
         'email_test_mode',
+        'default_from_email',
+        'default_from_name',
+        'email_toggles',
         'low_stock_alert_limit',
     ];
 
@@ -22,6 +26,7 @@ class SystemSetting extends Model
     {
         return [
             'email_test_mode' => 'boolean',
+            'email_toggles' => 'array',
             'low_stock_alert_limit' => 'decimal:3',
         ];
     }
@@ -29,6 +34,20 @@ class SystemSetting extends Model
     public function lowStockAlertLimit(): float
     {
         return (float) ($this->low_stock_alert_limit ?? 0);
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public function emailToggles(): array
+    {
+        return array_merge(
+            SystemEmailType::defaultToggles(),
+            array_map(
+                static fn (mixed $value): bool => (bool) $value,
+                is_array($this->email_toggles) ? $this->email_toggles : [],
+            ),
+        );
     }
 
     public static function instance(): self
@@ -39,11 +58,11 @@ class SystemSetting extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            EmailTestMode::clearCache();
+            SystemMail::clearCache();
         });
 
         static::deleted(function (): void {
-            EmailTestMode::clearCache();
+            SystemMail::clearCache();
         });
     }
 }

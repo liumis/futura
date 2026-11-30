@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Models\Cargo;
 use App\Models\CustomsContact;
 use App\Models\User;
@@ -73,7 +74,7 @@ class CustomsContactMailer
             throw new \RuntimeException('Email text is empty.');
         }
 
-        EmailTestMode::ensureCanSend();
+        SystemMail::ensureCanSend(SystemEmailType::CustomsDocs);
 
         $attachments = $attachDocuments ? self::resolveAttachments($cargo) : [];
 
@@ -217,34 +218,15 @@ class CustomsContactMailer
 
     private static function applyFrom(mixed $message, CustomsContact $contact): void
     {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            throw new \RuntimeException('You must be logged in to send customs emails.');
-        }
-
-        if (blank($user->email)) {
-            throw new \RuntimeException('Your user account has no email address.');
-        }
-
-        $userName = self::senderDisplayName($user);
+        $user = auth()->user() instanceof User ? auth()->user() : null;
+        $userName = $user instanceof User
+            ? (trim(implode(' ', array_filter([$user->name, $user->surname]))) ?: trim((string) ($user->email ?? '')))
+            : '';
         $templateFromName = trim((string) ($contact->mailTemplate?->from_name ?? ''));
-
-        $fromName = $templateFromName !== ''
+        $fromName = $templateFromName !== '' && $userName !== ''
             ? $templateFromName.' | '.$userName
-            : $userName;
+            : ($templateFromName !== '' ? $templateFromName : null);
 
-        $message->from($user->email, $fromName);
-    }
-
-    private static function senderDisplayName(User $user): string
-    {
-        $name = trim(implode(' ', array_filter([$user->name, $user->surname])));
-
-        if ($name !== '') {
-            return $name;
-        }
-
-        return (string) $user->email;
+        SystemMail::applyFrom($message, null, $fromName, $user);
     }
 }

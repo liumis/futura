@@ -37,6 +37,7 @@ class Order extends Model
         'warehouse_email_sent_at',
         'user_id',
         'package_id',
+        'pallet_count',
     ];
 
     /**
@@ -51,6 +52,7 @@ class Order extends Model
             'shipping_cost' => 'decimal:2',
             'order_date' => 'date',
             'warehouse_email_sent_at' => 'datetime',
+            'pallet_count' => 'integer',
         ];
     }
 

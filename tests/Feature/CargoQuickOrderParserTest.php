@@ -265,6 +265,69 @@ class CargoQuickOrderParserTest extends TestCase
         $this->assertSame(2, $meterLines[0]['amount']);
     }
 
+    public function test_rit_prefers_30m_roll_over_25m_to_clear_stock(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '101',
+            'color_name' => 'White',
+        ]);
+        $roll25 = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '25',
+            'product_code' => 'AG101WHITE-25',
+            'alternative_code' => 'AGNONA101WHITE25',
+            'current_amount' => 40,
+        ]);
+        $roll30 = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG101WHITE-30',
+            'alternative_code' => 'AGNONA101WHITE30',
+            'current_amount' => 2,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse("Agnona 101 White – 1 rit\n");
+
+        $this->assertCount(1, $lines);
+        $this->assertTrue($lines[0]['matched']);
+        $this->assertSame($roll30->id, $lines[0]['product_id']);
+        $this->assertSame(1, $lines[0]['amount']);
+        $this->assertSame(30.0, $lines[0]['size_meters']);
+        $this->assertNotSame($roll25->id, $lines[0]['product_id']);
+    }
+
+    public function test_rit_falls_back_to_25m_when_30m_has_no_stock(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '117',
+            'color_name' => 'Chestnut',
+        ]);
+        $roll25 = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '25',
+            'product_code' => 'AG117CHESTNUT-25',
+            'alternative_code' => 'AGNONA117CHESTNUT25',
+            'current_amount' => 5,
+        ]);
+        Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG117CHESTNUT-30',
+            'alternative_code' => 'AGNONA117CHESTNUT30',
+            'current_amount' => 0,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse("Agnona 117 Chestnut – 1 rit\n");
+
+        $this->assertCount(1, $lines);
+        $this->assertSame($roll25->id, $lines[0]['product_id']);
+        $this->assertSame(25.0, $lines[0]['size_meters']);
+    }
+
     public function test_unconfirmed_soft_matches_helper(): void
     {
         $parser = app(CargoQuickOrderParser::class);
@@ -284,6 +347,106 @@ class CargoQuickOrderParserTest extends TestCase
         ]);
 
         $this->assertCount(1, $pending);
+    }
+
+    public function test_parses_multiple_positions_on_one_line(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Multi Line Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $black = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '101',
+            'color_name' => 'Black',
+        ]);
+        $arctic = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '102',
+            'color_name' => 'Arctic',
+        ]);
+        $blackProduct = Product::factory()->create([
+            'color_id' => $black->id,
+            'name' => '30',
+            'product_code' => 'AG101BLACK-30',
+            'current_amount' => 12,
+        ]);
+        $arcticProduct = Product::factory()->create([
+            'color_id' => $arctic->id,
+            'name' => '30',
+            'product_code' => 'AG102ARCTIC-30',
+            'current_amount' => 8,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse(
+            "agnona\n101 - 2, 102 - 3\n",
+            $supplier->id,
+        );
+
+        $this->assertCount(2, $lines);
+        $byId = collect($lines)->keyBy('product_id');
+        $this->assertSame(2, $byId[$blackProduct->id]['amount']);
+        $this->assertSame(3, $byId[$arcticProduct->id]['amount']);
+    }
+
+    public function test_parses_line_with_trailing_comma(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Trailing Comma Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '101',
+            'color_name' => 'Black',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG101BLACK-30',
+            'current_amount' => 40,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse(
+            "agnona\n101 - 10,\n",
+            $supplier->id,
+        );
+
+        $this->assertCount(1, $lines);
+        $this->assertTrue($lines[0]['matched']);
+        $this->assertSame($product->id, $lines[0]['product_id']);
+        $this->assertSame(10, $lines[0]['amount']);
+    }
+
+    public function test_keeps_decimal_comma_as_single_quantity(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Decimal Comma Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '101',
+            'color_name' => 'Black',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG101BLACK-30',
+            'current_amount' => 40,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse(
+            "agnona\n101 - 2,5 rit\n",
+            $supplier->id,
+        );
+
+        $this->assertCount(1, $lines);
+        $this->assertSame($product->id, $lines[0]['product_id']);
+        $this->assertSame(3, $lines[0]['amount']); // 2.5 rounds to 3 rolls
     }
 
     public function test_supplier_product_ids_exclude_catalog(): void

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\FulfillmentOrderMailer;
 use App\Services\OrderNotifier;
+use App\Services\OrderPackageCalculator;
 use App\Services\OrderStockAllocator;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -131,6 +132,12 @@ class CreateOrder extends CreateRecord
         unset($data['order_amounts'], $data['order_notes']);
         $data['amount'] = '0.00';
 
+        if (! filled($data['pallet_count'] ?? null)) {
+            $data['pallet_count'] = null;
+        } else {
+            $data['pallet_count'] = max(1, (int) $data['pallet_count']);
+        }
+
         if ($this->saveAsDraft) {
             $data['status'] = OrderStatus::Draft->value;
         } elseif (auth()->user()?->hasRole('customer')) {
@@ -215,8 +222,16 @@ class CreateOrder extends CreateRecord
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
         $customer = User::query()->find($data['user_id'] ?? null);
+        $packageId = filled($data['package_id'] ?? null) ? (int) $data['package_id'] : null;
+        $palletOverride = filled($data['pallet_count'] ?? null) ? (int) $data['pallet_count'] : null;
+        $palletCount = OrderPackageCalculator::resolvePalletCountFromAmounts($amounts, $packageId, $palletOverride);
 
-        return FulfillmentOrderMailer::buildBody(0, $amounts, $customer);
+        return FulfillmentOrderMailer::buildBody(
+            0,
+            $amounts,
+            $customer,
+            $palletCount > 0 ? $palletCount : null,
+        );
     }
 
     protected function isApprovedStatus(): bool

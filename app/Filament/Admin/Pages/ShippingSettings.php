@@ -68,6 +68,16 @@ class ShippingSettings extends Page implements HasTable
                     ->searchable()
                     ->toggleable(),
 
+                Tables\Columns\TextColumn::make('fulfillment_from_email')
+                    ->label('From email')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\TextColumn::make('fulfillment_cc_email')
+                    ->label('CC email')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\TextColumn::make('fulfillmentMailTemplate.name')
                     ->label('Mail template')
                     ->placeholder('—')
@@ -79,40 +89,14 @@ class ShippingSettings extends Page implements HasTable
                     ->label('Add provider')
                     ->modalHeading('Add shipping provider')
                     ->schema(self::providerFormSchema())
-                    ->mutateFormDataUsing(function (array $data): array {
-                        $data['items_on_euroaluse'] = (int) ($data['items_on_euroaluse'] ?? 1);
-                        $data['default_buffer'] = (int) ($data['default_buffer'] ?? 0);
-                        $data['fulfillment_warehouse_email'] = filled($data['fulfillment_warehouse_email'] ?? null)
-                            ? $data['fulfillment_warehouse_email']
-                            : null;
-                        $data['fulfillment_mail_template_id'] = filled($data['fulfillment_mail_template_id'] ?? null)
-                            ? (int) $data['fulfillment_mail_template_id']
-                            : null;
-
-                        if (! ShippingSetting::query()->exists()) {
-                            $data['is_default'] = true;
-                        }
-
-                        return $data;
-                    })
+                    ->mutateFormDataUsing(fn (array $data): array => self::normalizeProviderFormData($data))
                     ->successNotificationTitle('Shipping provider created'),
             ])
             ->recordActions([
                 EditAction::make()
                     ->modalHeading(fn (ShippingSetting $record): string => 'Edit: '.$record->name)
                     ->schema(self::providerFormSchema())
-                    ->mutateFormDataUsing(function (array $data): array {
-                        $data['items_on_euroaluse'] = (int) ($data['items_on_euroaluse'] ?? 1);
-                        $data['default_buffer'] = (int) ($data['default_buffer'] ?? 0);
-                        $data['fulfillment_warehouse_email'] = filled($data['fulfillment_warehouse_email'] ?? null)
-                            ? $data['fulfillment_warehouse_email']
-                            : null;
-                        $data['fulfillment_mail_template_id'] = filled($data['fulfillment_mail_template_id'] ?? null)
-                            ? (int) $data['fulfillment_mail_template_id']
-                            : null;
-
-                        return $data;
-                    })
+                    ->mutateFormDataUsing(fn (array $data): array => self::normalizeProviderFormData($data))
                     ->successNotificationTitle('Shipping provider updated'),
                 DeleteAction::make()
                     ->visible(fn (): bool => ShippingSetting::query()->count() > 1)
@@ -164,7 +148,19 @@ class ShippingSettings extends Page implements HasTable
             TextInput::make('fulfillment_warehouse_email')
                 ->label('Fulfillment warehouse email')
                 ->email()
-                ->maxLength(255),
+                ->maxLength(255)
+                ->helperText('To: recipient when an order is approved.'),
+
+            TextInput::make('fulfillment_from_email')
+                ->label('From email')
+                ->email()
+                ->maxLength(255)
+                ->helperText('Optional. Defaults to the logged-in user email if empty.'),
+
+            TextInput::make('fulfillment_cc_email')
+                ->label('CC email')
+                ->maxLength(255)
+                ->helperText('Optional. Separate multiple addresses with commas.'),
 
             Select::make('fulfillment_mail_template_id')
                 ->label('Fulfillment mail template')
@@ -173,6 +169,36 @@ class ShippingSettings extends Page implements HasTable
                 ->native(false)
                 ->helperText('Optional. Used for subject, from name, and email body when an order is approved.'),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function normalizeProviderFormData(array $data): array
+    {
+        $data['items_on_euroaluse'] = (int) ($data['items_on_euroaluse'] ?? 1);
+        $data['default_buffer'] = (int) ($data['default_buffer'] ?? 0);
+
+        foreach ([
+            'fulfillment_warehouse_email',
+            'fulfillment_from_email',
+            'fulfillment_cc_email',
+        ] as $emailField) {
+            $data[$emailField] = filled($data[$emailField] ?? null)
+                ? trim((string) $data[$emailField])
+                : null;
+        }
+
+        $data['fulfillment_mail_template_id'] = filled($data['fulfillment_mail_template_id'] ?? null)
+            ? (int) $data['fulfillment_mail_template_id']
+            : null;
+
+        if (! ShippingSetting::query()->exists()) {
+            $data['is_default'] = true;
+        }
+
+        return $data;
     }
 
     public static function canAccess(): bool

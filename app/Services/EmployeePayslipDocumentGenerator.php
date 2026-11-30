@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Models\CompanySetting;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -204,19 +205,24 @@ final class EmployeePayslipDocumentGenerator
             $companyName !== '' ? $companyName : 'Darbdavys',
         ]);
 
-        $fromAddress = (string) config('mail.from.address');
-        $fromName = (string) (config('mail.from.name') ?: $fromAddress);
+        $from = SystemMail::resolveFrom();
+        $fromAddress = $from['address'];
+        $fromName = $from['name'];
 
-        if (EmailTestMode::isEnabled()) {
+        if (! SystemMail::canSend(SystemEmailType::Payslip)) {
+            $blocked = EmailTestMode::isEnabled()
+                ? EmailTestMode::blockedMessage()
+                : SystemMail::disabledMessage(SystemEmailType::Payslip);
+
             EmailLogWriter::logManual(
                 to: $email,
                 subject: $subject,
                 body: $body,
                 from: sprintf('%s <%s>', $fromName, $fromAddress),
-                bodyAppendix: EmailTestMode::blockedMessage().' (payslip document #'.$document->getKey().')',
+                bodyAppendix: $blocked.' (payslip document #'.$document->getKey().')',
             );
 
-            return [false, EmailTestMode::blockedMessage()];
+            return [false, $blocked];
         }
 
         try {

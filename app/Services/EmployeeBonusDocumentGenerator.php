@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -396,16 +397,19 @@ final class EmployeeBonusDocumentGenerator
             $url,
         ]);
 
-        $fromAddress = (string) config('mail.from.address');
-        $fromName = (string) (config('mail.from.name') ?: $fromAddress);
+        $from = SystemMail::resolveFrom();
+        $fromAddress = $from['address'];
+        $fromName = $from['name'];
 
-        if (EmailTestMode::isEnabled()) {
+        if (! SystemMail::canSend(SystemEmailType::BonusApproval)) {
             EmailLogWriter::logManual(
                 to: $email,
                 subject: $subject,
                 body: $body,
                 from: sprintf('%s <%s>', $fromName, $fromAddress),
-                bodyAppendix: EmailTestMode::blockedMessage(),
+                bodyAppendix: EmailTestMode::isEnabled()
+                    ? EmailTestMode::blockedMessage()
+                    : SystemMail::disabledMessage(SystemEmailType::BonusApproval),
             );
 
             return;

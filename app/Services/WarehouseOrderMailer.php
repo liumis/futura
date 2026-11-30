@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SystemEmailType;
 use App\Models\Cargo;
 use App\Models\Product;
 use App\Models\Supplier;
@@ -76,7 +77,7 @@ class WarehouseOrderMailer
 
         $body = filled($body) ? trim($body) : self::buildBody($supplier, $amounts);
 
-        EmailTestMode::ensureCanSend();
+        SystemMail::ensureCanSend(SystemEmailType::WarehouseOrder);
 
         Mail::raw($body, function ($message) use ($supplier, $orderId): void {
             $message->to($supplier->email);
@@ -103,35 +104,16 @@ class WarehouseOrderMailer
 
     private static function applyFrom(mixed $message, Supplier $supplier): void
     {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            throw new \RuntimeException('You must be logged in to send warehouse order emails.');
-        }
-
-        if (blank($user->email)) {
-            throw new \RuntimeException('Your user account has no email address.');
-        }
-
-        $userName = self::senderDisplayName($user);
+        $user = auth()->user() instanceof User ? auth()->user() : null;
+        $userName = $user instanceof User
+            ? (trim(implode(' ', array_filter([$user->name, $user->surname]))) ?: trim((string) ($user->email ?? '')))
+            : '';
         $templateFromName = trim((string) ($supplier->mailTemplate?->from_name ?? ''));
-
-        $fromName = $templateFromName !== ''
+        $fromName = $templateFromName !== '' && $userName !== ''
             ? $templateFromName.' | '.$userName
-            : $userName;
+            : ($templateFromName !== '' ? $templateFromName : null);
 
-        $message->from($user->email, $fromName);
-    }
-
-    private static function senderDisplayName(User $user): string
-    {
-        $name = trim(implode(' ', array_filter([$user->name, $user->surname])));
-
-        if ($name !== '') {
-            return $name;
-        }
-
-        return (string) $user->email;
+        SystemMail::applyFrom($message, null, $fromName, $user);
     }
 
     /**

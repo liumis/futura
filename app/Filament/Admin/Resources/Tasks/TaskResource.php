@@ -18,9 +18,11 @@ use App\Support\SingleOptionField;
 use App\Support\UploadLimits;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Support\Enums\IconPosition;
 use Filament\Forms;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -1004,25 +1006,43 @@ class TaskResource extends Resource
             );
         };
 
+        $jumpActions = collect(TodoStatus::cases())
+            ->map(function (TodoStatus $status) use ($canEdit): Action {
+                return Action::make('jumpStatus_'.$status->value)
+                    ->label($status->getLabel() ?? $status->value)
+                    ->visible(function (Get $get, ?Todo $record) use ($status, $canEdit): bool {
+                        if (! $canEdit($get)) {
+                            return false;
+                        }
+
+                        $current = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
+                        if ($current === $status) {
+                            return false;
+                        }
+
+                        $options = (array) ($get('status_options') ?? []);
+
+                        return array_key_exists($status->value, $options);
+                    })
+                    ->modalHeading('Move status to '.($status->getLabel() ?? $status->value).'?')
+                    ->modalSubmitActionLabel('Confirm')
+                    ->modalWidth('lg')
+                    ->form(self::statusStepConfirmFormSchema())
+                    ->action(function (array $data, SchemaSet $set, Get $get, ?Todo $record) use ($status, $canEdit): void {
+                        if (! $canEdit($get)) {
+                            return;
+                        }
+
+                        self::applyStatusStep($set, $get, $record, $status, $data);
+                    });
+            })
+            ->all();
+
         return [
-            // Create: Hidden New. Edit: Select below owns status (Hidden stays for single-option).
             Hidden::make('status')
                 ->default(TodoStatus::New)
                 ->live()
-                ->dehydrated(function (string $operation, Get $get) use ($stepperVisible): bool {
-                    if (! $stepperVisible($operation)) {
-                        return true;
-                    }
-
-                    return count((array) ($get('status_options') ?? [])) <= 1;
-                })
-                ->visible(function (string $operation, Get $get) use ($stepperVisible): bool {
-                    if (! $stepperVisible($operation)) {
-                        return true;
-                    }
-
-                    return count((array) ($get('status_options') ?? [])) <= 1;
-                }),
+                ->dehydrated(true),
 
             Hidden::make('status_options')
                 ->default([])
@@ -1032,173 +1052,142 @@ class TaskResource extends Resource
                     $component->state($statusOptions($get, $record));
                 }),
 
-            Grid::make([
-                'default' => 1,
-                'md' => 12,
+            Actions::make([
+                Action::make('stepStatusBack')
+                    ->label(function (Get $get, ?Todo $record) use ($canEdit): string {
+                        if (! $canEdit($get)) {
+                            return 'Back';
+                        }
+
+                        $back = TodoStatusWorkflow::stepBack(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        );
+
+                        return $back?->getLabel() ?? 'Back';
+                    })
+                    ->icon('heroicon-m-arrow-left')
+                    ->color('gray')
+                    ->disabled(function (Get $get, ?Todo $record) use ($canEdit): bool {
+                        if (! $canEdit($get)) {
+                            return true;
+                        }
+
+                        return TodoStatusWorkflow::stepBack(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        ) === null;
+                    })
+                    ->modalHeading(function (Get $get, ?Todo $record): string {
+                        $back = TodoStatusWorkflow::stepBack(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        );
+
+                        return $back
+                            ? 'Move status to '.$back->getLabel().'?'
+                            : 'Change status?';
+                    })
+                    ->modalSubmitActionLabel('Confirm')
+                    ->modalWidth('lg')
+                    ->form(self::statusStepConfirmFormSchema())
+                    ->action(function (array $data, SchemaSet $set, Get $get, ?Todo $record) use ($canEdit): void {
+                        if (! $canEdit($get)) {
+                            return;
+                        }
+
+                        $back = TodoStatusWorkflow::stepBack(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        );
+
+                        if ($back === null) {
+                            return;
+                        }
+
+                        self::applyStatusStep($set, $get, $record, $back, $data);
+                    }),
+
+                ActionGroup::make($jumpActions)
+                    ->label(function (Get $get): string {
+                        $status = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
+
+                        return (string) ($status->getLabel() ?? $status->value);
+                    })
+                    ->icon('heroicon-m-chevron-down')
+                    ->iconPosition(IconPosition::After)
+                    ->color('gray')
+                    ->button()
+                    ->dropdownPlacement('bottom-start')
+                    ->disabled(fn (Get $get): bool => ! $canEdit($get)
+                        || count((array) ($get('status_options') ?? [])) <= 1),
+
+                Action::make('stepStatusForward')
+                    ->label(function (Get $get, ?Todo $record) use ($canEdit): string {
+                        if (! $canEdit($get)) {
+                            return 'Forward';
+                        }
+
+                        $forward = TodoStatusWorkflow::stepForward(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        );
+
+                        return $forward?->getLabel() ?? 'Forward';
+                    })
+                    ->icon('heroicon-m-arrow-right')
+                    ->iconPosition(IconPosition::After)
+                    ->color('primary')
+                    ->disabled(function (Get $get, ?Todo $record) use ($canEdit): bool {
+                        if (! $canEdit($get)) {
+                            return true;
+                        }
+
+                        return TodoStatusWorkflow::stepForward(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        ) === null;
+                    })
+                    ->modalHeading(function (Get $get, ?Todo $record): string {
+                        $forward = TodoStatusWorkflow::stepForward(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        );
+
+                        return $forward
+                            ? 'Move status to '.$forward->getLabel().'?'
+                            : 'Change status?';
+                    })
+                    ->modalSubmitActionLabel('Confirm')
+                    ->modalWidth('lg')
+                    ->form(self::statusStepConfirmFormSchema())
+                    ->action(function (array $data, SchemaSet $set, Get $get, ?Todo $record) use ($canEdit): void {
+                        if (! $canEdit($get)) {
+                            return;
+                        }
+
+                        $forward = TodoStatusWorkflow::stepForward(
+                            TodoStatusWorkflow::proxyFromForm($get, $record),
+                            $get('status'),
+                            auth()->user(),
+                        );
+
+                        if ($forward === null) {
+                            return;
+                        }
+
+                        self::applyStatusStep($set, $get, $record, $forward, $data);
+                    }),
             ])
-                ->schema([
-                    Forms\Components\Placeholder::make('status_current')
-                        ->label('Status')
-                        ->content(function (Get $get): HtmlString {
-                            $status = TodoStatusWorkflow::normalize($get('status')) ?? TodoStatus::New;
-                            $label = e((string) ($status->getLabel() ?? $status->value));
-                            $class = match ($status) {
-                                TodoStatus::New => 'background:#6b7280;color:#fff;',
-                                TodoStatus::InProgress => 'background:#f59e0b;color:#111;',
-                                TodoStatus::Confirm => 'background:#2563eb;color:#fff;',
-                                TodoStatus::Returned => 'background:#9333ea;color:#fff;',
-                                TodoStatus::Done => 'background:#16a34a;color:#fff;',
-                            };
-
-                            return new HtmlString(
-                                '<span style="display:inline-flex;align-items:center;border-radius:9999px;padding:0.35rem 0.85rem;font-size:0.875rem;font-weight:600;'.$class.'">'.$label.'</span>'
-                            );
-                        })
-                        ->columnSpan(['default' => 1, 'md' => 3]),
-
-                    Forms\Components\Select::make('status')
-                        ->label('Move to')
-                        ->options(fn (Get $get): array => (array) ($get('status_options') ?? []))
-                        ->native(false)
-                        ->live()
-                        ->disabled(fn (Get $get): bool => ! $canEdit($get))
-                        ->dehydrated(fn (Get $get): bool => count((array) ($get('status_options') ?? [])) > 1)
-                        ->visible(function (string $operation, Get $get) use ($stepperVisible): bool {
-                            return $stepperVisible($operation)
-                                && count((array) ($get('status_options') ?? [])) > 1;
-                        })
-                        ->afterStateUpdated(function (mixed $state, mixed $old, SchemaSet $set, Get $get, ?Todo $record) use ($canEdit, $statusOptions): void {
-                            if (! $canEdit($get) || $state === $old || blank($state)) {
-                                return;
-                            }
-
-                            self::applyStatusSelectChange($set, $get, $record, $state);
-                            $set('status_options', $statusOptions($get, $record instanceof Todo ? $record->fresh() : $record));
-                        })
-                        ->columnSpan(['default' => 1, 'md' => 4]),
-
-                    Actions::make([
-                        Action::make('stepStatusBack')
-                            ->label(function (Get $get, ?Todo $record) use ($canEdit): string {
-                                if (! $canEdit($get)) {
-                                    return '← Back';
-                                }
-
-                                $back = TodoStatusWorkflow::stepBack(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                );
-
-                                return $back
-                                    ? '← '.$back->getLabel()
-                                    : '← Back';
-                            })
-                            ->color('gray')
-                            ->disabled(function (Get $get, ?Todo $record) use ($canEdit): bool {
-                                if (! $canEdit($get)) {
-                                    return true;
-                                }
-
-                                return TodoStatusWorkflow::stepBack(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                ) === null;
-                            })
-                            ->modalHeading(function (Get $get, ?Todo $record): string {
-                                $back = TodoStatusWorkflow::stepBack(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                );
-
-                                return $back
-                                    ? 'Move status to '.$back->getLabel().'?'
-                                    : 'Change status?';
-                            })
-                            ->modalSubmitActionLabel('Confirm')
-                            ->modalWidth('lg')
-                            ->form(self::statusStepConfirmFormSchema())
-                            ->action(function (array $data, SchemaSet $set, Get $get, ?Todo $record) use ($canEdit): void {
-                                if (! $canEdit($get)) {
-                                    return;
-                                }
-
-                                $back = TodoStatusWorkflow::stepBack(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                );
-
-                                if ($back === null) {
-                                    return;
-                                }
-
-                                self::applyStatusStep($set, $get, $record, $back, $data);
-                            }),
-                        Action::make('stepStatusForward')
-                            ->label(function (Get $get, ?Todo $record) use ($canEdit): string {
-                                if (! $canEdit($get)) {
-                                    return 'Forward →';
-                                }
-
-                                $forward = TodoStatusWorkflow::stepForward(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                );
-
-                                return $forward
-                                    ? $forward->getLabel().' →'
-                                    : 'Forward →';
-                            })
-                            ->color('primary')
-                            ->disabled(function (Get $get, ?Todo $record) use ($canEdit): bool {
-                                if (! $canEdit($get)) {
-                                    return true;
-                                }
-
-                                return TodoStatusWorkflow::stepForward(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                ) === null;
-                            })
-                            ->modalHeading(function (Get $get, ?Todo $record): string {
-                                $forward = TodoStatusWorkflow::stepForward(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                );
-
-                                return $forward
-                                    ? 'Move status to '.$forward->getLabel().'?'
-                                    : 'Change status?';
-                            })
-                            ->modalSubmitActionLabel('Confirm')
-                            ->modalWidth('lg')
-                            ->form(self::statusStepConfirmFormSchema())
-                            ->action(function (array $data, SchemaSet $set, Get $get, ?Todo $record) use ($canEdit): void {
-                                if (! $canEdit($get)) {
-                                    return;
-                                }
-
-                                $forward = TodoStatusWorkflow::stepForward(
-                                    TodoStatusWorkflow::proxyFromForm($get, $record),
-                                    $get('status'),
-                                    auth()->user(),
-                                );
-
-                                if ($forward === null) {
-                                    return;
-                                }
-
-                                self::applyStatusStep($set, $get, $record, $forward, $data);
-                            }),
-                    ])
-                        ->columnSpan(['default' => 1, 'md' => 5]),
-                ])
+                ->label('Status')
+                ->extraAttributes(['class' => 'fi-status-stepper'])
                 ->visible($stepperVisible)
                 ->columnSpanFull(),
         ];

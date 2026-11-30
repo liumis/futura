@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DocumentSigningStatus;
+use App\Enums\SystemEmailType;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Mail\DokobitExternalSigningInviteMail;
 use App\Models\Document;
@@ -402,6 +403,8 @@ class DocumentWorkflow
             }
 
             try {
+                SystemMail::ensureCanSend(SystemEmailType::DokobitSigningInvite);
+
                 Mail::to((string) $signer->email)->send(new DokobitExternalSigningInviteMail(
                     document: $signing->document,
                     signer: $signer,

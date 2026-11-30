@@ -56,24 +56,41 @@ class EditOrder extends EditRecord
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close')
                 ->modalWidth('5xl'),
-            Action::make('resend')
-                ->label('Resend')
+            Action::make('emailToWarehouse')
+                ->label('Email to warehouse')
+                ->icon('heroicon-o-envelope')
                 ->color('gray')
-                ->modalHeading('Resend fulfillment order email?')
-                ->modalDescription('Edit the email text if needed, then resend it to the fulfillment warehouse.')
+                ->modalHeading('Email to warehouse?')
+                ->modalDescription('Review the preview, add extra To/CC if needed, then confirm send.')
                 ->schema([
+                    Forms\Components\TextInput::make('to_emails')
+                        ->label('To')
+                        ->helperText('Comma-separated. Default is the fulfillment warehouse address from Shipping settings.')
+                        ->required()
+                        ->columnSpanFull(),
+                    Forms\Components\TextInput::make('cc_emails')
+                        ->label('CC')
+                        ->helperText('Comma-separated. Defaults from Shipping settings; add more as needed.')
+                        ->columnSpanFull(),
                     Forms\Components\Textarea::make('email_body')
                         ->label('Email preview')
                         ->rows(14)
+                        ->required()
                         ->columnSpanFull(),
                 ])
                 ->fillForm(fn (): array => [
+                    'to_emails' => implode(', ', FulfillmentOrderMailer::defaultToEmails()),
+                    'cc_emails' => implode(', ', FulfillmentOrderMailer::defaultCcEmails()),
                     'email_body' => $this->buildEmailPreviewFromForm(),
                 ])
-                ->modalSubmitActionLabel('Resend')
-                ->visible(fn (): bool => $this->record?->status === OrderStatus::Approved)
+                ->modalSubmitActionLabel('Send email')
+                ->visible(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false))
                 ->action(function (array $data): void {
-                    $this->resendEmail($data['email_body'] ?? null);
+                    $this->resendEmail(
+                        $data['email_body'] ?? null,
+                        FulfillmentOrderMailer::normalizeEmails($data['to_emails'] ?? ''),
+                        FulfillmentOrderMailer::normalizeEmails($data['cc_emails'] ?? ''),
+                    );
                 }),
             ...parent::buildHeaderActions(),
         ];
@@ -112,6 +129,14 @@ class EditOrder extends EditRecord
         if (auth()->user()?->hasRole('customer')) {
             unset($data['status']);
             $data['user_id'] = auth()->id();
+        }
+
+        if (array_key_exists('pallet_count', $data)) {
+            if (! filled($data['pallet_count'])) {
+                $data['pallet_count'] = null;
+            } else {
+                $data['pallet_count'] = max(1, (int) $data['pallet_count']);
+            }
         }
 
         return $data;
@@ -246,17 +271,23 @@ class EditOrder extends EditRecord
             ->keyBindings(['mod+s']);
     }
 
-    public function resendEmail(?string $emailBody = null): void
+    /**
+     * @param  list<string>|null  $toEmails
+     * @param  list<string>|null  $ccEmails
+     */
+    public function resendEmail(?string $emailBody = null, ?array $toEmails = null, ?array $ccEmails = null): void
     {
         try {
             FulfillmentOrderMailer::send(
-                $this->record->fresh(['orderItems.product.color.collection', 'user']),
+                $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']),
                 $emailBody,
                 OrderResource::normalizeAmounts(
                     is_array($this->data['order_amounts'] ?? null)
                         ? $this->data['order_amounts']
                         : [],
                 ),
+                $toEmails,
+                $ccEmails,
             );
 
             Notification::make()

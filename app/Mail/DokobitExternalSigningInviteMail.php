@@ -4,8 +4,10 @@ namespace App\Mail;
 
 use App\Models\Document;
 use App\Models\DocumentSigningSigner;
+use App\Services\SystemMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -22,7 +24,10 @@ class DokobitExternalSigningInviteMail extends Mailable
 
     public function envelope(): Envelope
     {
+        $from = SystemMail::defaultFrom();
+
         return new Envelope(
+            from: new Address($from['address'], $from['name']),
             subject: 'Please sign: '.$this->document->name,
         );
     }

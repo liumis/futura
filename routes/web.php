@@ -3,6 +3,10 @@
 // Root path is handled by Filament panel (path: '').
 Route::permanentRedirect('/callendar', '/calendar');
 
+// Filament logout is POST-only; a typed/bookmarked GET /logout otherwise 403s.
+Route::get('/logout', fn () => redirect('/login'));
+Route::get('/customer/logout', fn () => redirect('/customer/login'));
+
 use App\Enums\InvoiceLanguage;
 use App\Http\Controllers\DokobitPostbackController;
 use App\Http\Controllers\MicrosoftCalendarOAuthController;
