@@ -121,9 +121,15 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_BEFORE,
-                fn (): HtmlString => EmailTestMode::isEnabled()
-                    ? new HtmlString(view('filament.admin.components.email-test-mode-banner')->render())
-                    : new HtmlString(''),
+                function (): HtmlString {
+                    $message = EmailTestMode::bannerMessage();
+
+                    return $message === null
+                        ? new HtmlString('')
+                        : new HtmlString(view('filament.admin.components.email-test-mode-banner', [
+                            'message' => $message,
+                        ])->render());
+                },
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_AFTER,

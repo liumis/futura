@@ -27,6 +27,7 @@ use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\Todo;
 use App\Models\User;
+use App\Services\DashboardLayout;
 use App\Services\TodoStatusWorkflow;
 use App\Services\UnbalancedFinanceMonths;
 use App\Support\Money;
@@ -69,9 +70,196 @@ class Dashboard extends Page
 
     private bool $applyingTaskStatus = false;
 
+    public bool $customizingDashboard = false;
+
+    /**
+     * @var list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     */
+    public array $dashboardColumns = [];
+
     public static function canAccess(): bool
     {
         return auth()->check();
+    }
+
+    public function mount(): void
+    {
+        $this->reloadDashboardLayout();
+    }
+
+    public function reloadDashboardLayout(): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        $this->dashboardColumns = $user instanceof User
+            ? DashboardLayout::forUser($user)
+            : DashboardLayout::defaults();
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public function collapsedBlocksMap(): array
+    {
+        $map = [];
+        foreach ($this->dashboardColumns as $column) {
+            foreach ($column['blocks'] as $block) {
+                $map[$block['id']] = (bool) $block['collapsed'];
+            }
+        }
+
+        return $map;
+    }
+
+    public function toggleCustomizingDashboard(): void
+    {
+        if ($this->customizingDashboard) {
+            $this->reloadDashboardLayout();
+            $this->customizingDashboard = false;
+
+            return;
+        }
+
+        $this->reloadDashboardLayout();
+        $this->customizingDashboard = true;
+    }
+
+    public function toggleDashboardBlock(string $blockId): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        if (! in_array($blockId, DashboardLayout::blockIds(), true)) {
+            return;
+        }
+
+        $this->dashboardColumns = DashboardLayout::toggleCollapsed($user, $blockId);
+    }
+
+    public function setDashboardBlockCollapsed(string $blockId, bool $collapsed): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        if (! in_array($blockId, DashboardLayout::blockIds(), true)) {
+            return;
+        }
+
+        $this->dashboardColumns = DashboardLayout::toggleCollapsed($user, $blockId, $collapsed);
+    }
+
+    /**
+     * @param  list<array{id?: string, blocks?: list<string>}>  $payload
+     */
+    public function reorderDashboardFromClient(array $payload): void
+    {
+        $collapsed = $this->collapsedBlocksMap();
+        $known = array_flip(DashboardLayout::blockIds());
+        $seen = [];
+        $columns = [];
+
+        foreach ($payload as $index => $column) {
+            if (! is_array($column)) {
+                continue;
+            }
+
+            $columnId = trim((string) ($column['id'] ?? ''));
+            if ($columnId === '') {
+                $columnId = 'col-'.$index;
+            }
+
+            $blocks = [];
+            foreach ((array) ($column['blocks'] ?? []) as $blockId) {
+                $id = is_string($blockId) ? $blockId : (string) ($blockId['id'] ?? '');
+                if ($id === '' || ! isset($known[$id]) || isset($seen[$id])) {
+                    continue;
+                }
+
+                $blocks[] = [
+                    'id' => $id,
+                    'collapsed' => (bool) ($collapsed[$id] ?? false),
+                ];
+                $seen[$id] = true;
+            }
+
+            $columns[] = [
+                'id' => $columnId,
+                'blocks' => $blocks,
+            ];
+        }
+
+        $missing = [];
+        foreach (DashboardLayout::blockIds() as $blockId) {
+            if (isset($seen[$blockId])) {
+                continue;
+            }
+
+            $missing[] = [
+                'id' => $blockId,
+                'collapsed' => (bool) ($collapsed[$blockId] ?? false),
+            ];
+        }
+
+        if ($missing !== []) {
+            if ($columns === []) {
+                $columns[] = [
+                    'id' => 'ops',
+                    'blocks' => $missing,
+                ];
+            } else {
+                $last = array_key_last($columns);
+                $columns[$last]['blocks'] = array_merge($columns[$last]['blocks'], $missing);
+            }
+        }
+
+        $this->dashboardColumns = array_values($columns);
+    }
+
+    public function saveDashboardLayout(): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $this->dashboardColumns = DashboardLayout::save($user, $this->dashboardColumns);
+        $this->customizingDashboard = false;
+
+        Notification::make()
+            ->title('Dashboard layout saved')
+            ->success()
+            ->send();
+    }
+
+    public function resetDashboardLayout(): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $this->dashboardColumns = DashboardLayout::reset($user);
+
+        Notification::make()
+            ->title('Dashboard layout reset')
+            ->success()
+            ->send();
+    }
+
+    public function addDashboardColumn(): void
+    {
+        $this->dashboardColumns[] = [
+            'id' => 'col-'.Str::uuid()->toString(),
+            'blocks' => [],
+        ];
     }
 
     public static function shouldRegisterNavigation(): bool

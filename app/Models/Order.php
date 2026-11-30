@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Support\Money;
+use Carbon\CarbonInterface;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,8 @@ class Order extends Model
         'tracking_number',
         'order_date',
         'warehouse_email_sent_at',
+        'warehouse_email_sent_to',
+        'warehouse_email_sent_cc',
         'user_id',
         'package_id',
         'pallet_count',
@@ -55,6 +58,30 @@ class Order extends Model
             'warehouse_email_sent_at' => 'datetime',
             'pallet_count' => 'integer',
         ];
+    }
+
+    public function warehouseEmailSentTooltip(): ?string
+    {
+        $sentAt = $this->warehouse_email_sent_at;
+        if (! $sentAt instanceof CarbonInterface) {
+            return null;
+        }
+
+        $lines = [
+            'Sent '.$sentAt->timezone((string) config('app.timezone'))->format('Y-m-d H:i'),
+        ];
+
+        $to = trim((string) ($this->warehouse_email_sent_to ?? ''));
+        if ($to !== '') {
+            $lines[] = 'To: '.$to;
+        }
+
+        $cc = trim((string) ($this->warehouse_email_sent_cc ?? ''));
+        if ($cc !== '') {
+            $lines[] = 'CC: '.$cc;
+        }
+
+        return implode("\n", $lines);
     }
 
     public function user(): BelongsTo

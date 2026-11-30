@@ -939,6 +939,7 @@ class OrderResource extends Resource
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set, Order $record): void {
                                         if (self::isTransitionToApproved($state, $record->status)) {
+                                            $set('email_subject', FulfillmentOrderMailer::defaultSubject((int) $record->getKey()));
                                             $set('email_body', FulfillmentOrderMailer::preview($record));
 
                                             return;
@@ -946,11 +947,13 @@ class OrderResource extends Resource
 
                                         if (self::isTransitionToShipped($state, $record->status)) {
                                             $set('tracking_number', $record->tracking_number ?? '');
+                                            $set('email_subject', null);
                                             $set('email_body', OrderShippedMailer::preview($record, $record->tracking_number));
 
                                             return;
                                         }
 
+                                        $set('email_subject', null);
                                         $set('email_body', null);
                                     }),
 
@@ -968,6 +971,12 @@ class OrderResource extends Resource
                                         $set('email_body', OrderShippedMailer::preview($record, is_string($state) ? $state : null));
                                     }),
 
+                                Forms\Components\TextInput::make('email_subject')
+                                    ->label('Subject')
+                                    ->maxLength(255)
+                                    ->columnSpanFull()
+                                    ->visible(fn (Get $get, Order $record): bool => self::isTransitionToApproved($get('status'), $record->status)),
+
                                 Forms\Components\Textarea::make('email_body')
                                     ->label('Email preview')
                                     ->rows(14)
@@ -978,6 +987,7 @@ class OrderResource extends Resource
                             ->fillForm(fn (Order $record): array => [
                                 'status' => $record->status->value,
                                 'tracking_number' => $record->tracking_number ?? '',
+                                'email_subject' => '',
                                 'email_body' => '',
                             ])
                             ->modalSubmitActionLabel('Confirm')
@@ -1026,6 +1036,10 @@ class OrderResource extends Resource
                                         FulfillmentOrderMailer::send(
                                             $record->fresh(['orderItems.product.color.collection', 'user']),
                                             $data['email_body'] ?? null,
+                                            [],
+                                            null,
+                                            null,
+                                            filled($data['email_subject'] ?? null) ? trim((string) $data['email_subject']) : null,
                                         );
 
                                         Notification::make()

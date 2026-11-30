@@ -283,9 +283,166 @@
         }
         .dash-stack-block--notifications,
         .dash-stack-block--my-late,
-        .dash-stack-block--customer-late {
+        .dash-stack-block--customer-late,
+        .dash-stack-block--orders,
+        .dash-stack-block--stock {
             flex: 1 1 auto;
             min-height: 120px;
+        }
+        .dash-stack-block.is-collapsed {
+            flex: 0 0 auto;
+            min-height: 0;
+        }
+        .dash-stack-block.is-collapsed .dash-col__body,
+        .dash-stack-block.is-collapsed .dash-col__footer {
+            display: none;
+        }
+        .dash-col__collapse {
+            font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 1;
+            color: #6B6B6B;
+            background: transparent;
+            border: 1px solid #C9C9C9;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .dash-col__collapse:hover {
+            color: #222222;
+            border-color: #222222;
+        }
+        .dash-layout-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .dash-layout-bar__hint {
+            margin: 0;
+            color: #6B6B6B;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .dash-layout-bar__actions {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .dash-layout-btn {
+            font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #222222;
+            background: #FFFFFF;
+            border: 1px solid #C9C9C9;
+            padding: 6px 12px;
+            cursor: pointer;
+            line-height: 1.2;
+        }
+        .dash-layout-btn:hover {
+            border-color: #222222;
+        }
+        .dash-layout-btn--primary {
+            color: #FFFFFF;
+            background: #111111;
+            border-color: #111111;
+        }
+        .dash-layout-btn--primary:hover {
+            background: #222222;
+            border-color: #222222;
+        }
+        .dash-layout-editor {
+            margin-bottom: 18px;
+            padding: 14px 16px;
+            border: 1px solid #C9C9C9;
+            background: #FFFFFF;
+        }
+        .dash-layout-editor__columns {
+            display: flex;
+            gap: 14px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            align-items: flex-start;
+        }
+        .dash-layout-col {
+            min-width: 220px;
+            flex: 0 0 220px;
+            border: 1px dashed #C9C9C9;
+            background: #FAFAFA;
+            padding: 10px;
+        }
+        .dash-layout-col__head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #6B6B6B;
+        }
+        .dash-layout-col__handle {
+            cursor: grab;
+            color: #9A9A9A;
+            user-select: none;
+        }
+        .dash-layout-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-height: 36px;
+        }
+        .dash-layout-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #FFFFFF;
+            border: 1px solid #E5E5E5;
+            padding: 8px 10px;
+            font-size: 12px;
+            color: #222222;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .dash-layout-item--ghost {
+            opacity: 0.45;
+        }
+        .dash-layout-item__handle {
+            cursor: grab;
+            color: #9A9A9A;
+            user-select: none;
+        }
+        .dash-layout-item__label {
+            flex: 1;
+            min-width: 0;
+        }
+        .dash-layout-item__chip {
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            border: 1px solid #C9C9C9;
+            background: #FFFFFF;
+            color: #6B6B6B;
+            padding: 3px 6px;
+            cursor: pointer;
+        }
+        .dash-layout-item__chip.is-open {
+            color: #222222;
+            border-color: #222222;
         }
         .dash-stack-block .dash-col__body {
             flex: 1;
@@ -423,6 +580,11 @@
         $canStock = $canCargos
             || $this->canSeeModule(\App\Enums\AdminModule::Reports)
             || $this->canSeeModule(\App\Enums\AdminModule::Catalog);
+        $dashboardColumns = $this->dashboardColumns !== []
+            ? $this->dashboardColumns
+            : \App\Services\DashboardLayout::defaults();
+        $collapsedBlocks = $this->collapsedBlocksMap();
+        $blockLabels = \App\Services\DashboardLayout::blockLabels();
     @endphp
 
     <div class="dash-board">
@@ -449,572 +611,157 @@
             </div>
         @endif
 
+        <div class="dash-layout-bar">
+            <p class="dash-layout-bar__hint">
+                @if ($this->customizingDashboard)
+                    Drag columns and blocks. Opened/Collapsed is your default for each block.
+                @else
+                    Layout is personal — reorder and collapse blocks for yourself.
+                @endif
+            </p>
+            <div class="dash-layout-bar__actions">
+                @if ($this->customizingDashboard)
+                    <button type="button" class="dash-layout-btn" wire:click="addDashboardColumn">Add column</button>
+                    <button type="button" class="dash-layout-btn" wire:click="resetDashboardLayout" wire:confirm="Reset dashboard layout to default?">Reset</button>
+                    <button type="button" class="dash-layout-btn" wire:click="toggleCustomizingDashboard">Cancel</button>
+                    <button type="button" class="dash-layout-btn dash-layout-btn--primary" wire:click="saveDashboardLayout">Save layout</button>
+                @else
+                    <button type="button" class="dash-layout-btn" wire:click="toggleCustomizingDashboard">Customize layout</button>
+                @endif
+            </div>
+        </div>
+
+        @if ($this->customizingDashboard)
+            <div
+                class="dash-layout-editor"
+                x-data="ssDashLayout(@js($dashboardColumns))"
+                x-on:livewire:navigated.window="reinit()"
+                wire:ignore
+            >
+                <div class="dash-layout-editor__columns" x-ref="columns">
+                    <template x-for="(column, colIndex) in columns" :key="column.id">
+                        <section class="dash-layout-col" :data-column-id="column.id">
+                            <header class="dash-layout-col__head">
+                                <span class="dash-layout-col__handle" title="Drag column">⋮⋮</span>
+                                <span x-text="'Column ' + (colIndex + 1)"></span>
+                            </header>
+                            <ul class="dash-layout-list" :data-column-id="column.id">
+                                <template x-for="block in column.blocks" :key="block.id">
+                                    <li class="dash-layout-item" :data-block-id="block.id">
+                                        <span class="dash-layout-item__handle" title="Drag">⋮⋮</span>
+                                        <span class="dash-layout-item__label" x-text="labels[block.id] || block.id"></span>
+                                        <button
+                                            type="button"
+                                            class="dash-layout-item__chip"
+                                            :class="{ 'is-open': !block.collapsed }"
+                                            x-on:click="toggleCollapsed(block.id)"
+                                            x-text="block.collapsed ? 'Collapsed' : 'Opened'"
+                                        ></button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </section>
+                    </template>
+                </div>
+            </div>
+        @endif
+
         <div class="dash-board-cols">
-            {{-- Missing approvals + Tasks + Notes (stacked) --}}
-            <section class="dash-col dash-col--stack">
-                <div class="dash-stack-block dash-stack-block--missing-approvals">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Missing approvals</span>
-                        <span class="dash-col__count">{{ $canDocuments ? $missingApprovals->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($missingApprovals as $row)
-                            @php($document = $row['document'])
-                            <a
-                                href="{{ $row['url'] }}"
-                                @class([
-                                    'dash-row',
-                                    'dash-row--pending' => $row['pending'],
-                                ])
-                            >
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $document->name }}</div>
-                                    <div class="dash-row__note">{{ $row['note'] }}</div>
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $row['meta'] ?? '—' }}</span>
-                                    <span class="dash-row__badge">
-                                        <span class="dash-row__badge-mark">!</span>
-                                        {{ $row['badge'] }}
-                                    </span>
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canDocuments ? 'Nothing waiting for you' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canDocuments)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->incompleteDocumentsUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--tasks">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Tasks</span>
-                        <div class="dash-col__header-actions">
-                            @if ($canTasks)
-                                <button type="button" class="dash-col__header-btn" wire:click="mountAction('createTask')">
-                                    New task
-                                </button>
-                            @endif
-                            <span class="dash-col__count">{{ $canTasks ? $tasks->count() : '—' }}</span>
-                        </div>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($tasks as $row)
-                            @php($todo = $row['todo'])
-                            <div
-                                role="link"
-                                tabindex="0"
-                                x-data="{ clickTimer: null }"
-                                @click="
-                                    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; return; }
-                                    clickTimer = setTimeout(() => {
-                                        window.location.href = @js($row['url']);
-                                        clickTimer = null;
-                                    }, 250);
-                                "
-                                @dblclick.prevent="
-                                    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
-                                    $wire.mountAction('editTask', { todoId: {{ $todo->getKey() }} });
-                                "
-                                @keydown.enter.prevent="window.location.href = @js($row['url'])"
-                                @class([
-                                    'dash-row',
-                                    'dash-row--late' => $row['late'],
-                                    'dash-row--soon' => $row['approaching'] && ! $row['late'],
-                                ])
-                            >
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $todo->title }}</div>
-                                    @if ($todo->responsible || $todo->project)
-                                        <div class="dash-row__note">
-                                            {{ collect([$todo->responsible?->fullName(), $todo->project?->name])->filter()->implode(' · ') }}
-                                        </div>
-                                    @endif
-                                </div>
-                                <div class="dash-row__side">
-                                    <div class="dash-row__side-top">
-                                        <span class="dash-row__meta">{{ $todo->deadline?->format('Y-m-d') ?? '—' }}</span>
-                                        <button
-                                            type="button"
-                                            class="dash-row__dismiss"
-                                            title="Mark as Done"
-                                            aria-label="Mark as Done"
-                                            @click.stop.prevent
-                                            wire:click.stop="markTaskDone({{ $todo->getKey() }})"
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-                                    @if ($row['badge'])
-                                        <span class="dash-row__badge">
-                                            @if ($row['late'])
-                                                <span class="dash-row__badge-mark">!</span>
-                                            @endif
-                                            {{ $row['badge'] }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <div class="dash-col__empty">{{ $canTasks ? 'No open tasks' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canTasks)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->tasksUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--notes">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Notes</span>
-                        <span class="dash-col__count">{{ $canTasks ? $notes->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($notes as $row)
-                            @php($note = $row['note'])
-                            <div class="dash-row">
-                                <a href="{{ $row['url'] }}" class="dash-row__main" style="text-decoration: none; color: inherit;">
-                                    <div class="dash-row__title">{{ $note->title }}</div>
-                                    <div class="dash-row__note">{{ $row['preview'] }}</div>
-                                </a>
-                                <div class="dash-row__side">
-                                    <button
-                                        type="button"
-                                        class="dash-row__archive"
-                                        wire:click="archiveNote({{ $note->getKey() }})"
-                                        wire:confirm="Archive this note?"
-                                    >
-                                        Archive
-                                    </button>
-                                </div>
-                            </div>
-                        @empty
-                            <div class="dash-col__empty">{{ $canTasks ? 'No notes' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canTasks)
-                        <div class="dash-col__footer">
-                            <button type="button" wire:click="mountAction('createNote')">
-                                Add note
-                            </button>
-                            <a href="{{ $this->notesUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-            </section>
-
-            {{-- Incoming cargos + upcoming contacts (stacked) --}}
-            <section class="dash-col dash-col--stack">
-                <div class="dash-stack-block dash-stack-block--cargos">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Incoming cargos</span>
-                        <span class="dash-col__count">{{ $canCargos ? $cargos->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($cargos as $row)
-                            @php($cargo = $row['cargo'])
-                            <a
-                                href="{{ $row['url'] }}"
-                                @class([
-                                    'dash-row',
-                                    'dash-row--late' => $row['late'],
-                                    'dash-row--soon' => $row['approaching'] && ! $row['late'],
-                                ])
-                            >
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">
-                                        #{{ $cargo->getKey() }}
-                                        @if ($cargo->supplier?->name)
-                                            {{ $cargo->supplier->name }}
-                                        @endif
-                                    </div>
-                                    <div class="dash-row__note">
-                                        {{ $cargo->status?->getLabel() }}
-                                        @if ($cargo->estimated_arrival)
-                                            · {{ $cargo->estimated_arrival->format('Y-m-d') }}
-                                        @endif
-                                    </div>
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $row['label'] }}</span>
-                                    @if ($row['badge'])
-                                        <span class="dash-row__badge">
-                                            @if ($row['late'])
-                                                <span class="dash-row__badge-mark">!</span>
-                                            @endif
-                                            {{ $row['badge'] }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canCargos ? 'No incoming cargos' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canCargos)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->cargosUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--contacts">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Upcoming contact</span>
-                        <span class="dash-col__count">{{ $canContacts ? $contacts->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($contacts as $row)
-                            @php($contact = $row['contact'])
-                            <a
-                                href="{{ $row['url'] }}"
-                                @class([
-                                    'dash-row',
-                                    'dash-row--late' => $row['late'],
-                                ])
-                            >
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $contact->company_name }}</div>
-                                    @if ($contact->country || $contact->type)
-                                        <div class="dash-row__note">
-                                            {{ collect([$contact->country, $contact->type])->filter()->implode(' · ') }}
-                                        </div>
-                                    @endif
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $contact->next_contact?->format('Y-m-d') ?? '—' }}</span>
-                                    @if ($row['badge'])
-                                        <span class="dash-row__badge">
-                                            @if ($row['late'])
-                                                <span class="dash-row__badge-mark">!</span>
-                                            @endif
-                                            {{ $row['badge'] }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canContacts ? 'No contacts yet.' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canContacts)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->contactsUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--last-contacts">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Last contacts</span>
-                        <span class="dash-col__count">{{ $canContacts ? $lastContacts->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($lastContacts as $row)
-                            @php($contact = $row['contact'])
-                            <a href="{{ $row['url'] }}" class="dash-row">
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $contact->company_name }}</div>
-                                    @if ($contact->country || $contact->type)
-                                        <div class="dash-row__note">
-                                            {{ collect([$contact->country, $contact->type])->filter()->implode(' · ') }}
-                                        </div>
-                                    @endif
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $contact->last_contact?->format('Y-m-d') ?? '—' }}</span>
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canContacts ? 'No contacts yet.' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canContacts)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->contactsUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--never-contacts">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">New and never contacted</span>
-                        <span class="dash-col__count">{{ $canContacts ? $neverContacts->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($neverContacts as $row)
-                            @php($contact = $row['contact'])
-                            <a href="{{ $row['url'] }}" class="dash-row">
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $contact->company_name }}</div>
-                                    @if ($contact->country || $contact->type)
-                                        <div class="dash-row__note">
-                                            {{ collect([$contact->country, $contact->type])->filter()->implode(' · ') }}
-                                        </div>
-                                    @endif
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $contact->created_at?->format('Y-m-d') ?? '—' }}</span>
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canContacts ? 'No new contacts.' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canContacts)
-                        <div class="dash-col__footer">
-                            <a href="{{ \App\Filament\Admin\Resources\DirectoryContacts\DirectoryContactResource::getUrl('index') }}">Directory contacts</a>
-                        </div>
-                    @endif
-                </div>
-            </section>
-
-            {{-- Latest orders --}}
-            <section class="dash-col">
-                <header class="dash-col__header">
-                    <span class="dash-col__title">Orders</span>
-                    <span class="dash-col__count">{{ $canOrders ? $orders->count() : '—' }}</span>
-                </header>
-                <div class="dash-col__body">
-                    @forelse ($orders as $row)
-                        @php($order = $row['order'])
-                        <a
-                            href="{{ $row['url'] }}"
-                            @class([
-                                'dash-row',
-                                'dash-row--pending' => $row['pending'],
-                            ])
-                        >
-                            <div class="dash-row__main">
-                                <div class="dash-row__title">
-                                    {{ $order->user?->company_name ?: ($order->name ?: ('Order #'.$order->getKey())) }}
-                                </div>
-                                <div class="dash-row__note">
-                                    #{{ $order->getKey() }}
-                                    · {{ $this->formatMoney($order->amount) }}
-                                </div>
-                            </div>
-                            <div class="dash-row__side">
-                                <span class="dash-row__meta">
-                                    {{ $order->order_date?->format('Y-m-d') ?? $order->created_at?->format('Y-m-d') }}
-                                </span>
-                                <span class="dash-row__status">{{ $row['status'] }}</span>
-                            </div>
-                        </a>
-                    @empty
-                        <div class="dash-col__empty">{{ $canOrders ? 'No orders' : 'No access' }}</div>
-                    @endforelse
-                </div>
-                @if ($canOrders)
-                    <div class="dash-col__footer">
-                        <a href="{{ $this->ordersUrl() }}">View more</a>
-                    </div>
-                @endif
-            </section>
-
-            {{-- Notifications + late payments (stacked) --}}
-            <section class="dash-col dash-col--stack">
-                <div class="dash-stack-block dash-stack-block--notifications">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Notifications</span>
-                        <span class="dash-col__count">{{ $notifications->count() }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($notifications as $row)
-                            @php($data = $row['data'])
-                            @php($url = $data['url'] ?? $this->notificationsUrl())
-                            @php($notification = $row['notification'])
-                            <div
-                                @class([
-                                    'dash-row',
-                                    'dash-row--alert' => $row['unread'],
-                                    'dash-row--viewed' => ! $row['unread'],
-                                ])
-                            >
-                                <a href="{{ $url }}" class="dash-row__main" style="text-decoration: none; color: inherit;">
-                                    <div class="dash-row__title">
-                                        {{ $data['title'] ?? $data['message'] ?? 'Notification' }}
-                                    </div>
-                                    @if (! empty($data['body']))
-                                        <div class="dash-row__note">{{ \Illuminate\Support\Str::limit((string) $data['body'], 80) }}</div>
-                                    @endif
-                                </a>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $notification->created_at?->format('Y-m-d') }}</span>
-                                    @if ($row['badge'])
-                                        <span @class([
-                                            'dash-row__badge',
-                                            'dash-row__badge--viewed' => ! $row['unread'],
-                                        ])>
-                                            @if ($row['unread'])
-                                                <span class="dash-row__badge-mark">!</span>
-                                            @endif
-                                            {{ $row['badge'] }}
-                                        </span>
-                                    @endif
-                                    @if ($row['unread'])
-                                        <button
-                                            type="button"
-                                            class="dash-row__dismiss"
-                                            title="Mark as viewed"
-                                            aria-label="Mark as viewed"
-                                            wire:click="dismissNotification('{{ $notification->getKey() }}')"
-                                        >
-                                            ×
-                                        </button>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <div class="dash-col__empty">No notifications</div>
-                        @endforelse
-                    </div>
-                    <div class="dash-col__footer">
-                        <a href="{{ $this->notificationsUrl() }}">View more</a>
-                    </div>
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--my-late">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">My late payments</span>
-                        <span class="dash-col__count">{{ $canPayments ? $myLatePayments->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($myLatePayments as $row)
-                            <a
-                                href="{{ $row['url'] }}"
-                                @class([
-                                    'dash-row',
-                                    'dash-row--late' => $row['late'],
-                                ])
-                            >
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $row['title'] }}</div>
-                                    <div class="dash-row__note">
-                                        {{ $row['note'] }}
-                                        · {{ $row['amount'] }}
-                                    </div>
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $row['due'] ?? '—' }}</span>
-                                    <span class="dash-row__badge">
-                                        @if ($row['late'])
-                                            <span class="dash-row__badge-mark">!</span>
-                                        @endif
-                                        {{ $row['badge'] }}
-                                    </span>
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canPayments ? 'No late payments' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canPayments)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->latePaymentsUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-
-                <div class="dash-stack-block dash-stack-block--customer-late">
-                    <header class="dash-col__header">
-                        <span class="dash-col__title">Customer late payments</span>
-                        <span class="dash-col__count">{{ $canPayments ? $customerLatePayments->count() : '—' }}</span>
-                    </header>
-                    <div class="dash-col__body">
-                        @forelse ($customerLatePayments as $row)
-                            <a
-                                href="{{ $row['url'] }}"
-                                @class([
-                                    'dash-row',
-                                    'dash-row--late' => $row['late'],
-                                ])
-                            >
-                                <div class="dash-row__main">
-                                    <div class="dash-row__title">{{ $row['title'] }}</div>
-                                    <div class="dash-row__note">
-                                        {{ $row['note'] }}
-                                        · {{ $row['amount'] }}
-                                    </div>
-                                </div>
-                                <div class="dash-row__side">
-                                    <span class="dash-row__meta">{{ $row['due'] ?? '—' }}</span>
-                                    <span class="dash-row__badge">
-                                        @if ($row['late'])
-                                            <span class="dash-row__badge-mark">!</span>
-                                        @endif
-                                        {{ $row['badge'] }}
-                                    </span>
-                                </div>
-                            </a>
-                        @empty
-                            <div class="dash-col__empty">{{ $canPayments ? 'No late payments' : 'No access' }}</div>
-                        @endforelse
-                    </div>
-                    @if ($canPayments)
-                        <div class="dash-col__footer">
-                            <a href="{{ $this->latePaymentsUrl() }}">View more</a>
-                        </div>
-                    @endif
-                </div>
-            </section>
-
-            {{-- Stock alerts --}}
-            <section class="dash-col">
-                <header class="dash-col__header">
-                    <span class="dash-col__title">Stock alerts</span>
-                    <span class="dash-col__count">{{ $canStock ? $stock->count() : '—' }}</span>
-                </header>
-                <div class="dash-col__body">
-                    @forelse ($stock as $row)
-                        @php($color = $row['color'])
-                        @php($tag = filled($row['url']) ? 'a' : 'div')
-                        <{{ $tag }}
-                            @if (filled($row['url'])) href="{{ $row['url'] }}" @endif
-                            class="dash-row dash-row--late"
-                        >
-                            <div class="dash-row__main">
-                                <div class="dash-row__title">
-                                    {{ $color->color_name }}
-                                    @if ($color->color_code)
-                                        ({{ $color->color_code }})
-                                    @endif
-                                </div>
-                                <div class="dash-row__note">
-                                    {{ $color->collection?->name }}
-                                    · {{ $this->formatMeters($row['meters']) }} / {{ (int) $color->recommended_stock }} m
-                                </div>
-                            </div>
-                            <div class="dash-row__side">
-                                <span class="dash-row__badge">
-                                    <span class="dash-row__badge-mark">!</span>
-                                    {{ $row['badge'] }}
-                                </span>
-                            </div>
-                        </{{ $tag }}>
-                    @empty
-                        <div class="dash-col__empty">{{ $canStock ? 'No stock alerts' : 'No access' }}</div>
-                    @endforelse
-                </div>
-                @if ($canStock)
-                    <div class="dash-col__footer">
-                        @if ($this->canSeeModule(\App\Enums\AdminModule::WarehouseShipping))
-                            <button type="button" wire:click="mountAction('createLowStockOrder')">
-                                Create new order
-                            </button>
-                        @else
-                            <span></span>
-                        @endif
-                        <a href="{{ $this->lowStockUrl() }}">View more</a>
-                    </div>
-                @endif
-            </section>
+            @foreach ($dashboardColumns as $column)
+                @continue(empty($column['blocks']))
+                <section class="dash-col dash-col--stack" data-dash-column="{{ $column['id'] }}">
+                    @foreach ($column['blocks'] as $block)
+                        @includeIf('filament.admin.pages.dashboard.blocks.'.$block['id'], [
+                            'collapsedBlocks' => $collapsedBlocks,
+                        ])
+                    @endforeach
+                </section>
+            @endforeach
         </div>
     </div>
+
+    <script>
+        if (!window.__ssDashLayoutRegistered) {
+            window.__ssDashLayoutRegistered = true;
+            document.addEventListener('alpine:init', () => {
+                Alpine.data('ssDashLayout', (initialColumns) => ({
+                    columns: Array.isArray(initialColumns) ? initialColumns : [],
+                    labels: @js($blockLabels),
+                    sortables: [],
+                    init() {
+                        this.$watch('$wire.dashboardColumns', (value) => {
+                            this.columns = Array.isArray(value) ? value : [];
+                            this.$nextTick(() => this.initSortable());
+                        });
+                        this.$nextTick(() => this.initSortable());
+                    },
+                    reinit() {
+                        this.columns = this.$wire.dashboardColumns || [];
+                        this.$nextTick(() => this.initSortable());
+                    },
+                    toggleCollapsed(blockId) {
+                        const next = (this.columns || []).map((column) => ({
+                            ...column,
+                            blocks: (column.blocks || []).map((block) => {
+                                if (block.id !== blockId) {
+                                    return block;
+                                }
+                                return { ...block, collapsed: !block.collapsed };
+                            }),
+                        }));
+                        this.columns = next;
+                        this.$wire.set('dashboardColumns', next);
+                    },
+                    destroySortable() {
+                        (this.sortables || []).forEach((sortable) => sortable.destroy());
+                        this.sortables = [];
+                    },
+                    initSortable() {
+                        if (typeof Sortable === 'undefined') {
+                            setTimeout(() => this.initSortable(), 100);
+                            return;
+                        }
+
+                        this.destroySortable();
+
+                        if (this.$refs.columns) {
+                            this.sortables.push(Sortable.create(this.$refs.columns, {
+                                animation: 150,
+                                draggable: '.dash-layout-col',
+                                handle: '.dash-layout-col__handle',
+                                ghostClass: 'dash-layout-item--ghost',
+                                onEnd: () => this.syncOrder(),
+                            }));
+                        }
+
+                        this.$el.querySelectorAll('.dash-layout-list').forEach((list) => {
+                            this.sortables.push(Sortable.create(list, {
+                                group: {
+                                    name: 'ss-dash-blocks',
+                                    pull: true,
+                                    put: true,
+                                },
+                                animation: 150,
+                                draggable: '.dash-layout-item',
+                                handle: '.dash-layout-item__handle',
+                                ghostClass: 'dash-layout-item--ghost',
+                                onEnd: () => this.syncOrder(),
+                            }));
+                        });
+                    },
+                    syncOrder() {
+                        const payload = [];
+                        this.$el.querySelectorAll('.dash-layout-col').forEach((section) => {
+                            const id = section.getAttribute('data-column-id') || '';
+                            const blocks = Array.from(section.querySelectorAll('.dash-layout-item'))
+                                .map((el) => el.getAttribute('data-block-id'))
+                                .filter(Boolean);
+                            payload.push({ id, blocks });
+                        });
+                        this.$wire.reorderDashboardFromClient(payload);
+                    },
+                }));
+            });
+        }
+    </script>
 </x-filament-panels::page>

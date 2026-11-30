@@ -14,6 +14,7 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use UnitEnum;
 
@@ -67,7 +68,14 @@ class OtherSettings extends Page implements HasForms
                     $types->map(fn (SystemEmailType $type): Toggle => Toggle::make('email_toggle_'.$type->value)
                         ->label($type->label())
                         ->inline(false)
-                        ->default(true))->all()
+                        ->default(true)
+                        ->live()
+                        ->afterStateUpdated(function (mixed $state, Set $set): void {
+                            if ((bool) $state) {
+                                // Any type on ⇒ global test mode off.
+                                $set('email_test_mode', false);
+                            }
+                        }))->all()
                 )
                 ->columns(1)
                 ->compact();
@@ -80,7 +88,17 @@ class OtherSettings extends Page implements HasForms
                     ->schema([
                         Toggle::make('email_test_mode')
                             ->label('Email test mode')
-                            ->helperText('When enabled, no emails are sent anywhere in the system. Use only for testing.'),
+                            ->helperText('Turns off every email type and blocks all sending. Enabling any type below turns this off.')
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state, Set $set): void {
+                                if (! (bool) $state) {
+                                    return;
+                                }
+
+                                foreach (SystemEmailType::cases() as $type) {
+                                    $set('email_toggle_'.$type->value, false);
+                                }
+                            }),
 
                         TextInput::make('default_from_email')
                             ->label('Default from email')
@@ -94,7 +112,7 @@ class OtherSettings extends Page implements HasForms
                     ]),
 
                 Section::make('Email types (on/off)')
-                    ->description('Turn individual system emails on or off. Test mode still blocks everything.')
+                    ->description('Turn individual system emails on or off. Global test mode turns them all off.')
                     ->schema($emailSections),
 
                 Section::make('Stock alerts')
@@ -125,13 +143,21 @@ class OtherSettings extends Page implements HasForms
         $state = $this->form->getState();
         $settings = SystemSetting::instance();
 
+        $testMode = (bool) ($state['email_test_mode'] ?? false);
         $toggles = [];
         foreach (SystemEmailType::cases() as $type) {
-            $toggles[$type->value] = (bool) ($state['email_toggle_'.$type->value] ?? true);
+            $toggles[$type->value] = $testMode
+                ? false
+                : (bool) ($state['email_toggle_'.$type->value] ?? true);
+        }
+
+        // If any type is on, global test mode must stay off.
+        if (in_array(true, $toggles, true)) {
+            $testMode = false;
         }
 
         $settings->update([
-            'email_test_mode' => (bool) ($state['email_test_mode'] ?? false),
+            'email_test_mode' => $testMode,
             'default_from_email' => filled($state['default_from_email'] ?? null)
                 ? trim((string) $state['default_from_email'])
                 : null,

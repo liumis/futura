@@ -32,6 +32,8 @@ class EditOrder extends EditRecord
 
     protected ?string $pendingEmailBody = null;
 
+    protected ?string $pendingEmailSubject = null;
+
     /**
      * @return array<Action | ActionGroup>
      */
@@ -60,9 +62,20 @@ class EditOrder extends EditRecord
             Action::make('emailToWarehouse')
                 ->label('Email to warehouse')
                 ->icon('heroicon-o-envelope')
-                ->color('gray')
+                ->color(function (): string {
+                    /** @var Order $order */
+                    $order = $this->record;
+
+                    return $order->warehouse_email_sent_at ? 'success' : 'gray';
+                })
+                ->tooltip(function (): ?string {
+                    /** @var Order $order */
+                    $order = $this->record;
+
+                    return $order->warehouseEmailSentTooltip();
+                })
                 ->modalHeading('Email to warehouse?')
-                ->modalDescription('Review the preview, add extra To/CC if needed, then confirm send.')
+                ->modalDescription('Review subject and preview, add extra To/CC if needed, then confirm send.')
                 ->schema([
                     Forms\Components\TextInput::make('to_emails')
                         ->label('To')
@@ -73,6 +86,12 @@ class EditOrder extends EditRecord
                         ->label('CC')
                         ->helperText('Comma-separated. Defaults from Shipping settings; add more as needed.')
                         ->columnSpanFull(),
+                    Forms\Components\TextInput::make('email_subject')
+                        ->label('Subject')
+                        ->helperText('Default comes from the fulfillment mail template on Shipping settings.')
+                        ->required()
+                        ->maxLength(255)
+                        ->columnSpanFull(),
                     Forms\Components\Textarea::make('email_body')
                         ->label('Email preview')
                         ->rows(14)
@@ -82,6 +101,7 @@ class EditOrder extends EditRecord
                 ->fillForm(fn (): array => [
                     'to_emails' => implode(', ', FulfillmentOrderMailer::defaultToEmails()),
                     'cc_emails' => implode(', ', FulfillmentOrderMailer::defaultCcEmails()),
+                    'email_subject' => FulfillmentOrderMailer::defaultSubject((int) $this->record->getKey()),
                     'email_body' => $this->buildEmailPreviewFromForm(),
                 ])
                 ->modalSubmitActionLabel('Send email')
@@ -91,6 +111,7 @@ class EditOrder extends EditRecord
                         $data['email_body'] ?? null,
                         FulfillmentOrderMailer::normalizeEmails($data['to_emails'] ?? ''),
                         FulfillmentOrderMailer::normalizeEmails($data['cc_emails'] ?? ''),
+                        filled($data['email_subject'] ?? null) ? trim((string) $data['email_subject']) : null,
                     );
                 }),
             ...parent::buildHeaderActions(),
@@ -149,12 +170,18 @@ class EditOrder extends EditRecord
             ->modalHeading('Confirm order')
             ->modalDescription('Review the fulfillment email and choose how to confirm the order.')
             ->schema([
+                Forms\Components\TextInput::make('email_subject')
+                    ->label('Subject')
+                    ->helperText('Default comes from the fulfillment mail template on Shipping settings.')
+                    ->maxLength(255)
+                    ->columnSpanFull(),
                 Forms\Components\Textarea::make('email_body')
                     ->label('Email preview')
                     ->rows(14)
                     ->columnSpanFull(),
             ])
             ->fillForm(fn (): array => [
+                'email_subject' => FulfillmentOrderMailer::defaultSubject((int) $this->record->getKey()),
                 'email_body' => $this->buildEmailPreviewFromForm(),
             ])
             ->modalSubmitActionLabel('Confirm')
@@ -165,6 +192,9 @@ class EditOrder extends EditRecord
             ])
             ->action(function (array $data, array $arguments): void {
                 $this->pendingEmailBody = $data['email_body'] ?? null;
+                $this->pendingEmailSubject = filled($data['email_subject'] ?? null)
+                    ? trim((string) $data['email_subject'])
+                    : null;
                 $this->sendEmailAfterSave = (bool) ($arguments['sendEmail'] ?? false);
                 $this->save();
             });
@@ -276,8 +306,12 @@ class EditOrder extends EditRecord
      * @param  list<string>|null  $toEmails
      * @param  list<string>|null  $ccEmails
      */
-    public function resendEmail(?string $emailBody = null, ?array $toEmails = null, ?array $ccEmails = null): void
-    {
+    public function resendEmail(
+        ?string $emailBody = null,
+        ?array $toEmails = null,
+        ?array $ccEmails = null,
+        ?string $subject = null,
+    ): void {
         try {
             FulfillmentOrderMailer::send(
                 $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']),
@@ -289,7 +323,10 @@ class EditOrder extends EditRecord
                 ),
                 $toEmails,
                 $ccEmails,
+                $subject,
             );
+
+            $this->record->refresh();
 
             Notification::make()
                 ->title('Email sent to fulfillment warehouse')
@@ -369,6 +406,7 @@ class EditOrder extends EditRecord
 
         if (! $this->sendEmailAfterSave) {
             $this->pendingEmailBody = null;
+            $this->pendingEmailSubject = null;
 
             return;
         }
@@ -378,7 +416,12 @@ class EditOrder extends EditRecord
                 $order->load(['orderItems.product.color.collection', 'user']),
                 $this->pendingEmailBody,
                 OrderResource::normalizeAmounts(is_array($amounts) ? $amounts : []),
+                null,
+                null,
+                $this->pendingEmailSubject,
             );
+
+            $this->record->refresh();
 
             Notification::make()
                 ->title('Email sent to fulfillment warehouse')
@@ -393,6 +436,7 @@ class EditOrder extends EditRecord
         } finally {
             $this->sendEmailAfterSave = false;
             $this->pendingEmailBody = null;
+            $this->pendingEmailSubject = null;
         }
     }
 }

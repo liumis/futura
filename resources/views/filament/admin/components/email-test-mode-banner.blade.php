@@ -3,5 +3,5 @@
     style="background:#F2F2F2;border-bottom:1px solid #C9C9C9;border-left:3px solid #EB8027;color:#222222;font-family:'Jost',ui-sans-serif,system-ui,sans-serif;"
     role="status"
 >
-    Emails are in test mode
+    {{ $message ?? 'Emails are in test mode' }}
 </div>

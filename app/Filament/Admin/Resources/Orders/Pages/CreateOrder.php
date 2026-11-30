@@ -41,6 +41,8 @@ class CreateOrder extends CreateRecord
 
     protected ?string $pendingEmailBody = null;
 
+    protected ?string $pendingEmailSubject = null;
+
     /**
      * @return array<Action>
      */
@@ -63,12 +65,18 @@ class CreateOrder extends CreateRecord
             ->modalHeading('Confirm order')
             ->modalDescription('Review the fulfillment email and choose how to confirm the order.')
             ->schema([
+                Forms\Components\TextInput::make('email_subject')
+                    ->label('Subject')
+                    ->helperText('Default comes from the fulfillment mail template on Shipping settings.')
+                    ->maxLength(255)
+                    ->columnSpanFull(),
                 Forms\Components\Textarea::make('email_body')
                     ->label('Email preview')
                     ->rows(14)
                     ->columnSpanFull(),
             ])
             ->fillForm(fn (): array => [
+                'email_subject' => FulfillmentOrderMailer::defaultSubject(0),
                 'email_body' => $this->buildEmailPreviewFromForm(),
             ])
             ->modalSubmitActionLabel('Confirm')
@@ -79,6 +87,9 @@ class CreateOrder extends CreateRecord
             ])
             ->action(function (array $data, array $arguments): void {
                 $this->pendingEmailBody = $data['email_body'] ?? null;
+                $this->pendingEmailSubject = filled($data['email_subject'] ?? null)
+                    ? trim((string) $data['email_subject'])
+                    : null;
                 $this->sendEmailAfterCreate = (bool) ($arguments['sendEmail'] ?? false);
                 $this->create();
             });
@@ -101,6 +112,7 @@ class CreateOrder extends CreateRecord
 
                     $this->sendEmailAfterCreate = false;
                     $this->pendingEmailBody = null;
+                    $this->pendingEmailSubject = null;
                     $this->create();
                 })
                 ->keyBindings(['mod+s']),
@@ -111,6 +123,7 @@ class CreateOrder extends CreateRecord
                     $this->saveAsDraft = true;
                     $this->sendEmailAfterCreate = false;
                     $this->pendingEmailBody = null;
+                    $this->pendingEmailSubject = null;
                     $this->create();
                 }),
             $this->getCancelFormAction(),
@@ -184,6 +197,7 @@ class CreateOrder extends CreateRecord
 
         if (! $this->sendEmailAfterCreate) {
             $this->pendingEmailBody = null;
+            $this->pendingEmailSubject = null;
 
             return;
         }
@@ -195,6 +209,9 @@ class CreateOrder extends CreateRecord
                 OrderResource::normalizeAmounts(
                     is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
                 ),
+                null,
+                null,
+                $this->pendingEmailSubject,
             );
 
             Notification::make()
@@ -210,6 +227,7 @@ class CreateOrder extends CreateRecord
         } finally {
             $this->sendEmailAfterCreate = false;
             $this->pendingEmailBody = null;
+            $this->pendingEmailSubject = null;
         }
     }
 

@@ -53,6 +53,7 @@ class FulfillmentOrderMailer
         array $amounts = [],
         ?array $toEmails = null,
         ?array $ccEmails = null,
+        ?string $subject = null,
     ): void {
         $settings = self::settings();
         $to = $toEmails !== null ? self::normalizeEmails($toEmails) : self::defaultToEmails();
@@ -80,6 +81,19 @@ class FulfillmentOrderMailer
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
         );
         $body = self::finalizeBodyForOrder($body, $order->id);
+        $resolvedSubject = filled($subject)
+            ? trim((string) $subject)
+            : self::defaultSubject($order->id);
+
+        if ($resolvedSubject === '') {
+            $resolvedSubject = self::defaultSubject($order->id);
+        }
+
+        $resolvedSubject = str_replace(
+            ['(new)', '#0', '{order_id}'],
+            self::orderReference($order->id),
+            $resolvedSubject,
+        );
 
         SystemMail::ensureCanSend(SystemEmailType::FulfillmentOrder);
 
@@ -89,7 +103,7 @@ class FulfillmentOrderMailer
             static fn (string $email): bool => ! in_array($email, $to, true),
         ));
 
-        Mail::raw($body, function ($message) use ($settings, $to, $cc, $order): void {
+        Mail::raw($body, function ($message) use ($settings, $to, $cc, $resolvedSubject): void {
             $message->to($to);
 
             if ($cc !== []) {
@@ -97,12 +111,21 @@ class FulfillmentOrderMailer
             }
 
             self::applyFrom($message, $settings);
-            $message->subject(self::resolveSubject($settings->fulfillmentMailTemplate, $order->id));
+            $message->subject($resolvedSubject);
         });
 
         Order::query()
             ->whereKey($order->id)
-            ->update(['warehouse_email_sent_at' => now()]);
+            ->update([
+                'warehouse_email_sent_at' => now(),
+                'warehouse_email_sent_to' => implode(', ', $to),
+                'warehouse_email_sent_cc' => $cc !== [] ? implode(', ', $cc) : null,
+            ]);
+    }
+
+    public static function defaultSubject(int $orderId): string
+    {
+        return self::resolveSubject(self::settings()->fulfillmentMailTemplate, $orderId);
     }
 
     /**
