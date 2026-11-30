@@ -38,6 +38,7 @@ class Order extends Model
         'user_id',
         'package_id',
         'pallet_count',
+        'warehouse_comment',
     ];
 
     /**

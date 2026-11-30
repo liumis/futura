@@ -225,12 +225,16 @@ class CreateOrder extends CreateRecord
         $packageId = filled($data['package_id'] ?? null) ? (int) $data['package_id'] : null;
         $palletOverride = filled($data['pallet_count'] ?? null) ? (int) $data['pallet_count'] : null;
         $palletCount = OrderPackageCalculator::resolvePalletCountFromAmounts($amounts, $packageId, $palletOverride);
+        $warehouseComment = filled($data['warehouse_comment'] ?? null)
+            ? trim((string) $data['warehouse_comment'])
+            : null;
 
         return FulfillmentOrderMailer::buildBody(
             0,
             $amounts,
             $customer,
             $palletCount > 0 ? $palletCount : null,
+            $warehouseComment,
         );
     }
 

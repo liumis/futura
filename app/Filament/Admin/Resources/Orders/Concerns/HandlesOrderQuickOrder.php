@@ -23,12 +23,13 @@ use Livewire\Attributes\Renderless;
 trait HandlesOrderQuickOrder
 {
     /**
-     * @var array{raw_text: string, lines: list<array<string, mixed>>, summary: string}
+     * @var array{raw_text: string, lines: list<array<string, mixed>>, summary: string, warehouse_comment: string}
      */
     public array $quickOrderDraft = [
         'raw_text' => '',
         'lines' => [],
         'summary' => '',
+        'warehouse_comment' => '',
     ];
 
     public bool $orderCartOpen = false;
@@ -65,7 +66,12 @@ trait HandlesOrderQuickOrder
                                         $summary = $parser->summary($lines);
                                         $set('lines', $lines);
                                         $set('summary', $summary);
-                                        $this->rememberQuickOrderDraft($rawText, $lines, $summary);
+                                        $this->rememberQuickOrderDraft(
+                                            $rawText,
+                                            $lines,
+                                            $summary,
+                                            trim((string) ($get('warehouse_comment') ?? '')),
+                                        );
 
                                         $matched = collect($lines)->where('matched', true)->count();
                                         $soft = count($parser->unconfirmedSoftMatches($lines));
@@ -194,6 +200,7 @@ trait HandlesOrderQuickOrder
                                         (string) ($get('raw_text') ?? ''),
                                         $state ?? [],
                                         $summary,
+                                        trim((string) ($get('warehouse_comment') ?? '')),
                                     );
                                 })
                                 ->itemLabel(function (array $state): ?string {
@@ -214,6 +221,13 @@ trait HandlesOrderQuickOrder
                                 ->disabled()
                                 ->dehydrated(false)
                                 ->columnSpanFull(),
+
+                            Forms\Components\Textarea::make('warehouse_comment')
+                                ->label('Warehouse comment')
+                                ->rows(3)
+                                ->maxLength(5000)
+                                ->helperText('Saved on the order and included when emailing the warehouse.')
+                                ->columnSpanFull(),
                         ])->columnSpan(1),
                     ]),
             ])
@@ -223,14 +237,20 @@ trait HandlesOrderQuickOrder
                     ? $this->quickOrderDraft['lines']
                     : [],
                 'summary' => (string) ($this->quickOrderDraft['summary'] ?? ''),
+                'warehouse_comment' => (string) (
+                    $this->quickOrderDraft['warehouse_comment']
+                    ?? $this->data['warehouse_comment']
+                    ?? ''
+                ),
             ])
             ->modalSubmitActionLabel('Add to order')
             ->action(function (array $data): void {
                 $lines = is_array($data['lines'] ?? null) ? $data['lines'] : [];
                 $rawText = (string) ($data['raw_text'] ?? '');
+                $warehouseComment = trim((string) ($data['warehouse_comment'] ?? ''));
                 $parser = app(CargoQuickOrderParser::class);
                 $summary = $parser->summary($lines);
-                $this->rememberQuickOrderDraft($rawText, $lines, $summary);
+                $this->rememberQuickOrderDraft($rawText, $lines, $summary, $warehouseComment);
 
                 $pending = $parser->unconfirmedSoftMatches($lines);
                 if ($pending !== []) {
@@ -244,6 +264,7 @@ trait HandlesOrderQuickOrder
                 }
 
                 $this->applyQuickOrderLines($lines);
+                $this->data['warehouse_comment'] = $warehouseComment !== '' ? $warehouseComment : null;
                 $this->orderCartOpen = $this->orderCartCount() > 0;
             });
     }
@@ -270,12 +291,17 @@ trait HandlesOrderQuickOrder
     /**
      * @param  list<array<string, mixed>>  $lines
      */
-    protected function rememberQuickOrderDraft(string $rawText, array $lines, string $summary): void
-    {
+    protected function rememberQuickOrderDraft(
+        string $rawText,
+        array $lines,
+        string $summary,
+        string $warehouseComment = '',
+    ): void {
         $this->quickOrderDraft = [
             'raw_text' => $rawText,
             'lines' => array_values($lines),
             'summary' => $summary,
+            'warehouse_comment' => $warehouseComment,
         ];
     }
 

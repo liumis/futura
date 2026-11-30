@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\FulfillmentOrderMailer;
+use App\Services\OrderPackageCalculator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms;
@@ -312,8 +313,24 @@ class EditOrder extends EditRecord
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
         $customer = User::query()->find($data['user_id'] ?? $this->record->user_id);
+        $packageId = filled($data['package_id'] ?? null)
+            ? (int) $data['package_id']
+            : (filled($this->record->package_id) ? (int) $this->record->package_id : null);
+        $palletOverride = filled($data['pallet_count'] ?? null)
+            ? (int) $data['pallet_count']
+            : (filled($this->record->pallet_count) ? (int) $this->record->pallet_count : null);
+        $palletCount = OrderPackageCalculator::resolvePalletCountFromAmounts($amounts, $packageId, $palletOverride);
+        $warehouseComment = filled($data['warehouse_comment'] ?? null)
+            ? trim((string) $data['warehouse_comment'])
+            : (filled($this->record->warehouse_comment) ? trim((string) $this->record->warehouse_comment) : null);
 
-        return FulfillmentOrderMailer::preview($this->record, $amounts, $customer);
+        return FulfillmentOrderMailer::buildBody(
+            (int) $this->record->getKey(),
+            $amounts,
+            $customer,
+            $palletCount > 0 ? $palletCount : null,
+            $warehouseComment,
+        );
     }
 
     protected function isTransitioningToApproved(): bool

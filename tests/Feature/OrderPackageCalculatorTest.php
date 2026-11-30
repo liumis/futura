@@ -84,4 +84,18 @@ class OrderPackageCalculatorTest extends TestCase
 
         $this->assertStringContainsString('Stack on 2 pallet(s).', $body);
     }
+
+    public function test_fulfillment_body_includes_warehouse_comment(): void
+    {
+        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+            1,
+            [10 => 2],
+            null,
+            2,
+            'Please stack on 2 pallets and mark fragile.',
+        );
+
+        $this->assertStringContainsString('Warehouse comment:', $body);
+        $this->assertStringContainsString('Please stack on 2 pallets and mark fragile.', $body);
+    }
 }

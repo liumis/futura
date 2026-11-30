@@ -133,6 +133,12 @@ class OrderResource extends Resource
                             ->minValue(1)
                             ->helperText('Leave empty for auto (from rolls ÷ items on palette). Override when stacking denser, e.g. 35 rolls on 2 pallets.')
                             ->live(onBlur: true),
+                        Forms\Components\Textarea::make('warehouse_comment')
+                            ->label('Warehouse comment')
+                            ->rows(3)
+                            ->maxLength(5000)
+                            ->helperText('Saved on the order and included in the fulfillment warehouse email.')
+                            ->columnSpanFull(),
                     ]
                     : []),
 

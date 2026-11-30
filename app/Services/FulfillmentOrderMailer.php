@@ -38,6 +38,7 @@ class FulfillmentOrderMailer
             $amounts,
             $customer,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
+            filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
         );
     }
 
@@ -76,6 +77,7 @@ class FulfillmentOrderMailer
             $amounts,
             $order->user,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
+            filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
         );
         $body = self::finalizeBodyForOrder($body, $order->id);
 
@@ -150,8 +152,13 @@ class FulfillmentOrderMailer
     /**
      * @param  array<string|int, int>  $amounts
      */
-    public static function buildBody(int $orderId, array $amounts, ?User $customer = null, ?int $palletCount = null): string
-    {
+    public static function buildBody(
+        int $orderId,
+        array $amounts,
+        ?User $customer = null,
+        ?int $palletCount = null,
+        ?string $warehouseComment = null,
+    ): string {
         $settings = self::settings();
         $templateText = trim((string) ($settings->fulfillmentMailTemplate?->text ?? ''));
         $customerBlock = self::formatCustomerBlock($customer);
@@ -159,12 +166,17 @@ class FulfillmentOrderMailer
         $palletLine = ($palletCount !== null && $palletCount > 0)
             ? 'Stack on '.$palletCount.' pallet(s).'
             : null;
+        $comment = trim((string) ($warehouseComment ?? ''));
+        $commentBlock = $comment !== ''
+            ? "Warehouse comment:\n".$comment
+            : null;
 
         $parts = array_values(array_filter([
             str_replace('{order_id}', self::orderReference($orderId), $templateText),
             $customerBlock,
             $itemsList,
             $palletLine,
+            $commentBlock,
         ], fn (?string $part): bool => filled($part) && trim((string) $part) !== ''));
 
         if ($parts === []) {
