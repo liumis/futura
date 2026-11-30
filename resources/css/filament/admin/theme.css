@@ -391,6 +391,13 @@ html.fi,
     min-height: 1.75rem;
 }
 
+.fi-input-wrp.fi-fo-select {
+    /* Match text inputs — Filament's select wrapper defaults to spacing*9 (36px). */
+    height: 1.75rem;
+    min-height: 1.75rem !important;
+    overflow: hidden;
+}
+
 .fi-input,
 .fi-select-input,
 .fi-select-input-btn,
@@ -408,10 +415,27 @@ html.fi,
     padding-inline: 0.65rem !important;
 }
 
+.fi-select-input,
+.fi-select-input div[x-ref='select'],
+.fi-select-input-ctn {
+    min-height: 1.75rem !important;
+    height: 1.75rem;
+}
+
 .fi-select-input-btn {
     min-height: 1.75rem !important;
+    height: 1.75rem !important;
     padding-block: 0.25rem !important;
     padding-inline: 0.65rem 2.35rem !important;
+}
+
+.fi-select-input-value-remove-btn {
+    /* Recenter clear “x” for the denser 28px control (Filament defaults assume 36px). */
+    inset-block: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    margin-block: auto !important;
+    height: 1rem;
 }
 
 .fi-textarea,
@@ -962,8 +986,14 @@ html.fi,
 }
 
 .fi-cargo-order-search {
-    @apply w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-950 shadow-sm outline-none dark:border-gray-600 dark:bg-gray-900 dark:text-white;
+    @apply w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-950 shadow-sm outline-none dark:border-gray-600 dark:bg-gray-900 dark:text-white;
     max-width: 100%;
+    /* Match toolbar filter/view buttons (density 28–32px), not a taller text field. */
+    height: 2rem;
+    min-height: 2rem;
+    padding-block: 0.25rem;
+    line-height: 1.25;
+    box-sizing: border-box;
 }
 
 @media (min-width: 640px) {
@@ -1347,6 +1377,21 @@ td.ss-cell-edit:hover {
     align-items: stretch;
     grid-template-columns: none !important;
     min-width: 0 !important;
+}
+
+/*
+ * Grid collapse must win over the card display:flex/grid !important rules above.
+ * Without this, "collapsed" collections still paint every product card (23k+ px page).
+ */
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection.is-collapsed > .fi-cargo-order-row,
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection[data-collapsed="true"] > .fi-cargo-order-row,
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection.is-collapsed > .fi-cargo-order-row.fi-sc,
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection[data-collapsed="true"] > .fi-cargo-order-row.fi-sc,
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection.is-collapsed .fi-grid-col:has(.fi-cargo-order-row),
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection[data-collapsed="true"] .fi-grid-col:has(.fi-cargo-order-row),
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection.is-collapsed .fi-sc-component:has(> .fi-cargo-order-row),
+.fi-cargo-order-wrap--grid .fi-cargo-order-collection[data-collapsed="true"] .fi-sc-component:has(> .fi-cargo-order-row) {
+    display: none !important;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-row > .fi-sc > :nth-child(1),
