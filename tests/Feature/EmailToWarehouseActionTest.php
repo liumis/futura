@@ -55,7 +55,9 @@ class EmailToWarehouseActionTest extends TestCase
                 'email_body' => 'Body text',
             ])
             ->assertHasNoActionErrors()
-            ->assertNotified('Email sent to fulfillment warehouse');
+            ->assertSet('warehouseEmailResult.ok', true)
+            ->assertSet('warehouseEmailResult.title', 'Email sent')
+            ->assertActionMounted('emailToWarehouse');
 
         $order->refresh();
         $this->assertNotNull($order->warehouse_email_sent_at);

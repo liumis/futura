@@ -1539,6 +1539,10 @@ class OrderResource extends Resource
             ->filtersLayout(FiltersLayout::AboveContent)
             ->filtersFormColumns(4)
             ->deferFilters(false)
+            ->defaultSort(
+                SchemaFacade::hasColumn('orders', 'order_date') ? 'order_date' : 'id',
+                'desc',
+            )
             ->recordActions([
                 Action::make('quick_view')
                     ->label('Quick view')

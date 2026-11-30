@@ -35,6 +35,13 @@ class EditOrder extends EditRecord
     protected ?string $pendingEmailSubject = null;
 
     /**
+     * Shown inside the Email to warehouse modal until the user closes it.
+     *
+     * @var array{ok: bool, title: string, body: string}|null
+     */
+    public ?array $warehouseEmailResult = null;
+
+    /**
      * @return array<Action | ActionGroup>
      */
     protected function buildHeaderActions(): array
@@ -75,8 +82,14 @@ class EditOrder extends EditRecord
                     return $order->warehouseEmailSentTooltip();
                 })
                 ->modalHeading('Email to warehouse?')
-                ->modalDescription('Review subject and preview, add extra To/CC if needed, then confirm send.')
+                ->modalDescription('Review subject and preview, add extra To/CC if needed, then confirm send. After send, the result stays here until you close the modal.')
+                ->closeModalByClickingAway(false)
                 ->schema([
+                    Forms\Components\Placeholder::make('send_result')
+                        ->hiddenLabel()
+                        ->content(fn (): HtmlString => $this->warehouseEmailResultHtml())
+                        ->visible(fn (): bool => $this->warehouseEmailResult !== null)
+                        ->columnSpanFull(),
                     Forms\Components\TextInput::make('to_emails')
                         ->label('To')
                         ->helperText('Comma-separated. Default is the fulfillment warehouse address from Shipping settings.')
@@ -98,21 +111,62 @@ class EditOrder extends EditRecord
                         ->required()
                         ->columnSpanFull(),
                 ])
-                ->fillForm(fn (): array => [
-                    'to_emails' => implode(', ', FulfillmentOrderMailer::defaultToEmails()),
-                    'cc_emails' => implode(', ', FulfillmentOrderMailer::defaultCcEmails()),
-                    'email_subject' => FulfillmentOrderMailer::defaultSubject((int) $this->record->getKey()),
-                    'email_body' => $this->buildEmailPreviewFromForm(),
-                ])
-                ->modalSubmitActionLabel('Send email')
+                ->fillForm(function (): array {
+                    $this->warehouseEmailResult = null;
+
+                    return [
+                        'to_emails' => implode(', ', FulfillmentOrderMailer::defaultToEmails()),
+                        'cc_emails' => implode(', ', FulfillmentOrderMailer::defaultCcEmails()),
+                        'email_subject' => FulfillmentOrderMailer::defaultSubject((int) $this->record->getKey()),
+                        'email_body' => $this->buildEmailPreviewFromForm(),
+                    ];
+                })
+                ->modalSubmitActionLabel(fn (): string => $this->warehouseEmailResult !== null && ($this->warehouseEmailResult['ok'] ?? false)
+                    ? 'Send again'
+                    : 'Send email')
+                ->modalCancelActionLabel('Close')
                 ->visible(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false))
-                ->action(function (array $data): void {
-                    $this->resendEmail(
-                        $data['email_body'] ?? null,
-                        FulfillmentOrderMailer::normalizeEmails($data['to_emails'] ?? ''),
-                        FulfillmentOrderMailer::normalizeEmails($data['cc_emails'] ?? ''),
-                        filled($data['email_subject'] ?? null) ? trim((string) $data['email_subject']) : null,
-                    );
+                ->action(function (array $data, Action $action): void {
+                    $to = FulfillmentOrderMailer::normalizeEmails($data['to_emails'] ?? '');
+                    $cc = FulfillmentOrderMailer::normalizeEmails($data['cc_emails'] ?? '');
+                    $subject = filled($data['email_subject'] ?? null) ? trim((string) $data['email_subject']) : null;
+
+                    try {
+                        FulfillmentOrderMailer::send(
+                            $this->record->fresh(['orderItems.product.color.collection', 'user', 'package']),
+                            $data['email_body'] ?? null,
+                            OrderResource::normalizeAmounts(
+                                is_array($this->data['order_amounts'] ?? null)
+                                    ? $this->data['order_amounts']
+                                    : [],
+                            ),
+                            $to,
+                            $cc,
+                            $subject,
+                        );
+
+                        $this->record->refresh();
+
+                        $toLabel = implode(', ', $to);
+                        $ccLabel = $cc === [] ? null : implode(', ', $cc);
+
+                        $this->warehouseEmailResult = [
+                            'ok' => true,
+                            'title' => 'Email sent',
+                            'body' => 'Sent to '.$toLabel
+                                .($ccLabel !== null ? ' (CC: '.$ccLabel.')' : '')
+                                .'. Close this dialog when you are done.',
+                        ];
+                    } catch (\Throwable $exception) {
+                        $this->warehouseEmailResult = [
+                            'ok' => false,
+                            'title' => 'Email was not sent',
+                            'body' => $exception->getMessage(),
+                        ];
+                    }
+
+                    // Keep the modal open so success/error stays visible until Close / X.
+                    $action->halt();
                 }),
             ...parent::buildHeaderActions(),
         ];
@@ -339,6 +393,28 @@ class EditOrder extends EditRecord
                 ->warning()
                 ->send();
         }
+    }
+
+    protected function warehouseEmailResultHtml(): HtmlString
+    {
+        $result = $this->warehouseEmailResult;
+        if ($result === null) {
+            return new HtmlString('');
+        }
+
+        $ok = (bool) ($result['ok'] ?? false);
+        $title = e((string) ($result['title'] ?? ($ok ? 'Email sent' : 'Email was not sent')));
+        $body = e((string) ($result['body'] ?? ''));
+        $border = $ok ? '#16a34a' : '#dc2626';
+        $bg = $ok ? '#f0fdf4' : '#fef2f2';
+        $color = $ok ? '#14532d' : '#7f1d1d';
+
+        return new HtmlString(
+            '<div style="border:1px solid '.$border.';background:'.$bg.';color:'.$color.';padding:12px 14px;border-radius:6px;">'
+            .'<div style="font-weight:600;letter-spacing:0.06em;text-transform:uppercase;font-size:12px;margin-bottom:4px;">'.$title.'</div>'
+            .'<div style="font-size:13px;line-height:1.45;">'.$body.'</div>'
+            .'</div>'
+        );
     }
 
     protected function buildEmailPreviewFromForm(): string

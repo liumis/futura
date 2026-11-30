@@ -20,16 +20,16 @@
         .dash-board-cols {
             display: flex;
             gap: 28px;
-            align-items: stretch;
+            align-items: flex-start;
             overflow-x: auto;
             padding-bottom: 8px;
         }
         .dash-col {
             display: flex;
             min-width: 260px;
-            min-height: 420px;
             flex: 1 0 260px;
             flex-direction: column;
+            height: fit-content;
             border: 1px solid #C9C9C9;
             background-color: #FFFFFF;
             padding: 12px 16px 14px;
@@ -87,9 +87,11 @@
         }
         .dash-col__body {
             display: flex;
-            flex: 1;
+            flex: 0 1 auto;
             flex-direction: column;
             min-height: 0;
+            /* Long lists scroll; short ones stay content-height (no empty stretch). */
+            max-height: min(28rem, 60vh);
             overflow-y: auto;
         }
         .dash-row {
@@ -222,7 +224,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            margin-top: auto;
+            margin-top: 10px;
             padding-top: 10px;
             border-top: 1px solid #F2F2F2;
         }
@@ -252,9 +254,9 @@
         }
         .dash-stack-block {
             display: flex;
-            flex: 1 1 auto;
+            flex: 0 0 auto;
             flex-direction: column;
-            min-height: 0;
+            height: fit-content;
             margin-top: 12px;
             padding: 12px 16px 14px;
             border: 1px solid #C9C9C9;
@@ -263,35 +265,8 @@
         .dash-stack-block:first-child {
             margin-top: 0;
         }
-        .dash-stack-block--cargos {
-            flex: 0 0 auto;
-        }
-        .dash-stack-block--missing-approvals {
-            flex: 0 0 auto;
-            min-height: 120px;
-        }
-        .dash-stack-block--tasks,
-        .dash-stack-block--notes {
-            flex: 1 1 auto;
-            min-height: 140px;
-        }
-        .dash-stack-block--contacts,
-        .dash-stack-block--last-contacts,
-        .dash-stack-block--never-contacts {
-            flex: 1 1 auto;
-            min-height: 140px;
-        }
-        .dash-stack-block--notifications,
-        .dash-stack-block--my-late,
-        .dash-stack-block--customer-late,
-        .dash-stack-block--orders,
-        .dash-stack-block--stock {
-            flex: 1 1 auto;
-            min-height: 120px;
-        }
         .dash-stack-block.is-collapsed {
             flex: 0 0 auto;
-            min-height: 0;
         }
         .dash-stack-block.is-collapsed .dash-col__body,
         .dash-stack-block.is-collapsed .dash-col__footer {
