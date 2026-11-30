@@ -306,26 +306,29 @@ class EditOrder extends EditRecord
 
     protected function buildEmailPreviewFromForm(): string
     {
+        /** @var Order $order */
+        $order = $this->record;
+
         $data = $this->form->getRawState();
         $amounts = OrderResource::normalizeAmounts(
             is_array($this->data['order_amounts'] ?? null)
                 ? $this->data['order_amounts']
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
-        $customer = User::query()->find($data['user_id'] ?? $this->record->user_id);
+        $customer = User::query()->find($data['user_id'] ?? $order->user_id);
         $packageId = filled($data['package_id'] ?? null)
             ? (int) $data['package_id']
-            : (filled($this->record->package_id) ? (int) $this->record->package_id : null);
+            : (filled($order->package_id) ? (int) $order->package_id : null);
         $palletOverride = filled($data['pallet_count'] ?? null)
             ? (int) $data['pallet_count']
-            : (filled($this->record->pallet_count) ? (int) $this->record->pallet_count : null);
+            : (filled($order->pallet_count) ? (int) $order->pallet_count : null);
         $palletCount = OrderPackageCalculator::resolvePalletCountFromAmounts($amounts, $packageId, $palletOverride);
         $warehouseComment = filled($data['warehouse_comment'] ?? null)
             ? trim((string) $data['warehouse_comment'])
-            : (filled($this->record->warehouse_comment) ? trim((string) $this->record->warehouse_comment) : null);
+            : (filled($order->warehouse_comment) ? trim((string) $order->warehouse_comment) : null);
 
         return FulfillmentOrderMailer::buildBody(
-            (int) $this->record->getKey(),
+            (int) $order->getKey(),
             $amounts,
             $customer,
             $palletCount > 0 ? $palletCount : null,
