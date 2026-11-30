@@ -13,6 +13,7 @@
         "laravel/tinker": "^2.10.1",
         "league/flysystem-aws-s3-v3": "^3.35",
         "phpoffice/phpspreadsheet": "^5.9",
+        "resend/resend-php": "^1.19",
         "setasign/fpdf": "^1.9",
         "setasign/fpdi": "^2.6",
         "smalot/pdfparser": "^2.12",

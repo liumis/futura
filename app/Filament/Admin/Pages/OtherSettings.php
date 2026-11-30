@@ -48,6 +48,9 @@ class OtherSettings extends Page implements HasForms
             'email_test_mode' => $settings->email_test_mode,
             'default_from_email' => $settings->default_from_email,
             'default_from_name' => $settings->default_from_name,
+            // Never put the decrypted secret into Livewire state.
+            'resend_api_key' => null,
+            'clear_resend_api_key' => false,
             'low_stock_alert_limit' => $settings->low_stock_alert_limit,
         ];
 
@@ -109,6 +112,23 @@ class OtherSettings extends Page implements HasForms
                         TextInput::make('default_from_name')
                             ->label('Default from name')
                             ->maxLength(255),
+
+                        TextInput::make('resend_api_key')
+                            ->label('Resend API key')
+                            ->password()
+                            ->revealable()
+                            ->autocomplete('new-password')
+                            ->maxLength(255)
+                            ->helperText(
+                                SystemSetting::instance()->hasResendApiKey()
+                                    ? 'A key is saved (encrypted). Paste a new one to replace it, or clear below. When set, mail uses Resend instead of MAIL_MAILER.'
+                                    : 'Paste your Resend API key (re_…). When saved, mail uses Resend. Env RESEND_API_KEY is used only if this is empty.'
+                            ),
+
+                        Toggle::make('clear_resend_api_key')
+                            ->label('Clear saved Resend API key')
+                            ->helperText('Removes the key from the database. Env RESEND_API_KEY (if any) remains as fallback.')
+                            ->visible(fn (): bool => SystemSetting::instance()->hasResendApiKey()),
                     ]),
 
                 Section::make('Email types (on/off)')
@@ -156,7 +176,7 @@ class OtherSettings extends Page implements HasForms
             $testMode = false;
         }
 
-        $settings->update([
+        $payload = [
             'email_test_mode' => $testMode,
             'default_from_email' => filled($state['default_from_email'] ?? null)
                 ? trim((string) $state['default_from_email'])
@@ -166,7 +186,15 @@ class OtherSettings extends Page implements HasForms
                 : null,
             'email_toggles' => $toggles,
             'low_stock_alert_limit' => max(0, (float) ($state['low_stock_alert_limit'] ?? 0)),
-        ]);
+        ];
+
+        if ((bool) ($state['clear_resend_api_key'] ?? false)) {
+            $payload['resend_api_key'] = null;
+        } elseif (filled($state['resend_api_key'] ?? null)) {
+            $payload['resend_api_key'] = trim((string) $state['resend_api_key']);
+        }
+
+        $settings->update($payload);
 
         SystemMail::clearCache();
 

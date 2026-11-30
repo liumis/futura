@@ -137,5 +137,36 @@ class SystemMail
         Cache::forget(self::TOGGLES_CACHE_KEY);
         Cache::forget(self::FROM_CACHE_KEY);
         EmailTestMode::clearCache();
+        self::applyTransportConfig();
+    }
+
+    /**
+     * Prefer a Resend API key saved in System → Other over env, and switch the default mailer to resend.
+     */
+    public static function applyTransportConfig(): void
+    {
+        try {
+            if (! \Illuminate\Support\Facades\Schema::hasTable('system_settings')) {
+                return;
+            }
+
+            // Must load via the model so the encrypted cast decrypts the key.
+            $stored = trim((string) (SystemSetting::query()->first()?->resend_api_key ?? ''));
+        } catch (\Throwable) {
+            return;
+        }
+
+        $key = $stored !== ''
+            ? $stored
+            : trim((string) (config('services.resend.key') ?: env('RESEND_API_KEY', '')));
+
+        if ($key === '') {
+            return;
+        }
+
+        config([
+            'services.resend.key' => $key,
+            'mail.default' => 'resend',
+        ]);
     }
 }

@@ -15,8 +15,16 @@ class SystemSetting extends Model
         'email_test_mode',
         'default_from_email',
         'default_from_name',
+        'resend_api_key',
         'email_toggles',
         'low_stock_alert_limit',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'resend_api_key',
     ];
 
     /**
@@ -28,7 +36,13 @@ class SystemSetting extends Model
             'email_test_mode' => 'boolean',
             'email_toggles' => 'array',
             'low_stock_alert_limit' => 'decimal:3',
+            'resend_api_key' => 'encrypted',
         ];
+    }
+
+    public function hasResendApiKey(): bool
+    {
+        return filled($this->resend_api_key);
     }
 
     public function lowStockAlertLimit(): float

@@ -148,6 +148,9 @@ class AppServiceProvider extends ServiceProvider
         ]);
         UploadLimits::configureDefaults();
 
+        // System → Other Resend key overrides env and forces MAIL_MAILER=resend when present.
+        \App\Services\SystemMail::applyTransportConfig();
+
         FilamentTable::configureUsing(function (FilamentTable $table): void {
             $table
                 ->paginationPageOptions([20, 50, 100])
