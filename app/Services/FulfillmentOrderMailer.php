@@ -31,6 +31,7 @@ class FulfillmentOrderMailer
                 ->all();
         }
 
+        $notes = self::notesFromOrder($order);
         $stats = OrderPackageCalculator::calculate($order);
 
         return self::buildBody(
@@ -39,6 +40,7 @@ class FulfillmentOrderMailer
             $customer,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
+            $notes,
         );
     }
 
@@ -72,6 +74,7 @@ class FulfillmentOrderMailer
                 ->all();
         }
 
+        $notes = self::notesFromOrder($order);
         $stats = OrderPackageCalculator::calculate($order);
         $body = filled($body) ? trim($body) : self::buildBody(
             $order->id,
@@ -79,6 +82,7 @@ class FulfillmentOrderMailer
             $order->user,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
+            $notes,
         );
         $body = self::finalizeBodyForOrder($body, $order->id);
         $customer = $order->user instanceof User ? $order->user : null;
@@ -212,6 +216,7 @@ class FulfillmentOrderMailer
 
     /**
      * @param  array<string|int, int>  $amounts
+     * @param  array<string|int, string|null>  $notes
      */
     public static function buildBody(
         int $orderId,
@@ -219,11 +224,12 @@ class FulfillmentOrderMailer
         ?User $customer = null,
         ?int $palletCount = null,
         ?string $warehouseComment = null,
+        array $notes = [],
     ): string {
         $settings = self::settings();
         $templateText = trim((string) ($settings->fulfillmentMailTemplate?->text ?? ''));
         $customerBlock = self::formatCustomerBlock($customer);
-        $itemsList = WarehouseOrderMailer::formatItemsList($amounts);
+        $itemsList = WarehouseOrderMailer::formatItemsList($amounts, $notes);
         $rollCount = 0;
         foreach ($amounts as $qty) {
             $qty = (int) $qty;
@@ -252,6 +258,36 @@ class FulfillmentOrderMailer
         }
 
         return implode("\n\n", $parts);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function notesFromOrder(Order $order): array
+    {
+        $order->loadMissing('orderItems');
+
+        return $order->orderItems
+            ->filter(fn ($item): bool => (int) $item->amount > 0)
+            ->mapWithKeys(fn ($item): array => [
+                (int) $item->product_id => trim((string) ($item->notes ?? '')),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $notes
+     * @return array<string|int, string>
+     */
+    public static function normalizeNotes(array $notes): array
+    {
+        $normalized = [];
+
+        foreach ($notes as $productId => $note) {
+            $normalized[$productId] = trim((string) ($note ?? ''));
+        }
+
+        return $normalized;
     }
 
     private static function orderReference(int $orderId): string

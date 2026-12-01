@@ -632,6 +632,11 @@ class EditOrder extends EditRecord
         $warehouseComment = filled($data['warehouse_comment'] ?? null)
             ? trim((string) $data['warehouse_comment'])
             : (filled($order->warehouse_comment) ? trim((string) $order->warehouse_comment) : null);
+        $notes = FulfillmentOrderMailer::normalizeNotes(
+            is_array($this->data['order_notes'] ?? null)
+                ? $this->data['order_notes']
+                : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []),
+        );
 
         return FulfillmentOrderMailer::buildBody(
             (int) $order->getKey(),
@@ -639,6 +644,7 @@ class EditOrder extends EditRecord
             $this->resolveFormCustomer(),
             $palletCount > 0 ? $palletCount : null,
             $warehouseComment,
+            $notes,
         );
     }
 

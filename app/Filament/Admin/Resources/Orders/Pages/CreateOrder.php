@@ -262,6 +262,11 @@ class CreateOrder extends CreateRecord
         $warehouseComment = filled($data['warehouse_comment'] ?? null)
             ? trim((string) $data['warehouse_comment'])
             : null;
+        $notes = FulfillmentOrderMailer::normalizeNotes(
+            is_array($this->data['order_notes'] ?? null)
+                ? $this->data['order_notes']
+                : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []),
+        );
 
         return FulfillmentOrderMailer::buildBody(
             0,
@@ -269,6 +274,7 @@ class CreateOrder extends CreateRecord
             $this->resolveFormCustomer(),
             $palletCount > 0 ? $palletCount : null,
             $warehouseComment,
+            $notes,
         );
     }
 

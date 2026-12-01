@@ -118,8 +118,9 @@ class WarehouseOrderMailer
 
     /**
      * @param  array<string|int, int>  $amounts
+     * @param  array<string|int, string|null>  $notes  Line comments keyed by product id
      */
-    public static function formatItemsList(array $amounts): string
+    public static function formatItemsList(array $amounts, array $notes = []): string
     {
         $productIds = collect($amounts)
             ->filter(fn ($amount): bool => (int) $amount > 0)
@@ -137,6 +138,15 @@ class WarehouseOrderMailer
             ->get()
             ->keyBy('id');
 
+        $includeComments = false;
+        foreach ($productIds as $productId) {
+            $note = trim((string) ($notes[$productId] ?? $notes[(string) $productId] ?? ''));
+            if ($note !== '') {
+                $includeComments = true;
+                break;
+            }
+        }
+
         $rows = [];
 
         foreach ($amounts as $productId => $amount) {
@@ -153,9 +163,10 @@ class WarehouseOrderMailer
             }
 
             $code = self::itemCode($product);
+            $note = trim((string) ($notes[$productId] ?? $notes[(string) $productId] ?? ''));
 
             if ($product->isCatalog()) {
-                $rows[] = [
+                $row = [
                     sprintf(
                         '%s: %s',
                         $product->productType?->name ?? 'Catalog',
@@ -164,27 +175,31 @@ class WarehouseOrderMailer
                     $code,
                     (string) $amount,
                 ];
-
-                continue;
+            } else {
+                $row = [
+                    sprintf(
+                        '%s: %s (%s)',
+                        $product->color?->collection?->name ?? '—',
+                        $product->color?->color_name ?? '—',
+                        $product->color?->color_code ?? '—',
+                    ),
+                    $code,
+                    (string) $amount,
+                ];
             }
 
-            $rows[] = [
-                sprintf(
-                    '%s: %s (%s)',
-                    $product->color?->collection?->name ?? '—',
-                    $product->color?->color_name ?? '—',
-                    $product->color?->color_code ?? '—',
-                ),
-                $code,
-                (string) $amount,
-            ];
+            if ($includeComments) {
+                $row[] = $note;
+            }
+
+            $rows[] = $row;
         }
 
         if ($rows === []) {
             return '';
         }
 
-        return self::formatItemsTable($rows);
+        return self::formatItemsTable($rows, $includeComments);
     }
 
     /**
@@ -205,16 +220,21 @@ class WarehouseOrderMailer
     /**
      * Plain-text pipe table (also parsed to HTML on send).
      *
-     * @param  list<array{0: string, 1: string, 2: string}>  $rows
+     * @param  list<list<string>>  $rows
      */
-    private static function formatItemsTable(array $rows): string
+    private static function formatItemsTable(array $rows, bool $includeComments = false): string
     {
-        $header = ['Item', 'Code', 'Qty'];
-        $widths = [
-            max(mb_strlen($header[0]), ...array_map(fn (array $row): int => mb_strlen($row[0]), $rows)),
-            max(mb_strlen($header[1]), ...array_map(fn (array $row): int => mb_strlen($row[1]), $rows)),
-            max(mb_strlen($header[2]), ...array_map(fn (array $row): int => mb_strlen($row[2]), $rows)),
-        ];
+        $header = $includeComments
+            ? ['Item', 'Code', 'Qty', 'Comment']
+            : ['Item', 'Code', 'Qty'];
+        $colCount = count($header);
+        $widths = [];
+        for ($c = 0; $c < $colCount; $c++) {
+            $widths[$c] = max(
+                mb_strlen($header[$c]),
+                ...array_map(fn (array $row): int => mb_strlen((string) ($row[$c] ?? '')), $rows),
+            );
+        }
 
         $pad = static function (string $value, int $width): string {
             $padLen = max(0, $width - mb_strlen($value));
@@ -222,21 +242,19 @@ class WarehouseOrderMailer
             return $value.str_repeat(' ', $padLen);
         };
 
-        $line = static function (array $cols) use ($pad, $widths): string {
-            return sprintf(
-                '| %s | %s | %s |',
-                $pad($cols[0], $widths[0]),
-                $pad($cols[1], $widths[1]),
-                $pad($cols[2], $widths[2]),
-            );
+        $line = static function (array $cols) use ($pad, $widths, $colCount): string {
+            $parts = [];
+            for ($c = 0; $c < $colCount; $c++) {
+                $parts[] = $pad((string) ($cols[$c] ?? ''), $widths[$c]);
+            }
+
+            return '| '.implode(' | ', $parts).' |';
         };
 
-        $separator = sprintf(
-            '| %s | %s | %s |',
-            str_repeat('-', $widths[0]),
-            str_repeat('-', $widths[1]),
-            str_repeat('-', $widths[2]),
-        );
+        $separator = '| '.implode(' | ', array_map(
+            static fn (int $width): string => str_repeat('-', $width),
+            $widths,
+        )).' |';
 
         return implode("\n", [
             $line($header),
@@ -344,7 +362,8 @@ class WarehouseOrderMailer
             $row = array_slice(array_pad($row, count($header), ''), 0, count($header));
             $tbody .= '<tr>'.implode('', array_map(
                 static function (string $cell, int $idx) use ($header): string {
-                    $align = ($idx === count($header) - 1) ? 'right' : 'left';
+                    $label = strtolower(trim((string) ($header[$idx] ?? '')));
+                    $align = $label === 'qty' ? 'right' : 'left';
                     $mono = $idx === 1 ? 'font-family:Consolas,Monaco,monospace;' : 'font-family:Arial,Helvetica,sans-serif;';
 
                     return '<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:'.$align.';'.$mono.'font-size:13px;">'.e($cell).'</td>';
