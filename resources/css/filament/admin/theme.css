@@ -237,48 +237,60 @@ html.fi,
     border: 1px solid #222222;
     background: #222222;
     border-radius: 0;
+    color: #ffffff !important;
 }
 
 .fi-sidebar .fi-sidebar-new-order > .fi-sidebar-item-btn .fi-sidebar-item-label,
-.fi-sidebar .fi-sidebar-new-order > .fi-sidebar-item-btn > .fi-icon {
-    color: #ffffff;
+.fi-sidebar .fi-sidebar-new-order > .fi-sidebar-item-btn .fi-icon,
+.fi-sidebar .fi-sidebar-new-order > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+    color: #ffffff !important;
 }
 
 .fi-sidebar .fi-sidebar-new-order > .fi-sidebar-item-btn:hover,
 .fi-sidebar .fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible {
     background: #444444;
     border-color: #444444;
+    color: #f0f0f0 !important;
 }
 
-/* Beat generic item hover (color:#222) which otherwise yields black-on-black. */
+/* Beat generic item hover (color:#222) / Filament text-gray-* — black-on-black. */
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible,
 .fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover .fi-sidebar-item-label,
 .fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible .fi-sidebar-item-label,
-.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover > .fi-icon,
-.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible > .fi-icon {
-    color: #ffffff;
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover .fi-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible .fi-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover .fi-sidebar-item-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible .fi-sidebar-item-icon {
+    color: #f0f0f0 !important;
 }
 
 .fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn {
     background: #ffffff;
     border-color: #222222;
+    color: #222222 !important;
 }
 
 .fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
-.fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn > .fi-icon {
-    color: #222222;
+.fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn .fi-icon,
+.fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+    color: #222222 !important;
 }
 
 .fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover,
 .fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible {
     background: #f4f4f1;
     border-color: #222222;
+    color: #222222 !important;
 }
 
 .fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover .fi-sidebar-item-label,
 .fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible .fi-sidebar-item-label,
-.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover > .fi-icon,
-.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible > .fi-icon {
-    color: #222222;
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover .fi-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible .fi-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover .fi-sidebar-item-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible .fi-sidebar-item-icon {
+    color: #222222 !important;
 }
 
 .fi-sidebar .fi-sidebar-group--colored .fi-sidebar-group-label {
@@ -1253,14 +1265,14 @@ html.fi,
 }
 
 .fi-cargo-order-collection {
-    @apply mt-3;
+    @apply mt-2;
     /* Never stretch empty/expanded collections to fill the products section. */
     height: fit-content;
     align-self: start;
 }
 
 .fi-cargo-order-collection-title {
-    @apply flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-gray-100 px-2 py-2 text-left text-sm font-semibold text-gray-950 hover:bg-gray-200 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700;
+    @apply flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-gray-100 px-2 py-1.5 text-left text-sm font-semibold text-gray-950 hover:bg-gray-200 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700;
 }
 
 .fi-cargo-order-collection .fi-in-entry,
@@ -1283,16 +1295,16 @@ html.fi,
 }
 
 .fi-cargo-order-row {
-    @apply border-b border-gray-100 px-1 py-1 dark:border-gray-800;
+    @apply border-b border-gray-100 px-1 py-0.5 dark:border-gray-800;
 }
 
 .fi-cargo-order-row--ordered {
-    @apply rounded-md bg-primary-50/70 dark:bg-primary-950/30;
+    @apply rounded-sm bg-primary-50/70 dark:bg-primary-950/30;
 }
 
 .fi-cargo-order-row--low-stock {
     /* Border only — inset rings paint badly in Safari. */
-    @apply rounded-md border-2 border-red-500;
+    @apply rounded-sm border border-red-500;
 }
 
 /* Double-click cell edit (Stock and other opted-in tables) */
@@ -1459,6 +1471,8 @@ span.ss-cell-edit:hover {
 .fi-cargo-order-wrap:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-collection.fi-sc,
 .fi-cargo-order-wrap:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-collection > .fi-sc:not(.fi-cargo-order-row) {
     grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.15rem !important;
+    row-gap: 0.15rem !important;
 }
 
 .fi-cargo-order-wrap:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-collection .fi-grid-col:has(.fi-cargo-order-row) {
@@ -1483,7 +1497,7 @@ span.ss-cell-edit:hover {
     align-items: stretch;
     align-self: start;
     height: fit-content;
-    gap: 0.75rem;
+    gap: 0.4rem;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection.fi-sc,
@@ -1493,7 +1507,7 @@ span.ss-cell-edit:hover {
     grid-auto-rows: auto;
     align-items: stretch;
     height: fit-content;
-    gap: 0.75rem;
+    gap: 0.4rem;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-cargo-order-collection-title,
@@ -1523,7 +1537,7 @@ span.ss-cell-edit:hover {
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-row {
-    @apply box-border h-full rounded-lg border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-900;
+    @apply box-border h-full rounded-md border border-gray-200 bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-900;
     display: flex;
     flex-direction: column;
     min-height: 100%;
@@ -1553,7 +1567,7 @@ span.ss-cell-edit:hover {
     min-width: 0;
     min-height: 100%;
     height: 100%;
-    gap: 0.4rem;
+    gap: 0.25rem;
     align-items: stretch;
     grid-template-columns: none !important;
     min-width: 0 !important;

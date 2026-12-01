@@ -47,6 +47,8 @@ class CreateCargo extends CreateRecord
             $data['supplier_id'] = $supplierId;
         }
 
+        $openedExpandedCart = false;
+
         if ($autoOrder && $supplierId > 0) {
             $amounts = CargoResource::lowStockDefaultOrderAmounts($supplierId);
             $notes = CargoResource::lowStockDefaultOrderNotes($supplierId);
@@ -58,6 +60,7 @@ class CreateCargo extends CreateRecord
 
             if ($amounts !== []) {
                 $this->orderCartOpen = true;
+                $openedExpandedCart = true;
             }
         }
 
@@ -75,6 +78,11 @@ class CreateCargo extends CreateRecord
                     : 'No must-order products for this supplier (stock + on order covers the limit).')
                 ->{$count > 0 ? 'success' : 'warning'}()
                 ->send();
+        }
+
+        // Sidebar Auto order → create?auto_order=1 should land on the expanded cart modal.
+        if ($openedExpandedCart) {
+            $this->mountAction('expandOrderCart');
         }
     }
 

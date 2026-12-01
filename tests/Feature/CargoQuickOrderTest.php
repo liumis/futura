@@ -233,6 +233,40 @@ class CargoQuickOrderTest extends TestCase
         );
     }
 
+    public function test_auto_order_query_prefills_and_opens_expanded_cart(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'Menu Auto Order Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '103',
+            'color_name' => 'Blanc',
+            'recommended_stock' => 200,
+            'default_order' => 12,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '25',
+            'product_code' => 'AGNONA103BLANC25',
+            'current_amount' => 2, // 50m < 200m
+        ]);
+
+        Livewire::withQueryParams([
+            'auto_order' => 1,
+            'supplier_id' => $supplier->id,
+        ])
+            ->test(CreateCargo::class)
+            ->assertOk()
+            ->assertSet('orderCartOpen', true)
+            ->assertActionMounted('expandOrderCart')
+            ->assertSet('data.cargo_amounts.'.((string) $product->id), fn ($qty): bool => (int) $qty > 0);
+    }
+
     public function test_expanded_cart_includes_stock_and_on_order_meters(): void
     {
         $this->actingAsAdmin();
