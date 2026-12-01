@@ -7,9 +7,12 @@ use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\Concerns\HandlesOrderQuickOrder;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
+use App\Models\Color;
+use App\Models\Collection;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductType;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\FulfillmentOrderMailer;
@@ -466,17 +469,22 @@ class EditOrder extends EditRecord
     {
         $code = trim((string) ($product->alternative_code ?: $product->product_code ?: $product->id));
         if ($product->isCatalog()) {
-            $typeName = $product->productType !== null ? $product->productType->name : 'Catalog';
+            $productType = $product->productType;
+            $typeName = $productType instanceof ProductType
+                ? (string) $productType->name
+                : 'Catalog';
 
             return trim($code.' · '.$typeName.' · '.($product->name ?? ''));
         }
 
-        $collection = $product->color?->collection !== null
-            ? (string) $product->color->collection->name
-            : '';
+        $colorModel = $product->color instanceof Color ? $product->color : null;
+        $collectionModel = $colorModel?->collection instanceof Collection
+            ? $colorModel->collection
+            : null;
+        $collection = $collectionModel !== null ? (string) $collectionModel->name : '';
         $color = trim(implode(' ', array_filter([
-            $product->color?->color_code,
-            $product->color?->color_name,
+            $colorModel !== null ? (string) $colorModel->color_code : null,
+            $colorModel !== null ? (string) $colorModel->color_name : null,
         ])));
 
         return trim(implode(' · ', array_filter([$code, $collection, $color, $product->name ? $product->name.' m' : null])));
