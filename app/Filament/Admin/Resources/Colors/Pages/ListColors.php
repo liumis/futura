@@ -63,9 +63,7 @@ class ListColors extends ListRecords
                     ->preload()
                     ->required()
                     ->native(false),
-                'fill' => fn (Color $record): ?int => $record->collection_id !== null
-                    ? (int) $record->collection_id
-                    : null,
+                'fill' => fn (Color $record): int => (int) $record->collection_id,
                 'save' => function (Color $record, mixed $value): void {
                     $collectionId = (int) $this->doubleClickValidate($value, ['required', 'integer', 'exists:collections,id']);
                     $record->update(['collection_id' => $collectionId]);
@@ -77,7 +75,7 @@ class ListColors extends ListRecords
                     ->label('Color name')
                     ->required()
                     ->maxLength(255),
-                'fill' => fn (Color $record): ?string => $record->color_name,
+                'fill' => fn (Color $record): string => (string) $record->color_name,
                 'save' => function (Color $record, mixed $value): void {
                     $name = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
                     $record->update(['color_name' => $name]);
@@ -89,7 +87,7 @@ class ListColors extends ListRecords
                     ->label('Color code')
                     ->required()
                     ->maxLength(255),
-                'fill' => fn (Color $record): ?string => $record->color_code,
+                'fill' => fn (Color $record): string => (string) $record->color_code,
                 'save' => function (Color $record, mixed $value): void {
                     $code = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
                     $record->update(['color_code' => $code]);

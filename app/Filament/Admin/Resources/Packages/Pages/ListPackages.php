@@ -40,7 +40,7 @@ class ListPackages extends ListRecords
                     ->label('Name')
                     ->required()
                     ->maxLength(255),
-                'fill' => fn (Package $record): ?string => $record->name,
+                'fill' => fn (Package $record): string => (string) $record->name,
                 'save' => function (Package $record, mixed $value): void {
                     $name = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
                     $record->update(['name' => $name]);
@@ -60,9 +60,7 @@ class ListPackages extends ListRecords
                     ->integer()
                     ->minValue(0)
                     ->step(1),
-                'fill' => fn (Package $record): ?string => $record->items_on_palette !== null
-                    ? (string) (int) $record->items_on_palette
-                    : null,
+                'fill' => fn (Package $record): string => (string) (int) $record->items_on_palette,
                 'save' => function (Package $record, mixed $value): void {
                     $items = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
                     $record->update(['items_on_palette' => $items]);
@@ -73,7 +71,7 @@ class ListPackages extends ListRecords
     }
 
     /**
-     * @return array{label: string, form: \Closure(): TextInput, fill: \Closure(Package): ?string, save: \Closure(Package, mixed): void}
+     * @return array{label: string, form: \Closure(): TextInput, fill: \Closure(Package): string, save: \Closure(Package, mixed): void}
      */
     protected function weightField(string $label, string $attribute): array
     {
@@ -86,9 +84,7 @@ class ListPackages extends ListRecords
                 ->minValue(0)
                 ->step(0.001)
                 ->suffix('kg'),
-            'fill' => fn (Package $record): ?string => $record->{$attribute} !== null
-                ? number_format((float) $record->{$attribute}, 3, '.', '')
-                : null,
+            'fill' => fn (Package $record): string => number_format((float) $record->{$attribute}, 3, '.', ''),
             'save' => function (Package $record, mixed $value) use ($attribute): void {
                 if (is_string($value)) {
                     $value = str_replace([' ', ','], ['', '.'], trim($value));

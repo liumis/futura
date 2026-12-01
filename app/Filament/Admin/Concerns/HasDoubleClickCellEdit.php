@@ -174,9 +174,7 @@ trait HasDoubleClickCellEdit
                     return;
                 }
 
-                if (method_exists($this, 'resetTable')) {
-                    $this->resetTable();
-                }
+                $this->resetTable();
 
                 Notification::make()
                     ->title(($config['label'] ?? 'Value').' updated')
@@ -186,7 +184,7 @@ trait HasDoubleClickCellEdit
     }
 
     /**
-     * @param  array<string, mixed>  $rules
+     * @param  array<int|string, mixed>  $rules
      * @param  array<string, string>  $attributes
      */
     protected function doubleClickValidate(mixed $value, array $rules, array $attributes = []): mixed
