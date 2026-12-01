@@ -67,8 +67,8 @@ class CreateOrder extends CreateRecord
             ->schema([
                 Forms\Components\TextInput::make('email_subject')
                     ->label('Subject')
-                    ->helperText('Default comes from the fulfillment mail template on Shipping settings.')
-                    ->maxLength(255)
+                    ->helperText('Template subject + company name + order id (editable).')
+                    ->maxLength(500)
                     ->columnSpanFull(),
                 Forms\Components\Textarea::make('email_body')
                     ->label('Email preview')
@@ -76,7 +76,7 @@ class CreateOrder extends CreateRecord
                     ->columnSpanFull(),
             ])
             ->fillForm(fn (): array => [
-                'email_subject' => FulfillmentOrderMailer::defaultSubject(0),
+                'email_subject' => FulfillmentOrderMailer::defaultSubject(0, $this->resolveFormCustomer()),
                 'email_body' => $this->buildEmailPreviewFromForm(),
             ])
             ->modalSubmitActionLabel('Confirm')
@@ -231,6 +231,14 @@ class CreateOrder extends CreateRecord
         }
     }
 
+    protected function resolveFormCustomer(): ?User
+    {
+        $data = $this->form->getRawState();
+        $userId = $data['user_id'] ?? null;
+
+        return filled($userId) ? User::query()->find($userId) : null;
+    }
+
     protected function buildEmailPreviewFromForm(): string
     {
         $data = $this->form->getRawState();
@@ -239,7 +247,6 @@ class CreateOrder extends CreateRecord
                 ? $this->data['order_amounts']
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
-        $customer = User::query()->find($data['user_id'] ?? null);
         $packageId = filled($data['package_id'] ?? null) ? (int) $data['package_id'] : null;
         $palletOverride = filled($data['pallet_count'] ?? null) ? (int) $data['pallet_count'] : null;
         $palletCount = OrderPackageCalculator::resolvePalletCountFromAmounts($amounts, $packageId, $palletOverride);
@@ -250,7 +257,7 @@ class CreateOrder extends CreateRecord
         return FulfillmentOrderMailer::buildBody(
             0,
             $amounts,
-            $customer,
+            $this->resolveFormCustomer(),
             $palletCount > 0 ? $palletCount : null,
             $warehouseComment,
         );

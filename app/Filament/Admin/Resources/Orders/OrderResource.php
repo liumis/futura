@@ -941,7 +941,8 @@ class OrderResource extends Resource
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set, Order $record): void {
                                         if (self::isTransitionToApproved($state, $record->status)) {
-                                            $set('email_subject', FulfillmentOrderMailer::defaultSubject((int) $record->getKey()));
+                                            $record->loadMissing('user');
+                                            $set('email_subject', FulfillmentOrderMailer::defaultSubject((int) $record->getKey(), $record->user));
                                             $set('email_body', FulfillmentOrderMailer::preview($record));
 
                                             return;
@@ -975,7 +976,8 @@ class OrderResource extends Resource
 
                                 Forms\Components\TextInput::make('email_subject')
                                     ->label('Subject')
-                                    ->maxLength(255)
+                                    ->helperText('Template subject + company name + order id (editable).')
+                                    ->maxLength(500)
                                     ->columnSpanFull()
                                     ->visible(fn (Get $get, Order $record): bool => self::isTransitionToApproved($get('status'), $record->status)),
 

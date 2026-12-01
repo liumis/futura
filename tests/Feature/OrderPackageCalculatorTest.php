@@ -140,6 +140,34 @@ class OrderPackageCalculatorTest extends TestCase
         $this->assertSame(1, substr_count($body, 'SVETMAR D.O.O.'));
     }
 
+    public function test_fulfillment_default_subject_appends_company_and_order_id(): void
+    {
+        \App\Models\ShippingSetting::query()->delete();
+        $template = \App\Models\MailTemplate::query()->create([
+            'name' => 'Fulfillment subject test',
+            'subject' => 'New FuturaTextiles order to customer',
+            'text' => 'Hello',
+        ]);
+        \App\Models\ShippingSetting::query()->create([
+            'name' => 'Default',
+            'is_default' => true,
+            'items_on_euroaluse' => 1,
+            'euroaluse_price' => 0,
+            'default_buffer' => 0,
+            'fulfillment_mail_template_id' => $template->id,
+        ]);
+
+        $customer = \App\Models\User::factory()->create([
+            'company_name' => 'SVETMAR D.O.O.',
+            'name' => 'Other',
+        ]);
+
+        $this->assertSame(
+            'New FuturaTextiles order to customer | SVETMAR D.O.O. | 42',
+            \App\Services\FulfillmentOrderMailer::defaultSubject(42, $customer),
+        );
+    }
+
     public function test_fulfillment_body_includes_warehouse_comment(): void
     {
         $body = \App\Services\FulfillmentOrderMailer::buildBody(

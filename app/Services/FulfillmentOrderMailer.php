@@ -83,10 +83,10 @@ class FulfillmentOrderMailer
         $body = self::finalizeBodyForOrder($body, $order->id);
         $resolvedSubject = filled($subject)
             ? trim((string) $subject)
-            : self::defaultSubject($order->id);
+            : self::defaultSubject($order->id, $order->user);
 
         if ($resolvedSubject === '') {
-            $resolvedSubject = self::defaultSubject($order->id);
+            $resolvedSubject = self::defaultSubject($order->id, $order->user);
         }
 
         $resolvedSubject = str_replace(
@@ -123,9 +123,43 @@ class FulfillmentOrderMailer
             ]);
     }
 
-    public static function defaultSubject(int $orderId): string
+    public static function defaultSubject(int $orderId, ?User $customer = null): string
     {
-        return self::resolveSubject(self::settings()->fulfillmentMailTemplate, $orderId);
+        $base = trim((string) (self::settings()->fulfillmentMailTemplate?->subject ?? ''));
+        if ($base === '') {
+            $base = 'Order';
+        } else {
+            // Order id is always appended at the end — strip placeholder from the template base.
+            $base = str_replace('{order_id}', '', $base);
+            $base = trim(preg_replace('/\s{2,}/', ' ', $base) ?? $base);
+            $base = trim($base, " \t-–|");
+            if ($base === '') {
+                $base = 'Order';
+            }
+        }
+
+        $parts = [$base];
+        $name = self::customerDisplayName($customer);
+        if ($name !== '') {
+            $parts[] = $name;
+        }
+        $parts[] = self::orderReference($orderId);
+
+        return implode(' | ', $parts);
+    }
+
+    public static function customerDisplayName(?User $customer): string
+    {
+        if ($customer === null) {
+            return '';
+        }
+
+        $name = trim((string) ($customer->company_name ?? ''));
+        if ($name === '') {
+            $name = trim(implode(' ', array_filter([$customer->name, $customer->surname])));
+        }
+
+        return $name;
     }
 
     /**
@@ -228,17 +262,6 @@ class FulfillmentOrderMailer
         return str_replace(['(new)', '#0', '{order_id}'], $reference, $body);
     }
 
-    private static function resolveSubject(?MailTemplate $template, int $orderId): string
-    {
-        $subject = trim((string) ($template?->subject ?? ''));
-
-        if ($subject === '') {
-            return 'Order #'.self::orderReference($orderId);
-        }
-
-        return str_replace('{order_id}', self::orderReference($orderId), $subject);
-    }
-
     private static function applyFrom(mixed $message, ShippingSetting $settings): void
     {
         $user = auth()->user() instanceof User ? auth()->user() : null;
@@ -281,10 +304,7 @@ class FulfillmentOrderMailer
 
         $customer->loadMissing('defaultShippingAddress');
 
-        $name = trim((string) ($customer->company_name ?? ''));
-        if ($name === '') {
-            $name = trim(implode(' ', array_filter([$customer->name, $customer->surname])));
-        }
+        $name = self::customerDisplayName($customer);
 
         $defaultShipping = $customer->defaultShippingAddress instanceof \App\Models\CustomerShippingAddress
             ? $customer->defaultShippingAddress

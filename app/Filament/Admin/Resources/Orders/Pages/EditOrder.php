@@ -101,9 +101,9 @@ class EditOrder extends EditRecord
                         ->columnSpanFull(),
                     Forms\Components\TextInput::make('email_subject')
                         ->label('Subject')
-                        ->helperText('Default comes from the fulfillment mail template on Shipping settings.')
+                        ->helperText('Template subject + company name + order id (editable).')
                         ->required()
-                        ->maxLength(255)
+                        ->maxLength(500)
                         ->columnSpanFull(),
                     Forms\Components\Textarea::make('email_body')
                         ->label('Email preview')
@@ -117,7 +117,10 @@ class EditOrder extends EditRecord
                     return [
                         'to_emails' => implode(', ', FulfillmentOrderMailer::defaultToEmails()),
                         'cc_emails' => implode(', ', FulfillmentOrderMailer::defaultCcEmails()),
-                        'email_subject' => FulfillmentOrderMailer::defaultSubject((int) $this->record->getKey()),
+                        'email_subject' => FulfillmentOrderMailer::defaultSubject(
+                            (int) $this->record->getKey(),
+                            $this->resolveFormCustomer(),
+                        ),
                         'email_body' => $this->buildEmailPreviewFromForm(),
                     ];
                 })
@@ -231,8 +234,8 @@ class EditOrder extends EditRecord
             ->schema([
                 Forms\Components\TextInput::make('email_subject')
                     ->label('Subject')
-                    ->helperText('Default comes from the fulfillment mail template on Shipping settings.')
-                    ->maxLength(255)
+                    ->helperText('Template subject + company name + order id (editable).')
+                    ->maxLength(500)
                     ->columnSpanFull(),
                 Forms\Components\Textarea::make('email_body')
                     ->label('Email preview')
@@ -240,7 +243,10 @@ class EditOrder extends EditRecord
                     ->columnSpanFull(),
             ])
             ->fillForm(fn (): array => [
-                'email_subject' => FulfillmentOrderMailer::defaultSubject((int) $this->record->getKey()),
+                'email_subject' => FulfillmentOrderMailer::defaultSubject(
+                    (int) $this->record->getKey(),
+                    $this->resolveFormCustomer(),
+                ),
                 'email_body' => $this->buildEmailPreviewFromForm(),
             ])
             ->modalSubmitActionLabel('Confirm')
@@ -430,6 +436,16 @@ class EditOrder extends EditRecord
         );
     }
 
+    protected function resolveFormCustomer(): ?User
+    {
+        /** @var Order $order */
+        $order = $this->record;
+        $data = $this->form->getRawState();
+        $userId = $data['user_id'] ?? $order->user_id;
+
+        return filled($userId) ? User::query()->find($userId) : $order->user;
+    }
+
     protected function buildEmailPreviewFromForm(): string
     {
         /** @var Order $order */
@@ -441,7 +457,6 @@ class EditOrder extends EditRecord
                 ? $this->data['order_amounts']
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
-        $customer = User::query()->find($data['user_id'] ?? $order->user_id);
         $packageId = filled($data['package_id'] ?? null)
             ? (int) $data['package_id']
             : (filled($order->package_id) ? (int) $order->package_id : null);
@@ -456,7 +471,7 @@ class EditOrder extends EditRecord
         return FulfillmentOrderMailer::buildBody(
             (int) $order->getKey(),
             $amounts,
-            $customer,
+            $this->resolveFormCustomer(),
             $palletCount > 0 ? $palletCount : null,
             $warehouseComment,
         );
