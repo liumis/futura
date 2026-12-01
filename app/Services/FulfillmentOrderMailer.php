@@ -81,12 +81,13 @@ class FulfillmentOrderMailer
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
         );
         $body = self::finalizeBodyForOrder($body, $order->id);
+        $customer = $order->user instanceof User ? $order->user : null;
         $resolvedSubject = filled($subject)
             ? trim((string) $subject)
-            : self::defaultSubject($order->id, $order->user);
+            : self::defaultSubject($order->id, $customer);
 
         if ($resolvedSubject === '') {
-            $resolvedSubject = self::defaultSubject($order->id, $order->user);
+            $resolvedSubject = self::defaultSubject($order->id, $customer);
         }
 
         $resolvedSubject = str_replace(
@@ -125,7 +126,10 @@ class FulfillmentOrderMailer
 
     public static function defaultSubject(int $orderId, ?User $customer = null): string
     {
-        $base = trim((string) (self::settings()->fulfillmentMailTemplate?->subject ?? ''));
+        $template = self::settings()->fulfillmentMailTemplate;
+        $base = $template instanceof MailTemplate
+            ? trim((string) ($template->subject ?? ''))
+            : '';
         if ($base === '') {
             $base = 'Order';
         } else {

@@ -942,7 +942,8 @@ class OrderResource extends Resource
                                     ->afterStateUpdated(function ($state, Set $set, Order $record): void {
                                         if (self::isTransitionToApproved($state, $record->status)) {
                                             $record->loadMissing('user');
-                                            $set('email_subject', FulfillmentOrderMailer::defaultSubject((int) $record->getKey(), $record->user));
+                                            $customer = $record->user instanceof User ? $record->user : null;
+                                            $set('email_subject', FulfillmentOrderMailer::defaultSubject((int) $record->getKey(), $customer));
                                             $set('email_body', FulfillmentOrderMailer::preview($record));
 
                                             return;

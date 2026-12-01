@@ -236,7 +236,13 @@ class CreateOrder extends CreateRecord
         $data = $this->form->getRawState();
         $userId = $data['user_id'] ?? null;
 
-        return filled($userId) ? User::query()->find($userId) : null;
+        if (! filled($userId)) {
+            return null;
+        }
+
+        $found = User::query()->find($userId);
+
+        return $found instanceof User ? $found : null;
     }
 
     protected function buildEmailPreviewFromForm(): string

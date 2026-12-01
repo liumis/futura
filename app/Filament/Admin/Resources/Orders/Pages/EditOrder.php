@@ -443,7 +443,13 @@ class EditOrder extends EditRecord
         $data = $this->form->getRawState();
         $userId = $data['user_id'] ?? $order->user_id;
 
-        return filled($userId) ? User::query()->find($userId) : $order->user;
+        if (filled($userId)) {
+            $found = User::query()->find($userId);
+
+            return $found instanceof User ? $found : null;
+        }
+
+        return $order->user instanceof User ? $order->user : null;
     }
 
     protected function buildEmailPreviewFromForm(): string
