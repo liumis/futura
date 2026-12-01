@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\SystemEmailType;
 use App\Models\MailTemplate;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\ShippingSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -267,12 +268,21 @@ class FulfillmentOrderMailer
     {
         $order->loadMissing('orderItems');
 
-        return $order->orderItems
-            ->filter(fn ($item): bool => (int) $item->amount > 0)
-            ->mapWithKeys(fn ($item): array => [
-                (int) $item->product_id => trim((string) ($item->notes ?? '')),
-            ])
-            ->all();
+        $notes = [];
+
+        foreach ($order->orderItems as $item) {
+            if (! $item instanceof OrderItem) {
+                continue;
+            }
+
+            if ((int) $item->amount <= 0) {
+                continue;
+            }
+
+            $notes[(int) $item->product_id] = trim((string) ($item->notes ?? ''));
+        }
+
+        return $notes;
     }
 
     /**
