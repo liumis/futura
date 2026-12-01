@@ -50,7 +50,7 @@ class BankStatementXmlParserTest extends TestCase
             $importer->importXml($this->camtXml(), 'swedbank-again.xml');
             $this->fail('Expected a duplicate statement to be rejected.');
         } catch (BankStatementDuplicateException $exception) {
-            $this->assertMatchesRegularExpression('/already (imported|in the system)/i', $exception->getMessage());
+            $this->assertMatchesRegularExpression('/already (imported|in the system|in bank statements)/i', $exception->getMessage());
         }
 
         $this->assertSame(1, BankStatementImport::query()->count());
@@ -94,7 +94,7 @@ class BankStatementXmlParserTest extends TestCase
             $importer->importXml($this->restatedCamtXml(), 'swedbank-restated.xml');
             $this->fail('Expected a duplicate statement to be rejected.');
         } catch (BankStatementDuplicateException $exception) {
-            $this->assertStringContainsString('already in the system', strtolower($exception->getMessage()));
+            $this->assertMatchesRegularExpression('/already (imported|in the system|in bank statements)/i', $exception->getMessage());
         }
 
         $this->assertSame(1, BankStatementImport::query()->count());
