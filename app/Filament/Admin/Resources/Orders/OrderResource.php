@@ -128,12 +128,13 @@ class OrderResource extends Resource
                                 ->live(),
                         ),
                         Forms\Components\TextInput::make('pallet_count')
-                            ->label('Pallets')
+                            ->label('Pallets (manual override)')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
-                            ->helperText('Leave empty for auto (from rolls ÷ items on palette). Max '.OrderPackageCalculator::MAX_ROLLS_PER_PALLET.' rolls/pallet — override only when stacking denser (e.g. 35 on 2). A warning shows if over max.')
-                            ->live(onBlur: true),
+                            ->helperText('Prefer editing in the Package box below (asks for confirmation). Empty = auto from rolls ÷ items on palette. Changing quantities clears a manual value. Max '.OrderPackageCalculator::MAX_ROLLS_PER_PALLET.' rolls/pallet.')
+                            ->live(onBlur: true)
+                            ->dehydrated(),
                         Forms\Components\Textarea::make('warehouse_comment')
                             ->label('Warehouse comment')
                             ->rows(3)

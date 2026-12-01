@@ -119,6 +119,7 @@ class OrderPackageCalculatorTest extends TestCase
             'surname' => null,
             'company_shipping_address' => 'Rudeška cesta 118, Zagreb',
             'email' => 'info@svetmar.hr',
+            'phone' => '+385 1 234 5678',
         ]);
 
         $body = \App\Services\FulfillmentOrderMailer::buildBody(
@@ -128,7 +129,10 @@ class OrderPackageCalculatorTest extends TestCase
             2,
         );
 
-        $this->assertStringContainsString("Customer\nSVETMAR D.O.O.\nRudeška cesta 118, Zagreb", $body);
+        $this->assertStringContainsString(
+            "Customer\nSVETMAR D.O.O.\nRudeška cesta 118, Zagreb\ninfo@svetmar.hr\n+385 1 234 5678",
+            $body,
+        );
         $this->assertStringNotContainsString('Company:', $body);
         $this->assertStringNotContainsString('Customer:', $body);
         $this->assertStringNotContainsString('Customer details:', $body);

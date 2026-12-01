@@ -12,7 +12,10 @@
         paletteCount: 0,
         autoPaletteCount: 0,
         recommendedPaletteCount: 0,
+        isManualPalette: false,
         overloadWarning: '',
+        amountsFingerprint: '',
+        draftPalette: '',
         totals: {
             totalWeight: 0,
             plastic: 0,
@@ -50,6 +53,12 @@
             });
 
             return amounts;
+        },
+        amountsKey(amounts) {
+            return Object.keys(amounts)
+                .sort()
+                .map((id) => id + ':' + String(parseInt(amounts[id] || 0, 10) || 0))
+                .join('|');
         },
         totalItems() {
             return Object.values(this.collectAmounts()).reduce((sum, amount) => {
@@ -104,15 +113,15 @@
 
             return this.packageProfiles[id] ?? this.packageProfiles[String(id)] ?? null;
         },
-        resolvePaletteCount(autoCount) {
+        readManualOverride() {
             const raw = $wire.get('data.pallet_count') ?? $wire.data?.pallet_count ?? null;
             const override = parseInt(raw || 0, 10);
 
-            if (Number.isFinite(override) && override > 0) {
-                return override;
-            }
-
-            return autoCount;
+            return Number.isFinite(override) && override > 0 ? override : null;
+        },
+        clearManualOverride() {
+            $wire.set('data.pallet_count', null);
+            this.isManualPalette = false;
         },
         buildOverloadWarning(rolls, pallets) {
             if (rolls <= 0 || pallets <= 0) {
@@ -133,16 +142,93 @@
 
             return rolls + ' rolls on ' + pallets + ' pallet(s) exceeds max ' + this.maxRollsPerPallet + '/pallet. Needs ' + recommended + ' pallets (' + full + ' full + starting ' + this.ordinal(recommended) + ').';
         },
-        update() {
+        confirmManualPalette(nextValue) {
+            const next = parseInt(nextValue, 10);
+            if (! Number.isFinite(next) || next < 1) {
+                return false;
+            }
+
+            if (next === this.autoPaletteCount) {
+                // Same as auto — treat as clearing the override.
+                this.clearManualOverride();
+                this.update({ skipAmountReset: true });
+
+                return true;
+            }
+
+            const msg = [
+                'Set pallet count manually to ' + next + '?',
+                '',
+                'Auto calculation is ' + this.autoPaletteCount + ' pallet(s) for ' + this.packageCount + ' roll(s).',
+                'If you change product quantities later, this manual value will reset and must be set again.',
+            ].join('\n');
+
+            if (! window.confirm(msg)) {
+                return false;
+            }
+
+            $wire.set('data.pallet_count', next);
+            this.isManualPalette = true;
+            this.update({ skipAmountReset: true });
+
+            return true;
+        },
+        onPaletteInput(event) {
+            const raw = String(event.target.value ?? '').trim();
+            this.draftPalette = raw;
+
+            if (raw === '') {
+                // Empty = back to auto
+                if (this.isManualPalette && window.confirm('Clear manual pallet override and use auto (' + this.autoPaletteCount + ')?')) {
+                    this.clearManualOverride();
+                    this.update({ skipAmountReset: true });
+                } else {
+                    this.draftPalette = String(this.paletteCount || '');
+                    event.target.value = this.draftPalette;
+                }
+
+                return;
+            }
+
+            const next = parseInt(raw, 10);
+            if (! Number.isFinite(next) || next < 1) {
+                this.draftPalette = String(this.paletteCount || '');
+                event.target.value = this.draftPalette;
+
+                return;
+            }
+
+            if (next === this.paletteCount && this.isManualPalette) {
+                return;
+            }
+
+            if (! this.confirmManualPalette(next)) {
+                this.draftPalette = String(this.paletteCount || '');
+                event.target.value = this.draftPalette;
+            }
+        },
+        update(options = {}) {
             const selected = this.selectedPackage();
+            const amounts = this.collectAmounts();
+            const fingerprint = this.amountsKey(amounts);
             const items = this.totalItems();
+
+            // Quantities changed after a calculation → drop manual override and recalc.
+            if (! options.skipAmountReset && this.amountsFingerprint !== '' && fingerprint !== this.amountsFingerprint) {
+                if (this.readManualOverride() !== null) {
+                    this.clearManualOverride();
+                }
+            }
+            this.amountsFingerprint = fingerprint;
 
             if (! selected) {
                 this.packageCount = 0;
                 this.paletteCount = 0;
                 this.autoPaletteCount = 0;
                 this.recommendedPaletteCount = 0;
+                this.isManualPalette = false;
                 this.overloadWarning = '';
+                this.draftPalette = '';
                 this.totals = {
                     totalWeight: 0,
                     plastic: 0,
@@ -157,7 +243,11 @@
             const itemsOnPalette = Math.max(1, parseInt(selected.items_on_palette || 0, 10));
             this.packageCount = items;
             this.autoPaletteCount = items > 0 ? Math.max(1, Math.ceil(items / itemsOnPalette)) : 0;
-            this.paletteCount = this.resolvePaletteCount(this.autoPaletteCount);
+
+            const manual = this.readManualOverride();
+            this.isManualPalette = manual !== null;
+            this.paletteCount = manual ?? this.autoPaletteCount;
+            this.draftPalette = this.paletteCount > 0 ? String(this.paletteCount) : '';
             this.recommendedPaletteCount = items > 0 ? Math.max(1, Math.ceil(items / this.maxRollsPerPallet)) : 0;
             this.overloadWarning = this.buildOverloadWarning(this.packageCount, this.paletteCount);
 
@@ -173,7 +263,7 @@
         update();
         $wire.$watch('data.order_amounts', () => update(), { deep: true });
         $wire.$watch('data.package_id', () => update());
-        $wire.$watch('data.pallet_count', () => update());
+        $wire.$watch('data.pallet_count', () => update({ skipAmountReset: true }));
     "
     class="fi-order-package-summary rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900"
 >
@@ -187,6 +277,15 @@
         role="alert"
     ></div>
 
+    <div
+        class="mb-3 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-100"
+        x-show="isManualPalette && !overloadWarning"
+        x-cloak
+        role="status"
+    >
+        Manual pallet override is active. Changing roll quantities will reset it to auto.
+    </div>
+
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div class="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
             <div class="text-xs text-gray-500 dark:text-gray-400">Number of packages</div>
@@ -195,13 +294,52 @@
 
         <div
             class="rounded-lg border p-3 dark:border-gray-700"
-            :class="overloadWarning ? 'border-amber-400 bg-amber-50/60 dark:border-amber-600 dark:bg-amber-950/30' : 'border-gray-200'"
+            :class="isManualPalette || overloadWarning
+                ? (overloadWarning
+                    ? 'border-amber-400 bg-amber-50/60 dark:border-amber-600 dark:bg-amber-950/30'
+                    : 'border-sky-400 bg-sky-50/60 dark:border-sky-600 dark:bg-sky-950/30')
+                : 'border-gray-200'"
         >
-            <div class="text-xs text-gray-500 dark:text-gray-400">Palletes</div>
-            <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-white" x-text="paletteCount"></div>
+            <div class="flex items-center justify-between gap-2">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Palletes</div>
+                <span
+                    class="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider"
+                    x-show="isManualPalette"
+                    x-cloak
+                    :class="overloadWarning
+                        ? 'bg-amber-200 text-amber-950 dark:bg-amber-800 dark:text-amber-50'
+                        : 'bg-sky-200 text-sky-950 dark:bg-sky-800 dark:text-sky-50'"
+                >Manual</span>
+            </div>
+            <div class="mt-1 flex items-center gap-2">
+                <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputmode="numeric"
+                    class="w-20 rounded border border-gray-300 bg-white px-2 py-1 text-lg font-semibold text-gray-900 outline-none focus:border-gray-900 dark:border-gray-600 dark:bg-gray-950 dark:text-white"
+                    :class="isManualPalette ? (overloadWarning ? 'border-amber-500' : 'border-sky-500') : ''"
+                    x-model="draftPalette"
+                    x-on:change="onPaletteInput($event)"
+                    x-on:keydown.enter.prevent="$event.target.blur()"
+                    :aria-label="'Pallet count'"
+                />
+                <button
+                    type="button"
+                    class="text-[10px] uppercase tracking-wider text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline dark:hover:text-white"
+                    x-show="isManualPalette"
+                    x-cloak
+                    x-on:click="
+                        if (window.confirm('Clear manual override and use auto (' + autoPaletteCount + ')?')) {
+                            clearManualOverride();
+                            update({ skipAmountReset: true });
+                        }
+                    "
+                >Use auto</button>
+            </div>
             <div
                 class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-                x-show="autoPaletteCount > 0 && paletteCount !== autoPaletteCount"
+                x-show="autoPaletteCount > 0 && isManualPalette"
                 x-text="'Auto would be ' + autoPaletteCount"
             ></div>
             <div

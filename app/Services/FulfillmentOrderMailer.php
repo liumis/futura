@@ -286,12 +286,23 @@ class FulfillmentOrderMailer
             $name = trim(implode(' ', array_filter([$customer->name, $customer->surname])));
         }
 
-        $defaultShipping = $customer->defaultShippingAddress;
+        $defaultShipping = $customer->defaultShippingAddress instanceof \App\Models\CustomerShippingAddress
+            ? $customer->defaultShippingAddress
+            : null;
+
         $shipping = trim((string) (
-            ($defaultShipping instanceof \App\Models\CustomerShippingAddress
-                ? $defaultShipping->address
-                : null)
+            ($defaultShipping !== null ? $defaultShipping->address : null)
             ?? $customer->company_shipping_address
+            ?? ''
+        ));
+        $email = trim((string) (
+            ($defaultShipping !== null ? $defaultShipping->email : null)
+            ?? $customer->email
+            ?? ''
+        ));
+        $phone = trim((string) (
+            ($defaultShipping !== null ? $defaultShipping->phone : null)
+            ?? $customer->phone
             ?? ''
         ));
 
@@ -303,6 +314,14 @@ class FulfillmentOrderMailer
 
         if ($shipping !== '') {
             $lines[] = $shipping;
+        }
+
+        if ($email !== '') {
+            $lines[] = $email;
+        }
+
+        if ($phone !== '') {
+            $lines[] = $phone;
         }
 
         // Heading alone is not useful.
