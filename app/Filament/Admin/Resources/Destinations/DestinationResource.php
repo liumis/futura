@@ -32,7 +32,7 @@ class DestinationResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Stock';
 
-    protected static ?string $navigationParentItem = 'Shipping settings';
+    protected static ?string $navigationParentItem = 'Stock settings';
 
     protected static ?int $navigationSort = 12;
 
@@ -55,8 +55,8 @@ class DestinationResource extends Resource
                     ->default(fn (): ?int => ShippingSetting::query()->where('is_default', true)->value('id')
                         ?? ShippingSetting::query()->orderBy('name')->value('id')),
 
-                Forms\Components\Select::make('country_id')
-                    ->relationship('country', 'name')
+                Forms\Components\Select::make('origin_country_id')
+                    ->relationship('originCountry', 'name')
                     ->searchable()
                     ->preload()
                     ->required()
@@ -98,7 +98,7 @@ class DestinationResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('country.name')
+                Tables\Columns\TextColumn::make('originCountry.name')
                     ->label('Country')
                     ->searchable()
                     ->sortable(),
@@ -138,7 +138,7 @@ class DestinationResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('country_id');
+            ->defaultSort('origin_country_id');
     }
 
     public static function canViewAny(): bool

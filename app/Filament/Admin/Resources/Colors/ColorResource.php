@@ -138,21 +138,21 @@ class ColorResource extends Resource
                     'color_code',
                 ),
 
-                Tables\Columns\TextInputColumn::make('recommended_stock')
-                    ->label('Recommended stock (m)')
-                    ->type('number')
-                    ->rules(['required', 'integer', 'min:0'])
-                    ->width('7rem')
-                    ->grow(false)
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('recommended_stock')
+                        ->label('Recommended stock (m)')
+                        ->alignEnd()
+                        ->sortable(),
+                    'recommended_stock',
+                ),
 
-                Tables\Columns\TextInputColumn::make('default_order')
-                    ->label('Default order (rolls)')
-                    ->type('number')
-                    ->rules(['required', 'integer', 'min:0'])
-                    ->width('7rem')
-                    ->grow(false)
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('default_order')
+                        ->label('Default order (rolls)')
+                        ->alignEnd()
+                        ->sortable(),
+                    'default_order',
+                ),
 
                 Tables\Columns\TextColumn::make('products_count')
                     ->counts('products')

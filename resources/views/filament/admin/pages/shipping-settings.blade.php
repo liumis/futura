@@ -1,3 +1,3 @@
 <x-filament-panels::page>
-    {{ $this->table }}
+    {{-- Redirects to Stock settings (Shipping tab). --}}
 </x-filament-panels::page>

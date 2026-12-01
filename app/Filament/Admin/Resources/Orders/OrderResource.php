@@ -910,13 +910,14 @@ class OrderResource extends Resource
                     ->sortable(),
 
                 DoubleClickCellEdit::enable(
-                Tables\Columns\TextColumn::make('user.company_name')
+                    Tables\Columns\TextColumn::make('user.company_name')
                         ->label('Customer')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—'),
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—'),
                     'customer_name',
                     fn (Order $record): bool => $record->user_id !== null,
+                    title: 'Double-click to edit customer',
                 ),
 
                 DoubleClickCellEdit::enable(

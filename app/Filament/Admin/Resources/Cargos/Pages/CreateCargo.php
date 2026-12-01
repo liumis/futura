@@ -49,7 +49,12 @@ class CreateCargo extends CreateRecord
 
         if ($autoOrder && $supplierId > 0) {
             $amounts = CargoResource::lowStockDefaultOrderAmounts($supplierId);
+            $notes = CargoResource::lowStockDefaultOrderNotes($supplierId);
             $data['cargo_amounts'] = $amounts;
+            $data['cargo_notes'] = array_replace(
+                is_array($data['cargo_notes'] ?? null) ? $data['cargo_notes'] : [],
+                $notes,
+            );
 
             if ($amounts !== []) {
                 $this->orderCartOpen = true;
@@ -66,8 +71,8 @@ class CreateCargo extends CreateRecord
             Notification::make()
                 ->title($count > 0 ? 'Low stock order prefilled' : 'Nothing to auto-order')
                 ->body($count > 0
-                    ? "Set default order on {$count} low-stock item(s)."
-                    : 'No products are below recommended stock for this supplier.')
+                    ? "Prefill {$count} must-order item(s) (stock + on order below limit)."
+                    : 'No must-order products for this supplier (stock + on order covers the limit).')
                 ->{$count > 0 ? 'success' : 'warning'}()
                 ->send();
         }

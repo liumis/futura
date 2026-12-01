@@ -7,9 +7,12 @@
 <div class="fi-cargo-cart-expanded">
     @if ($items === [])
         <div class="fi-cargo-cart-expanded__empty">
-            Cart is empty. Use Quick order or set quantities in the product list.
+            Cart is empty. Use Auto order, Quick order, or set quantities in the product list.
         </div>
     @else
+        <div class="fi-cargo-cart-expanded__hint">
+            Stock shows color total vs limit · On order = plaukia (unreceived warehouse orders) · Qty is rolls
+        </div>
         <div class="fi-cargo-cart-expanded__table-wrap">
             <table class="fi-cargo-cart-expanded__table">
                 <thead>
@@ -19,19 +22,28 @@
                         <th class="is-num">Stock (m)</th>
                         <th class="is-num">On order (m)</th>
                         <th class="is-num">Qty (rolls)</th>
+                        <th>Notes</th>
                         <th class="is-actions"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($items as $item)
+                        @php
+                            $stockDisplay = (float) ($item['color_stock_meters'] ?? $item['stock_meters']);
+                            $recommended = (int) ($item['recommended_meters'] ?? 0);
+                            $months = $item['months'] ?? null;
+                            $stockHint = $recommended > 0
+                                ? ' / '.$recommended.($months !== null ? ' · '.$months.' MEN.' : '')
+                                : '';
+                        @endphp
                         <tr wire:key="expanded-cart-{{ $item['product_id'] }}-{{ $item['amount'] }}">
                             <td class="fi-cargo-cart-expanded__code">{{ $item['code'] }}</td>
                             <td class="fi-cargo-cart-expanded__description">{{ $item['description'] ?: $item['label'] }}</td>
                             <td class="is-num {{ $item['is_low_stock'] ? 'is-low-stock' : '' }}">
-                                {{ $formatMeters((float) $item['stock_meters']) }}
-                                @if ($item['is_low_stock'])
-                                    <span class="fi-cargo-cart-expanded__hint" title="Recommended {{ $item['recommended_meters'] }} m">
-                                        / {{ $item['recommended_meters'] }}
+                                <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters($stockDisplay) }}</span>
+                                @if ($stockHint !== '')
+                                    <span class="fi-cargo-cart-expanded__hint-inline" title="Limit / months of cover at current stock + on order">
+                                        {{ $stockHint }}
                                     </span>
                                 @endif
                             </td>
@@ -40,14 +52,9 @@
                                     <span class="fi-cargo-cart-expanded__on-order-value">
                                         {{ $formatMeters((float) $item['on_order_meters']) }}
                                     </span>
-                                    <span class="fi-cargo-cart-expanded__on-order-label">on order</span>
-                                    @if ((int) $item['on_order_rolls'] > 0 && $item['size_meters'])
-                                        <span class="fi-cargo-cart-expanded__hint">
-                                            ({{ (int) $item['on_order_rolls'] }} rolls)
-                                        </span>
-                                    @endif
+                                    <span class="fi-cargo-cart-expanded__on-order-label">plaukia</span>
                                 @else
-                                    0
+                                    <span class="fi-cargo-cart-expanded__on-order-empty">0</span>
                                 @endif
                             </td>
                             <td class="is-num">
@@ -58,6 +65,15 @@
                                     class="fi-cargo-cart-expanded__qty"
                                     value="{{ $item['amount'] }}"
                                     wire:change="updateExpandedCartAmount({{ $item['product_id'] }}, $event.target.value)"
+                                >
+                            </td>
+                            <td>
+                                <input
+                                    type="text"
+                                    class="fi-cargo-cart-expanded__note"
+                                    value="{{ $item['note'] }}"
+                                    placeholder="Notes"
+                                    wire:change="updateExpandedCartNote({{ $item['product_id'] }}, $event.target.value)"
                                 >
                             </td>
                             <td class="is-actions">

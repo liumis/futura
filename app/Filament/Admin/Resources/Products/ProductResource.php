@@ -109,13 +109,18 @@ class ProductResource extends Resource
                 Tables\Columns\TextColumn::make('productType.name')
                     ->searchable()
                     ->sortable()
-                    ->label('Type'),
+                    ->label('Type')
+                    ->toggleable(isToggledHiddenByDefault: true),
 
-                Tables\Columns\TextColumn::make('color.collection.name')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->label('Collection'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('color.collection.name')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—')
+                        ->label('Collection'),
+                    'collection',
+                    fn (Product $record): bool => $record->color_id !== null,
+                ),
 
                 DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('color.color_name')

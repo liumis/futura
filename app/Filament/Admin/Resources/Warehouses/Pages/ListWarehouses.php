@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Warehouses\Pages;
 
+use App\Filament\Admin\Pages\StockSettings;
 use App\Filament\Admin\Resources\Warehouses\WarehouseResource;
 use App\Models\Warehouse;
 use Filament\Actions\CreateAction;
@@ -10,6 +11,11 @@ use Filament\Resources\Pages\ListRecords;
 class ListWarehouses extends ListRecords
 {
     protected static string $resource = WarehouseResource::class;
+
+    public function mount(): void
+    {
+        $this->redirect(StockSettings::getUrl(['tab' => 'warehouse']), navigate: true);
+    }
 
     protected function getHeaderActions(): array
     {

@@ -23,9 +23,10 @@ trait HasDoubleClickCellEdit
      *
      * @return array<string, array{
      *     label: string,
-     *     form: Component|\Closure(): Component,
-     *     fill: \Closure(Model): mixed,
-     *     save: \Closure(Model, mixed): void,
+     *     form?: Component|\Closure(): Component,
+     *     fill?: \Closure(Model): mixed,
+     *     save?: \Closure(Model, mixed): void,
+     *     navigate?: \Closure(Model): ?string,
      *     can?: \Closure(Model): bool,
      *     description?: string|\Closure(Model): ?string
      * }>
@@ -65,6 +66,24 @@ trait HasDoubleClickCellEdit
                 ->body('This record does not support editing '.$fields[$field]['label'].'.')
                 ->warning()
                 ->send();
+
+            return;
+        }
+
+        $navigate = $fields[$field]['navigate'] ?? null;
+        if ($navigate !== null) {
+            $url = $navigate($record);
+
+            if (! filled($url)) {
+                Notification::make()
+                    ->title('Cannot open '.$fields[$field]['label'])
+                    ->warning()
+                    ->send();
+
+                return;
+            }
+
+            $this->redirect((string) $url, navigate: true);
 
             return;
         }
@@ -109,7 +128,7 @@ trait HasDoubleClickCellEdit
                 $config = $this->doubleClickCellEditFields()[$field] ?? null;
                 $record = $this->doubleClickCellEditRecord((string) ($arguments['recordKey'] ?? ''));
 
-                if ($config === null || $record === null) {
+                if ($config === null || $record === null || ! isset($config['fill'])) {
                     return ['value' => null];
                 }
 
@@ -119,7 +138,7 @@ trait HasDoubleClickCellEdit
                 $field = (string) ($arguments['field'] ?? '');
                 $config = $this->doubleClickCellEditFields()[$field] ?? null;
 
-                if ($config === null) {
+                if ($config === null || ! isset($config['form'])) {
                     return [];
                 }
 
@@ -133,7 +152,7 @@ trait HasDoubleClickCellEdit
                 $config = $this->doubleClickCellEditFields()[$field] ?? null;
                 $record = $this->doubleClickCellEditRecord((string) ($arguments['recordKey'] ?? ''));
 
-                if ($config === null || $record === null) {
+                if ($config === null || $record === null || ! isset($config['save'])) {
                     Notification::make()
                         ->title('Could not save')
                         ->danger()

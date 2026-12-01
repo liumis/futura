@@ -91,8 +91,8 @@ final class CustomerReportBuilder
             'metric' => $metric,
             'metric_label' => $metric === SalesReportBuilder::METRIC_METERS ? 'Meters' : 'Total sum',
             'title' => $metric === SalesReportBuilder::METRIC_METERS
-                ? 'Quantity, m: customers × months'
-                : 'Sales without VAT, EUR: customers × months',
+                ? 'Sales by month, m'
+                : 'Sales by month (EUR, without VAT)',
             'period_label' => SalesReportBuilder::periodLabel($fromDate, $untilDate),
             'from' => $fromDate,
             'until' => $untilDate,

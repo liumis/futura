@@ -13,7 +13,6 @@ use App\Models\Cargo;
 use App\Models\Collection;
 use App\Models\Color;
 use App\Models\Contact;
-use App\Models\Country;
 use App\Models\Currency;
 use App\Models\CustomerLevel;
 use App\Models\CustomerLevelPrice;
@@ -241,7 +240,6 @@ class AppServiceProvider extends ServiceProvider
             CustomsContact::class,
             Shareholder::class,
             Color::class,
-            Country::class,
             Destination::class,
             Package::class,
             ExpenseType::class,

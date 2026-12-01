@@ -27,7 +27,9 @@ class ReportsCustomerTest extends TestCase
 
         Livewire::test(ReportsCustomer::class)
             ->assertOk()
-            ->assertSee('Customer')
+            ->assertSee('Sales by month')
+            ->assertSee('Company')
+            ->assertSee('Customer code')
             ->assertSee('Total sum')
             ->assertSee('Meters')
             ->assertSee('From')

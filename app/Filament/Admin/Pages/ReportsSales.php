@@ -27,9 +27,9 @@ class ReportsSales extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-table-cells';
 
-    protected static ?string $navigationLabel = 'Sales matrix';
+    protected static ?string $navigationLabel = 'Sales by collection';
 
-    protected static ?string $title = 'Sales matrix';
+    protected static ?string $title = 'Sales by collection';
 
     protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
@@ -116,9 +116,9 @@ class ReportsSales extends Page implements HasForms
     private function exportCsv(): StreamedResponse
     {
         $report = $this->report();
-        $fileName = 'sales-report-'.now()->format('Ymd-His').'.csv';
+        $fileName = 'sales-by-collection-'.now()->format('Ymd-His').'.csv';
 
-        ActivityLogger::logReportDownloaded('Sales report CSV', 'csv', properties: [
+        ActivityLogger::logReportDownloaded('Sales by collection CSV', 'csv', properties: [
             'file_name' => $fileName,
             'metric' => $report['metric'],
             'customers' => $report['customers'],
@@ -158,9 +158,9 @@ class ReportsSales extends Page implements HasForms
     private function exportExcel(): StreamedResponse
     {
         $report = $this->report();
-        $fileName = 'sales-report-'.now()->format('Ymd-His').'.xls';
+        $fileName = 'sales-by-collection-'.now()->format('Ymd-His').'.xls';
 
-        ActivityLogger::logReportDownloaded('Sales report XLS', 'xls', properties: [
+        ActivityLogger::logReportDownloaded('Sales by collection XLS', 'xls', properties: [
             'file_name' => $fileName,
             'metric' => $report['metric'],
             'customers' => $report['customers'],

@@ -26,7 +26,7 @@ class ProductReservationResourceTest extends TestCase
 
         Livewire::test(ListProductReservations::class)
             ->assertOk()
-            ->assertSee('Reservations')
+            ->assertSee('Reserved stock')
             ->assertSee('Add reservation');
     }
 

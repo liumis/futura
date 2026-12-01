@@ -2,34 +2,39 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\CustomerReportBuilder;
 use App\Services\SalesReportBuilder;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
 class ReportsCustomer extends Page implements HasForms
 {
+    use HasDoubleClickCellEdit;
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
 
-    protected static ?string $navigationLabel = 'Customer sales matrix';
+    protected static ?string $navigationLabel = 'Sales by month';
 
-    protected static ?string $title = 'Customer sales matrix';
+    protected static ?string $title = 'Sales by month';
 
     protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     protected string $view = 'filament.admin.pages.reports-customer';
 
@@ -40,6 +45,7 @@ class ReportsCustomer extends Page implements HasForms
 
     public function mount(): void
     {
+        // Trailing year keeps month columns useful; collection matrix defaults to current month.
         $this->form->fill([
             'from' => now()->subMonths(11)->startOfMonth()->toDateString(),
             'until' => now()->endOfMonth()->toDateString(),
@@ -114,9 +120,9 @@ class ReportsCustomer extends Page implements HasForms
     private function exportCsv(): StreamedResponse
     {
         $report = $this->report();
-        $fileName = 'customer-report-'.now()->format('Ymd-His').'.csv';
+        $fileName = 'sales-by-month-'.now()->format('Ymd-His').'.csv';
 
-        ActivityLogger::logReportDownloaded('Customer report CSV', 'csv', properties: [
+        ActivityLogger::logReportDownloaded('Sales by month CSV', 'csv', properties: [
             'file_name' => $fileName,
             'metric' => $report['metric'],
             'customers' => $report['customers'],
@@ -125,14 +131,14 @@ class ReportsCustomer extends Page implements HasForms
         return response()->streamDownload(function () use ($report): void {
             $out = fopen('php://output', 'w');
             $headers = array_merge(
-                ['Customer'],
+                ['Company', 'Customer code'],
                 array_column($report['months'], 'label'),
                 ['Total'],
             );
             fputcsv($out, $headers);
 
             foreach ($report['rows'] as $row) {
-                $line = [$row['company']];
+                $line = [$row['company'], $row['code']];
                 foreach ($report['months'] as $month) {
                     $line[] = $this->exportNumber($row['values'][$month['key']] ?? 0);
                 }
@@ -140,7 +146,7 @@ class ReportsCustomer extends Page implements HasForms
                 fputcsv($out, $line);
             }
 
-            $totals = ['Total'];
+            $totals = ['Total', ''];
             foreach ($report['months'] as $month) {
                 $totals[] = $this->exportNumber($report['column_totals'][$month['key']] ?? 0);
             }
@@ -156,9 +162,9 @@ class ReportsCustomer extends Page implements HasForms
     private function exportExcel(): StreamedResponse
     {
         $report = $this->report();
-        $fileName = 'customer-report-'.now()->format('Ymd-His').'.xls';
+        $fileName = 'sales-by-month-'.now()->format('Ymd-His').'.xls';
 
-        ActivityLogger::logReportDownloaded('Customer report XLS', 'xls', properties: [
+        ActivityLogger::logReportDownloaded('Sales by month XLS', 'xls', properties: [
             'file_name' => $fileName,
             'metric' => $report['metric'],
             'customers' => $report['customers'],
@@ -167,7 +173,7 @@ class ReportsCustomer extends Page implements HasForms
         return response()->streamDownload(function () use ($report): void {
             echo '<table border="1"><tr>';
             foreach (array_merge(
-                ['Customer'],
+                ['Company', 'Customer code'],
                 array_column($report['months'], 'label'),
                 ['Total'],
             ) as $header) {
@@ -178,6 +184,7 @@ class ReportsCustomer extends Page implements HasForms
             foreach ($report['rows'] as $row) {
                 echo '<tr>';
                 echo '<td>'.e($row['company']).'</td>';
+                echo '<td>'.e($row['code']).'</td>';
                 foreach ($report['months'] as $month) {
                     echo '<td>'.e($this->exportNumber($row['values'][$month['key']] ?? 0)).'</td>';
                 }
@@ -185,7 +192,8 @@ class ReportsCustomer extends Page implements HasForms
                 echo '</tr>';
             }
 
-            echo '<tr><th>Total</th>';
+            echo '<tr>';
+            echo '<th>Total</th><th></th>';
             foreach ($report['months'] as $month) {
                 echo '<th>'.e($this->exportNumber($report['column_totals'][$month['key']] ?? 0)).'</th>';
             }
@@ -204,5 +212,46 @@ class ReportsCustomer extends Page implements HasForms
     public static function canAccess(): bool
     {
         return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+    }
+
+    protected function doubleClickCellEditRecord(string|int $key): ?Model
+    {
+        return User::query()->find($key);
+    }
+
+    /**
+     * @return array<string, array{label: string, form: mixed, fill: \Closure, save: \Closure, can?: \Closure, description?: mixed}>
+     */
+    protected function doubleClickCellEditFields(): array
+    {
+        return [
+            'company_name' => [
+                'label' => 'Company name',
+                'description' => 'Updates this customer’s company name everywhere it appears.',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Company name')
+                    ->required()
+                    ->maxLength(255),
+                'fill' => fn (User $record): ?string => $record->company_name,
+                'save' => function (User $record, mixed $value): void {
+                    $name = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
+                    $record->update(['company_name' => $name]);
+                },
+            ],
+            'company_code' => [
+                'label' => 'Customer code',
+                'description' => 'Stored as the customer’s company code. Leave blank to fall back to an auto-derived code.',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Customer code')
+                    ->maxLength(255),
+                'fill' => fn (User $record): ?string => $record->company_code,
+                'save' => function (User $record, mixed $value): void {
+                    $code = $this->doubleClickValidate($value, ['nullable', 'string', 'max:255']);
+                    $record->update([
+                        'company_code' => filled($code) ? trim((string) $code) : null,
+                    ]);
+                },
+            ],
+        ];
     }
 }

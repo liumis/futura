@@ -8,6 +8,8 @@ use App\Models\CargoItem;
 use App\Models\Color;
 use App\Models\Product;
 use App\Services\CargoQuickOrderParser;
+use App\Services\ColorReorderPolicy;
+use App\Services\WarehouseOrderSuggester;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -250,7 +252,7 @@ trait HandlesCargoQuickOrder
             ->label('Auto order')
             ->icon('heroicon-o-sparkles')
             ->color('primary')
-            ->tooltip('Order default amounts for products below recommended stock')
+            ->tooltip('Prefill must-order lines (stock + on order below limit), qty toward order-up-to, with factory notes')
             ->action(fn (): mixed => $this->applyAutoOrder());
     }
 
@@ -385,7 +387,7 @@ trait HandlesCargoQuickOrder
     }
 
     /**
-     * Order default amounts for every product whose stock is below recommended stock.
+     * Prefill must-order lines (Darbai: stock + plaukia < limit), qty toward orderUpTo, default note.
      *
      * Renderless: updating hundreds of amount fields must not re-render the full
      * warehouse-order form (multi-MB HTML). Inputs are synced via a single JS event.
@@ -404,32 +406,43 @@ trait HandlesCargoQuickOrder
             return;
         }
 
-        $defaults = CargoResource::lowStockDefaultOrderAmounts($supplierId);
+        $excludeCargoId = $this->currentCargoId();
+
+        $suggestion = CargoResource::lowStockDefaultOrderAmounts($supplierId, $excludeCargoId);
+        $notesPrefill = CargoResource::lowStockDefaultOrderNotes($supplierId, $excludeCargoId);
 
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
             : [];
+        $notes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
+            : [];
 
         $updated = [];
 
-        foreach ($defaults as $productId => $defaultOrder) {
+        foreach ($suggestion as $productId => $defaultOrder) {
             $key = (string) $productId;
             $amounts[$key] = $defaultOrder;
+            if (($notes[$key] ?? '') === '' && isset($notesPrefill[$key])) {
+                $notes[$key] = $notesPrefill[$key];
+            }
             $updated[] = [
                 'productId' => (int) $productId,
                 'amount' => $defaultOrder,
+                'note' => $notes[$key] ?? '',
             ];
         }
 
         $this->data['cargo_amounts'] = $amounts;
+        $this->data['cargo_notes'] = $notes;
 
         $count = count($updated);
 
         Notification::make()
             ->title($count > 0 ? 'Auto order applied' : 'Nothing to auto-order')
             ->body($count > 0
-                ? "Set default order on {$count} low-stock item(s)."
-                : 'No products are below recommended stock for this supplier.')
+                ? "Prefill {$count} must-order item(s) (stock + on order below limit)."
+                : 'No must-order products for this supplier (stock + on order covers the limit).')
             ->{$count > 0 ? 'success' : 'warning'}()
             ->send();
 
@@ -481,6 +494,15 @@ trait HandlesCargoQuickOrder
         $this->updateExpandedCartAmount($productId, 0);
     }
 
+    public function updateExpandedCartNote(int $productId, mixed $note = null): void
+    {
+        $notes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
+            : [];
+        $notes[(string) $productId] = trim((string) $note);
+        $this->data['cargo_notes'] = $notes;
+    }
+
     #[Renderless]
     public function clearOrderCart(): void
     {
@@ -521,20 +543,7 @@ trait HandlesCargoQuickOrder
     }
 
     /**
-     * @return list<array{
-     *     product_id: int,
-     *     code: string,
-     *     label: string,
-     *     description: string,
-     *     amount: int,
-     *     size_meters: float|null,
-     *     stock: int,
-     *     stock_meters: float,
-     *     recommended_meters: int,
-     *     is_low_stock: bool,
-     *     on_order_rolls: int,
-     *     on_order_meters: float
-     * }>
+     * @return list<array<string, mixed>>
      */
     public function getOrderCartItemsProperty(): array
     {
@@ -542,20 +551,7 @@ trait HandlesCargoQuickOrder
     }
 
     /**
-     * @return list<array{
-     *     product_id: int,
-     *     code: string,
-     *     label: string,
-     *     description: string,
-     *     amount: int,
-     *     size_meters: float|null,
-     *     stock: int,
-     *     stock_meters: float,
-     *     recommended_meters: int,
-     *     is_low_stock: bool,
-     *     on_order_rolls: int,
-     *     on_order_meters: float
-     * }>
+     * @return list<array<string, mixed>>
      */
     public function getOrderCartExpandedItemsProperty(): array
     {
@@ -569,10 +565,13 @@ trait HandlesCargoQuickOrder
      *     label: string,
      *     description: string,
      *     amount: int,
+     *     note: string,
      *     size_meters: float|null,
      *     stock: int,
      *     stock_meters: float,
+     *     color_stock_meters: float,
      *     recommended_meters: int,
+     *     months: float|null,
      *     is_low_stock: bool,
      *     on_order_rolls: int,
      *     on_order_meters: float
@@ -582,6 +581,9 @@ trait HandlesCargoQuickOrder
     {
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
+            : [];
+        $notes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
             : [];
 
         $ids = collect($amounts)
@@ -597,12 +599,21 @@ trait HandlesCargoQuickOrder
         }
 
         $products = Product::query()
-            ->with(['color.collection'])
+            ->with(['color.collection', 'color.products.productType'])
             ->whereIn('id', $ids)
             ->get()
             ->keyBy('id');
 
         $onOrderRolls = $this->upcomingOnOrderRollsByProductIds($ids);
+        $colorIds = $products
+            ->map(fn (Product $product): int => (int) ($product->color_id ?? 0))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $excludeCargoId = $this->currentCargoId();
+        $onOrderByColor = WarehouseOrderSuggester::onOrderMetersByColorIds($colorIds, $excludeCargoId);
+        $avgs = ColorReorderPolicy::monthlyAvgByColor(ColorReorderPolicy::TRAILING_MONTHS);
 
         $items = [];
 
@@ -618,11 +629,21 @@ trait HandlesCargoQuickOrder
             $color = trim(implode(' ', array_filter([$colorCode, $colorName])));
             $size = $product->sizeMeters();
             $stockMeters = $product->stockMeters();
+            $colorId = (int) ($product->color_id ?? 0);
+            $colorModel = $product->color;
+            $colorStockMeters = $colorId > 0 && $colorModel instanceof Color
+                ? round((float) $colorModel->products
+                    ->filter(fn ($row): bool => $row instanceof Product && ! $row->isCatalog())
+                    ->sum(fn (Product $row): float => $row->stockMeters()), 3)
+                : $stockMeters;
             $recommended = (int) ($product->color?->recommended_stock ?? 0);
             $rollsOnOrder = (int) ($onOrderRolls[$productId] ?? 0);
-            $onOrderMeters = $size !== null && $size > 0
-                ? $rollsOnOrder * $size
-                : (float) $rollsOnOrder;
+            $onOrderMeters = $colorId > 0
+                ? (float) ($onOrderByColor[$colorId] ?? 0.0)
+                : ($size !== null && $size > 0 ? $rollsOnOrder * $size : (float) $rollsOnOrder);
+            $avg = $colorId > 0 ? (float) ($avgs[$colorId] ?? 0.0) : 0.0;
+            $position = $colorStockMeters + $onOrderMeters;
+            $months = $avg > 0 ? round($position / $avg, 1) : null;
 
             $items[] = [
                 'product_id' => $productId,
@@ -637,11 +658,14 @@ trait HandlesCargoQuickOrder
                     $colorCode !== '' && $colorName !== '' ? $colorCode.'-'.$colorName : ($color !== '' ? $color : null),
                 ]))),
                 'amount' => (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
+                'note' => (string) ($notes[(string) $productId] ?? $notes[$productId] ?? ''),
                 'size_meters' => $size,
                 'stock' => (int) $product->current_amount,
                 'stock_meters' => $stockMeters,
+                'color_stock_meters' => $colorStockMeters,
                 'recommended_meters' => $recommended,
-                'is_low_stock' => $recommended > 0 && $stockMeters < $recommended,
+                'months' => $months,
+                'is_low_stock' => $recommended > 0 && $position < $recommended,
                 'on_order_rolls' => $rollsOnOrder,
                 'on_order_meters' => $onOrderMeters,
             ];
@@ -675,9 +699,7 @@ trait HandlesCargoQuickOrder
             ->where('cargos.status', '!=', CargoStatus::Received->value)
             ->groupBy('cargo_items.product_id');
 
-        $currentCargoId = isset($this->record) && filled($this->record?->getKey())
-            ? (int) $this->record->getKey()
-            : null;
+        $currentCargoId = $this->currentCargoId();
 
         if ($currentCargoId) {
             $query->where('cargos.id', '!=', $currentCargoId);
@@ -687,6 +709,18 @@ trait HandlesCargoQuickOrder
             ->get()
             ->mapWithKeys(fn ($row): array => [(int) $row->product_id => (int) $row->amount])
             ->all();
+    }
+
+    protected function currentCargoId(): ?int
+    {
+        $record = $this->record ?? null;
+        if ($record === null) {
+            return null;
+        }
+
+        $key = $record->getKey();
+
+        return filled($key) ? (int) $key : null;
     }
 
     protected function cargoPageContent(Schema $schema): Schema

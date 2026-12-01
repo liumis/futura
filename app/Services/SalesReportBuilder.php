@@ -157,8 +157,8 @@ final class SalesReportBuilder
             'metric' => $metric,
             'metric_label' => $metric === self::METRIC_METERS ? 'Meters' : 'Total sum',
             'title' => $metric === self::METRIC_METERS
-                ? 'Sales, m: companies × collections'
-                : 'Sales without VAT, EUR: companies × collections',
+                ? 'Sales by collection, m'
+                : 'Sales by collection (EUR, without VAT)',
             'period_label' => self::periodLabel($fromDate, $untilDate),
             'from' => $fromDate,
             'until' => $untilDate,

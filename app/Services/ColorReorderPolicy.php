@@ -116,10 +116,25 @@ class ColorReorderPolicy
     }
 
     /**
+     * Recompute recommended_stock / default_order for every color from trailing sales.
+     *
+     * @return array{colors: int, updated: int}
+     */
+    public static function refreshAll(bool $dryRun = false): array
+    {
+        $ids = Color::query()->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        return [
+            'colors' => count($ids),
+            'updated' => self::refreshColorIds($ids, $dryRun),
+        ];
+    }
+
+    /**
      * @param  list<int>  $colorIds
      * @return int number of colors updated
      */
-    public static function refreshColorIds(array $colorIds): int
+    public static function refreshColorIds(array $colorIds, bool $dryRun = false): int
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $colorIds))));
         if ($ids === []) {
@@ -135,10 +150,10 @@ class ColorReorderPolicy
         Color::query()
             ->with(['collection', 'products'])
             ->whereIn('id', $ids)
-            ->each(function (Color $color) use ($avgs, $classes, &$updated): void {
+            ->each(function (Color $color) use ($avgs, $classes, $dryRun, &$updated): void {
                 $rule = self::findStockRule($color);
                 if ($rule === null && self::matchesNoMarkPrefix($color)) {
-                    if (self::persistIfChanged($color, 0, 0, false)) {
+                    if (self::persistIfChanged($color, 0, 0, $dryRun)) {
                         $updated++;
                     }
 
@@ -157,7 +172,7 @@ class ColorReorderPolicy
                 $reserve = (float) ($rule['reserve'] ?? 0);
 
                 $targets = self::computeFromSales($avg, $cls, $roll, $co, $reserve);
-                if (self::persistIfChanged($color, $targets['recommended_stock'], $targets['default_order'], false)) {
+                if (self::persistIfChanged($color, $targets['recommended_stock'], $targets['default_order'], $dryRun)) {
                     $updated++;
                 }
             });

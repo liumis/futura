@@ -450,19 +450,27 @@ html.fi,
 }
 
 .fi-select-input-value-remove-btn {
-    /* Keep Filament absolute anchoring; only tighten vertical centering for denser height. */
+    /* Vertically center next to the chevron inside the denser 1.6rem select. */
     position: absolute !important;
     inset-inline-end: 1.85rem !important;
     inset-inline-start: auto !important;
-    top: 50% !important;
-    bottom: auto !important;
-    margin-block: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    margin-block: auto !important;
     height: 0.95rem;
     width: 0.95rem;
-    transform: translateY(-50%) !important;
+    transform: none !important;
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
+    line-height: 0;
+    padding: 0;
+}
+
+.fi-select-input-value-remove-btn .fi-icon {
+    width: 0.85rem;
+    height: 0.85rem;
+    display: block;
 }
 
 .fi-textarea,
@@ -816,73 +824,166 @@ html.fi,
     @apply text-xs font-medium text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400;
 }
 
-/* Expanded order cart modal */
+/* Expanded order cart modal — Darbai_6 factory-order denseness */
 .fi-cargo-cart-expanded {
-    @apply -mx-1;
+    margin-left: -0.25rem;
+    margin-right: -0.25rem;
+    color: #23262A;
+    font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
 }
 
 .fi-cargo-cart-expanded__empty {
-    @apply px-2 py-10 text-center text-sm text-gray-500;
-}
-
-.fi-cargo-cart-expanded__table-wrap {
-    @apply max-h-[70vh] overflow-auto rounded-xl border border-gray-200 dark:border-gray-700;
-}
-
-.fi-cargo-cart-expanded__table {
-    @apply w-full min-w-[52rem] border-collapse text-left text-sm;
-}
-
-.fi-cargo-cart-expanded__table th {
-    @apply sticky top-0 z-10 border-b border-gray-200 bg-gray-50 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400;
-}
-
-.fi-cargo-cart-expanded__table td {
-    @apply border-b border-gray-100 px-3 py-2.5 align-middle text-gray-900 dark:border-gray-800 dark:text-gray-100;
-}
-
-.fi-cargo-cart-expanded__table tr:last-child td {
-    @apply border-b-0;
-}
-
-.fi-cargo-cart-expanded__table .is-num {
-    @apply text-right tabular-nums;
-}
-
-.fi-cargo-cart-expanded__table .is-actions {
-    @apply w-12 text-center;
-}
-
-.fi-cargo-cart-expanded__code {
-    @apply whitespace-nowrap font-semibold text-gray-800 dark:text-gray-100;
-}
-
-.fi-cargo-cart-expanded__description {
-    @apply min-w-[14rem] font-medium;
-}
-
-.fi-cargo-cart-expanded__table td.is-low-stock {
-    @apply font-bold text-red-600 dark:text-red-400;
+    padding: 2.5rem 0.5rem;
+    text-align: center;
+    font-size: 13px;
+    color: #8E9095;
 }
 
 .fi-cargo-cart-expanded__hint {
-    @apply ml-1 text-xs font-normal text-gray-400;
+    margin-bottom: 10px;
+    font-family: 'Azeret Mono', ui-monospace, monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #8E9095;
+}
+
+.fi-cargo-cart-expanded__table-wrap {
+    max-height: 70vh;
+    overflow: auto;
+    border: 1px solid #E2E2DE;
+    background: #FFFFFF;
+}
+
+.fi-cargo-cart-expanded__table {
+    width: 100%;
+    min-width: 56rem;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+}
+
+.fi-cargo-cart-expanded__table th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid #EDEEEA;
+    background: #FFFFFF;
+    padding: 6px 4px;
+    font-family: 'Azeret Mono', ui-monospace, monospace;
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8E9095;
+}
+
+.fi-cargo-cart-expanded__table td {
+    border-bottom: 1px solid #EDEEEA;
+    padding: 5px 4px;
+    vertical-align: middle;
+    color: #23262A;
+}
+
+.fi-cargo-cart-expanded__table tr:last-child td {
+    border-bottom: 0;
+}
+
+.fi-cargo-cart-expanded__table .is-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.fi-cargo-cart-expanded__table .is-actions {
+    width: 2.5rem;
+    text-align: center;
+}
+
+.fi-cargo-cart-expanded__code {
+    white-space: nowrap;
+    font-weight: 600;
+    color: #23262A;
+}
+
+.fi-cargo-cart-expanded__description {
+    min-width: 12rem;
+    text-transform: uppercase;
+}
+
+.fi-cargo-cart-expanded__table td.is-low-stock .fi-cargo-cart-expanded__stock-value {
+    color: #A93226;
+    font-weight: 700;
+}
+
+.fi-cargo-cart-expanded__hint-inline {
+    font-family: 'Azeret Mono', ui-monospace, monospace;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+    color: #8E9095;
+    white-space: nowrap;
 }
 
 .fi-cargo-cart-expanded__on-order-value {
-    @apply font-semibold text-gray-900 dark:text-gray-100;
+    font-weight: 700;
+    color: #23262A;
 }
 
 .fi-cargo-cart-expanded__on-order-label {
-    @apply ml-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400;
+    margin-left: 4px;
+    font-family: 'Azeret Mono', ui-monospace, monospace;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8E9095;
+}
+
+.fi-cargo-cart-expanded__on-order-empty {
+    color: #8E9095;
+}
+
+.fi-cargo-cart-expanded__qty,
+.fi-cargo-cart-expanded__note {
+    border: 1px solid #E2E2DE;
+    background: #FFFFFF;
+    padding: 3px 5px;
+    font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+    font-size: 13px;
+    color: #23262A;
+    outline: none;
+    border-radius: 0;
+}
+
+.fi-cargo-cart-expanded__qty:focus,
+.fi-cargo-cart-expanded__note:focus {
+    border-color: #23262A;
 }
 
 .fi-cargo-cart-expanded__qty {
-    @apply ml-auto w-20 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-center text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100;
+    width: 70px;
+    text-align: right;
+}
+
+.fi-cargo-cart-expanded__note {
+    width: 100%;
+    min-width: 10rem;
 }
 
 .fi-cargo-cart-expanded__remove {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-lg leading-none text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400;
+    display: inline-flex;
+    height: 1.75rem;
+    width: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    line-height: 1;
+    color: #8E9095;
+    cursor: pointer;
+}
+
+.fi-cargo-cart-expanded__remove:hover {
+    color: #A93226;
 }
 
 /* Order create/edit: product cards in collection sections. */
@@ -4248,11 +4349,13 @@ td.ss-cell-edit:hover {
     }
 }
 
-/* Integrations: clearer tab switchers (Dokobit / SharePoint / Outlook). */
+/* Integrations + Stock settings: clearer tab switchers. */
+.ss-stock-settings .fi-sc-tabs,
 .ss-integrations .fi-sc-tabs {
     margin-bottom: 0.35rem;
 }
 
+.ss-stock-settings .fi-tabs,
 .ss-integrations .fi-tabs {
     display: flex;
     width: 100%;
@@ -4267,8 +4370,12 @@ td.ss-cell-edit:hover {
     overflow-x: auto;
 }
 
+.ss-stock-settings .fi-tabs-item,
 .ss-integrations .fi-tabs-item {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     flex: 1 1 0;
     justify-content: center;
     min-height: 2.75rem;
@@ -4284,17 +4391,22 @@ td.ss-cell-edit:hover {
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #6B6B6B;
+    cursor: pointer;
 }
 
+.ss-stock-settings .fi-tabs-item:hover,
 .ss-integrations .fi-tabs-item:hover {
     background: #EFEFEF;
 }
 
+.ss-stock-settings .fi-tabs-item .fi-tabs-item-label,
+.ss-stock-settings .fi-tabs-item > .fi-icon,
 .ss-integrations .fi-tabs-item .fi-tabs-item-label,
 .ss-integrations .fi-tabs-item > .fi-icon {
     color: inherit;
 }
 
+.ss-stock-settings .fi-tabs-item.fi-active,
 .ss-integrations .fi-tabs-item.fi-active {
     background: #ffffff;
     border-color: #C9C9C9;
@@ -4304,11 +4416,14 @@ td.ss-cell-edit:hover {
     z-index: 1;
 }
 
+.ss-stock-settings .fi-tabs-item.fi-active .fi-tabs-item-label,
+.ss-stock-settings .fi-tabs-item.fi-active > .fi-icon,
 .ss-integrations .fi-tabs-item.fi-active .fi-tabs-item-label,
 .ss-integrations .fi-tabs-item.fi-active > .fi-icon {
     color: #111111;
 }
 
+.ss-stock-settings .fi-tabs-item.fi-active::after,
 .ss-integrations .fi-tabs-item.fi-active::after {
     content: '';
     position: absolute;

@@ -4,8 +4,10 @@ namespace App\Filament\Admin\Resources\Products\Pages;
 
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Products\ProductResource;
+use App\Models\Collection;
 use App\Models\Product;
 use Filament\Actions;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +37,30 @@ class ListProducts extends ListRecords
     protected function doubleClickCellEditFields(): array
     {
         return [
+            'collection' => [
+                'label' => 'Collection',
+                'description' => 'Updates the collection for every product that shares this color.',
+                'can' => fn (Product $record): bool => $record->color !== null,
+                'form' => fn (): Select => Select::make('value')
+                    ->label('Collection')
+                    ->options(fn (): array => Collection::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->native(false),
+                'fill' => fn (Product $record): ?int => $record->color?->collection_id !== null
+                    ? (int) $record->color->collection_id
+                    : null,
+                'save' => function (Product $record, mixed $value): void {
+                    $color = $record->color;
+                    if ($color === null) {
+                        throw ValidationException::withMessages(['value' => 'This product has no color.']);
+                    }
+
+                    $collectionId = (int) $this->doubleClickValidate($value, ['required', 'integer', 'exists:collections,id']);
+                    $color->update(['collection_id' => $collectionId]);
+                },
+            ],
             'color_name' => [
                 'label' => 'Color name',
                 'description' => 'Updates the color name for every product that shares this color.',

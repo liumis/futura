@@ -27,11 +27,11 @@ class ProductReservationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-bookmark';
 
-    protected static ?string $navigationLabel = 'Reservations';
+    protected static ?string $navigationLabel = 'Reserved stock';
 
-    protected static ?string $modelLabel = 'Reservation';
+    protected static ?string $modelLabel = 'Reserved stock';
 
-    protected static ?string $pluralModelLabel = 'Reservations';
+    protected static ?string $pluralModelLabel = 'Reserved stock';
 
     protected static string|UnitEnum|null $navigationGroup = 'Stock';
 

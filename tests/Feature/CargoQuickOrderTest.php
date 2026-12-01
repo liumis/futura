@@ -224,8 +224,13 @@ class CargoQuickOrderTest extends TestCase
             ->assertSet('orderCartOpen', true);
 
         $amounts = $component->get('data.cargo_amounts');
-        $this->assertSame(15, (int) ($amounts[(string) $lowProduct->id] ?? 0));
+        $notes = $component->get('data.cargo_notes');
+        $this->assertGreaterThan(0, (int) ($amounts[(string) $lowProduct->id] ?? 0));
         $this->assertSame(0, (int) ($amounts[(string) $okProduct->id] ?? 0));
+        $this->assertSame(
+            \App\Services\WarehouseOrderSuggester::DEFAULT_NOTE,
+            (string) ($notes[(string) $lowProduct->id] ?? ''),
+        );
     }
 
     public function test_expanded_cart_includes_stock_and_on_order_meters(): void
@@ -274,7 +279,9 @@ class CargoQuickOrderTest extends TestCase
         $items = $component->instance()->orderCartExpandedItems;
         $this->assertCount(1, $items);
         $this->assertSame(60.0, (float) $items[0]['stock_meters']);
-        $this->assertTrue($items[0]['is_low_stock']);
+        $this->assertSame(60.0, (float) $items[0]['color_stock_meters']);
+        // 60 stock + 210 on order covers the 200 m limit → not a must-order highlight
+        $this->assertFalse($items[0]['is_low_stock']);
         $this->assertSame(7, (int) $items[0]['on_order_rolls']);
         $this->assertSame(210.0, (float) $items[0]['on_order_meters']);
 

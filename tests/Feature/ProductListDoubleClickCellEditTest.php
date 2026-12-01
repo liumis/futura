@@ -33,13 +33,24 @@ class ProductListDoubleClickCellEditTest extends TestCase
             'name' => '30',
         ]);
 
+        $otherCollection = Collection::factory()->create(['name' => 'Paloma']);
+
         $html = Livewire::test(ListProducts::class)->html();
+        $this->assertStringContainsString('data-ss-cell-field="collection"', $html);
         $this->assertStringContainsString('data-ss-cell-field="color_name"', $html);
         $this->assertStringContainsString('data-ss-cell-field="color_code"', $html);
         $this->assertStringContainsString('data-ss-cell-field="name"', $html);
         $this->assertStringContainsString('data-ss-cell-field="product_code"', $html);
         $this->assertStringContainsString('data-ss-cell-field="cost"', $html);
         $this->assertStringContainsString('data-ss-record-key="'.$product->id.'"', $html);
+
+        Livewire::test(ListProducts::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => $otherCollection->id], arguments: [
+                'recordKey' => (string) $product->id,
+                'field' => 'collection',
+            ])
+            ->assertHasNoActionErrors();
+        $this->assertSame($otherCollection->id, (int) $color->fresh()?->collection_id);
 
         Livewire::test(ListProducts::class)
             ->callAction('doubleClickCellEdit', data: ['value' => 'Blanc'], arguments: [

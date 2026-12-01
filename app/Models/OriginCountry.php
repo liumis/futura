@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OriginCountry extends Model
 {
@@ -21,5 +22,10 @@ class OriginCountry extends Model
     public static function options(): array
     {
         return static::query()->orderBy('name')->pluck('name', 'name')->all();
+    }
+
+    public function destinations(): HasMany
+    {
+        return $this->hasMany(Destination::class);
     }
 }

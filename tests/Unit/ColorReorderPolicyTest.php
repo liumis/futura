@@ -139,4 +139,42 @@ class ColorReorderPolicyTest extends TestCase
         $this->assertSame(100, (int) $color->recommended_stock);
         $this->assertGreaterThan(0, (int) $color->default_order);
     }
+
+    public function test_refresh_all_recomputes_recommended_from_trailing_sales(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Paloma']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '101',
+            'color_name' => 'WHITE',
+            'recommended_stock' => 200,
+            'default_order' => 10,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'current_amount' => 2,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => OrderStatus::Placed,
+            'order_date' => now()->subMonths(1)->toDateString(),
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'amount' => 4, // 4 * 30m = 120m in one month → avg ~10 m/month over 12 months
+        ]);
+
+        // Avoid observer side-effects during setup; refreshAll is the subject under test.
+        ColorReorderPolicy::clearCache();
+        $stats = ColorReorderPolicy::refreshAll();
+
+        $this->assertSame(1, $stats['colors']);
+        $this->assertGreaterThan(0, $stats['updated']);
+
+        $color->refresh();
+        $this->assertNotSame(200, (int) $color->recommended_stock);
+        $this->assertGreaterThanOrEqual(100, (int) $color->recommended_stock);
+    }
 }

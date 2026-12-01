@@ -7,6 +7,7 @@ use App\Filament\Admin\Pages\CustomizeMenu;
 use App\Filament\Admin\Pages\MonthlyPayment;
 use App\Filament\Admin\Pages\NewInvoice;
 use App\Filament\Admin\Pages\ViewAllMenu;
+use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Tasks\TaskResource;
@@ -28,6 +29,8 @@ final class AdminNavigation
     public const VIEW_ALL_KEY = 'meta:view-all';
 
     public const CTA_NEW_ORDER = 'cta:new-order';
+
+    public const CTA_AUTO_ORDER = 'cta:auto-order';
 
     public const CTA_NEW_TASK = 'cta:new-task';
 
@@ -62,6 +65,18 @@ final class AdminNavigation
                 'url' => fn (): string => OrderResource::getUrl('create'),
                 'active_when' => fn (): bool => request()->routeIs(OrderResource::getRouteBaseName().'.create'),
                 'module' => AdminModule::Orders,
+                'extra_attributes' => ['class' => 'fi-sidebar-new-order'],
+            ],
+            [
+                'key' => self::CTA_AUTO_ORDER,
+                'label' => 'Auto order',
+                'group' => 'Stock',
+                'icon' => 'heroicon-o-sparkles',
+                'sort' => 0,
+                'url' => fn (): string => CargoResource::getUrl('create').'?'.http_build_query(['auto_order' => 1]),
+                'active_when' => fn (): bool => request()->routeIs(CargoResource::getRouteBaseName().'.create')
+                    && request()->boolean('auto_order'),
+                'module' => AdminModule::WarehouseShipping,
                 'extra_attributes' => ['class' => 'fi-sidebar-new-order'],
             ],
             [

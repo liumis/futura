@@ -93,6 +93,36 @@ class ListColors extends ListRecords
                     $record->update(['color_code' => $code]);
                 },
             ],
+            'recommended_stock' => [
+                'label' => 'Recommended stock (m)',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Recommended stock (m)')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->required()
+                    ->suffix('m'),
+                'fill' => fn (Color $record): int => (int) ($record->recommended_stock ?? 0),
+                'save' => function (Color $record, mixed $value): void {
+                    $recommended = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
+                    $record->update(['recommended_stock' => $recommended]);
+                },
+            ],
+            'default_order' => [
+                'label' => 'Default order (rolls)',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Default order (rolls)')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->required()
+                    ->suffix('rolls'),
+                'fill' => fn (Color $record): int => (int) ($record->default_order ?? 0),
+                'save' => function (Color $record, mixed $value): void {
+                    $defaultOrder = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
+                    $record->update(['default_order' => $defaultOrder]);
+                },
+            ],
         ];
     }
 }

@@ -18,6 +18,7 @@ use App\Services\CargoCostCalculator;
 use App\Services\CargoReceiver;
 use App\Services\SharepointCustomsInvoiceUploader;
 use App\Services\WarehouseOrderMailer;
+use App\Services\WarehouseOrderSuggester;
 use App\Support\Money;
 use App\Support\SingleOptionField;
 use App\Support\UploadLimits;
@@ -802,48 +803,24 @@ class CargoResource extends Resource
     }
 
     /**
-     * Default order amounts (rolls) for artificial-leather products below recommended stock.
+     * Darbai-style must-order amounts (rolls) for a supplier.
+     * Considers stock + on-order (plaukia) vs limit; qty fills toward orderUpTo.
      *
-     * @return array<string, int> product_id => default_order
+     * @return array<int|string, int> product_id => rolls
      */
-    public static function lowStockDefaultOrderAmounts(int $supplierId): array
+    public static function lowStockDefaultOrderAmounts(int $supplierId, ?int $excludeCargoId = null): array
     {
-        if ($supplierId <= 0) {
-            return [];
-        }
+        return WarehouseOrderSuggester::mustOrderForSupplier($supplierId, $excludeCargoId)['amounts'];
+    }
 
-        $products = Product::query()
-            ->artificialLeather()
-            ->with('color')
-            ->whereHas('color.collection', fn (Builder $query) => $query->where('supplier_id', $supplierId))
-            ->whereHas('color', function (Builder $query): void {
-                $query->belowRecommendedStock()
-                    ->where('default_order', '>', 0);
-            })
-            ->get(['id', 'color_id', 'name']);
-
-        $amounts = [];
-
-        // One default-order line per low-stock color (prefer standard 30 m roll).
-        foreach ($products->groupBy(fn (Product $product): int => (int) $product->color_id) as $colorProducts) {
-            /** @var \Illuminate\Support\Collection<int, Product> $colorProducts */
-            $product = $colorProducts->first(fn (Product $row): bool => (float) $row->name === 30.0)
-                ?? $colorProducts->sortByDesc(fn (Product $row): float => $row->stockMeters())->first();
-
-            if ($product === null) {
-                continue;
-            }
-
-            $defaultOrder = (int) ($product->color?->default_order ?? 0);
-
-            if ($defaultOrder <= 0) {
-                continue;
-            }
-
-            $amounts[(string) $product->id] = $defaultOrder;
-        }
-
-        return $amounts;
+    /**
+     * Prefill notes for auto-order lines (Darbai default factory note).
+     *
+     * @return array<int|string, string> product_id => note
+     */
+    public static function lowStockDefaultOrderNotes(int $supplierId, ?int $excludeCargoId = null): array
+    {
+        return WarehouseOrderSuggester::mustOrderForSupplier($supplierId, $excludeCargoId)['notes'];
     }
 
     /**

@@ -12,7 +12,7 @@ class Destination extends Model
      */
     protected $fillable = [
         'shipping_setting_id',
-        'country_id',
+        'origin_country_id',
         'city',
         'postal_code',
         'default_package_cost',
@@ -35,8 +35,8 @@ class Destination extends Model
         return $this->belongsTo(ShippingSetting::class);
     }
 
-    public function country(): BelongsTo
+    public function originCountry(): BelongsTo
     {
-        return $this->belongsTo(Country::class);
+        return $this->belongsTo(OriginCountry::class);
     }
 }
