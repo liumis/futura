@@ -46,14 +46,14 @@ class OrderSummaryModalTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($admin);
 
-        Livewire::test(EditOrder::class, ['record' => $order->getKey()])
+        $component = Livewire::test(EditOrder::class, ['record' => $order->getKey()])
             ->assertOk()
             ->assertActionExists('summary')
             ->assertSee('Summary')
             ->mountAction('summary')
             ->assertActionMounted('summary');
 
-        $html = view('filament.admin.components.order-items-quick-view', [
+        $editorHtml = view('filament.admin.components.order-summary-editor', [
             'order' => $order->fresh([
                 'orderItems.product.productType',
                 'orderItems.product.color.collection',
@@ -63,11 +63,28 @@ class OrderSummaryModalTest extends TestCase
             ]),
         ])->render();
 
-        $this->assertStringContainsString('Summary Customer Co', $html);
-        $this->assertStringContainsString('TRACK-99', $html);
-        $this->assertStringContainsString('Shipping', $html);
-        $this->assertStringContainsString('Product code', $html);
-        $this->assertStringContainsString('Unit price', $html);
-        $this->assertStringContainsString('€12.50', $html);
+        $this->assertStringContainsString('Summary Customer Co', $editorHtml);
+        $this->assertStringContainsString('Product code', $editorHtml);
+        $this->assertStringContainsString('Comment', $editorHtml);
+        $this->assertStringContainsString('TRACK-99', $editorHtml);
+        $this->assertStringContainsString('updateSummaryLineAmount', $editorHtml);
+        $this->assertStringContainsString('removeSummaryLine', $editorHtml);
+
+        $component
+            ->call('updateSummaryLineAmount', $product->id, 5)
+            ->assertSet('data.order_amounts.'.$product->id, 5);
+
+        $component
+            ->call('updateSummaryLineNote', $product->id, 'Rush line')
+            ->assertSet('data.order_notes.'.$product->id, 'Rush line');
+
+        $extra = Product::factory()->create();
+        $component
+            ->call('addSummaryProduct', $extra->id)
+            ->assertSet('data.order_amounts.'.$extra->id, 1);
+
+        $component
+            ->call('removeSummaryLine', $product->id)
+            ->assertSet('data.order_amounts.'.$product->id, 0);
     }
 }

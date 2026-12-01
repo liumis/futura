@@ -818,13 +818,15 @@ class OrderResource extends Resource
                     $unit = $product->collectionUnitPrice();
 
                     return [
+                        'product_id' => (int) ($item->product_id ?? $product->id ?? 0),
                         'collection' => $product->productType?->name ?? 'Catalog',
                         'color' => $product->name ?? '—',
-                        'product_code' => $product->product_code ?? '—',
+                        'product_code' => $product->alternative_code ?: ($product->product_code ?? '—'),
                         'size' => '—',
                         'amount' => $amount,
                         'unit_price' => $unit,
                         'line_total' => self::catalogLineTotal($unit, $amount),
+                        'notes' => trim((string) ($item->notes ?? '')),
                     ];
                 }
 
@@ -835,15 +837,17 @@ class OrderResource extends Resource
                 $sizeLabel = $product?->name ?? '—';
 
                 return [
+                        'product_id' => (int) ($item->product_id ?? ($product !== null ? $product->id : 0)),
                     'collection' => $collection?->name ?? '—',
                     'color' => $product?->color
                         ? sprintf('%s (%s)', $product->color->color_name, $product->color->color_code)
                         : '—',
-                    'product_code' => $product?->product_code ?? '—',
+                    'product_code' => $product?->alternative_code ?: ($product?->product_code ?? '—'),
                     'size' => $sizeLabel,
                     'amount' => $amount,
                     'unit_price' => $unit,
                     'line_total' => self::lineTotal($unit, $product?->name, $amount),
+                    'notes' => trim((string) ($item->notes ?? '')),
                 ];
             })
             ->values()

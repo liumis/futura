@@ -40,8 +40,18 @@ class WarehouseOrderMailerItemsListTest extends TestCase
 
         $this->assertStringContainsString('AGNONA109COFFEE30', $list);
         $this->assertStringContainsString('Agnona: Coffee (109)', $list);
-        $this->assertMatchesRegularExpression('/Item\s+\|\s+Code\s+\|\s+Qty/', $list);
-        $this->assertMatchesRegularExpression('/Agnona: Coffee \(109\)\s+\|\s+AGNONA109COFFEE30\s+\|\s+1/', $list);
+        $this->assertMatchesRegularExpression('/\|\s*Item\s*\|\s*Code\s*\|\s*Qty\s*\|/', $list);
+        $this->assertMatchesRegularExpression('/\|\s*-+\s*\|\s*-+\s*\|\s*-+\s*\|/', $list);
+        $this->assertMatchesRegularExpression('/\|\s*Agnona: Coffee \(109\)\s*\|\s*AGNONA109COFFEE30\s*\|\s*1\s*\|/', $list);
         $this->assertStringNotContainsString('AG109-30', $list);
+
+        $html = WarehouseOrderMailer::enrichPlainBodyWithHtmlTables(
+            "Hello\n\n".$list."\n\nThanks"
+        );
+        $this->assertStringContainsString('<table', $html);
+        $this->assertStringContainsString('<th', $html);
+        $this->assertStringContainsString('AGNONA109COFFEE30', $html);
+        $this->assertStringContainsString('<td', $html);
+        $this->assertStringContainsString('Hello', $html);
     }
 }

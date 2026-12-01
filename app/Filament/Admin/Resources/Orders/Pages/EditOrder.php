@@ -17,10 +17,13 @@ use App\Services\OrderPackageCalculator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class EditOrder extends EditRecord
 {
@@ -54,18 +57,49 @@ class EditOrder extends EditRecord
                 ->icon('heroicon-o-table-cells')
                 ->color('gray')
                 ->modalHeading(fn (): string => 'Order #'.$this->record->id.' summary')
-                ->modalContent(function (): Htmlable {
-                    $order = $this->summaryOrderFromForm();
+                ->modalDescription('Edit quantities inline, add comments, remove lines, or add a product. Changes stay on the form until you Save.')
+                ->modalContent(fn (): ViewContract => view(
+                    'filament.admin.components.order-summary-editor',
+                    ['order' => $this->summaryOrderFromForm()],
+                ))
+                ->schema([
+                    Forms\Components\Select::make('summary_add_product_id')
+                        ->label('Add product')
+                        ->placeholder('Search by code, alternative code, or color…')
+                        ->searchable()
+                        ->preload(false)
+                        ->native(false)
+                        ->getSearchResultsUsing(fn (string $search): array => $this->summaryProductOptions($search))
+                        ->getOptionLabelUsing(fn ($value): ?string => $this->summaryProductLabel($value))
+                        ->live()
+                        ->afterStateUpdated(function ($state, Set $set): void {
+                            if (! filled($state)) {
+                                return;
+                            }
 
-                    return new HtmlString(
-                        view('filament.admin.components.order-items-quick-view', [
-                            'order' => $order,
-                        ])->render()
-                    );
-                })
+                            $this->addSummaryProduct((int) $state);
+                            $set('summary_add_product_id', null);
+                        })
+                        ->columnSpanFull(),
+                    Forms\Components\Textarea::make('warehouse_comment')
+                        ->label('Warehouse comment')
+                        ->rows(2)
+                        ->helperText('General comment for the warehouse email / order.')
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function ($state): void {
+                            $this->data['warehouse_comment'] = filled($state) ? trim((string) $state) : null;
+                        })
+                        ->columnSpanFull(),
+                ])
+                ->fillForm(fn (): array => [
+                    'summary_add_product_id' => null,
+                    'warehouse_comment' => $this->data['warehouse_comment']
+                        ?? $this->record->warehouse_comment
+                        ?? null,
+                ])
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close')
-                ->modalWidth('5xl'),
+                ->modalWidth('7xl'),
             Action::make('emailToWarehouse')
                 ->label('Email to warehouse')
                 ->icon('heroicon-o-envelope')
@@ -293,6 +327,9 @@ class EditOrder extends EditRecord
                 ? $this->data['order_amounts']
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
+        $notes = is_array($this->data['order_notes'] ?? null)
+            ? $this->data['order_notes']
+            : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []);
 
         if ($amounts !== []) {
             $products = Product::query()
@@ -301,11 +338,14 @@ class EditOrder extends EditRecord
                 ->get()
                 ->keyBy('id');
 
-            $items = collect($amounts)->map(function (int $amount, int|string $productId) use ($products) {
+            $items = collect($amounts)->map(function (int $amount, int|string $productId) use ($products, $notes) {
                 $productId = (int) $productId;
                 $item = new OrderItem([
                     'product_id' => $productId,
                     'amount' => $amount,
+                    'notes' => filled($notes[(string) $productId] ?? null)
+                        ? trim((string) $notes[(string) $productId])
+                        : (filled($notes[$productId] ?? null) ? trim((string) $notes[$productId]) : null),
                 ]);
                 $item->setRelation('product', $products->get($productId));
 
@@ -323,6 +363,9 @@ class EditOrder extends EditRecord
             $order->tracking_number = $data['tracking_number'];
         }
 
+        $warehouseComment = $this->data['warehouse_comment'] ?? $data['warehouse_comment'] ?? null;
+        $order->warehouse_comment = filled($warehouseComment) ? trim((string) $warehouseComment) : null;
+
         if (isset($data['status'])) {
             $order->status = $data['status'] instanceof OrderStatus
                 ? $data['status']
@@ -335,6 +378,108 @@ class EditOrder extends EditRecord
         }
 
         return $order;
+    }
+
+    public function updateSummaryLineAmount(int $productId, mixed $amount = null): void
+    {
+        $this->updateOrderCartAmount($productId, $amount);
+    }
+
+    public function removeSummaryLine(int $productId): void
+    {
+        $this->updateOrderCartAmount($productId, 0);
+
+        $notes = is_array($this->data['order_notes'] ?? null) ? $this->data['order_notes'] : [];
+        unset($notes[(string) $productId], $notes[$productId]);
+        $this->data['order_notes'] = $notes;
+    }
+
+    public function updateSummaryLineNote(int $productId, mixed $notes = null): void
+    {
+        $this->onOrderNoteInputUpdated($productId, trim((string) ($notes ?? '')));
+    }
+
+    public function addSummaryProduct(int $productId): void
+    {
+        if ($productId <= 0 || ! Product::query()->whereKey($productId)->exists()) {
+            return;
+        }
+
+        $amounts = is_array($this->data['order_amounts'] ?? null) ? $this->data['order_amounts'] : [];
+        $current = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
+        $this->updateOrderCartAmount($productId, $current > 0 ? $current + 1 : 1);
+
+        Notification::make()
+            ->title($current > 0 ? 'Quantity increased' : 'Product added')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function summaryProductOptions(string $search): array
+    {
+        $search = trim($search);
+        if (Str::length($search) < 2) {
+            return [];
+        }
+
+        $like = '%'.$search.'%';
+
+        return Product::query()
+            ->with(['color.collection', 'productType'])
+            ->where(function ($query) use ($like): void {
+                $query->where('product_code', 'like', $like)
+                    ->orWhere('alternative_code', 'like', $like)
+                    ->orWhere('dsv_code', 'like', $like)
+                    ->orWhere('name', 'like', $like)
+                    ->orWhereHas('color', function ($colorQuery) use ($like): void {
+                        $colorQuery->where('color_name', 'like', $like)
+                            ->orWhere('color_code', 'like', $like)
+                            ->orWhereHas('collection', fn ($collectionQuery) => $collectionQuery->where('name', 'like', $like));
+                    });
+            })
+            ->orderBy('product_code')
+            ->limit(30)
+            ->get()
+            ->mapWithKeys(fn (Product $product): array => [
+                (int) $product->id => $this->formatSummaryProductOption($product),
+            ])
+            ->all();
+    }
+
+    public function summaryProductLabel(mixed $value): ?string
+    {
+        if (! filled($value)) {
+            return null;
+        }
+
+        $product = Product::query()
+            ->with(['color.collection', 'productType'])
+            ->find((int) $value);
+
+        return $product instanceof Product ? $this->formatSummaryProductOption($product) : null;
+    }
+
+    protected function formatSummaryProductOption(Product $product): string
+    {
+        $code = trim((string) ($product->alternative_code ?: $product->product_code ?: $product->id));
+        if ($product->isCatalog()) {
+            $typeName = $product->productType !== null ? $product->productType->name : 'Catalog';
+
+            return trim($code.' · '.$typeName.' · '.($product->name ?? ''));
+        }
+
+        $collection = $product->color?->collection !== null
+            ? (string) $product->color->collection->name
+            : '';
+        $color = trim(implode(' ', array_filter([
+            $product->color?->color_code,
+            $product->color?->color_name,
+        ])));
+
+        return trim(implode(' · ', array_filter([$code, $collection, $color, $product->name ? $product->name.' m' : null])));
     }
 
     protected function getFormActions(): array

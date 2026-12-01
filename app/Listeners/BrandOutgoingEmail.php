@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Services\WarehouseOrderMailer;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\View;
 use Symfony\Component\Mime\Email;
@@ -46,12 +47,13 @@ class BrandOutgoingEmail
 
     private function wrapText(string $text): string
     {
-        $escaped = e($text);
+        // Parse | / --- item tables into real HTML <table> cells before branding.
+        $content = WarehouseOrderMailer::enrichPlainBodyWithHtmlTables($text);
         // Fulfillment warehouse emails use a lone "Customer" heading line.
-        $escaped = preg_replace('/(^|\n)Customer(\n|$)/', '$1<strong>Customer</strong>$2', $escaped) ?? $escaped;
+        $content = preg_replace('/(^|<br\s*\/?>)(\s*)Customer(\s*)(<br\s*\/?>|$)/i', '$1$2<strong>Customer</strong>$3$4', $content) ?? $content;
 
         return View::make('emails.wrapper', [
-            'content' => nl2br($escaped),
+            'content' => $content,
         ])->render();
     }
 

@@ -203,7 +203,7 @@ class WarehouseOrderMailer
     }
 
     /**
-     * Plain-text table so the product code sits in its own column/cell.
+     * Plain-text pipe table (also parsed to HTML on send).
      *
      * @param  list<array{0: string, 1: string, 2: string}>  $rows
      */
@@ -211,9 +211,9 @@ class WarehouseOrderMailer
     {
         $header = ['Item', 'Code', 'Qty'];
         $widths = [
-            max(strlen($header[0]), ...array_map(fn (array $row): int => mb_strlen($row[0]), $rows)),
-            max(strlen($header[1]), ...array_map(fn (array $row): int => mb_strlen($row[1]), $rows)),
-            max(strlen($header[2]), ...array_map(fn (array $row): int => mb_strlen($row[2]), $rows)),
+            max(mb_strlen($header[0]), ...array_map(fn (array $row): int => mb_strlen($row[0]), $rows)),
+            max(mb_strlen($header[1]), ...array_map(fn (array $row): int => mb_strlen($row[1]), $rows)),
+            max(mb_strlen($header[2]), ...array_map(fn (array $row): int => mb_strlen($row[2]), $rows)),
         ];
 
         $pad = static function (string $value, int $width): string {
@@ -224,7 +224,7 @@ class WarehouseOrderMailer
 
         $line = static function (array $cols) use ($pad, $widths): string {
             return sprintf(
-                '%s | %s | %s',
+                '| %s | %s | %s |',
                 $pad($cols[0], $widths[0]),
                 $pad($cols[1], $widths[1]),
                 $pad($cols[2], $widths[2]),
@@ -232,7 +232,7 @@ class WarehouseOrderMailer
         };
 
         $separator = sprintf(
-            '%s-+-%s-+-%s',
+            '| %s | %s | %s |',
             str_repeat('-', $widths[0]),
             str_repeat('-', $widths[1]),
             str_repeat('-', $widths[2]),
@@ -243,5 +243,120 @@ class WarehouseOrderMailer
             $separator,
             ...array_map($line, $rows),
         ]);
+    }
+
+    /**
+     * Convert pipe/--- tables in plain email bodies into HTML tables (email-client safe columns).
+     */
+    public static function enrichPlainBodyWithHtmlTables(string $text): string
+    {
+        $lines = preg_split("/\r\n|\n|\r/", $text) ?: [];
+        $out = [];
+        $i = 0;
+        $count = count($lines);
+
+        while ($i < $count) {
+            if (
+                self::isPipeRow($lines[$i])
+                && ($i + 1) < $count
+                && self::isPipeSeparator($lines[$i + 1])
+            ) {
+                $tableLines = [$lines[$i], $lines[$i + 1]];
+                $i += 2;
+                while ($i < $count && self::isPipeRow($lines[$i])) {
+                    $tableLines[] = $lines[$i];
+                    $i++;
+                }
+
+                $out[] = self::pipeLinesToHtmlTable($tableLines);
+
+                continue;
+            }
+
+            $out[] = e($lines[$i]);
+            $i++;
+        }
+
+        $html = implode("\n", $out);
+        // Preserve paragraph breaks for non-table lines.
+        $html = preg_replace("/\n{2,}/", "<br>\n<br>\n", $html) ?? $html;
+        $html = preg_replace("/(?<!>)\n(?!<)/", "<br>\n", $html) ?? $html;
+
+        return $html;
+    }
+
+    private static function isPipeRow(string $line): bool
+    {
+        $trim = trim($line);
+
+        return $trim !== ''
+            && str_contains($trim, '|')
+            && ! self::isPipeSeparator($trim);
+    }
+
+    private static function isPipeSeparator(string $line): bool
+    {
+        $trim = trim($line);
+        if ($trim === '' || ! str_contains($trim, '|')) {
+            return false;
+        }
+
+        // e.g. | --- | --- | --- |  or  ---|---|---
+        return (bool) preg_match('/^[\s|:-]+$/', $trim);
+    }
+
+    /**
+     * @param  list<string>  $tableLines
+     */
+    private static function pipeLinesToHtmlTable(array $tableLines): string
+    {
+        $rows = [];
+        foreach ($tableLines as $index => $line) {
+            if ($index === 1 && self::isPipeSeparator($line)) {
+                continue;
+            }
+
+            $cells = array_values(array_filter(
+                array_map(static fn (string $cell): string => trim($cell), explode('|', $line)),
+                static fn (string $cell): bool => $cell !== '',
+            ));
+
+            if ($cells === []) {
+                continue;
+            }
+
+            $rows[] = $cells;
+        }
+
+        if ($rows === []) {
+            return '';
+        }
+
+        $header = array_shift($rows);
+        $thead = '<tr>'.implode('', array_map(
+            static fn (string $cell): string => '<th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;font-size:12px;">'.e($cell).'</th>',
+            $header,
+        )).'</tr>';
+
+        $tbody = '';
+        foreach ($rows as $row) {
+            // Pad/truncate to header width.
+            $row = array_slice(array_pad($row, count($header), ''), 0, count($header));
+            $tbody .= '<tr>'.implode('', array_map(
+                static function (string $cell, int $idx) use ($header): string {
+                    $align = ($idx === count($header) - 1) ? 'right' : 'left';
+                    $mono = $idx === 1 ? 'font-family:Consolas,Monaco,monospace;' : 'font-family:Arial,Helvetica,sans-serif;';
+
+                    return '<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:'.$align.';'.$mono.'font-size:13px;">'.e($cell).'</td>';
+                },
+                $row,
+                array_keys($row),
+            )).'</tr>';
+        }
+
+        return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;max-width:100%;margin:12px 0;">'
+            .'<thead>'.$thead.'</thead>'
+            .'<tbody>'.$tbody.'</tbody>'
+            .'</table>';
     }
 }
