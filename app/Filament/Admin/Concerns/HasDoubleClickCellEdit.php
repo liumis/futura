@@ -174,7 +174,9 @@ trait HasDoubleClickCellEdit
                     return;
                 }
 
-                $this->resetTable();
+                if (method_exists($this, 'resetTable')) {
+                    $this->resetTable();
+                }
 
                 Notification::make()
                     ->title(($config['label'] ?? 'Value').' updated')
