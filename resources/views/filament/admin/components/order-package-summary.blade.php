@@ -1,5 +1,6 @@
 @php
     $maxRollsPerPallet = \App\Services\OrderPackageCalculator::MAX_ROLLS_PER_PALLET;
+    $itemsOnEuroaluse = (int) (\App\Models\ShippingSetting::defaultProvider()->items_on_euroaluse ?? 0);
 @endphp
 <div
     wire:ignore
@@ -8,6 +9,7 @@
         productPackageIds: @js($productPackageIds ?? []),
         resolvePackageFromProducts: @js($resolvePackageFromProducts ?? false),
         maxRollsPerPallet: {{ (int) $maxRollsPerPallet }},
+        itemsOnEuroaluse: {{ max(0, $itemsOnEuroaluse) }},
         packageCount: 0,
         paletteCount: 0,
         autoPaletteCount: 0,
@@ -123,6 +125,23 @@
         clearManualOverride() {
             $wire.set('data.pallet_count', null);
             this.isManualPalette = false;
+        },
+        resolveItemsOnPalette(selected) {
+            // Prefer Shipping “Items on euroaluse” when set (>1), else package profile.
+            const fromShipping = parseInt(this.itemsOnEuroaluse || 0, 10);
+            if (Number.isFinite(fromShipping) && fromShipping > 1) {
+                return fromShipping;
+            }
+
+            const fromPackage = parseInt(selected?.items_on_palette || 0, 10);
+
+            return Math.max(1, Number.isFinite(fromPackage) && fromPackage > 0 ? fromPackage : 1);
+        },
+        recalculate() {
+            // Drop manual override and recompute from rolls ÷ euroaluse / items on palette.
+            this.clearManualOverride();
+            this.amountsFingerprint = '';
+            this.update({ skipAmountReset: true });
         },
         buildOverloadWarning(rolls, pallets) {
             if (rolls <= 0 || pallets <= 0) {
@@ -242,7 +261,7 @@
                 return;
             }
 
-            const itemsOnPalette = Math.max(1, parseInt(selected.items_on_palette || 0, 10));
+            const itemsOnPalette = this.resolveItemsOnPalette(selected);
             this.itemsOnPalette = itemsOnPalette;
             this.packageCount = items;
             this.autoPaletteCount = items > 0 ? Math.max(1, Math.ceil(items / itemsOnPalette)) : 0;
@@ -270,7 +289,15 @@
     "
     class="fi-order-package-summary rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900"
 >
-    <div class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Package</div>
+    <div class="mb-3 flex items-center justify-between gap-3">
+        <div class="text-sm font-semibold text-gray-900 dark:text-white">Package</div>
+        <button
+            type="button"
+            class="rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:border-gray-900 hover:text-gray-900 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-200 dark:hover:border-gray-400 dark:hover:text-white"
+            x-on:click="recalculate()"
+            title="Clear manual pallet override and recalculate from rolls ÷ items on palette"
+        >Recalculate</button>
+    </div>
 
     <div
         class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"

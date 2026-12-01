@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\InvoiceLanguage;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\ShippingSetting;
 
 class OrderPackageCalculator
 {
@@ -38,7 +39,7 @@ class OrderPackageCalculator
         }
 
         $packages = $items;
-        $itemsOnPalette = max(1, (int) $package->items_on_palette);
+        $itemsOnPalette = self::resolveItemsOnPalette($package);
         $autoPalletes = max(1, (int) ceil($packages / $itemsOnPalette));
         $override = $order->pallet_count;
         $palletes = (filled($override) && (int) $override > 0)
@@ -142,7 +143,30 @@ class OrderPackageCalculator
     }
 
     /**
-     * Auto pallet count from item qty + package profile (ignores order override).
+     * Rolls per pallet: prefer Shipping “Items on euroaluse” when set meaningfully,
+     * otherwise the package profile.
+     */
+    public static function resolveItemsOnPalette(?Package $package): int
+    {
+        $fromPackage = max(0, (int) ($package?->items_on_palette ?? 0));
+        $fromShipping = 0;
+
+        try {
+            $fromShipping = max(0, (int) (ShippingSetting::defaultProvider()->items_on_euroaluse ?? 0));
+        } catch (\Throwable) {
+            $fromShipping = 0;
+        }
+
+        // Default shipping stub uses 1 — ignore that and keep package capacity.
+        if ($fromShipping > 1) {
+            return $fromShipping;
+        }
+
+        return max(1, $fromPackage > 0 ? $fromPackage : 1);
+    }
+
+    /**
+     * Auto pallet count from item qty + package / shipping capacity (ignores order override).
      */
     public static function autoPalletCount(int $items, ?Package $package): int
     {
@@ -150,7 +174,7 @@ class OrderPackageCalculator
             return 0;
         }
 
-        $itemsOnPalette = max(1, (int) $package->items_on_palette);
+        $itemsOnPalette = self::resolveItemsOnPalette($package);
 
         return max(1, (int) ceil($items / $itemsOnPalette));
     }
