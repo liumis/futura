@@ -264,6 +264,9 @@ class ReportsBalance extends Page implements HasForms, HasTable
                 $until = $this->data['until'] ?? null;
                 $contactId = $this->data['contact_id'] ?? null;
 
+                $from = \App\Support\ReportDateRange::normalizeDate($from);
+                $until = \App\Support\ReportDateRange::normalizeDate($until);
+
                 if (filled($from)) {
                     $invoiceQuery->whereDate('invoice_date', '>=', $from);
                 }

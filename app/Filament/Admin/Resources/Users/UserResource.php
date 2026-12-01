@@ -293,7 +293,7 @@ class UserResource extends Resource
                             ->defaultItems(0)
                             ->addActionLabel('Add shipping address')
                             ->collapsible()
-                            ->itemLabel(fn (array $state): ?string => filled($state['label'] ?? null)
+                            ->itemLabel(fn (array $state): string => filled($state['label'] ?? null)
                                 ? (string) $state['label']
                                 : (filled($state['address'] ?? null)
                                     ? \Illuminate\Support\Str::limit((string) $state['address'], 40)

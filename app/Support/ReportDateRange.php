@@ -14,6 +14,22 @@ class ReportDateRange
     public const MONTH_LAST = 'last';
 
     /**
+     * Normalize picker / Livewire values to Y-m-d (strip accidental times).
+     */
+    public static function normalizeDate(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse((string) $value)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * @return array{from: ?string, until: ?string}
      */
     public static function boundsForMonthKey(string $monthKey): array
@@ -46,13 +62,16 @@ class ReportDateRange
      */
     public static function monthKeyFromDates(mixed $from, mixed $until): ?string
     {
+        $from = self::normalizeDate($from);
+        $until = self::normalizeDate($until);
+
         if (blank($from) || blank($until)) {
             return blank($from) && blank($until) ? self::MONTH_ANY : null;
         }
 
         try {
-            $fromDate = Carbon::parse((string) $from)->startOfDay();
-            $untilDate = Carbon::parse((string) $until)->startOfDay();
+            $fromDate = Carbon::parse($from)->startOfDay();
+            $untilDate = Carbon::parse($until)->startOfDay();
         } catch (\Throwable) {
             return null;
         }

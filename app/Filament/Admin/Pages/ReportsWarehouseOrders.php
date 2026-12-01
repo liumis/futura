@@ -147,6 +147,9 @@ class ReportsWarehouseOrders extends Page implements HasForms, HasTable
 
     private function applyEffectiveDateFilters(Builder $query, ?string $from, ?string $until): void
     {
+        $from = \App\Support\ReportDateRange::normalizeDate($from);
+        $until = \App\Support\ReportDateRange::normalizeDate($until);
+
         if (filled($from)) {
             $query->whereRaw('COALESCE(DATE(date_shipped), DATE(created_at)) >= ?', [$from]);
         }

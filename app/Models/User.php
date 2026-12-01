@@ -397,11 +397,17 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         return $this->hasMany(Order::class);
     }
 
+    /**
+     * @return HasMany<CustomerShippingAddress, $this>
+     */
     public function shippingAddresses(): HasMany
     {
         return $this->hasMany(CustomerShippingAddress::class)->orderByDesc('is_default')->orderBy('id');
     }
 
+    /**
+     * @return HasOne<CustomerShippingAddress, $this>
+     */
     public function defaultShippingAddress(): HasOne
     {
         return $this->hasOne(CustomerShippingAddress::class)->where('is_default', true);

@@ -48,9 +48,13 @@ trait HasReportMonthQuickFilter
         return DatePicker::make('from')
             ->label('From')
             ->native(false)
+            ->format('Y-m-d')
+            ->displayFormat('Y-m-d')
             ->live()
             ->afterStateUpdated(function (Get $get, Set $set): void {
-                $set('month', ReportDateRange::monthKeyFromDates($get('from'), $get('until')));
+                $from = ReportDateRange::normalizeDate($get('from'));
+                $set('from', $from);
+                $set('month', ReportDateRange::monthKeyFromDates($from, $get('until')));
             });
     }
 
@@ -59,9 +63,13 @@ trait HasReportMonthQuickFilter
         return DatePicker::make('until')
             ->label('Until')
             ->native(false)
+            ->format('Y-m-d')
+            ->displayFormat('Y-m-d')
             ->live()
             ->afterStateUpdated(function (Get $get, Set $set): void {
-                $set('month', ReportDateRange::monthKeyFromDates($get('from'), $get('until')));
+                $until = ReportDateRange::normalizeDate($get('until'));
+                $set('until', $until);
+                $set('month', ReportDateRange::monthKeyFromDates($get('from'), $until));
             });
     }
 

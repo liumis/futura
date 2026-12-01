@@ -286,8 +286,11 @@ class FulfillmentOrderMailer
             $name = trim(implode(' ', array_filter([$customer->name, $customer->surname])));
         }
 
+        $defaultShipping = $customer->defaultShippingAddress;
         $shipping = trim((string) (
-            $customer->defaultShippingAddress?->address
+            ($defaultShipping instanceof \App\Models\CustomerShippingAddress
+                ? $defaultShipping->address
+                : null)
             ?? $customer->company_shipping_address
             ?? ''
         ));
