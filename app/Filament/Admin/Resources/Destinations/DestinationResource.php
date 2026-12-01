@@ -36,6 +36,12 @@ class DestinationResource extends Resource
 
     protected static ?int $navigationSort = 12;
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        // Unused in order/shipping flows — keep CRUD reachable by URL only if needed later.
+        return false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema

@@ -2,14 +2,22 @@
 
 namespace App\Filament\Admin\Resources\Colors\Pages;
 
+use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Colors\ColorResource;
+use App\Models\Color;
+use App\Models\Collection;
 use App\Services\ColorHexFromImage;
 use Filament\Actions;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Database\Eloquent\Model;
 
 class ListColors extends ListRecords
 {
+    use HasDoubleClickCellEdit;
+
     protected static string $resource = ColorResource::class;
 
     protected function getHeaderActions(): array
@@ -32,6 +40,61 @@ class ListColors extends ListRecords
                         ->send();
                 }),
             Actions\CreateAction::make(),
+        ];
+    }
+
+    protected function doubleClickCellEditRecord(string|int $key): ?Model
+    {
+        return Color::query()->with('collection')->find($key);
+    }
+
+    /**
+     * @return array<string, array{label: string, form: mixed, fill: \Closure, save: \Closure, can?: \Closure, description?: mixed}>
+     */
+    protected function doubleClickCellEditFields(): array
+    {
+        return [
+            'collection' => [
+                'label' => 'Collection',
+                'form' => fn (): Select => Select::make('value')
+                    ->label('Collection')
+                    ->options(fn (): array => Collection::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->native(false),
+                'fill' => fn (Color $record): ?int => $record->collection_id !== null
+                    ? (int) $record->collection_id
+                    : null,
+                'save' => function (Color $record, mixed $value): void {
+                    $collectionId = (int) $this->doubleClickValidate($value, ['required', 'integer', 'exists:collections,id']);
+                    $record->update(['collection_id' => $collectionId]);
+                },
+            ],
+            'color_name' => [
+                'label' => 'Color name',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Color name')
+                    ->required()
+                    ->maxLength(255),
+                'fill' => fn (Color $record): ?string => $record->color_name,
+                'save' => function (Color $record, mixed $value): void {
+                    $name = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
+                    $record->update(['color_name' => $name]);
+                },
+            ],
+            'color_code' => [
+                'label' => 'Color code',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Color code')
+                    ->required()
+                    ->maxLength(255),
+                'fill' => fn (Color $record): ?string => $record->color_code,
+                'save' => function (Color $record, mixed $value): void {
+                    $code = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
+                    $record->update(['color_code' => $code]);
+                },
+            ],
         ];
     }
 }

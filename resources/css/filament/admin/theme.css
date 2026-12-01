@@ -3250,13 +3250,18 @@ td.ss-cell-edit:hover {
     @apply px-4 py-8 text-center text-sm text-gray-500;
 }
 
-/* Catalog collection pricing (Kainos) */
+/* Catalog collection pricing (Kainos) — dense Darbai_6-style rows */
 .fi-catalog-pricing-wrap {
-    @apply space-y-4;
+    @apply space-y-2;
 }
 
 .fi-catalog-pricing-title {
-    @apply text-sm font-normal uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400;
+    font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #6B6B6B;
 }
 
 .fi-catalog-pricing-scroll {
@@ -3264,20 +3269,33 @@ td.ss-cell-edit:hover {
 }
 
 .fi-catalog-pricing {
-    @apply w-full min-w-[56rem] border-collapse text-sm;
+    @apply w-full min-w-[56rem] border-collapse;
+    font-size: 0.8125rem; /* 13px */
+    line-height: 1.25;
 }
 
 .fi-catalog-pricing th,
 .fi-catalog-pricing td {
-    @apply border-b border-gray-200 px-3 py-3 align-middle dark:border-gray-700;
+    border-bottom: 1px solid #C9C9C9;
+    padding: 0.4rem 0.55rem; /* ~6.5–9px vertical */
+    vertical-align: middle;
 }
 
 .fi-catalog-pricing thead th {
-    @apply whitespace-nowrap text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400;
+    font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-align: left;
+    color: #6B6B6B;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
 }
 
 .fi-catalog-pricing tbody tr:nth-child(even) {
-    @apply bg-gray-50/80 dark:bg-gray-800/40;
+    background: #F7F7F7;
 }
 
 .fi-catalog-pricing__name-col {
@@ -3285,31 +3303,80 @@ td.ss-cell-edit:hover {
 }
 
 .fi-catalog-pricing__name {
-    @apply w-full border-0 bg-transparent px-0 py-1 text-xs font-semibold uppercase tracking-wide text-gray-900 outline-none focus:ring-1 focus:ring-primary-500 dark:text-gray-100;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.25;
+    color: #111111;
+    outline: none;
+}
+
+.fi-catalog-pricing__name:focus {
+    box-shadow: inset 0 -1px 0 #111111;
 }
 
 .fi-catalog-pricing__cell {
-    @apply w-28 rounded border border-transparent bg-transparent px-1.5 py-1 text-center text-sm font-medium text-gray-900 outline-none hover:border-gray-300 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:text-gray-100 dark:hover:border-gray-600;
+    width: 6.5rem;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 0;
+    padding: 0.15rem 0.35rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: #111111;
+    outline: none;
+}
+
+.fi-catalog-pricing__cell:hover {
+    border-color: #C9C9C9;
+}
+
+.fi-catalog-pricing__cell:focus {
+    border-color: #111111;
 }
 
 .fi-catalog-pricing__cell.is-empty {
-    @apply font-normal text-gray-400;
+    font-weight: 400;
+    color: #9A9A9A;
 }
 
 .fi-catalog-pricing__readonly {
-    @apply whitespace-nowrap text-center text-sm font-normal text-gray-400 dark:text-gray-500;
+    white-space: nowrap;
+    text-align: center;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: #9A9A9A;
 }
 
 .fi-catalog-pricing__empty {
-    @apply px-4 py-8 text-center text-sm text-gray-500;
+    padding: 1rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: #6B6B6B;
 }
 
 .fi-catalog-pricing-footer {
-    @apply pt-2;
+    @apply pt-1;
 }
 
 .fi-catalog-pricing-add {
-    @apply inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #6B6B6B;
+}
+
+.fi-catalog-pricing-add:hover {
+    color: #111111;
 }
 
 /* Inactive employees — full gray row on /employees */
@@ -4179,4 +4246,75 @@ td.ss-cell-edit:hover {
     .fi-simple-header-heading {
         font-size: 1.15rem;
     }
+}
+
+/* Integrations: clearer tab switchers (Dokobit / SharePoint / Outlook). */
+.ss-integrations .fi-sc-tabs {
+    margin-bottom: 0.35rem;
+}
+
+.ss-integrations .fi-tabs {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    gap: 0;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0 !important;
+    border-bottom: 1px solid #C9C9C9;
+    overflow-x: auto;
+}
+
+.ss-integrations .fi-tabs-item {
+    position: relative;
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 2.75rem;
+    margin-bottom: -1px;
+    padding: 0.7rem 1rem;
+    border-radius: 0 !important;
+    border: 1px solid transparent;
+    border-bottom-color: #C9C9C9;
+    background: #F5F5F5;
+    font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6B6B6B;
+}
+
+.ss-integrations .fi-tabs-item:hover {
+    background: #EFEFEF;
+}
+
+.ss-integrations .fi-tabs-item .fi-tabs-item-label,
+.ss-integrations .fi-tabs-item > .fi-icon {
+    color: inherit;
+}
+
+.ss-integrations .fi-tabs-item.fi-active {
+    background: #ffffff;
+    border-color: #C9C9C9;
+    border-bottom-color: #ffffff;
+    color: #111111;
+    font-weight: 600;
+    z-index: 1;
+}
+
+.ss-integrations .fi-tabs-item.fi-active .fi-tabs-item-label,
+.ss-integrations .fi-tabs-item.fi-active > .fi-icon {
+    color: #111111;
+}
+
+.ss-integrations .fi-tabs-item.fi-active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: #111111;
 }

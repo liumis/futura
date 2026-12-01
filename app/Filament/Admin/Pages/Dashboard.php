@@ -218,7 +218,7 @@ class Dashboard extends Page
             }
         }
 
-        $this->dashboardColumns = array_values($columns);
+        $this->dashboardColumns = DashboardLayout::capColumns(array_values($columns));
     }
 
     public function saveDashboardLayout(): void
@@ -256,6 +256,16 @@ class Dashboard extends Page
 
     public function addDashboardColumn(): void
     {
+        if (count($this->dashboardColumns) >= DashboardLayout::MAX_COLUMNS) {
+            Notification::make()
+                ->title('Maximum '.DashboardLayout::MAX_COLUMNS.' columns')
+                ->body('Keep the layout to three columns — move blocks between them instead.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         $this->dashboardColumns[] = [
             'id' => 'col-'.Str::uuid()->toString(),
             'blocks' => [],

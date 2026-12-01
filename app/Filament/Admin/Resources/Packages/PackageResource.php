@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Packages;
 
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Package;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -94,38 +95,59 @@ class PackageResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name')
-                    ->searchable()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('name')
+                        ->searchable()
+                        ->sortable(),
+                    'name',
+                ),
 
-                Tables\Columns\TextColumn::make('total_weight')
-                    ->label('Total')
-                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('total_weight')
+                        ->label('Total')
+                        ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
+                        ->sortable(),
+                    'total_weight',
+                ),
 
-                Tables\Columns\TextColumn::make('plastic_weight')
-                    ->label('Plastic')
-                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('plastic_weight')
+                        ->label('Plastic')
+                        ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
+                        ->sortable(),
+                    'plastic_weight',
+                ),
 
-                Tables\Columns\TextColumn::make('cardboard_i_weight')
-                    ->label('Cardboard I')
-                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('cardboard_i_weight')
+                        ->label('Cardboard I')
+                        ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
+                        ->sortable(),
+                    'cardboard_i_weight',
+                ),
 
-                Tables\Columns\TextColumn::make('cardboard_ii_weight')
-                    ->label('Cardboard II')
-                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('cardboard_ii_weight')
+                        ->label('Cardboard II')
+                        ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
+                        ->sortable(),
+                    'cardboard_ii_weight',
+                ),
 
-                Tables\Columns\TextColumn::make('items_on_palette')
-                    ->label('Items on palette')
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('items_on_palette')
+                        ->label('Items on palette')
+                        ->sortable(),
+                    'items_on_palette',
+                ),
 
-                Tables\Columns\TextColumn::make('palette_weight')
-                    ->label('Palette')
-                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('palette_weight')
+                        ->label('Palette')
+                        ->formatStateUsing(fn ($state): string => number_format((float) $state, 3).' kg')
+                        ->sortable(),
+                    'palette_weight',
+                ),
             ])
             ->defaultSort('name')
             ->recordActions([

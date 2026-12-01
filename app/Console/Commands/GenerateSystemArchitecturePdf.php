@@ -53,7 +53,7 @@ TXT;
             'diagram' => $diagram,
             'modules' => [
                 ['name' => 'Products and orders', 'purpose' => 'Sales orders, products, colors, collections, pricing, customer levels.'],
-                ['name' => 'Stock', 'purpose' => 'Cargos, warehouses, imports, stock, packages, destinations, shipping settings.'],
+                ['name' => 'Stock', 'purpose' => 'Cargos, warehouses, imports, stock, packages, shipping settings.'],
                 ['name' => 'Finances', 'purpose' => 'Invoices, bank statements, payments, counterpart contacts, PVM/i.SAF/balance.'],
                 ['name' => 'Reports', 'purpose' => 'Ops/finance charts and LT tax/payroll reports (GPM, FR, PVM, packing, late payments, …).'],
                 ['name' => 'Contacts (CRM)', 'purpose' => 'Directory contacts board/stages — sales pipeline (not invoice counterparties).'],

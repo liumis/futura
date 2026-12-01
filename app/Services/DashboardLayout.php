@@ -6,6 +6,8 @@ use App\Models\User;
 
 class DashboardLayout
 {
+    public const MAX_COLUMNS = 3;
+
     public const BLOCK_MISSING_APPROVALS = 'missing_approvals';
 
     public const BLOCK_TASKS = 'tasks';
@@ -194,7 +196,34 @@ class DashboardLayout
             }
         }
 
-        return $columns;
+        return self::capColumns($columns);
+    }
+
+    /**
+     * Keep at most MAX_COLUMNS; spill leftover blocks into the last kept column.
+     *
+     * @param  list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>  $columns
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     */
+    public static function capColumns(array $columns): array
+    {
+        $columns = array_values($columns);
+
+        if (count($columns) <= self::MAX_COLUMNS) {
+            return $columns;
+        }
+
+        $kept = array_slice($columns, 0, self::MAX_COLUMNS);
+        $last = self::MAX_COLUMNS - 1;
+
+        foreach (array_slice($columns, self::MAX_COLUMNS) as $column) {
+            $kept[$last]['blocks'] = array_merge(
+                $kept[$last]['blocks'],
+                $column['blocks'] ?? [],
+            );
+        }
+
+        return $kept;
     }
 
     /**

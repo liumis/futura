@@ -19,7 +19,7 @@ use App\Filament\Admin\Pages\Integrations;
         </div>
     @endif
 
-    <form wire:submit.prevent class="max-w-3xl space-y-6">
+    <form wire:submit.prevent class="ss-integrations max-w-3xl space-y-6">
         {{ $this->form }}
     </form>
 </x-filament-panels::page>

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Colors;
 
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Color;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -113,20 +114,29 @@ class ColorResource extends Resource
                     ->copyable()
                     ->placeholder('—'),
 
-                Tables\Columns\TextColumn::make('collection.name')
-                    ->searchable()
-                    ->sortable()
-                    ->label('Collection'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('collection.name')
+                        ->searchable()
+                        ->sortable()
+                        ->label('Collection'),
+                    'collection',
+                ),
 
-                Tables\Columns\TextColumn::make('color_name')
-                    ->searchable()
-                    ->sortable()
-                    ->label('Color name'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('color_name')
+                        ->searchable()
+                        ->sortable()
+                        ->label('Color name'),
+                    'color_name',
+                ),
 
-                Tables\Columns\TextColumn::make('color_code')
-                    ->searchable()
-                    ->sortable()
-                    ->label('Color code'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('color_code')
+                        ->searchable()
+                        ->sortable()
+                        ->label('Color code'),
+                    'color_code',
+                ),
 
                 Tables\Columns\TextInputColumn::make('recommended_stock')
                     ->label('Recommended stock (m)')

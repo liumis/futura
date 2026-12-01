@@ -610,14 +610,16 @@
         <div class="dash-layout-bar">
             <p class="dash-layout-bar__hint">
                 @if ($this->customizingDashboard)
-                    Drag columns and blocks. Opened/Collapsed is your default for each block.
+                    Drag columns and blocks (max {{ \App\Services\DashboardLayout::MAX_COLUMNS }} columns). Opened/Collapsed is your default for each block.
                 @else
                     Layout is personal — reorder and collapse blocks for yourself.
                 @endif
             </p>
             <div class="dash-layout-bar__actions">
                 @if ($this->customizingDashboard)
-                    <button type="button" class="dash-layout-btn" wire:click="addDashboardColumn">Add column</button>
+                    @if (count($this->dashboardColumns) < \App\Services\DashboardLayout::MAX_COLUMNS)
+                        <button type="button" class="dash-layout-btn" wire:click="addDashboardColumn">Add column</button>
+                    @endif
                     <button type="button" class="dash-layout-btn" wire:click="resetDashboardLayout" wire:confirm="Reset dashboard layout to default?">Reset</button>
                     <button type="button" class="dash-layout-btn" wire:click="toggleCustomizingDashboard">Cancel</button>
                     <button type="button" class="dash-layout-btn dash-layout-btn--primary" wire:click="saveDashboardLayout">Save layout</button>
