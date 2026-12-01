@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\FulfillmentOrderMailer;
 use App\Services\OrderInvoiceCreator;
+use App\Services\OrderPackageCalculator;
 use App\Services\OrderShippedMailer;
 use App\Services\OrderStockAllocator;
 use App\Support\Money;
@@ -131,7 +132,7 @@ class OrderResource extends Resource
                             ->numeric()
                             ->integer()
                             ->minValue(1)
-                            ->helperText('Leave empty for auto (from rolls ÷ items on palette). Override when stacking denser, e.g. 35 rolls on 2 pallets.')
+                            ->helperText('Leave empty for auto (from rolls ÷ items on palette). Max '.OrderPackageCalculator::MAX_ROLLS_PER_PALLET.' rolls/pallet — override only when stacking denser (e.g. 35 on 2). A warning shows if over max.')
                             ->live(onBlur: true),
                         Forms\Components\Textarea::make('warehouse_comment')
                             ->label('Warehouse comment')

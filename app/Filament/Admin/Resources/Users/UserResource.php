@@ -234,12 +234,6 @@ class UserResource extends Resource
                             ->label('Company address')
                             ->columnSpanFull(),
 
-                        Forms\Components\Textarea::make('company_shipping_address')
-                            ->rows(3)
-                            ->maxLength(2000)
-                            ->label('Company shipping address')
-                            ->columnSpanFull(),
-
                         Forms\Components\TextInput::make('company_code')
                             ->maxLength(100)
                             ->label('Company code'),
@@ -247,6 +241,64 @@ class UserResource extends Resource
                         Forms\Components\TextInput::make('company_vat')
                             ->maxLength(100)
                             ->label('Company VAT'),
+
+                        Forms\Components\Repeater::make('shippingAddresses')
+                            ->relationship()
+                            ->label('Shipping addresses')
+                            ->helperText('One or more delivery addresses. Mark exactly one as default (auto if only one).')
+                            ->schema([
+                                Forms\Components\TextInput::make('label')
+                                    ->label('Label')
+                                    ->maxLength(255)
+                                    ->placeholder('Warehouse / HQ / …'),
+
+                                Forms\Components\Toggle::make('is_default')
+                                    ->label('Default')
+                                    ->inline(false)
+                                    ->default(false),
+
+                                Forms\Components\TextInput::make('company_name')
+                                    ->label('Company name')
+                                    ->maxLength(255)
+                                    ->columnSpanFull(),
+
+                                Forms\Components\Textarea::make('address')
+                                    ->label('Address')
+                                    ->rows(2)
+                                    ->required()
+                                    ->columnSpanFull(),
+
+                                Forms\Components\TextInput::make('company_code')
+                                    ->label('Company code')
+                                    ->maxLength(100),
+
+                                Forms\Components\TextInput::make('company_vat')
+                                    ->label('VAT')
+                                    ->maxLength(100),
+
+                                Forms\Components\TextInput::make('email')
+                                    ->label('Email')
+                                    ->email()
+                                    ->maxLength(255),
+
+                                Forms\Components\TextInput::make('phone')
+                                    ->label('Phone')
+                                    ->tel()
+                                    ->maxLength(255),
+
+                                Forms\Components\Hidden::make('source')
+                                    ->default('manual'),
+                            ])
+                            ->columns(2)
+                            ->defaultItems(0)
+                            ->addActionLabel('Add shipping address')
+                            ->collapsible()
+                            ->itemLabel(fn (array $state): ?string => filled($state['label'] ?? null)
+                                ? (string) $state['label']
+                                : (filled($state['address'] ?? null)
+                                    ? \Illuminate\Support\Str::limit((string) $state['address'], 40)
+                                    : 'Shipping address'))
+                            ->columnSpanFull(),
                     ])
                     ->columns(2)
                     ->columnSpanFull(),

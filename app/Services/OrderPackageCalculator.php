@@ -8,6 +8,9 @@ use App\Models\Package;
 
 class OrderPackageCalculator
 {
+    /** Hard business max — over this per pallet is unsafe / complaint-prone. */
+    public const MAX_ROLLS_PER_PALLET = 20;
+
     /**
      * @return array{
      *     items: int,
@@ -150,6 +153,103 @@ class OrderPackageCalculator
         $itemsOnPalette = max(1, (int) $package->items_on_palette);
 
         return max(1, (int) ceil($items / $itemsOnPalette));
+    }
+
+    /**
+     * Minimum pallets required so no pallet exceeds {@see MAX_ROLLS_PER_PALLET}.
+     */
+    public static function recommendedPalletCount(int $rolls): int
+    {
+        if ($rolls <= 0) {
+            return 0;
+        }
+
+        return max(1, (int) ceil($rolls / self::MAX_ROLLS_PER_PALLET));
+    }
+
+    /**
+     * Warning when chosen pallet count would overload beyond max rolls/pallet.
+     *
+     * Examples:
+     * - 21 rolls / 1 pallet → needs 2nd pallet
+     * - 42 rolls / 2 pallets → 2 full + starting 3rd
+     */
+    public static function palletLoadWarning(int $rolls, int $pallets): ?string
+    {
+        if ($rolls <= 0 || $pallets <= 0) {
+            return null;
+        }
+
+        $recommended = self::recommendedPalletCount($rolls);
+
+        if ($pallets >= $recommended) {
+            return null;
+        }
+
+        $full = intdiv($rolls, self::MAX_ROLLS_PER_PALLET);
+        $remainder = $rolls % self::MAX_ROLLS_PER_PALLET;
+        $ordinal = self::ordinal($recommended);
+
+        if ($remainder === 0) {
+            return sprintf(
+                '%d rolls on %d pallet(s) exceeds max %d/pallet. Needs %d pallets.',
+                $rolls,
+                $pallets,
+                self::MAX_ROLLS_PER_PALLET,
+                $recommended,
+            );
+        }
+
+        return sprintf(
+            '%d rolls on %d pallet(s) exceeds max %d/pallet. Needs %d pallets (%d full + starting %s).',
+            $rolls,
+            $pallets,
+            self::MAX_ROLLS_PER_PALLET,
+            $recommended,
+            $full,
+            $ordinal,
+        );
+    }
+
+    /**
+     * Email / preview line: roll count + pallet stack (+ overload warning when needed).
+     */
+    public static function formatPalletStackLines(int $rolls, int $pallets): string
+    {
+        if ($pallets <= 0) {
+            return '';
+        }
+
+        $lines = [
+            sprintf(
+                '%d roll(s) · Stack on %d pallet(s) (max %d/pallet).',
+                max(0, $rolls),
+                $pallets,
+                self::MAX_ROLLS_PER_PALLET,
+            ),
+        ];
+
+        $warning = self::palletLoadWarning($rolls, $pallets);
+        if ($warning !== null) {
+            $lines[] = 'WARNING: '.$warning;
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private static function ordinal(int $number): string
+    {
+        $mod100 = $number % 100;
+        if ($mod100 >= 11 && $mod100 <= 13) {
+            return $number.'th';
+        }
+
+        return match ($number % 10) {
+            1 => $number.'st',
+            2 => $number.'nd',
+            3 => $number.'rd',
+            default => $number.'th',
+        };
     }
 
     /**

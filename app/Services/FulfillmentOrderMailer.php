@@ -186,8 +186,15 @@ class FulfillmentOrderMailer
         $templateText = trim((string) ($settings->fulfillmentMailTemplate?->text ?? ''));
         $customerBlock = self::formatCustomerBlock($customer);
         $itemsList = WarehouseOrderMailer::formatItemsList($amounts);
-        $palletLine = ($palletCount !== null && $palletCount > 0)
-            ? 'Stack on '.$palletCount.' pallet(s).'
+        $rollCount = 0;
+        foreach ($amounts as $qty) {
+            $qty = (int) $qty;
+            if ($qty > 0) {
+                $rollCount += $qty;
+            }
+        }
+        $palletBlock = ($palletCount !== null && $palletCount > 0)
+            ? OrderPackageCalculator::formatPalletStackLines($rollCount, $palletCount)
             : null;
         $comment = trim((string) ($warehouseComment ?? ''));
         $commentBlock = $comment !== ''
@@ -198,7 +205,7 @@ class FulfillmentOrderMailer
             str_replace('{order_id}', self::orderReference($orderId), $templateText),
             $customerBlock,
             $itemsList,
-            $palletLine,
+            $palletBlock,
             $commentBlock,
         ], fn (?string $part): bool => filled($part) && trim((string) $part) !== ''));
 
@@ -272,26 +279,34 @@ class FulfillmentOrderMailer
             return '';
         }
 
-        $lines = [];
+        $customer->loadMissing('defaultShippingAddress');
 
-        if (filled($customer->company_name)) {
-            $lines[] = 'Company: '.$customer->company_name;
+        $name = trim((string) ($customer->company_name ?? ''));
+        if ($name === '') {
+            $name = trim(implode(' ', array_filter([$customer->name, $customer->surname])));
         }
 
-        $person = trim(implode(' ', array_filter([$customer->name, $customer->surname])));
+        $shipping = trim((string) (
+            $customer->defaultShippingAddress?->address
+            ?? $customer->company_shipping_address
+            ?? ''
+        ));
 
-        if ($person !== '') {
-            $lines[] = 'Customer: '.$person;
+        $lines = ['Customer'];
+
+        if ($name !== '') {
+            $lines[] = $name;
         }
 
-        if (filled($customer->email)) {
-            $lines[] = 'Email: '.$customer->email;
+        if ($shipping !== '') {
+            $lines[] = $shipping;
         }
 
-        if ($lines === []) {
+        // Heading alone is not useful.
+        if (count($lines) === 1) {
             return '';
         }
 
-        return "Customer details:\n".implode("\n", $lines);
+        return implode("\n", $lines);
     }
 }

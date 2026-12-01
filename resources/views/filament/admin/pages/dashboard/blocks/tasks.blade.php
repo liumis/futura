@@ -64,6 +64,7 @@
                                             aria-label="Mark as Done"
                                             @click.stop.prevent
                                             wire:click.stop="markTaskDone({{ $todo->getKey() }})"
+                                            wire:confirm="Mark this task as Done?"
                                         >
                                             ×
                                         </button>

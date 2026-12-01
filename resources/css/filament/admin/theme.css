@@ -350,52 +350,63 @@ html.fi,
 .fi-fo-field-wrp-label,
 .fi-ta-header-cell {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-    font-size: 9px;
+    font-size: 10px; /* Darbai_6 section labels */
     font-weight: 400;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: #6B6B6B;
 }
 
 /*
- * Global density — shorter controls + slightly smaller type so forms fit
- * ~1280–1440px laptop widths without feeling cramped on larger screens.
+ * Global density — aligned to Darbai_6.html (Jost labels 10px/0.16em,
+ * body ~13px, section padding ~12×16, row padding ~7–9px) so MacBook
+ * heights fit more without a page zoom.
  */
 .fi-header-heading,
 .fi-simple-header-heading {
-    font-size: 1.25rem; /* 20px; Filament default ~24px */
-    line-height: 1.25;
+    font-size: 1.125rem; /* 18px; Darbai wordmark is 20px but page titles need less height */
+    line-height: 1.2;
 }
 
 .fi-page-header-main-ctn,
 .fi-header-actions-ctn {
-    gap: 0.45rem;
+    gap: 0.35rem;
+}
+
+.fi-page-header {
+    margin-bottom: 0.65rem !important;
+}
+
+.fi-main-ctn,
+.fi-page > section,
+.fi-page-content {
+    padding-block: 0.65rem !important;
 }
 
 .fi-btn {
-    font-size: 10px;
-    letter-spacing: 0.12em;
-    min-height: 1.75rem !important; /* 28px */
-    padding-block: 0.3rem !important;
-    padding-inline: 0.7rem !important;
+    font-size: 11px; /* Darbai_6 buttons */
+    letter-spacing: 0.14em;
+    min-height: 1.6rem !important; /* ~26px */
+    padding-block: 0.25rem !important;
+    padding-inline: 0.65rem !important;
 }
 
 .fi-btn .fi-icon,
 .fi-btn svg {
-    width: 0.95rem;
-    height: 0.95rem;
+    width: 0.9rem;
+    height: 0.9rem;
 }
 
 .fi-input-wrp {
-    font-size: 12.5px;
-    min-height: 1.75rem;
+    font-size: 13px;
+    min-height: 1.6rem;
 }
 
 .fi-input-wrp.fi-fo-select {
     /* Match text inputs — Filament's select wrapper defaults to spacing*9 (36px). */
-    height: 1.75rem;
-    min-height: 1.75rem !important;
-    overflow: hidden;
+    height: 1.6rem;
+    min-height: 1.6rem !important;
+    /* Do not use overflow:hidden — it clips the clear “x” when vertically recentered. */
 }
 
 .fi-input,
@@ -404,92 +415,109 @@ html.fi,
 .fi-textarea,
 .fi-input-wrp input,
 .fi-input-wrp textarea {
-    font-size: 12.5px !important;
+    font-size: 13px !important; /* Darbai_6 cells / search */
     line-height: 1.25 !important;
 }
 
 .fi-input,
 .fi-input-wrp input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
-    min-height: 1.75rem !important;
-    padding-block: 0.25rem !important;
-    padding-inline: 0.65rem !important;
+    min-height: 1.6rem !important;
+    padding-block: 0.2rem !important;
+    padding-inline: 0.55rem !important;
 }
 
 .fi-select-input,
 .fi-select-input div[x-ref='select'],
 .fi-select-input-ctn {
-    min-height: 1.75rem !important;
-    height: 1.75rem;
+    min-height: 1.6rem !important;
+    height: 1.6rem;
+    width: 100%;
 }
 
 .fi-select-input-btn {
-    min-height: 1.75rem !important;
-    height: 1.75rem !important;
-    padding-block: 0.25rem !important;
-    padding-inline: 0.65rem 2.35rem !important;
+    min-height: 1.6rem !important;
+    height: 1.6rem !important;
+    width: 100% !important;
+    padding-block: 0.2rem !important;
+    padding-inline-start: 0.55rem !important;
+    /* Room for the chevron background at right 0.5rem */
+    padding-inline-end: 2.2rem !important;
+}
+
+/* Clearable selects need extra end padding so the absolute “x” (end-8) + chevron fit. */
+.fi-select-input-ctn-clearable .fi-select-input-btn {
+    padding-inline-end: 3.1rem !important;
 }
 
 .fi-select-input-value-remove-btn {
-    /* Recenter clear “x” for the denser 28px control (Filament defaults assume 36px). */
-    inset-block: 0 !important;
-    top: 0 !important;
-    bottom: 0 !important;
-    margin-block: auto !important;
-    height: 1rem;
+    /* Keep Filament absolute anchoring; only tighten vertical centering for denser height. */
+    position: absolute !important;
+    inset-inline-end: 1.85rem !important;
+    inset-inline-start: auto !important;
+    top: 50% !important;
+    bottom: auto !important;
+    margin-block: 0 !important;
+    height: 0.95rem;
+    width: 0.95rem;
+    transform: translateY(-50%) !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
 }
 
 .fi-textarea,
 .fi-input-wrp textarea {
-    padding-block: 0.4rem !important;
-    padding-inline: 0.65rem !important;
+    padding-block: 0.35rem !important;
+    padding-inline: 0.55rem !important;
 }
 
 .fi-fo-field-wrp {
-    gap: 0.15rem;
+    gap: 0.1rem;
 }
 
 .fi-fo-field-label,
 .fi-fo-field-wrp-label {
     margin-bottom: 0;
-    line-height: 1.2;
+    line-height: 1.15;
 }
 
 .fi-sc-form,
 .fi-resource-create-record-page .fi-sc-form,
 .fi-resource-edit-record-page .fi-sc-form {
-    row-gap: 0.55rem;
+    row-gap: 0.4rem;
 }
 
 .fi-section-content,
 .fi-section-content-ctn {
-    padding-block: 0.7rem;
-    padding-inline: 0.85rem;
+    /* Darbai_6 section: padding 12px 16px 14px */
+    padding-block: 0.65rem;
+    padding-inline: 0.75rem;
 }
 
 .fi-section-header {
-    padding-block: 0.5rem;
+    padding-block: 0.4rem;
 }
 
 .fi-section {
-    @apply mb-3;
+    @apply mb-2;
 }
 
 .fi-modal-header,
 .fi-modal-footer {
-    padding-block: 0.65rem;
+    padding-block: 0.5rem;
 }
 
 .fi-dropdown-list-item,
 .fi-dropdown-list-item-label {
-    font-size: 12.5px;
+    font-size: 13px;
 }
 
 .fi-cargo-order-amount-input,
 .fi-cargo-order-notes-input {
-    font-size: 12.5px !important;
+    font-size: 13px !important;
     line-height: 1.25 !important;
-    padding-block: 0.25rem !important;
-    min-height: 1.75rem;
+    padding-block: 0.2rem !important;
+    min-height: 1.6rem;
 }
 /* Task status stepper: Back | Current ▾ | Forward */
 .fi-status-stepper {
@@ -506,12 +534,12 @@ html.fi,
 }
 
 .fi-status-stepper .fi-btn {
-    min-height: 1.75rem !important;
+    min-height: 1.6rem !important;
 }
 
-/* Denser Filament list table rows (global) */
+/* Denser Filament list table rows (global) — Darbai_6 cells ~7–9px */
 .fi-ta-header-cell {
-    padding-block: 0.5rem;
+    padding-block: 0.35rem;
 }
 
 .fi-ta-text:not(.fi-inline),
@@ -526,7 +554,7 @@ html.fi,
 .fi-ta-cell:has(.fi-ta-record-checkbox),
 .fi-ta-cell.fi-ta-selection-cell,
 .fi-ta-cell.fi-ta-summary-row-heading-cell {
-    padding-block: 0.375rem;
+    padding-block: 0.28rem;
 }
 
 @media (min-width: 640px) {
@@ -1091,6 +1119,9 @@ html.fi,
 
 .fi-cargo-order-collection {
     @apply mt-3;
+    /* Never stretch empty/expanded collections to fill the products section. */
+    height: fit-content;
+    align-self: start;
 }
 
 .fi-cargo-order-collection-title {
@@ -1304,8 +1335,11 @@ td.ss-cell-edit:hover {
     --cols-xl: repeat(5, minmax(0, 1fr));
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    grid-auto-rows: 1fr;
+    /* auto — not 1fr: 1fr stretches a lone title row to fill the section. */
+    grid-auto-rows: auto;
     align-items: stretch;
+    align-self: start;
+    height: fit-content;
     gap: 0.75rem;
 }
 
@@ -1313,14 +1347,17 @@ td.ss-cell-edit:hover {
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-sc {
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    grid-auto-rows: 1fr;
+    grid-auto-rows: auto;
     align-items: stretch;
+    height: fit-content;
     gap: 0.75rem;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-cargo-order-collection-title,
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection .fi-grid-col:has(.fi-cargo-order-collection-title) {
     grid-column: 1 / -1 !important;
+    align-self: start;
+    height: auto;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-cargo-order-row,

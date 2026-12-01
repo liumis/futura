@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <style>
         .dash-board {
-            color: #222222;
+            color: #23262A;
             font-family: 'Jost', sans-serif;
             font-weight: 400;
         }
@@ -14,33 +14,44 @@
         .dash-col__footer a,
         .dash-col__footer button {
             font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-            letter-spacing: 0.14em;
+            letter-spacing: 0.16em; /* Darbai_6 .mono / section h2 */
             text-transform: uppercase;
         }
         .dash-board-cols {
-            display: flex;
-            gap: 28px;
-            align-items: flex-start;
-            overflow-x: auto;
-            padding-bottom: 8px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 20px; /* Darbai_6 .col gap */
+            align-items: start;
+            overflow-x: visible;
+            padding-bottom: 4px;
+        }
+        @media (max-width: 1180px) {
+            .dash-board-cols {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 720px) {
+            .dash-board-cols {
+                grid-template-columns: minmax(0, 1fr);
+            }
         }
         .dash-col {
             display: flex;
-            min-width: 260px;
-            flex: 1 0 260px;
+            min-width: 0;
+            width: 100%;
             flex-direction: column;
             height: fit-content;
-            border: 1px solid #C9C9C9;
+            border: 1px solid #DDDED9;
             background-color: #FFFFFF;
-            padding: 12px 16px 14px;
+            padding: 10px 12px 10px; /* denser than Darbai 12/16/14 for notebook height */
         }
         .dash-col__header {
             display: flex;
             align-items: baseline;
             justify-content: space-between;
             gap: 8px;
-            border-bottom: 1px solid #222222;
-            padding: 0 0 6px;
+            border-bottom: 1px solid #23262A;
+            padding: 0 0 5px;
             margin-bottom: 2px;
             position: relative;
         }
@@ -91,16 +102,16 @@
             flex-direction: column;
             min-height: 0;
             /* Long lists scroll; short ones stay content-height (no empty stretch). */
-            max-height: min(28rem, 60vh);
+            max-height: min(34rem, 70vh);
             overflow-y: auto;
         }
         .dash-row {
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            gap: 12px;
-            border-bottom: 1px solid #F2F2F2;
-            padding: 9px 0;
+            gap: 8px;
+            border-bottom: 1px solid #EDEEEA; /* Darbai_6 .item */
+            padding: 7px 0; /* Darbai_6 table cells */
             text-decoration: none;
             color: inherit;
             cursor: pointer;
@@ -113,21 +124,21 @@
             flex: 1;
         }
         .dash-row__title {
-            font-size: 14px;
-            font-weight: 400;
-            color: #222222;
-            line-height: 1.45;
+            font-size: 13px; /* Darbai_6 item / cell */
+            font-weight: 500;
+            color: #23262A;
+            line-height: 1.35;
             text-transform: uppercase;
             overflow-wrap: anywhere;
         }
         .dash-row__note {
-            margin-top: 2px;
+            margin-top: 1px;
             font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-            font-size: 10px;
-            letter-spacing: 0.08em;
+            font-size: 11px; /* Darbai_6 .note */
+            letter-spacing: 0.04em;
             text-transform: uppercase;
-            color: #6B6B6B;
-            line-height: 1.45;
+            color: #8E9095;
+            line-height: 1.35;
             overflow-wrap: anywhere;
         }
         .dash-row__side {
@@ -214,19 +225,19 @@
             color: #6B6B6B;
         }
         .dash-col__empty {
-            padding: 28px 0;
+            padding: 14px 0;
             text-align: center;
             font-size: 9px;
-            color: #6B6B6B;
+            color: #8E9095;
         }
         .dash-col__footer {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid #F2F2F2;
+            gap: 10px;
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid #EDEEEA;
         }
         .dash-col__footer a,
         .dash-col__footer button {
@@ -247,7 +258,7 @@
         }
         .dash-col--stack {
             padding: 0;
-            gap: 12px;
+            gap: 8px;
             overflow: visible;
             border: none;
             background: transparent;
@@ -257,9 +268,9 @@
             flex: 0 0 auto;
             flex-direction: column;
             height: fit-content;
-            margin-top: 12px;
-            padding: 12px 16px 14px;
-            border: 1px solid #C9C9C9;
+            margin-top: 8px;
+            padding: 10px 12px 10px;
+            border: 1px solid #DDDED9;
             background-color: #FFFFFF;
         }
         .dash-stack-block:first-child {
@@ -297,8 +308,8 @@
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 14px;
+            gap: 8px;
+            margin-bottom: 8px;
         }
         .dash-layout-bar__hint {
             margin: 0;
@@ -343,15 +354,25 @@
             background: #FFFFFF;
         }
         .dash-layout-editor__columns {
-            display: flex;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 14px;
-            overflow-x: auto;
             padding-bottom: 4px;
-            align-items: flex-start;
+            align-items: start;
+        }
+        @media (max-width: 1180px) {
+            .dash-layout-editor__columns {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 720px) {
+            .dash-layout-editor__columns {
+                grid-template-columns: minmax(0, 1fr);
+            }
         }
         .dash-layout-col {
-            min-width: 220px;
-            flex: 0 0 220px;
+            min-width: 0;
+            width: 100%;
             border: 1px dashed #C9C9C9;
             background: #FAFAFA;
             padding: 10px;

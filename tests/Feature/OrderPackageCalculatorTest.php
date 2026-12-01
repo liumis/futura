@@ -82,7 +82,58 @@ class OrderPackageCalculatorTest extends TestCase
             2,
         );
 
-        $this->assertStringContainsString('Stack on 2 pallet(s).', $body);
+        $this->assertStringContainsString('2 roll(s) · Stack on 2 pallet(s)', $body);
+        $this->assertStringContainsString('max 20/pallet', $body);
+    }
+
+    public function test_pallet_load_warning_for_overloaded_pallets(): void
+    {
+        $this->assertNull(OrderPackageCalculator::palletLoadWarning(20, 1));
+        $this->assertNull(OrderPackageCalculator::palletLoadWarning(40, 2));
+
+        $warn21 = OrderPackageCalculator::palletLoadWarning(21, 1);
+        $this->assertNotNull($warn21);
+        $this->assertStringContainsString('Needs 2 pallets', $warn21);
+        $this->assertStringContainsString('starting 2nd', $warn21);
+
+        $warn42 = OrderPackageCalculator::palletLoadWarning(42, 2);
+        $this->assertNotNull($warn42);
+        $this->assertStringContainsString('Needs 3 pallets', $warn42);
+        $this->assertStringContainsString('starting 3rd', $warn42);
+
+        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+            1,
+            [10 => 21],
+            null,
+            1,
+        );
+        $this->assertStringContainsString('WARNING:', $body);
+        $this->assertStringContainsString('starting 2nd', $body);
+    }
+
+    public function test_fulfillment_customer_block_is_name_and_shipping_without_duplicates(): void
+    {
+        $customer = \App\Models\User::factory()->create([
+            'company_name' => 'SVETMAR D.O.O.',
+            'name' => 'SVETMAR D.O.O.',
+            'surname' => null,
+            'company_shipping_address' => 'Rudeška cesta 118, Zagreb',
+            'email' => 'info@svetmar.hr',
+        ]);
+
+        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+            1,
+            [10 => 2],
+            $customer,
+            2,
+        );
+
+        $this->assertStringContainsString("Customer\nSVETMAR D.O.O.\nRudeška cesta 118, Zagreb", $body);
+        $this->assertStringNotContainsString('Company:', $body);
+        $this->assertStringNotContainsString('Customer:', $body);
+        $this->assertStringNotContainsString('Customer details:', $body);
+        $this->assertStringNotContainsString('Email:', $body);
+        $this->assertSame(1, substr_count($body, 'SVETMAR D.O.O.'));
     }
 
     public function test_fulfillment_body_includes_warehouse_comment(): void

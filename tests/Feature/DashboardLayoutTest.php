@@ -27,10 +27,12 @@ class DashboardLayoutTest extends TestCase
 
     public function test_defaults_include_all_blocks_once(): void
     {
-        $ids = collect(DashboardLayout::defaults())
+        $defaults = DashboardLayout::defaults();
+        $ids = collect($defaults)
             ->flatMap(fn (array $column) => collect($column['blocks'])->pluck('id'))
             ->all();
 
+        $this->assertCount(3, $defaults);
         $this->assertSame(DashboardLayout::blockIds(), array_values($ids));
     }
 

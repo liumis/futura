@@ -46,8 +46,12 @@ class BrandOutgoingEmail
 
     private function wrapText(string $text): string
     {
+        $escaped = e($text);
+        // Fulfillment warehouse emails use a lone "Customer" heading line.
+        $escaped = preg_replace('/(^|\n)Customer(\n|$)/', '$1<strong>Customer</strong>$2', $escaped) ?? $escaped;
+
         return View::make('emails.wrapper', [
-            'content' => nl2br(e($text)),
+            'content' => nl2br($escaped),
         ])->render();
     }
 

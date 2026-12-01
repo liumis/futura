@@ -73,7 +73,7 @@ class DashboardLayout
     }
 
     /**
-     * Default column layout matching the current dashboard.
+     * Default 3-column layout (fits MacBook / ~1280–1440px content widths).
      *
      * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
      */
@@ -98,22 +98,12 @@ class DashboardLayout
                 ],
             ],
             [
-                'id' => 'orders',
+                'id' => 'activity',
                 'blocks' => [
                     ['id' => self::BLOCK_ORDERS, 'collapsed' => false],
-                ],
-            ],
-            [
-                'id' => 'finance',
-                'blocks' => [
                     ['id' => self::BLOCK_NOTIFICATIONS, 'collapsed' => false],
                     ['id' => self::BLOCK_MY_LATE_PAYMENTS, 'collapsed' => false],
                     ['id' => self::BLOCK_CUSTOMER_LATE_PAYMENTS, 'collapsed' => false],
-                ],
-            ],
-            [
-                'id' => 'stock',
-                'blocks' => [
                     ['id' => self::BLOCK_STOCK_ALERTS, 'collapsed' => false],
                 ],
             ],

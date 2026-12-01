@@ -1,0 +1,254 @@
+[
+    {
+        "company_name": "UAB Altas komercinis transportas",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Centrinė g. 15, Pikutiškių k., Vilniaus raj., LT-14300",
+        "email": "rimantas.lakstauskas@altasauto.com",
+        "phone": "+370 637 57488",
+        "source": "karmman"
+    },
+    {
+        "company_name": "S. Jurkus ir partneriai, UAB",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Sodalės k. 8, Telšių raj., Lietuva",
+        "email": "baze@mon.lt",
+        "phone": "+370 612 64459",
+        "source": "karmman"
+    },
+    {
+        "company_name": "UAB Vikmė",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Pramonės prospektas 21, Kaunas LT-51328",
+        "email": "marius@vikme.lt",
+        "phone": "+370 612 56114",
+        "source": "karmman"
+    },
+    {
+        "company_name": "UAB Maudis",
+        "company_code": "304442218",
+        "company_vat": "LT100010703511",
+        "address": "Aido 16A (įvažiavimas iš Tilžės gatvės) LT-78242",
+        "email": "pirkimai@maudis.eu",
+        "phone": "+370 618 14390",
+        "source": "karmman"
+    },
+    {
+        "company_name": "UAB Forveda",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Minsko pl. 26A, Vilnius, LT-13283",
+        "email": null,
+        "phone": "+370 686 95455 — Žilvinas",
+        "source": "karmman"
+    },
+    {
+        "company_name": "SIA Universals LTD",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Avaciajos iela 6, Jelgava, Latvija, LV-3002",
+        "email": "timofey.popov@universalsltd.lv",
+        "phone": "+371 630 24861; +371 6610 2835",
+        "source": "karmman"
+    },
+    {
+        "company_name": "UAB Autoresta",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Pušyno g. 12, Užlieknės k., Tirkšlių sen., Mažeikių r. sav. LT-89322",
+        "email": "siuvejas10@gmail.com",
+        "phone": "+370 684 87973 — Petras",
+        "source": "karmman"
+    },
+    {
+        "company_name": "A&T Style ltd",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Hebron Industrial Estate Unit 2 2727 Kilkenny, Ireland R95FK02",
+        "email": "info@inshop.ie",
+        "phone": "+353 086 057 6032 — Aivaras",
+        "source": "karmman"
+    },
+    {
+        "company_name": "autoleder",
+        "company_code": null,
+        "company_vat": null,
+        "address": "2351 Alsónémedi, Ipari Park, Raktárad utca 3",
+        "email": "info@autoleder.hu",
+        "phone": "+36 70 612 2012",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Pedro Tavares Texteis LDA",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Av Alberto Valente 103 A, Palmela PT-2950-313",
+        "email": "pt@pedrotavarestexteis.pt",
+        "phone": "+351 21 233 3369",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Ponczyński & Reinke Automotive Textiles",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Pabianicka 119\/131, Lodz, PL-93-490",
+        "email": "firma@ponczynski.com",
+        "phone": "+48 513 014 610",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Hans-Reinke",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Brandstücken 20, 22549 Hamburg",
+        "email": "info@hans-reinke.com",
+        "phone": "+49 40 3910680",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Termokryty CZ",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Hradská 497, Velká Polom, CZ-74764",
+        "email": "market@termokryty.cz",
+        "phone": "+420 725 193 3",
+        "source": "karmman"
+    },
+    {
+        "company_name": "MB Textelita",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Panerių 64, Vilnius, LT-03160",
+        "email": "info@textelita.lt",
+        "phone": "+370 646 62333",
+        "source": "karmman"
+    },
+    {
+        "company_name": "BDM STELLARO S.R.L.",
+        "company_code": null,
+        "company_vat": "RO54294568",
+        "address": "Calarasi str. 71, 515800 Sebes, Alba, Romania",
+        "email": null,
+        "phone": "+40 758 352 647",
+        "source": "karmman"
+    },
+    {
+        "company_name": "UAB DSV",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Liepkalnio g. 172 E, 02121 Vilnius",
+        "email": "logistikacl@lt.dsv.com",
+        "phone": "+370 616 26534 — Rūta; +370 601 56823 — Katažyna",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Östersjökompaniet AB",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Industrigatan 3, 112 46 Stockholm, Sweden (PVM SE556340584301)",
+        "email": "info@ostersjokompaniet.se",
+        "phone": "+46 8 312 420",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Ring Perforation",
+        "company_code": null,
+        "company_vat": null,
+        "address": "ul. Elektronowa 5, 94-103 Łódź",
+        "email": "i.ziolkowski@op.pl",
+        "phone": "+48 500 655 040",
+        "source": "karmman"
+    },
+    {
+        "company_name": "Heyman & Holmberg AB ",
+        "company_code": "556009-8963",
+        "company_vat": "SE556009896301",
+        "address": "Klangfärgsgatan 14, SE-426 52 Västra Frölunda, Sverige",
+        "email": "marcus@heymanholmberg.se",
+        "phone": "+46 705 28 50 08 ",
+        "source": "karmman"
+    },
+    {
+        "company_name": "TENA TEX TRADE s.r.o.",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Prumyslova 2547\/8, 680 01 Boskovice, Czech Republic",
+        "email": "kotoulek@tenatex.cz",
+        "phone": "+420 735 170 900",
+        "source": "futura"
+    },
+    {
+        "company_name": "Lauritzon (Oy S.W.Lauritzon & Co Ab)",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Teerisuonkuja 6, 00700 Helsinki, Finland",
+        "email": "linus.lauritzon@lauritzon.fi",
+        "phone": "+358 (0)50 363 3636 — Linus",
+        "source": "futura"
+    },
+    {
+        "company_name": "MYSTIC EURIMPEX SRL",
+        "company_code": null,
+        "company_vat": null,
+        "address": "256 Basarabia Blvd, Gate 1, Building C4, District 3, Bucharest 030352, Romania",
+        "email": "comercial@mystictextile.ro",
+        "phone": "+40 742 208 000",
+        "source": "futura"
+    },
+    {
+        "company_name": "Svetmar d.o.o.",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Rudeška cesta 118, HR-10000 Zagreb, Croatia",
+        "email": "info@svetmar.hr",
+        "phone": "+385 091 442 4492",
+        "source": "futura"
+    },
+    {
+        "company_name": "Biskinis Bros S.A.",
+        "company_code": null,
+        "company_vat": "EL094321170",
+        "address": "Inoi Schimatari, Viotia, ZIP 32009, Athens, Greece",
+        "email": "info@boats.gr",
+        "phone": "0030 2262 058573; 0030 2262 058171",
+        "source": "futura"
+    },
+    {
+        "company_name": "Texikom s.r.o.",
+        "company_code": "34 104 984",
+        "company_vat": "SK2020406806",
+        "address": "Priemyselna 2, 94901 Nitra, Slovakia",
+        "email": null,
+        "phone": "+421 905 409 126",
+        "source": "futura"
+    },
+    {
+        "company_name": "Tyligadas Bros S.A. - VIOTAP",
+        "company_code": null,
+        "company_vat": "EL094423021",
+        "address": "60 I. Gavriel Str. - Karamanlis Ave., Acharnes 136 77, Attiki, Greece",
+        "email": "info@viotap.com",
+        "phone": "+30 210 24 65 510; faksas +30 210 24 62 968",
+        "source": "futura"
+    },
+    {
+        "company_name": "ABITEX SRL",
+        "company_code": null,
+        "company_vat": null,
+        "address": "Via del Cristo 84, I-33044 Manzano (UD), Italy",
+        "email": "info@abitex.eu",
+        "phone": "0432 746060",
+        "source": "futura"
+    },
+    {
+        "company_name": "UAB \"Vinilas\"",
+        "company_code": "304140910",
+        "company_vat": "LT100009844217",
+        "address": "Ringuvos g. 30-2, LT-78415 Šiauliai, Lietuva",
+        "email": null,
+        "phone": null,
+        "source": "futura"
+    }
+]
