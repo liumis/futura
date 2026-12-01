@@ -273,7 +273,175 @@ trait HandlesCargoQuickOrder
             ->modalContent(fn (): ViewContract => view(
                 'filament.admin.components.cargo-order-cart-expanded',
                 ['items' => $this->orderCartExpandedItems],
-            ));
+            ))
+            ->extraModalFooterActions(fn (): array => [
+                $this->addOrderCartLineAction(),
+            ]);
+    }
+
+    public function addOrderCartLineAction(): Action
+    {
+        return Action::make('addOrderCartLine')
+            ->label('Add line')
+            ->icon('heroicon-o-plus')
+            ->color('gray')
+            ->modalHeading('Add line to order cart')
+            ->modalSubmitActionLabel('Add')
+            ->modalWidth('lg')
+            ->schema([
+                Forms\Components\Select::make('product_id')
+                    ->label('Product')
+                    ->placeholder('Search code, color, collection…')
+                    ->searchable()
+                    ->required()
+                    ->native(false)
+                    ->getSearchResultsUsing(fn (string $search): array => $this->searchOrderCartProducts($search))
+                    ->getOptionLabelUsing(function ($value): ?string {
+                        if (! is_numeric($value)) {
+                            return null;
+                        }
+
+                        $product = Product::query()
+                            ->with(['color.collection'])
+                            ->find((int) $value);
+
+                        return $product ? $this->orderCartProductOptionLabel($product) : null;
+                    }),
+                Forms\Components\TextInput::make('amount')
+                    ->label('Qty (rolls)')
+                    ->numeric()
+                    ->required()
+                    ->minValue(1)
+                    ->default(1)
+                    ->helperText('Rolls on this warehouse order.'),
+                Forms\Components\TextInput::make('note')
+                    ->label('Notes')
+                    ->default(WarehouseOrderSuggester::DEFAULT_NOTE)
+                    ->maxLength(500),
+            ])
+            ->action(function (array $data): void {
+                $productId = (int) ($data['product_id'] ?? 0);
+                $amount = max(1, (int) ($data['amount'] ?? 1));
+                $note = trim((string) ($data['note'] ?? ''));
+
+                if ($productId <= 0) {
+                    Notification::make()
+                        ->title('Select a product')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                $this->addExpandedCartProduct($productId, $amount, $note !== '' ? $note : null);
+            });
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    protected function searchOrderCartProducts(string $search): array
+    {
+        $supplierId = $this->quickOrderSupplierId();
+        $term = trim($search);
+
+        if ($supplierId === null) {
+            return [];
+        }
+
+        $query = Product::query()
+            ->with(['color.collection'])
+            ->whereHas(
+                'color.collection',
+                fn ($builder) => $builder->where('supplier_id', $supplierId),
+            )
+            ->orderBy('product_code')
+            ->limit(40);
+
+        if ($term !== '') {
+            $like = '%'.$term.'%';
+            $query->where(function ($builder) use ($like): void {
+                $builder
+                    ->where('product_code', 'like', $like)
+                    ->orWhere('alternative_code', 'like', $like)
+                    ->orWhere('name', 'like', $like)
+                    ->orWhereHas('color', function ($colorQuery) use ($like): void {
+                        $colorQuery
+                            ->where('color_code', 'like', $like)
+                            ->orWhere('color_name', 'like', $like)
+                            ->orWhereHas('collection', fn ($collectionQuery) => $collectionQuery->where('name', 'like', $like));
+                    });
+            });
+        }
+
+        return $query
+            ->get()
+            ->filter(fn (Product $product): bool => ! $product->isCatalog())
+            ->mapWithKeys(fn (Product $product): array => [
+                $product->getKey() => $this->orderCartProductOptionLabel($product),
+            ])
+            ->all();
+    }
+
+    protected function orderCartProductOptionLabel(Product $product): string
+    {
+        $code = trim((string) ($product->alternative_code ?: $product->product_code ?: $product->getKey()));
+        $collection = trim((string) ($product->color?->collection?->name ?? ''));
+        $colorCode = trim((string) ($product->color?->color_code ?? ''));
+        $colorName = trim((string) ($product->color?->color_name ?? ''));
+        $color = $colorCode !== '' && $colorName !== ''
+            ? $colorCode.'-'.$colorName
+            : ($colorName !== '' ? $colorName : $colorCode);
+        $description = trim(implode(' ', array_filter([$collection, $color])));
+
+        return $description !== '' ? $code.' — '.$description : $code;
+    }
+
+    public function addExpandedCartProduct(int $productId, int $amount, ?string $note = null): void
+    {
+        $amount = max(1, $amount);
+        $product = Product::query()->with(['color.collection'])->find($productId);
+
+        if ($product === null || $product->isCatalog()) {
+            Notification::make()
+                ->title('Product not found')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $amounts = is_array($this->data['cargo_amounts'] ?? null)
+            ? $this->data['cargo_amounts']
+            : [];
+        $notes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
+            : [];
+
+        $key = (string) $productId;
+        $amounts[$key] = $amount;
+        if ($note !== null) {
+            $notes[$key] = $note;
+        } elseif (! array_key_exists($key, $notes)) {
+            $notes[$key] = WarehouseOrderSuggester::DEFAULT_NOTE;
+        }
+
+        $this->data['cargo_amounts'] = $amounts;
+        $this->data['cargo_notes'] = $notes;
+        $this->orderCartOpen = true;
+
+        $this->dispatch('cargo-amounts-batch-synced', items: [[
+            'productId' => $productId,
+            'amount' => $amount,
+            'note' => $notes[$key] ?? '',
+        ]]);
+        $this->dispatch('cargo-cost-recalculate');
+
+        Notification::make()
+            ->title('Line added')
+            ->body($this->orderCartProductOptionLabel($product).' · '.$amount.' roll(s)')
+            ->success()
+            ->send();
     }
 
     /**

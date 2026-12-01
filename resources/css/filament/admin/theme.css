@@ -894,6 +894,12 @@ html.fi,
     color: #8E9095;
 }
 
+.fi-cargo-cart-expanded__add-hint {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: #8E9095;
+}
+
 .fi-cargo-cart-expanded__table-wrap {
     max-height: 70vh;
     overflow: auto;

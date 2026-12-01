@@ -267,6 +267,39 @@ class CargoQuickOrderTest extends TestCase
             ->assertSet('data.cargo_amounts.'.((string) $product->id), fn ($qty): bool => (int) $qty > 0);
     }
 
+    public function test_expanded_cart_can_add_a_new_product_line(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'Add Line Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '120',
+            'color_name' => 'Stone',
+            'recommended_stock' => 200,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AGNONA120STONE30',
+            'current_amount' => 1,
+        ]);
+
+        Livewire::test(CreateCargo::class)
+            ->fillForm([
+                'supplier_id' => $supplier->id,
+            ])
+            ->call('addExpandedCartProduct', $product->id, 7, 'mark fault visible outside')
+            ->assertSet('orderCartOpen', true)
+            ->assertSet('data.cargo_amounts.'.((string) $product->id), 7)
+            ->assertSet('data.cargo_notes.'.((string) $product->id), 'mark fault visible outside')
+            ->assertDispatched('cargo-amounts-batch-synced');
+    }
+
     public function test_expanded_cart_includes_stock_and_on_order_meters(): void
     {
         $this->actingAsAdmin();

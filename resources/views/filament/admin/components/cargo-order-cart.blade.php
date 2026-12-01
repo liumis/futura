@@ -74,7 +74,6 @@
                     type="button"
                     class="fi-btn fi-size-sm fi-btn-color-gray fi-cargo-order-cart__expand"
                     wire:click="mountAction('expandOrderCart')"
-                    @if ($this->orderCartCount() === 0) disabled @endif
                 >
                     Expand
                 </button>

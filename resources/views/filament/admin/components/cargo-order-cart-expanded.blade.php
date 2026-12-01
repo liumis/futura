@@ -5,14 +5,15 @@
 @endphp
 
 <div class="fi-cargo-cart-expanded">
+    <div class="fi-cargo-cart-expanded__hint">
+        Stock shows color total vs limit · On order = plaukia (unreceived warehouse orders) · Qty is rolls
+    </div>
+
     @if ($items === [])
         <div class="fi-cargo-cart-expanded__empty">
-            Cart is empty. Use Auto order, Quick order, or set quantities in the product list.
+            Cart is empty. Use <strong>Add line</strong>, Auto order, Quick order, or set quantities in the product list.
         </div>
     @else
-        <div class="fi-cargo-cart-expanded__hint">
-            Stock shows color total vs limit · On order = plaukia (unreceived warehouse orders) · Qty is rolls
-        </div>
         <div class="fi-cargo-cart-expanded__table-wrap">
             <table class="fi-cargo-cart-expanded__table">
                 <thead>
@@ -90,4 +91,8 @@
             </table>
         </div>
     @endif
+
+    <p class="fi-cargo-cart-expanded__add-hint">
+        Use <strong>Add line</strong> below to pick a product for this supplier.
+    </p>
 </div>
