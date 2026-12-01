@@ -215,7 +215,7 @@ class ReportsLatePayments extends Page implements HasForms
                 return false;
             }
 
-            $term = (int) $invoice->invoice_date->copy()->startOfDay()->diffInDays($due, false);
+            $term = (int) Carbon::parse($invoice->invoice_date)->startOfDay()->diffInDays($due, false);
             if ($term < 0) {
                 Notification::make()
                     ->title('Due date cannot be before invoice date')

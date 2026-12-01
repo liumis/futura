@@ -12,6 +12,7 @@ use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\InvoiceCode;
 use App\Models\InvoiceFinanceLine;
+use App\Models\Order;
 use App\Models\OriginCountry;
 use App\Models\Project;
 use App\Models\SharepointSetting;
@@ -2299,7 +2300,8 @@ class Invoices extends Page implements HasForms
         }
 
         if ($invoice->shouldShowSalesCustomer()) {
-            $customer = $invoice->order?->user;
+            $order = $invoice->order;
+            $customer = $order instanceof Order ? $order->user : null;
             if ($customer !== null) {
                 $customer->forceFill([
                     'company_name' => $name,
