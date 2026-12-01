@@ -27,7 +27,7 @@ trait UploadsDocumentToSharepoint
 
             Notification::make()
                 ->title('SharePoint required')
-                ->body('Documents are stored only on SharePoint. Enable and configure System → SharePoint, then upload the file again.')
+                ->body('Documents are stored only on SharePoint. Enable and configure System → Integrations → SharePoint, then upload the file again.')
                 ->danger()
                 ->send();
 

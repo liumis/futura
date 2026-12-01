@@ -28,7 +28,7 @@ trait UploadsProjectExpenseToSharepoint
 
             Notification::make()
                 ->title('SharePoint required')
-                ->body('Project expense photos are stored only on SharePoint. Enable and configure System → SharePoint, then upload again.')
+                ->body('Project expense photos are stored only on SharePoint. Enable and configure System → Integrations → SharePoint, then upload again.')
                 ->danger()
                 ->send();
 

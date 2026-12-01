@@ -33,7 +33,7 @@ class ProductResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Products';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
     protected static ?int $navigationSort = 1;
 

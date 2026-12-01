@@ -21,7 +21,7 @@ enum AdminModule: string
     public function label(): string
     {
         return match ($this) {
-            self::Orders => 'Orders',
+            self::Orders => 'Products and orders',
             self::WarehouseShipping => 'Stock',
             self::Reports => 'Reports',
             self::Catalog => 'Catalog',
@@ -37,7 +37,10 @@ enum AdminModule: string
 
     public function navigationGroup(): string
     {
-        return $this->label();
+        return match ($this) {
+            self::Orders, self::Catalog => 'Products and orders',
+            default => $this->label(),
+        };
     }
 
     /**
@@ -83,6 +86,11 @@ enum AdminModule: string
 
         if (! is_string($group) || $group === '') {
             return null;
+        }
+
+        // Legacy group titles before Catalog merged into Products and orders.
+        if (in_array($group, ['Orders', 'Catalog', 'Products and orders'], true)) {
+            return self::Orders;
         }
 
         foreach (self::cases() as $case) {

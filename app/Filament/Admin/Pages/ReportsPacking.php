@@ -40,7 +40,7 @@ class ReportsPacking extends Page implements HasForms, HasTable
 
     protected static ?string $navigationLabel = 'Packing reports';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Reports';
+    protected static string|UnitEnum|null $navigationGroup = 'Finances';
 
     protected static ?int $navigationSort = 2;
 

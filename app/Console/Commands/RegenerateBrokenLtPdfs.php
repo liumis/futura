@@ -28,7 +28,7 @@ class RegenerateBrokenLtPdfs extends Command
         $only = $this->parseOnly((string) ($this->option('only') ?? ''));
 
         if (! $dryRun && ! SharepointSetting::instance()->isReady()) {
-            $this->error('SharePoint is not ready. Enable and configure System → SharePoint first (or use --dry-run).');
+            $this->error('SharePoint is not ready. Enable and configure System → Integrations → SharePoint first (or use --dry-run).');
 
             return self::FAILURE;
         }

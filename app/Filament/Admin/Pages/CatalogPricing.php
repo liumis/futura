@@ -25,7 +25,7 @@ class CatalogPricing extends Page
 
     protected static ?string $slug = 'pricing';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
     protected static ?int $navigationSort = 6;
 

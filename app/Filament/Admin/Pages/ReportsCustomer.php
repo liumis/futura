@@ -27,7 +27,7 @@ class ReportsCustomer extends Page implements HasForms
 
     protected static ?string $title = 'Customer sales matrix';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Reports';
+    protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
     protected static ?int $navigationSort = 3;
 

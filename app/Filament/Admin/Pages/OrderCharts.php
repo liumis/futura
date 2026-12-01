@@ -16,7 +16,7 @@ class OrderCharts extends Page
 
     protected static ?string $title = 'Orders chart';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Orders';
+    protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
     protected static ?int $navigationSort = 2;
 
@@ -26,7 +26,7 @@ class OrderCharts extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->canAccessNavigationGroup('Orders') ?? false;
+        return auth()->user()?->canAccessNavigationGroup('Products and orders') ?? false;
     }
 
     /**

@@ -823,12 +823,6 @@ parameters:
 			path: app/Filament/Admin/Pages/Dashboard.php
 
 		-
-			message: '#^Access to an undefined property App\\Filament\\Admin\\Pages\\DokobitSettings\:\:\$form\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Filament/Admin/Pages/DokobitSettings.php
-
-		-
 			message: '#^Call to an undefined method Filament\\Schemas\\Components\\Component\:\:label\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -1459,22 +1453,10 @@ parameters:
 			path: app/Filament/Admin/Pages/OtherSettings.php
 
 		-
-			message: '#^Access to an undefined property App\\Filament\\Admin\\Pages\\OutlookCalendarSettings\:\:\$form\.$#'
+			message: '#^Access to an undefined property App\\Filament\\Admin\\Pages\\Integrations\:\:\$form\.$#'
 			identifier: property.notFound
-			count: 2
-			path: app/Filament/Admin/Pages/OutlookCalendarSettings.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Filament/Admin/Pages/OutlookCalendarSettings.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Filament/Admin/Pages/OutlookCalendarSettings.php
+			count: 5
+			path: app/Filament/Admin/Pages/Integrations.php
 
 		-
 			message: '#^Access to an undefined property App\\Filament\\Admin\\Pages\\ProjectsBoard\:\:\$form\.$#'
@@ -1961,12 +1943,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 2
 			path: app/Filament/Admin/Pages/ReportsWarehouseOrders.php
-
-		-
-			message: '#^Access to an undefined property App\\Filament\\Admin\\Pages\\SharepointSettings\:\:\$form\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Filament/Admin/Pages/SharepointSettings.php
 
 		-
 			message: '#^Method App\\Filament\\Admin\\Pages\\ShippingSettings\:\:providerFormSchema\(\) has invalid return type Filament\\Forms\\Components\\Component\.$#'

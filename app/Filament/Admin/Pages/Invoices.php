@@ -240,7 +240,7 @@ class Invoices extends Page implements HasForms
         if (! SharepointSetting::instance()->isReady()) {
             Notification::make()
                 ->title('SharePoint is not configured')
-                ->body('Enable SharePoint under System → SharePoint. Invoice files are stored only on SharePoint.')
+                ->body('Enable SharePoint under System → Integrations → SharePoint. Invoice files are stored only on SharePoint.')
                 ->danger()
                 ->send();
             $this->dispatch('bulk-import-finished');

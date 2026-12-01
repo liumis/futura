@@ -56,7 +56,7 @@ class EditOrder extends EditRecord
             $this->quickOrderAction(),
             $this->expandOrderCartAction(),
             Action::make('summary')
-                ->label('Summary')
+                ->label(fn (): string => 'Summary ('.$this->summaryRollCount().')')
                 ->icon('heroicon-o-table-cells')
                 ->color('gray')
                 ->modalHeading(fn (): string => 'Order #'.$this->record->id.' summary')
@@ -381,6 +381,17 @@ class EditOrder extends EditRecord
         }
 
         return $order;
+    }
+
+    public function summaryRollCount(): int
+    {
+        $amounts = OrderResource::normalizeAmounts(
+            is_array($this->data['order_amounts'] ?? null)
+                ? $this->data['order_amounts']
+                : [],
+        );
+
+        return (int) array_sum($amounts);
     }
 
     public function updateSummaryLineAmount(int $productId, mixed $amount = null): void

@@ -22,7 +22,7 @@ class DokobitGatewayClient
         $token = $this->settings->activeAccessToken();
 
         if (! filled($token)) {
-            throw new RuntimeException('Dokobit access token is not configured. Set it under System → Dokobit.');
+            throw new RuntimeException('Dokobit access token is not configured. Set it under System → Integrations → Dokobit.');
         }
 
         return (string) $token;

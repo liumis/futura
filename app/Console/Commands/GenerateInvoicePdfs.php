@@ -25,7 +25,7 @@ class GenerateInvoicePdfs extends Command
         $settings = SharepointSetting::instance();
 
         if (! $settings->isReady() && ! $this->option('dry-run')) {
-            $this->error('SharePoint is not ready. Enable and configure System → SharePoint first.');
+            $this->error('SharePoint is not ready. Enable and configure System → Integrations → SharePoint first.');
 
             return self::FAILURE;
         }

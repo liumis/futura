@@ -52,11 +52,10 @@ TXT;
             'generatedAt' => now()->format('Y-m-d H:i'),
             'diagram' => $diagram,
             'modules' => [
-                ['name' => 'Orders', 'purpose' => 'Sales orders, stock settlement vs invoices.'],
+                ['name' => 'Products and orders', 'purpose' => 'Sales orders, products, colors, collections, pricing, customer levels.'],
                 ['name' => 'Stock', 'purpose' => 'Cargos, warehouses, imports, stock, packages, destinations, shipping settings.'],
                 ['name' => 'Finances', 'purpose' => 'Invoices, bank statements, payments, counterpart contacts, PVM/i.SAF/balance.'],
                 ['name' => 'Reports', 'purpose' => 'Ops/finance charts and LT tax/payroll reports (GPM, FR, PVM, packing, late payments, …).'],
-                ['name' => 'Catalog', 'purpose' => 'Products, colors, collections, pricing, customer levels.'],
                 ['name' => 'Contacts (CRM)', 'purpose' => 'Directory contacts board/stages — sales pipeline (not invoice counterparties).'],
                 ['name' => 'Documents', 'purpose' => 'Document library, approvals, confirmations, incomplete/verify flows.'],
                 ['name' => 'Tasks', 'purpose' => 'Todos, projects, kanban/boards/calendar/timeline, notes, expenses.'],

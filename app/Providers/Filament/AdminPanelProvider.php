@@ -164,11 +164,10 @@ class AdminPanelProvider extends PanelProvider
                 scopes: [Kanban::class, ContactsBoard::class, ProjectsBoard::class, CustomizeMenu::class],
             )
             ->navigationGroups([
-                NavigationGroup::make('Orders')->collapsed(),
+                NavigationGroup::make('Products and orders')->collapsed(),
                 NavigationGroup::make('Stock')->collapsed(),
                 NavigationGroup::make('Finances')->collapsed(),
                 NavigationGroup::make('Reports')->collapsed(),
-                NavigationGroup::make('Catalog')->collapsed(),
                 NavigationGroup::make('Contacts')->collapsed(),
                 NavigationGroup::make('Documents')->collapsed(),
                 NavigationGroup::make('Tasks')->collapsed(),

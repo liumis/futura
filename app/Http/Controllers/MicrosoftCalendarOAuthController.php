@@ -37,18 +37,18 @@ class MicrosoftCalendarOAuthController extends Controller
         $state = (string) $request->query('state', '');
 
         if ($expectedState === '' || ! hash_equals($expectedState, $state) || $expectedUser !== (int) $user->getKey()) {
-            return redirect('/outlook-calendar')
+            return redirect('/integrations?tab=outlook')
                 ->with('error', 'Invalid OAuth state. Please try connecting again.');
         }
 
         if ($request->query->has('error')) {
-            return redirect('/outlook-calendar')
+            return redirect('/integrations?tab=outlook')
                 ->with('error', (string) $request->query('error_description', $request->query('error')));
         }
 
         $code = (string) $request->query('code', '');
         if ($code === '') {
-            return redirect('/outlook-calendar')->with('error', 'Missing authorization code.');
+            return redirect('/integrations?tab=outlook')->with('error', 'Missing authorization code.');
         }
 
         try {
@@ -89,10 +89,10 @@ class MicrosoftCalendarOAuthController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
-            return redirect('/outlook-calendar')
+            return redirect('/integrations?tab=outlook')
                 ->with('error', 'Could not connect Outlook: '.$exception->getMessage());
         }
 
-        return redirect('/outlook-calendar')->with('success', 'Outlook Calendar connected.');
+        return redirect('/integrations?tab=outlook')->with('success', 'Outlook Calendar connected.');
     }
 }

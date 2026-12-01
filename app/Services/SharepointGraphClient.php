@@ -415,7 +415,7 @@ class SharepointGraphClient
         $clientSecret = (string) $this->settings->client_secret;
 
         if ($tenant === '' || $clientId === '' || $clientSecret === '') {
-            throw new RuntimeException('SharePoint credentials are incomplete. Set them under System → SharePoint.');
+            throw new RuntimeException('SharePoint credentials are incomplete. Set them under System ? Integrations ? SharePoint.');
         }
 
         $cacheKey = 'sharepoint.graph.token.'.hash('sha256', $tenant.'|'.$clientId);

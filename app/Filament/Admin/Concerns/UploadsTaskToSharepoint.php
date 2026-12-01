@@ -28,7 +28,7 @@ trait UploadsTaskToSharepoint
 
             Notification::make()
                 ->title('SharePoint required')
-                ->body('Task files are stored only on SharePoint. Enable and configure System → SharePoint, then upload again.')
+                ->body('Task files are stored only on SharePoint. Enable and configure System → Integrations → SharePoint, then upload again.')
                 ->danger()
                 ->send();
 

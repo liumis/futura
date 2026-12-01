@@ -234,6 +234,6 @@ class ReportsOrders extends Page implements HasForms, HasTable
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->canAccessNavigationGroup('Orders') ?? false;
+        return auth()->user()?->canAccessNavigationGroup('Products and orders') ?? false;
     }
 }

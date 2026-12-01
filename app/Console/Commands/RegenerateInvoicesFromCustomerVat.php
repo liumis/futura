@@ -25,7 +25,7 @@ class RegenerateInvoicesFromCustomerVat extends Command
         $onlyId = filled($this->option('id')) ? (int) $this->option('id') : null;
 
         if (! $dryRun && ! SharepointSetting::instance()->isReady()) {
-            $this->error('SharePoint is not ready. Enable and configure System → SharePoint first.');
+            $this->error('SharePoint is not ready. Enable and configure System → Integrations → SharePoint first.');
 
             return self::FAILURE;
         }

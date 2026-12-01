@@ -400,7 +400,7 @@ class MyCompany extends Page implements HasForms
         if (! SharepointSetting::instance()->isReady()) {
             Notification::make()
                 ->title('SharePoint is not configured')
-                ->body('Enable SharePoint under System → SharePoint before importing bank statements.')
+                ->body('Enable SharePoint under System ? Integrations ? SharePoint before importing bank statements.')
                 ->danger()
                 ->send();
 

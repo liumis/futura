@@ -264,7 +264,8 @@ class Dashboard extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+        // Reachable via the brand logo / panel home URL — no sidebar duplicate.
+        return false;
     }
 
     /**

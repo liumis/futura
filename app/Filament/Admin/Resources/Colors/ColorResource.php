@@ -28,7 +28,7 @@ class ColorResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Colors';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
     protected static ?int $navigationSort = 2;
 

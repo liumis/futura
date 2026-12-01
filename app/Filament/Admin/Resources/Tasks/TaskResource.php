@@ -390,7 +390,7 @@ class TaskResource extends Resource
 
                 Toggle::make('calendar_sync_enabled')
                     ->label('Sync to Outlook Calendar')
-                    ->helperText('Requires a connected Outlook calendar under System → Outlook Calendar. Scheduling changes sync both ways; deleting the Outlook event never deletes this task.'),
+                    ->helperText('Requires a connected Outlook calendar under System → Integrations → Outlook Calendar. Scheduling changes sync both ways; deleting the Outlook event never deletes this task.'),
 
                 Textarea::make('description')
                     ->rows(5)

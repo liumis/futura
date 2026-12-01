@@ -28,7 +28,7 @@ trait UploadsNoteToSharepoint
 
             Notification::make()
                 ->title('SharePoint required')
-                ->body('Note files are stored only on SharePoint. Enable and configure System → SharePoint, then upload again.')
+                ->body('Note files are stored only on SharePoint. Enable and configure System → Integrations → SharePoint, then upload again.')
                 ->danger()
                 ->send();
 

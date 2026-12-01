@@ -21,7 +21,7 @@ class EmployeeContractSignAction
             ->icon('heroicon-o-pencil-square')
             ->color('primary')
             ->modalHeading('Sign employment contract')
-            ->modalDescription('Select persons who must sign this contract in Dokobit. Sandbox rejects real Mobile-ID data — use Dokobit test identities (System → Dokobit).')
+            ->modalDescription('Select persons who must sign this contract in Dokobit. Sandbox rejects real Mobile-ID data — use Dokobit test identities (System → Integrations → Dokobit).')
             ->modalSubmitActionLabel('Open signing')
             ->modalWidth(Width::Large)
             ->visible(fn (EmployeeContract $record): bool => $record->canStartSigning())

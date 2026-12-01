@@ -65,7 +65,7 @@ class OrderResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Orders';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Orders';
+    protected static string|UnitEnum|null $navigationGroup = 'Products and orders';
 
     protected static ?int $navigationSort = 1;
 

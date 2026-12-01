@@ -56,7 +56,7 @@ final class AdminNavigation
             [
                 'key' => self::CTA_NEW_ORDER,
                 'label' => 'New order',
-                'group' => 'Orders',
+                'group' => 'Products and orders',
                 'icon' => 'heroicon-o-plus-circle',
                 'sort' => 99,
                 'url' => fn (): string => OrderResource::getUrl('create'),

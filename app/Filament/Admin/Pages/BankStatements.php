@@ -354,7 +354,7 @@ class BankStatements extends Page implements HasForms
         if (! SharepointSetting::instance()->isReady()) {
             Notification::make()
                 ->title('SharePoint is not configured')
-                ->body('Enable SharePoint under System → SharePoint. Bank statements are stored only in the bank-statements folder there.')
+                ->body('Enable SharePoint under System → Integrations → SharePoint. Bank statements are stored only in the bank-statements folder there.')
                 ->danger()
                 ->send();
 

@@ -226,7 +226,7 @@ class NewInvoice extends Page implements HasForms
                     ->searchable()
                     ->preload()
                     ->native(false)
-                    ->helperText('Saved as the provider default on the first invoice. Savo sąskaita is neither income nor expense.'),
+                    ->helperText('Saved as the provider default on the first invoice. Savo saskaita is neither income nor expense.'),
 
                 DatePicker::make('upload_date')
                     ->label('Upload date')
@@ -272,7 +272,7 @@ class NewInvoice extends Page implements HasForms
         if (! SharepointSetting::instance()->isReady()) {
             Notification::make()
                 ->title('SharePoint is not configured')
-                ->body('Enable SharePoint under System → SharePoint. Invoice files are stored only on SharePoint.')
+                ->body('Enable SharePoint under System ? Integrations ? SharePoint. Invoice files are stored only on SharePoint.')
                 ->danger()
                 ->send();
 
