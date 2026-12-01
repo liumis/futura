@@ -5,6 +5,9 @@
 
     window.__ssDoubleClickCellEditBound = true;
 
+    const EDITABLE_CELL = '[data-ss-cell-edit="1"]';
+    const INTERACTIVE = 'input, textarea, select, button, [contenteditable="true"]';
+
     const findLivewire = (el) => {
         const root = el.closest('[wire\\:id]');
         const id = root?.getAttribute('wire:id');
@@ -19,15 +22,45 @@
         }
     };
 
-    document.addEventListener('dblclick', (event) => {
-        const cell = event.target?.closest?.('[data-ss-cell-edit="1"]');
+    const editableCellFromEvent = (event) => {
+        const target = event.target;
+        if (! target?.closest) {
+            return null;
+        }
+
+        if (target.closest(INTERACTIVE)) {
+            return null;
+        }
+
+        return target.closest(EDITABLE_CELL);
+    };
+
+    // Filament wraps clickable-record cells in <a class="fi-ta-col">. Block that
+    // navigation on double-click-editable fields so the first click of a dblclick
+    // (and ordinary single clicks) do not open the record.
+    document.addEventListener('click', (event) => {
+        const cell = editableCellFromEvent(event);
         if (! cell) {
             return;
         }
 
-        // Ignore interactive controls, but allow dblclick on links inside editable cells
-        // (e.g. website) to open the editor instead of navigating twice.
-        if (event.target?.closest?.('input, textarea, select, button, [contenteditable="true"]')) {
+        event.preventDefault();
+        event.stopPropagation();
+    }, true);
+
+    document.addEventListener('auxclick', (event) => {
+        const cell = editableCellFromEvent(event);
+        if (! cell) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+    }, true);
+
+    document.addEventListener('dblclick', (event) => {
+        const cell = editableCellFromEvent(event);
+        if (! cell) {
             return;
         }
 

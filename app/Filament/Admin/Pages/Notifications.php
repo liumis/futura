@@ -78,4 +78,26 @@ class Notifications extends Page
                 }),
         ];
     }
+
+    public function deleteNotification(string $notificationId): void
+    {
+        $user = auth()->user();
+
+        if ($user === null || blank($notificationId)) {
+            return;
+        }
+
+        $notification = $user->notifications()->whereKey($notificationId)->first();
+
+        if ($notification === null) {
+            return;
+        }
+
+        $notification->delete();
+
+        Notification::make()
+            ->title('Notification deleted')
+            ->success()
+            ->send();
+    }
 }

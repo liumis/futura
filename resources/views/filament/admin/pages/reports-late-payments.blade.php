@@ -69,9 +69,145 @@
                         <td class="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-gray-200">
                             {{ \App\Services\LatePaymentsReportBuilder::formatDate($row['date']) }}
                         </td>
-                        <td class="px-4 py-3 text-gray-700 dark:text-gray-200">{{ $row['company'] }}</td>
+                        <td class="px-4 py-3 text-gray-700 dark:text-gray-200">
+                            <div
+                                wire:key="lp-company-{{ $row['key'] }}"
+                                class="bs-inline-edit"
+                                x-data="{
+                                    editing: false,
+                                    saving: false,
+                                    value: @js($row['company'] === '—' ? '' : $row['company']),
+                                    draft: '',
+                                    start() {
+                                        this.draft = this.value ?? '';
+                                        this.editing = true;
+                                        this.$nextTick(() => this.$refs.input?.focus());
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.saving = false;
+                                    },
+                                    async save() {
+                                        const next = (this.draft ?? '').trim();
+                                        const current = (this.value ?? '').trim();
+                                        if (next === current) {
+                                            this.editing = false;
+                                            return;
+                                        }
+                                        this.saving = true;
+                                        try {
+                                            const saved = await $wire.updateLatePaymentCompany(
+                                                @js($row['source']),
+                                                {{ (int) $row['record_id'] }},
+                                                next === '' ? null : next,
+                                            );
+                                            if (! saved) {
+                                                return;
+                                            }
+                                            this.value = saved.company || next;
+                                            this.editing = false;
+                                        } finally {
+                                            this.saving = false;
+                                        }
+                                    }
+                                }"
+                            >
+                                <button
+                                    type="button"
+                                    x-show="! editing"
+                                    @dblclick.prevent="start()"
+                                    class="bs-inline-edit__trigger w-full text-left"
+                                    title="Double-click to edit company"
+                                >
+                                    <span x-show="value" x-text="value" class="bs-inline-edit__text"></span>
+                                    <span x-show="! value" class="bs-inline-edit__placeholder">Add company</span>
+                                </button>
+                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                    <input
+                                        type="text"
+                                        x-ref="input"
+                                        x-model="draft"
+                                        maxlength="255"
+                                        class="bs-inline-edit__input"
+                                        @keydown.enter.prevent="save()"
+                                        @keydown.escape.prevent="cancel()"
+                                    />
+                                    <div class="bs-inline-edit__actions">
+                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
                         <td class="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-gray-200">
-                            {{ \App\Services\LatePaymentsReportBuilder::formatDate($row['due_date']) }}
+                            <div
+                                wire:key="lp-due-{{ $row['key'] }}"
+                                class="bs-inline-edit"
+                                x-data="{
+                                    editing: false,
+                                    saving: false,
+                                    value: @js($row['due_date']),
+                                    label: @js(\App\Services\LatePaymentsReportBuilder::formatDate($row['due_date'])),
+                                    draft: '',
+                                    start() {
+                                        this.draft = this.value ?? '';
+                                        this.editing = true;
+                                        this.$nextTick(() => this.$refs.input?.focus());
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.saving = false;
+                                    },
+                                    async save() {
+                                        const next = (this.draft ?? '').trim();
+                                        const current = (this.value ?? '').trim();
+                                        if (next === current) {
+                                            this.editing = false;
+                                            return;
+                                        }
+                                        this.saving = true;
+                                        try {
+                                            const saved = await $wire.updateLatePaymentDueDate(
+                                                @js($row['source']),
+                                                {{ (int) $row['record_id'] }},
+                                                next === '' ? null : next,
+                                            );
+                                            if (! saved) {
+                                                return;
+                                            }
+                                            this.value = next === '' ? null : next;
+                                            this.editing = false;
+                                        } finally {
+                                            this.saving = false;
+                                        }
+                                    }
+                                }"
+                            >
+                                <button
+                                    type="button"
+                                    x-show="! editing"
+                                    @dblclick.prevent="start()"
+                                    class="bs-inline-edit__trigger text-left"
+                                    title="Double-click to edit due date"
+                                >
+                                    <span x-show="value" x-text="label" class="bs-inline-edit__text whitespace-nowrap"></span>
+                                    <span x-show="! value" class="bs-inline-edit__placeholder">Add due date</span>
+                                </button>
+                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                    <input
+                                        type="date"
+                                        x-ref="input"
+                                        x-model="draft"
+                                        class="bs-inline-edit__input"
+                                        @keydown.enter.prevent="save()"
+                                        @keydown.escape.prevent="cancel()"
+                                    />
+                                    <div class="bs-inline-edit__actions">
+                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
                         </td>
                         <td class="px-4 py-3 text-right tabular-nums font-medium text-gray-900 dark:text-gray-100">
                             {{ \App\Services\LatePaymentsReportBuilder::money($row['amount']) }}

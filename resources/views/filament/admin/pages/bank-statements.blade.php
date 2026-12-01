@@ -1,5 +1,36 @@
 <x-filament-panels::page>
-    <div class="bank-statements-page">
+    @php($pendingPdfImports = $this->pendingPdfImports())
+    <div
+        class="bank-statements-page"
+        @if ($pendingPdfImports !== [] || $this->watchingPendingPdfImports)
+            wire:poll.5s="pollPendingPdfImports"
+        @endif
+    >
+    @if ($pendingPdfImports !== [])
+        <div
+            class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100"
+            role="status"
+            aria-live="polite"
+        >
+            <div class="flex items-start gap-3">
+                <x-heroicon-o-arrow-path class="mt-0.5 h-5 w-5 shrink-0 animate-spin text-amber-700 dark:text-amber-300" />
+                <div class="min-w-0 space-y-1">
+                    <p class="font-semibold">
+                        PDF import in progress
+                        <span class="font-normal text-amber-800/80 dark:text-amber-200/80">(OCR usually 1–2 minutes)</span>
+                    </p>
+                    <ul class="list-disc space-y-0.5 pl-5 text-amber-900/90 dark:text-amber-100/90">
+                        @foreach ($pendingPdfImports as $pending)
+                            <li class="truncate" title="{{ $pending['filename'] }}">{{ $pending['filename'] }}</li>
+                        @endforeach
+                    </ul>
+                    <p class="text-xs text-amber-800/80 dark:text-amber-200/70">
+                        Leave this page open. When it finishes, this banner disappears, a toast appears here, and the bell gets a notification.
+                    </p>
+                </div>
+            </div>
+        </div>
+    @endif
     <div class="mb-4 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
         <form wire:submit="import" class="space-y-3">
             {{ $this->form }}
@@ -165,9 +196,74 @@
                             >
                                 <td class="bs-td bs-td--date">
                                     <div class="bs-date-stack">
-                                        <span class="bs-date-stack__pay" title="Payment date">
-                                            {{ optional($transaction->booking_date)->format('Y-m-d') }}
-                                        </span>
+                                        <div
+                                            wire:key="bs-date-{{ $transaction->getKey() }}"
+                                            class="bs-inline-edit"
+                                            x-data="{
+                                                editing: false,
+                                                saving: false,
+                                                value: @js(optional($transaction->booking_date)->format('Y-m-d')),
+                                                draft: '',
+                                                start() {
+                                                    this.draft = this.value ?? '';
+                                                    this.editing = true;
+                                                    this.$nextTick(() => this.$refs.input?.focus());
+                                                },
+                                                cancel() {
+                                                    this.editing = false;
+                                                    this.saving = false;
+                                                },
+                                                async save() {
+                                                    const next = (this.draft ?? '').trim();
+                                                    const current = (this.value ?? '').trim();
+                                                    if (next === current) {
+                                                        this.editing = false;
+                                                        return;
+                                                    }
+                                                    this.saving = true;
+                                                    try {
+                                                        const saved = await $wire.updateBookingDate({{ $transaction->getKey() }}, next === '' ? null : next);
+                                                        if (! saved) {
+                                                            return;
+                                                        }
+                                                        this.value = next === '' ? null : next;
+                                                        this.editing = false;
+                                                    } finally {
+                                                        this.saving = false;
+                                                    }
+                                                }
+                                            }"
+                                        >
+                                            <button
+                                                type="button"
+                                                x-show="! editing"
+                                                @dblclick.prevent="start()"
+                                                class="bs-inline-edit__trigger text-left"
+                                                title="Double-click to edit payment date"
+                                            >
+                                                <span
+                                                    x-show="value"
+                                                    x-text="value"
+                                                    class="bs-date-stack__pay bs-inline-edit__text"
+                                                    title="Payment date"
+                                                ></span>
+                                                <span x-show="! value" class="bs-inline-edit__placeholder">Add date</span>
+                                            </button>
+                                            <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                                <input
+                                                    type="date"
+                                                    x-ref="input"
+                                                    x-model="draft"
+                                                    class="bs-inline-edit__input"
+                                                    @keydown.enter.prevent="save()"
+                                                    @keydown.escape.prevent="cancel()"
+                                                />
+                                                <div class="bs-inline-edit__actions">
+                                                    <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                                    <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                                </div>
+                                            </div>
+                                        </div>
                                         @php($invoiceDate = $this->linkedDocumentDate($transaction))
                                         @if (filled($invoiceDate))
                                             <span class="bs-date-stack__inv" title="Invoice / document date">{{ $invoiceDate }}</span>
@@ -253,9 +349,9 @@
                                         <button
                                             type="button"
                                             x-show="! editing"
-                                            @click="start()"
+                                            @dblclick.prevent="start()"
                                             class="bs-inline-edit__trigger"
-                                            title="Edit description"
+                                            title="Double-click to edit description"
                                         >
                                             <span x-show="value" x-text="value" class="bs-inline-edit__text bs-clamp-2"></span>
                                             <span x-show="! value" class="bs-inline-edit__placeholder">Add description</span>
@@ -921,9 +1017,9 @@
                                         <button
                                             type="button"
                                             x-show="! editing"
-                                            @click="start()"
+                                            @dblclick.prevent="start()"
                                             class="bs-inline-edit__trigger"
-                                            title="{{ filled($comment) ? 'Edit comment' : 'Add comment' }}"
+                                            title="{{ filled($comment) ? 'Double-click to edit comment' : 'Double-click to add comment' }}"
                                         >
                                             <span x-show="value" x-text="value" class="bs-inline-edit__text bs-clamp-2"></span>
                                             <span x-show="! value" class="bs-inline-edit__placeholder">Add comment</span>

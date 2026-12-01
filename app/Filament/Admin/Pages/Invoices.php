@@ -2278,6 +2278,93 @@ class Invoices extends Page implements HasForms
     }
 
     /**
+     * Inline counterpart label edit (contact or sales customer company name).
+     *
+     * @return array{label: string}|false
+     */
+    #[Renderless]
+    public function updateInvoiceCounterpart(int $invoiceId, ?string $value): array|false
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        $invoice->loadMissing(['contact', 'order.user']);
+
+        $name = filled($value) ? trim((string) $value) : '';
+        if ($name === '') {
+            Notification::make()
+                ->title('Company name is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        if ($invoice->shouldShowSalesCustomer()) {
+            $customer = $invoice->order?->user;
+            if ($customer !== null) {
+                $customer->forceFill([
+                    'company_name' => $name,
+                ])->save();
+
+                return [
+                    'label' => $invoice->fresh()?->counterpartLabel() ?? $name,
+                ];
+            }
+        }
+
+        $contact = $invoice->contact;
+        if ($contact === null) {
+            Notification::make()
+                ->title('No company linked to this invoice')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $contact->forceFill([
+            'company_name' => $name,
+        ])->save();
+
+        return [
+            'label' => $invoice->fresh()?->loadMissing('contact')->counterpartLabel() ?? $name,
+        ];
+    }
+
+    /**
+     * Inline invoice date edit. Re-renders so payment-date column stays in sync.
+     */
+    public function updateInvoiceDate(int $invoiceId, ?string $value): bool
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+
+        if (! filled($value)) {
+            Notification::make()
+                ->title('Invoice date is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        try {
+            $date = Carbon::parse((string) $value)->toDateString();
+        } catch (Throwable) {
+            Notification::make()
+                ->title('Invalid invoice date')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $invoice->forceFill([
+            'invoice_date' => $date,
+        ])->save();
+
+        return true;
+    }
+
+    /**
      * Inline payment-term edit: updates this invoice and the supplier contact default.
      *
      * @return array{payment_term: int, days_until_due: ?int, due_date: ?string, contact_updated: bool}|false

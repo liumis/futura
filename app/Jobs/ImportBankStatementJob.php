@@ -12,6 +12,7 @@ use App\Services\BankStatements\BankStatementImporter;
 use App\Services\BankStatements\BankStatementInvoiceMatcher;
 use App\Services\BankStatements\BankStatementPaymentMatcher;
 use App\Services\BankStatements\BankStatementSalaryMatcher;
+use App\Services\BankStatements\PendingBankStatementImports;
 use App\Services\SharepointBankStatementUploader;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Log;
@@ -124,6 +125,8 @@ class ImportBankStatementJob
 
     private function notifyUser(bool $success, string $body, bool $duplicate = false): void
     {
+        PendingBankStatementImports::remove($this->userId, $this->originalFilename);
+
         if ($this->userId === null) {
             return;
         }

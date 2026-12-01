@@ -55,6 +55,23 @@ class BankStatementsDefaultMonthTest extends TestCase
 
         $this->assertSame('2026-09', $page->instance()->defaultMonthKey());
 
+        $transactionId = (int) BankStatementTransaction::query()->value('id');
+        Livewire::test(BankStatements::class)
+            ->call('updateBookingDate', $transactionId, '2026-11-20')
+            ->assertOk();
+        $this->assertSame('2026-11-20', optional(BankStatementTransaction::query()->find($transactionId)?->booking_date)?->format('Y-m-d'));
+        $this->assertSame('2026-11', BankStatementTransaction::query()->find($transactionId)?->month_key);
+
+        Livewire::test(BankStatements::class)
+            ->call('updateCounterpart', $transactionId, 'DSV ROAD UAB')
+            ->call('updateCounterpartIban', $transactionId, 'FI2316603001244048')
+            ->call('updateDescription', $transactionId, '1048292')
+            ->assertOk();
+        $fresh = BankStatementTransaction::query()->find($transactionId);
+        $this->assertSame('DSV ROAD UAB', $fresh?->counterpart_name);
+        $this->assertSame('FI2316603001244048', $fresh?->counterpart_iban);
+        $this->assertSame('1048292', $fresh?->description);
+
         $optionsMethod = new ReflectionMethod(BankStatements::class, 'monthFilterOptions');
         $optionsMethod->setAccessible(true);
         $options = $optionsMethod->invoke($page->instance());

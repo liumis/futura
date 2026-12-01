@@ -49,11 +49,23 @@
                     </div>
                 </div>
 
-                @if ($isUnread)
-                    <span class="mt-1 shrink-0 rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white">
-                        New
-                    </span>
-                @endif
+                <div class="mt-0.5 flex shrink-0 items-start gap-2">
+                    @if ($isUnread)
+                        <span class="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white">
+                            New
+                        </span>
+                    @endif
+                    <button
+                        type="button"
+                        class="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-gray-200"
+                        title="Delete notification"
+                        aria-label="Delete notification"
+                        wire:click="deleteNotification('{{ $notification->getKey() }}')"
+                        wire:confirm="Delete this notification?"
+                    >
+                        <x-heroicon-o-x-mark class="h-4 w-4" />
+                    </button>
+                </div>
             </div>
         @empty
             <div class="rounded-xl border border-dashed border-gray-300 p-10 text-center dark:border-white/10">

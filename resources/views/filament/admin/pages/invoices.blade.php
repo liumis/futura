@@ -516,7 +516,70 @@
                                         <x-heroicon-o-exclamation-triangle class="h-4 w-4" />
                                     </span>
                                 @endif
-                                <span class="inv-clamp" title="{{ $invoice->counterpartLabel() }}">{{ $invoice->counterpartLabel() }}</span>
+                                <div
+                                    wire:key="inv-counterpart-{{ $invoice->getKey() }}"
+                                    class="bs-inline-edit min-w-0 flex-1"
+                                    x-data="{
+                                        editing: false,
+                                        saving: false,
+                                        value: @js($invoice->counterpartLabel()),
+                                        draft: '',
+                                        start() {
+                                            const current = this.value === '—' ? '' : (this.value ?? '');
+                                            this.draft = current;
+                                            this.editing = true;
+                                            this.$nextTick(() => this.$refs.input?.focus());
+                                        },
+                                        cancel() {
+                                            this.editing = false;
+                                            this.saving = false;
+                                        },
+                                        async save() {
+                                            const next = (this.draft ?? '').trim();
+                                            const current = (this.value === '—' ? '' : (this.value ?? '')).trim();
+                                            if (next === current) {
+                                                this.editing = false;
+                                                return;
+                                            }
+                                            this.saving = true;
+                                            try {
+                                                const saved = await $wire.updateInvoiceCounterpart({{ $invoice->getKey() }}, next === '' ? null : next);
+                                                if (! saved) {
+                                                    return;
+                                                }
+                                                this.value = saved.label || next;
+                                                this.editing = false;
+                                            } finally {
+                                                this.saving = false;
+                                            }
+                                        }
+                                    }"
+                                >
+                                    <button
+                                        type="button"
+                                        x-show="! editing"
+                                        @dblclick.prevent="start()"
+                                        class="bs-inline-edit__trigger w-full text-left"
+                                        title="Double-click to edit company"
+                                    >
+                                        <span x-text="value" class="inv-clamp bs-inline-edit__text" :title="value || ''">{{ $invoice->counterpartLabel() }}</span>
+                                    </button>
+                                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                        <input
+                                            type="text"
+                                            x-ref="input"
+                                            x-model="draft"
+                                            maxlength="255"
+                                            class="bs-inline-edit__input"
+                                            @keydown.enter.prevent="save()"
+                                            @keydown.escape.prevent="cancel()"
+                                        />
+                                        <div class="bs-inline-edit__actions">
+                                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </td>
                         <td class="inv-td">
@@ -570,9 +633,9 @@
                                 <button
                                     type="button"
                                     x-show="! editing"
-                                    @click="start()"
+                                    @dblclick.prevent="start()"
                                     class="bs-inline-edit__trigger text-left"
-                                    title="Edit invoice number"
+                                    title="Double-click to edit invoice number"
                                 >
                                     <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp text-primary-600 dark:text-primary-400" :title="value || ''"></span>
                                     <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
@@ -596,10 +659,72 @@
                             </div>
                         </td>
                         <td class="inv-td inv-td--date">
-                            <div class="inv-date-stack whitespace-nowrap">
-                                <span class="inv-date-stack__inv tabular-nums whitespace-nowrap" title="Invoice date">
-                                    {{ optional($invoice->invoice_date)->format('Y-m-d') ?: '—' }}
-                                </span>
+                            <div
+                                wire:key="inv-date-{{ $invoice->getKey() }}"
+                                class="bs-inline-edit"
+                                x-data="{
+                                    editing: false,
+                                    saving: false,
+                                    value: @js(optional($invoice->invoice_date)->format('Y-m-d')),
+                                    draft: '',
+                                    start() {
+                                        this.draft = this.value ?? '';
+                                        this.editing = true;
+                                        this.$nextTick(() => this.$refs.input?.focus());
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.saving = false;
+                                    },
+                                    async save() {
+                                        const next = (this.draft ?? '').trim();
+                                        const current = (this.value ?? '').trim();
+                                        if (next === current) {
+                                            this.editing = false;
+                                            return;
+                                        }
+                                        this.saving = true;
+                                        try {
+                                            const saved = await $wire.updateInvoiceDate({{ $invoice->getKey() }}, next === '' ? null : next);
+                                            if (! saved) {
+                                                return;
+                                            }
+                                            this.value = next === '' ? null : next;
+                                            this.editing = false;
+                                        } finally {
+                                            this.saving = false;
+                                        }
+                                    }
+                                }"
+                            >
+                                <button
+                                    type="button"
+                                    x-show="! editing"
+                                    @dblclick.prevent="start()"
+                                    class="bs-inline-edit__trigger text-left"
+                                    title="Double-click to edit invoice date"
+                                >
+                                    <span
+                                        x-show="value"
+                                        x-text="value"
+                                        class="inv-date-stack__inv tabular-nums whitespace-nowrap bs-inline-edit__text"
+                                    ></span>
+                                    <span x-show="! value" class="bs-inline-edit__placeholder">Add date</span>
+                                </button>
+                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                    <input
+                                        type="date"
+                                        x-ref="input"
+                                        x-model="draft"
+                                        class="bs-inline-edit__input"
+                                        @keydown.enter.prevent="save()"
+                                        @keydown.escape.prevent="cancel()"
+                                    />
+                                    <div class="bs-inline-edit__actions">
+                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                    </div>
+                                </div>
                             </div>
                         </td>
                         <td class="inv-td inv-td--term">

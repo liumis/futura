@@ -4,12 +4,12 @@ namespace App\Filament\Admin\Resources\Orders\Pages;
 
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Orders\OrderResource;
-use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\Contact;
 use App\Models\Order;
 use App\Support\Money;
 use Filament\Actions;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
@@ -19,6 +19,7 @@ use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema as SchemaFacade;
+use Illuminate\Validation\ValidationException;
 
 class ListOrders extends ListRecords
 {
@@ -54,14 +55,22 @@ class ListOrders extends ListRecords
         /** @var array<string, array{label: string, form?: mixed, fill?: \Closure, save?: \Closure, navigate?: \Closure, can?: \Closure, description?: mixed}> $fields */
         $fields = [
             'customer_name' => [
-                'label' => 'Customer',
-                'can' => fn (Order $record): bool => $record->user_id !== null,
-                'navigate' => function (Order $record): ?string {
-                    if ($record->user_id === null) {
-                        return null;
+                'label' => 'Customer name',
+                'description' => 'Updates this customer’s company name everywhere it appears.',
+                'can' => fn (Order $record): bool => $record->user !== null,
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Customer name')
+                    ->required()
+                    ->maxLength(255),
+                'fill' => fn (Order $record): ?string => $record->user?->company_name,
+                'save' => function (Order $record, mixed $value): void {
+                    $user = $record->user;
+                    if ($user === null) {
+                        throw ValidationException::withMessages(['value' => 'This order has no customer.']);
                     }
 
-                    return UserResource::getUrl('edit', ['record' => $record->user_id]);
+                    $name = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
+                    $user->update(['company_name' => $name]);
                 },
             ],
         ];

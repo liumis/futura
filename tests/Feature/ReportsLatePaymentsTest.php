@@ -125,6 +125,74 @@ class ReportsLatePaymentsTest extends TestCase
             ->assertDontSee('FUTURE-9');
     }
 
+    public function test_inline_company_and_due_date_updates(): void
+    {
+        $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Futura Textiles Europe, UAB',
+            'company_id' => '444',
+            'company_address' => 'Vilnius',
+            'payment_term' => 14,
+        ]);
+        $admin = User::query()->where('email', 'admin-late-payments@example.com')->firstOrFail();
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'FTE0029',
+            'invoice_date' => '2026-01-02',
+            'upload_date' => '2026-01-02',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 0,
+            'sum_inc_vat' => 100,
+            'payment_term' => 14,
+            'paid_amount' => 0,
+            'paid' => false,
+        ]);
+
+        $payment = Payment::factory()->create([
+            'name' => 'One-time fee',
+            'contact_id' => $contact->id,
+            'amount' => 50,
+            'schedule' => PaymentSchedule::OneTime,
+            'due_date' => '2026-01-10',
+            'paid' => false,
+        ]);
+
+        Livewire::test(ReportsLatePayments::class)
+            ->call(
+                'updateLatePaymentCompany',
+                LatePaymentsReportBuilder::SOURCE_INVOICE,
+                (int) $invoice->getKey(),
+                'Vinilas, UAB',
+            )
+            ->assertOk();
+        $this->assertSame('Vinilas, UAB', $contact->fresh()?->company_name);
+
+        Livewire::test(ReportsLatePayments::class)
+            ->call(
+                'updateLatePaymentDueDate',
+                LatePaymentsReportBuilder::SOURCE_INVOICE,
+                (int) $invoice->getKey(),
+                '2026-02-01',
+            )
+            ->assertOk();
+        // 2026-01-02 → 2026-02-01 = 30 days
+        $this->assertSame(30, (int) $invoice->fresh()?->payment_term);
+        $this->assertSame(30, (int) $contact->fresh()?->payment_term);
+
+        Livewire::test(ReportsLatePayments::class)
+            ->call(
+                'updateLatePaymentDueDate',
+                LatePaymentsReportBuilder::SOURCE_CONTRACT,
+                (int) $payment->getKey(),
+                '2026-01-20',
+            )
+            ->assertOk();
+        $this->assertSame('2026-01-20', optional($payment->fresh()?->due_date)?->format('Y-m-d'));
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

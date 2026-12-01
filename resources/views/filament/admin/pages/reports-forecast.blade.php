@@ -106,10 +106,28 @@
                         <tr @class([
                             'bg-amber-50/60 dark:bg-amber-500/5' => $row['stable'] && $row['buy_m'] > 0,
                         ])>
-                            <td class="px-4 py-2.5 font-medium text-gray-950 dark:text-white">{{ $row['collection'] }}</td>
+                            <td
+                                class="ss-cell-edit px-4 py-2.5 font-medium text-gray-950 dark:text-white"
+                                data-ss-cell-edit="1"
+                                data-ss-cell-field="collection"
+                                data-ss-record-key="{{ $row['color_id'] }}"
+                                title="Double-click to edit"
+                            >{{ $row['collection'] }}</td>
                             <td class="px-4 py-2.5 text-gray-700 dark:text-gray-200">
-                                <span class="font-medium">{{ $row['color_code'] }}</span>
-                                <span class="text-gray-500 dark:text-gray-400">{{ $row['color_name'] }}</span>
+                                <span
+                                    class="ss-cell-edit font-medium"
+                                    data-ss-cell-edit="1"
+                                    data-ss-cell-field="color_code"
+                                    data-ss-record-key="{{ $row['color_id'] }}"
+                                    title="Double-click to edit code"
+                                >{{ $row['color_code'] }}</span>
+                                <span
+                                    class="ss-cell-edit text-gray-500 dark:text-gray-400"
+                                    data-ss-cell-edit="1"
+                                    data-ss-cell-field="color_name"
+                                    data-ss-record-key="{{ $row['color_id'] }}"
+                                    title="Double-click to edit name"
+                                >{{ $row['color_name'] }}</span>
                                 @if ($row['stable'])
                                     <span class="ml-1 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">Stable</span>
                                 @endif

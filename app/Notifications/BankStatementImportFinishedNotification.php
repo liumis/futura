@@ -28,7 +28,7 @@ class BankStatementImportFinishedNotification extends Notification
     {
         $title = $this->success
             ? 'Bank statement imported'
-            : ($this->duplicate ? 'Duplicate bank statement' : 'Bank statement could not be imported');
+            : ($this->duplicate ? 'Already imported' : 'Bank statement could not be imported');
 
         return [
             'type' => 'bank_statement_import',

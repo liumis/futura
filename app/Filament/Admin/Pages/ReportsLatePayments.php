@@ -4,15 +4,20 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
+use App\Models\Invoice;
+use App\Models\Payment;
 use App\Services\ActivityLogger;
 use App\Services\LatePaymentsReportBuilder;
 use BackedEnum;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
+use Livewire\Attributes\Renderless;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -124,6 +129,150 @@ class ReportsLatePayments extends Page implements HasForms
         }
 
         return Invoices::getUrl();
+    }
+
+    /**
+     * @return array{company: string}|false
+     */
+    #[Renderless]
+    public function updateLatePaymentCompany(string $source, int $recordId, ?string $value): array|false
+    {
+        $name = filled($value) ? trim((string) $value) : '';
+        if ($name === '') {
+            Notification::make()
+                ->title('Company name is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $contact = match ($source) {
+            LatePaymentsReportBuilder::SOURCE_INVOICE => Invoice::query()->with('contact')->find($recordId)?->contact,
+            LatePaymentsReportBuilder::SOURCE_CONTRACT => Payment::query()->with('contact')->find($recordId)?->contact,
+            default => null,
+        };
+
+        if ($contact === null) {
+            Notification::make()
+                ->title('No company linked to this row')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $contact->forceFill([
+            'company_name' => $name,
+        ])->save();
+
+        return ['company' => $name];
+    }
+
+    /**
+     * Updates invoice payment term (from invoice date → due) or one-time contract due date.
+     */
+    public function updateLatePaymentDueDate(string $source, int $recordId, ?string $value): bool
+    {
+        if (! filled($value)) {
+            Notification::make()
+                ->title('Due date is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        try {
+            $due = Carbon::parse((string) $value)->startOfDay();
+        } catch (\Throwable) {
+            Notification::make()
+                ->title('Invalid due date')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        if ($source === LatePaymentsReportBuilder::SOURCE_INVOICE) {
+            $invoice = Invoice::query()->with('contact')->find($recordId);
+            if ($invoice === null) {
+                Notification::make()
+                    ->title('Invoice not found')
+                    ->danger()
+                    ->send();
+
+                return false;
+            }
+
+            if ($invoice->invoice_date === null) {
+                Notification::make()
+                    ->title('Invoice date is missing')
+                    ->body('Set the invoice date before editing the due date.')
+                    ->warning()
+                    ->send();
+
+                return false;
+            }
+
+            $term = (int) $invoice->invoice_date->copy()->startOfDay()->diffInDays($due, false);
+            if ($term < 0) {
+                Notification::make()
+                    ->title('Due date cannot be before invoice date')
+                    ->warning()
+                    ->send();
+
+                return false;
+            }
+
+            $invoice->forceFill([
+                'payment_term' => $term,
+            ])->save();
+
+            $contact = $invoice->contact;
+            if ($contact !== null && (int) ($contact->payment_term ?? -1) !== $term) {
+                $contact->forceFill([
+                    'payment_term' => $term,
+                ])->save();
+            }
+
+            return true;
+        }
+
+        if ($source === LatePaymentsReportBuilder::SOURCE_CONTRACT) {
+            $payment = Payment::query()->find($recordId);
+            if ($payment === null) {
+                Notification::make()
+                    ->title('Contract payment not found')
+                    ->danger()
+                    ->send();
+
+                return false;
+            }
+
+            if (! $payment->isOneTime()) {
+                Notification::make()
+                    ->title('Recurring contract due dates are calculated')
+                    ->body('Edit the contract schedule on the payment page instead.')
+                    ->warning()
+                    ->send();
+
+                return false;
+            }
+
+            $payment->forceFill([
+                'due_date' => $due->toDateString(),
+            ])->save();
+
+            return true;
+        }
+
+        Notification::make()
+            ->title('Unknown payment source')
+            ->warning()
+            ->send();
+
+        return false;
     }
 
     public function exportCsvAction(): Action

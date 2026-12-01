@@ -2,8 +2,13 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
+use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Models\Collection;
 use App\Models\Color;
 use BackedEnum;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -11,10 +16,12 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class ReportsLowStock extends Page implements HasTable
 {
+    use HasDoubleClickCellEdit;
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-exclamation-triangle';
@@ -36,20 +43,29 @@ class ReportsLowStock extends Page implements HasTable
         return $table
             ->query(fn (): Builder => $this->colorsQuery())
             ->columns([
-                Tables\Columns\TextColumn::make('collection.name')
-                    ->label('Collection')
-                    ->searchable()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('collection.name')
+                        ->label('Collection')
+                        ->searchable()
+                        ->sortable(),
+                    'collection',
+                ),
 
-                Tables\Columns\TextColumn::make('color_name')
-                    ->label('Color')
-                    ->searchable()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('color_name')
+                        ->label('Color')
+                        ->searchable()
+                        ->sortable(),
+                    'color_name',
+                ),
 
-                Tables\Columns\TextColumn::make('color_code')
-                    ->label('Color code')
-                    ->searchable()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('color_code')
+                        ->label('Color code')
+                        ->searchable()
+                        ->sortable(),
+                    'color_code',
+                ),
 
                 Tables\Columns\TextColumn::make('stock_meters')
                     ->label('Total stock (m)')
@@ -62,11 +78,14 @@ class ReportsLowStock extends Page implements HasTable
                     ->color('danger')
                     ->weight('semibold'),
 
-                Tables\Columns\TextColumn::make('recommended_stock')
-                    ->label('Recommended (m)')
-                    ->numeric()
-                    ->alignEnd()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('recommended_stock')
+                        ->label('Recommended (m)')
+                        ->numeric()
+                        ->alignEnd()
+                        ->sortable(),
+                    'recommended_stock',
+                ),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('collection_id')
@@ -120,5 +139,74 @@ class ReportsLowStock extends Page implements HasTable
     public static function formatMeters(float $quantity): string
     {
         return rtrim(rtrim(number_format($quantity, 3, '.', ''), '0'), '.');
+    }
+
+    protected function doubleClickCellEditRecord(string|int $key): ?Model
+    {
+        return Color::query()->with('collection')->find($key);
+    }
+
+    /**
+     * @return array<string, array{label: string, form: mixed, fill: \Closure, save: \Closure, can?: \Closure, description?: mixed}>
+     */
+    protected function doubleClickCellEditFields(): array
+    {
+        return [
+            'collection' => [
+                'label' => 'Collection',
+                'description' => 'Updates this color’s collection everywhere it appears.',
+                'form' => fn (): Select => Select::make('value')
+                    ->label('Collection')
+                    ->options(fn (): array => Collection::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->native(false),
+                'fill' => fn (Color $record): int => (int) $record->collection_id,
+                'save' => function (Color $record, mixed $value): void {
+                    $collectionId = (int) $this->doubleClickValidate($value, ['required', 'integer', 'exists:collections,id']);
+                    $record->update(['collection_id' => $collectionId]);
+                },
+            ],
+            'color_name' => [
+                'label' => 'Color name',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Color')
+                    ->required()
+                    ->maxLength(255),
+                'fill' => fn (Color $record): string => (string) $record->color_name,
+                'save' => function (Color $record, mixed $value): void {
+                    $name = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
+                    $record->update(['color_name' => $name]);
+                },
+            ],
+            'color_code' => [
+                'label' => 'Color code',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Color code')
+                    ->required()
+                    ->maxLength(255),
+                'fill' => fn (Color $record): string => (string) $record->color_code,
+                'save' => function (Color $record, mixed $value): void {
+                    $code = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
+                    $record->update(['color_code' => $code]);
+                },
+            ],
+            'recommended_stock' => [
+                'label' => 'Recommended stock (m)',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Recommended stock (m)')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->required()
+                    ->suffix('m'),
+                'fill' => fn (Color $record): int => (int) ($record->recommended_stock ?? 0),
+                'save' => function (Color $record, mixed $value): void {
+                    $recommended = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
+                    $record->update(['recommended_stock' => $recommended]);
+                },
+            ],
+        ];
     }
 }

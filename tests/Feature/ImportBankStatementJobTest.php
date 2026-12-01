@@ -9,6 +9,7 @@ use App\Models\BankStatementTransaction;
 use App\Models\SharepointSetting;
 use App\Models\User;
 use App\Notifications\BankStatementImportFinishedNotification;
+use App\Services\BankStatements\PendingBankStatementImports;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -60,7 +61,10 @@ class ImportBankStatementJobTest extends TestCase
             ->set('data.file_paths', [$relative])
             ->set('data.comment', 'async pdf')
             ->call('import')
-            ->assertNotified('PDF import started');
+            ->assertNotified('PDF import started')
+            ->assertSet('watchingPendingPdfImports', true)
+            ->assertSee('PDF import in progress')
+            ->assertSee('async-test.pdf');
 
         Bus::assertDispatched(ImportBankStatementJob::class, function (ImportBankStatementJob $job) use ($relative): bool {
             return $job->relativePath === $relative
@@ -68,6 +72,10 @@ class ImportBankStatementJobTest extends TestCase
                 && $job->userId === (int) $this->admin->getKey()
                 && $job->comment === 'async pdf';
         });
+
+        $pending = PendingBankStatementImports::all((int) $this->admin->getKey());
+        $this->assertCount(1, $pending);
+        $this->assertSame('async-test.pdf', $pending[0]['filename'] ?? null);
 
         $this->assertSame(0, BankStatementImport::query()->count());
     }
@@ -92,6 +100,8 @@ class ImportBankStatementJobTest extends TestCase
             ], 200),
         ]);
 
+        PendingBankStatementImports::add((int) $this->admin->getKey(), 'seb-statement-08m.pdf');
+
         $job = new ImportBankStatementJob(
             $relative,
             'seb-statement-08m.pdf',
@@ -102,6 +112,7 @@ class ImportBankStatementJobTest extends TestCase
 
         $this->assertGreaterThanOrEqual(20, BankStatementTransaction::query()->count());
         $this->assertSame('LT117044090110985504', BankStatementImport::query()->value('account_iban'));
+        $this->assertSame([], PendingBankStatementImports::all((int) $this->admin->getKey()));
 
         Notification::assertSentTo(
             $this->admin,

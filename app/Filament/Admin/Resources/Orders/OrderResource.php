@@ -917,7 +917,7 @@ class OrderResource extends Resource
                         ->placeholder('—'),
                     'customer_name',
                     fn (Order $record): bool => $record->user_id !== null,
-                    title: 'Double-click to edit customer',
+                    title: 'Double-click to edit',
                 ),
 
                 DoubleClickCellEdit::enable(

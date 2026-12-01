@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Filament\Admin\Resources\Orders\Pages\ListOrders;
-use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\Order;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -27,10 +26,10 @@ class OrderListDoubleClickCellEditTest extends TestCase
         $this->assertStringContainsString('data-ss-cell-field="customer_name"', $html);
         $this->assertStringContainsString('data-ss-cell-field="order_date"', $html);
         $this->assertStringContainsString('data-ss-record-key="'.$order->id.'"', $html);
-        $this->assertStringContainsString('Double-click to edit customer', $html);
+        $this->assertStringContainsString('Double-click to edit', $html);
     }
 
-    public function test_double_click_customer_opens_customer_edit_page(): void
+    public function test_double_click_edit_updates_customer_company_name(): void
     {
         $this->actingAsAdmin();
 
@@ -41,8 +40,15 @@ class OrderListDoubleClickCellEditTest extends TestCase
         $order = Order::factory()->create(['user_id' => $customer->id]);
 
         Livewire::test(ListOrders::class)
-            ->call('openDoubleClickCellEdit', (string) $order->id, 'customer_name')
-            ->assertRedirect(UserResource::getUrl('edit', ['record' => $customer]));
+            ->callAction('doubleClickCellEdit', data: [
+                'value' => 'New Co Name',
+            ], arguments: [
+                'recordKey' => (string) $order->id,
+                'field' => 'customer_name',
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('New Co Name', $customer->fresh()?->company_name);
     }
 
     public function test_double_click_edit_updates_order_date(): void

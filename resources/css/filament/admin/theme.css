@@ -250,6 +250,14 @@ html.fi,
     border-color: #444444;
 }
 
+/* Beat generic item hover (color:#222) which otherwise yields black-on-black. */
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:hover > .fi-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order > .fi-sidebar-item-btn:focus-visible > .fi-icon {
+    color: #ffffff;
+}
+
 .fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn {
     background: #ffffff;
     border-color: #222222;
@@ -257,6 +265,19 @@ html.fi,
 
 .fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
 .fi-sidebar .fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn > .fi-icon {
+    color: #222222;
+}
+
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible {
+    background: #f4f4f1;
+    border-color: #222222;
+}
+
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:hover > .fi-icon,
+.fi-sidebar .fi-sidebar-item-has-url.fi-sidebar-new-order.fi-active > .fi-sidebar-item-btn:focus-visible > .fi-icon {
     color: #222222;
 }
 
@@ -338,6 +359,16 @@ html.fi,
 .fi-fo-wizard-header,
 .fi-tabs {
     border-radius: 0 !important;
+}
+
+/*
+ * Filament’s date panel defaults to position:absolute, so Alpine x-float
+ * coordinates get clipped by .fi-modal-window-ctn { overflow-y: auto }.
+ * Keep overflow scrolling on the modal; pin the panel to the viewport instead.
+ */
+.fi-fo-date-time-picker-panel {
+    position: fixed !important;
+    z-index: 80 !important;
 }
 
 .fi-section,
@@ -444,21 +475,24 @@ html.fi,
     padding-inline-end: 2.2rem !important;
 }
 
-/* Clearable selects need extra end padding so the absolute “x” (end-8) + chevron fit. */
+/* Clearable selects need extra end padding so the absolute “x” + chevron fit. */
 .fi-select-input-ctn-clearable .fi-select-input-btn {
-    padding-inline-end: 3.1rem !important;
+    padding-inline-end: 3.35rem !important;
 }
 
-.fi-select-input-value-remove-btn {
-    /* Vertically center next to the chevron inside the denser 1.6rem select. */
+.fi-select-input .fi-select-input-value-remove-btn {
+    /* Keep clear (X) vertically centered and clearly left of the chevron.
+       Use Filament’s top:50% + --tw-translate-y:-50% path (Vite strips bare `translate:`). */
     position: absolute !important;
-    inset-inline-end: 1.85rem !important;
+    inset-inline-end: 2.15rem !important;
     inset-inline-start: auto !important;
-    top: 0 !important;
-    bottom: 0 !important;
-    margin-block: auto !important;
-    height: 0.95rem;
-    width: 0.95rem;
+    top: 50% !important;
+    bottom: auto !important;
+    margin-block: 0 !important;
+    height: 1rem;
+    width: 1rem;
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: -50% !important;
     transform: none !important;
     display: inline-flex !important;
     align-items: center;
@@ -467,7 +501,7 @@ html.fi,
     padding: 0;
 }
 
-.fi-select-input-value-remove-btn .fi-icon {
+.fi-select-input .fi-select-input-value-remove-btn .fi-icon {
     width: 0.85rem;
     height: 0.85rem;
     display: block;
@@ -1264,12 +1298,20 @@ html.fi,
 /* Double-click cell edit (Stock and other opted-in tables) */
 .fi-ta-cell.ss-cell-edit,
 .fi-ta-text.ss-cell-edit,
-td.ss-cell-edit {
+td.ss-cell-edit,
+span.ss-cell-edit {
     cursor: pointer;
 }
 
+/* Keep Filament record-url <a.fi-ta-col> from stealing clicks on editable cells. */
+.fi-ta-cell.ss-cell-edit > a.fi-ta-col,
+td.ss-cell-edit > a.fi-ta-col {
+    pointer-events: none;
+}
+
 .fi-ta-cell.ss-cell-edit:hover,
-td.ss-cell-edit:hover {
+td.ss-cell-edit:hover,
+span.ss-cell-edit:hover {
     @apply bg-primary-50/80 dark:bg-primary-950/40;
 }
 

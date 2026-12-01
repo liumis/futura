@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\InvoiceCodes;
 
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\InvoiceCode;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -82,10 +83,13 @@ class InvoiceCodeResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('name')
-                    ->searchable()
-                    ->sortable()
-                    ->formatStateUsing(fn (string $state, InvoiceCode $record): string => str_repeat('   ', $record->depth()).$state),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('name')
+                        ->searchable()
+                        ->sortable()
+                        ->formatStateUsing(fn (string $state, InvoiceCode $record): string => str_repeat('   ', $record->depth()).$state),
+                    'name',
+                ),
 
                 Tables\Columns\TextColumn::make('parent.code')
                     ->label('Parent code')

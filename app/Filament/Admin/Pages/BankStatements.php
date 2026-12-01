@@ -33,6 +33,7 @@ use App\Services\BankStatements\BankStatementInvoiceMatcher;
 use App\Services\BankStatements\BankStatementMissingDocumentsPdfGenerator;
 use App\Services\BankStatements\BankStatementPaymentMatcher;
 use App\Services\BankStatements\BankStatementSalaryMatcher;
+use App\Services\BankStatements\PendingBankStatementImports;
 use App\Models\BusinessTripRequest;
 use App\Services\SharepointBankStatementUploader;
 use App\Support\Money;
@@ -100,6 +101,9 @@ class BankStatements extends Page implements HasForms
     public int $rowLimit = 100;
 
     public int $filteredRowCount = 0;
+
+    /** Tracks whether a PDF background import was in progress (for finish toast). */
+    public bool $watchingPendingPdfImports = false;
 
     /**
      * Full-filter month totals (not limited to the visible page of rows).
@@ -302,7 +306,7 @@ class BankStatements extends Page implements HasForms
             ->components([
                 FileUpload::make('file_paths')
                     ->label('Upload bank statements')
-                    ->helperText(UploadLimits::withExistingNote('ISO 20022 XML (camt.053 / camt.052), accounting Excel (.xls / .xlsx, all sheets), or bank PDF statements (e.g. SEB sąskaitos išrašas — multi-account PDFs are split by account). PDF import runs in the background (OCR can take 1–2 minutes) — you get a notification when it finishes. Long scanned PDFs may hit the OCR page limit; if import warns about missing pages, upload one account (or fewer pages) per file. Duplicate files and lines already in the system are not imported. Files are stored on SharePoint and registered as Documents (Banko išrašas). Multiple files are merged into the matching month.'))
+                    ->helperText(UploadLimits::withExistingNote('XML / Excel import immediately. PDF import runs in the background (OCR ~1–2 min) — a yellow banner stays on this page until it finishes, and the bell gets a notification. Multi-account PDFs are split by account; long scans may hit OCR page limits. Duplicates are skipped. Files go to SharePoint as Documents (Banko išrašas).'))
                     ->acceptedFileTypes([
                         'application/xml',
                         'text/xml',
@@ -385,9 +389,14 @@ class BankStatements extends Page implements HasForms
             // PDF OCR often exceeds Cloudflare/proxy limits (~30–60s) — finish the HTTP
             // response first, then import in the same request lifecycle.
             if (str_ends_with(strtolower($path), '.pdf')) {
+                $filename = basename($path);
+                PendingBankStatementImports::add(
+                    $userId !== null ? (int) $userId : null,
+                    $filename,
+                );
                 ImportBankStatementJob::dispatch(
                     $path,
-                    basename($path),
+                    $filename,
                     $userId !== null ? (int) $userId : null,
                     $comment,
                 )->afterResponse();
@@ -443,10 +452,12 @@ class BankStatements extends Page implements HasForms
         }
 
         if ($queuedPdfs > 0) {
+            $this->watchingPendingPdfImports = true;
             Notification::make()
                 ->title($queuedPdfs === 1 ? 'PDF import started' : $queuedPdfs.' PDF imports started')
-                ->body('OCR can take 1–2 minutes. You will get a notification when it finishes — then refresh Bank statements.')
+                ->body('OCR usually takes 1–2 minutes. Keep this page open — the yellow banner shows progress, and the bell notification appears when it finishes.')
                 ->info()
+                ->persistent()
                 ->send();
         }
 
@@ -481,9 +492,10 @@ class BankStatements extends Page implements HasForms
 
         foreach ($duplicates as $duplicate) {
             Notification::make()
-                ->title('Duplicate bank statement')
+                ->title('Already imported')
                 ->body($duplicate)
                 ->warning()
+                ->persistent()
                 ->send();
         }
 
@@ -514,6 +526,76 @@ class BankStatements extends Page implements HasForms
             'counterpart_name' => $counterpart,
             'fingerprint' => $fingerprint,
         ])->save();
+    }
+
+    #[Renderless]
+    public function updateCounterpartIban(int $transactionId, ?string $value): void
+    {
+        $transaction = $this->resolveTransaction($transactionId);
+        $iban = filled($value) ? strtoupper(preg_replace('/\s+/', '', trim((string) $value)) ?? '') : null;
+        $iban = $iban === '' ? null : $iban;
+
+        if ((string) ($transaction->counterpart_iban ?? '') === (string) ($iban ?? '')) {
+            return;
+        }
+
+        $transaction->forceFill([
+            'counterpart_iban' => $iban,
+        ]);
+        $fingerprint = $this->fingerprintForCounterpartChange($transaction, $transaction->counterpart_name);
+
+        $transaction->forceFill([
+            'counterpart_iban' => $iban,
+            'fingerprint' => $fingerprint,
+        ])->save();
+    }
+
+    /**
+     * Inline booking date edit (re-renders so month filters / stacks stay in sync).
+     */
+    public function updateBookingDate(int $transactionId, ?string $value): bool
+    {
+        $transaction = $this->resolveTransaction($transactionId);
+
+        if (! filled($value)) {
+            Notification::make()
+                ->title('Date is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        try {
+            $date = Carbon::parse((string) $value)->toDateString();
+        } catch (\Throwable) {
+            Notification::make()
+                ->title('Invalid date')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        if (optional($transaction->booking_date)?->toDateString() === $date) {
+            return true;
+        }
+
+        $monthKey = Carbon::parse($date)->format('Y-m');
+
+        $transaction->forceFill([
+            'booking_date' => $date,
+            'month_key' => $monthKey,
+        ]);
+        $fingerprint = $this->fingerprintForCounterpartChange($transaction, $transaction->counterpart_name);
+
+        $transaction->forceFill([
+            'booking_date' => $date,
+            'month_key' => $monthKey,
+            'fingerprint' => $fingerprint,
+        ])->save();
+
+        return true;
     }
 
     #[Renderless]
@@ -2480,6 +2562,34 @@ class BankStatements extends Page implements HasForms
     public function refreshList(): void
     {
         // Re-render with current filters (Livewire round-trip reloads query results).
+    }
+
+    /**
+     * @return list<array{filename: string, started_at: string}>
+     */
+    public function pendingPdfImports(): array
+    {
+        return PendingBankStatementImports::all(auth()->id());
+    }
+
+    public function pollPendingPdfImports(): void
+    {
+        $hasPending = $this->pendingPdfImports() !== [];
+
+        if ($this->watchingPendingPdfImports && ! $hasPending) {
+            $this->watchingPendingPdfImports = false;
+            Notification::make()
+                ->title('PDF import finished')
+                ->body('New lines should appear below. Open the bell if you need the full import summary.')
+                ->success()
+                ->send();
+
+            return;
+        }
+
+        if ($hasPending) {
+            $this->watchingPendingPdfImports = true;
+        }
     }
 
     public function resetFilters(): void

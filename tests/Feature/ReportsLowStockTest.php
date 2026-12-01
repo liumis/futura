@@ -124,6 +124,64 @@ class ReportsLowStockTest extends TestCase
         );
     }
 
+    public function test_low_stock_supports_double_click_edits(): void
+    {
+        $this->actingAsAdmin();
+
+        $collection = Collection::factory()->create(['name' => 'Catania']);
+        $other = Collection::factory()->create(['name' => 'Dakota']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '1913',
+            'color_name' => 'Black',
+            'recommended_stock' => 200,
+        ]);
+        Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'current_amount' => 1,
+        ]);
+
+        $html = Livewire::test(ReportsLowStock::class)->html();
+        $this->assertStringContainsString('data-ss-cell-field="collection"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="color_name"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="color_code"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="recommended_stock"', $html);
+        $this->assertStringContainsString('data-ss-record-key="'.$color->id.'"', $html);
+
+        Livewire::test(ReportsLowStock::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => $other->id], arguments: [
+                'recordKey' => (string) $color->id,
+                'field' => 'collection',
+            ])
+            ->assertHasNoActionErrors();
+        $this->assertSame($other->id, (int) $color->fresh()?->collection_id);
+
+        Livewire::test(ReportsLowStock::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => 'Charcoal'], arguments: [
+                'recordKey' => (string) $color->id,
+                'field' => 'color_name',
+            ])
+            ->assertHasNoActionErrors();
+        $this->assertSame('Charcoal', $color->fresh()?->color_name);
+
+        Livewire::test(ReportsLowStock::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => '3000'], arguments: [
+                'recordKey' => (string) $color->id,
+                'field' => 'color_code',
+            ])
+            ->assertHasNoActionErrors();
+        $this->assertSame('3000', $color->fresh()?->color_code);
+
+        Livewire::test(ReportsLowStock::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => 50], arguments: [
+                'recordKey' => (string) $color->id,
+                'field' => 'recommended_stock',
+            ])
+            ->assertHasNoActionErrors();
+        $this->assertSame(50, (int) $color->fresh()?->recommended_stock);
+    }
+
     private function actingAsAdmin(): void
     {
         Role::findOrCreate('admin');

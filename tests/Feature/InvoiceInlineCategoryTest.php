@@ -184,6 +184,38 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame('INV-OTHER', $invoice->fresh()->invoice_number);
     }
 
+    public function test_inline_counterpart_and_date_updates(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Old Supplier UAB',
+            'company_id' => '555',
+            'company_address' => 'Vilnius',
+        ]);
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-DATE',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceCounterpart', $invoice->getKey(), 'New Supplier UAB')
+            ->assertOk();
+        $this->assertSame('New Supplier UAB', $contact->fresh()?->company_name);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceDate', $invoice->getKey(), '2026-11-09')
+            ->assertOk();
+        $this->assertSame('2026-11-09', optional($invoice->fresh()?->invoice_date)?->format('Y-m-d'));
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

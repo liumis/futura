@@ -6,13 +6,18 @@ class BankStatementDuplicateException extends BankStatementXmlException
 {
     public static function alreadyImportedFile(?string $existingFilename = null): self
     {
-        $suffix = filled($existingFilename) ? ' ('.$existingFilename.')' : '';
+        $suffix = filled($existingFilename) ? ' as “'.$existingFilename.'”' : '';
 
-        return new self('This bank statement file was already imported'.$suffix.'. Duplicate files are not imported.');
+        return new self(
+            'This PDF was already imported successfully'.$suffix
+            .'. Nothing new to add — open Bank statements and pick the statement month (or All months), then Refresh.'
+        );
     }
 
     public static function allLinesAlreadyImported(): self
     {
-        return new self('All lines in this bank statement are already in the system. Duplicate statements are not imported.');
+        return new self(
+            'All lines from this file are already in Bank statements. Nothing new to import — check the month filter (or All months) and Refresh.'
+        );
     }
 }
