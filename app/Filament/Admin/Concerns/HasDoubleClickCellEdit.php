@@ -3,8 +3,8 @@
 namespace App\Filament\Admin\Concerns;
 
 use Filament\Actions\Action;
-use Filament\Forms\Components\Component;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Component;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +23,7 @@ trait HasDoubleClickCellEdit
      *
      * @return array<string, array{
      *     label: string,
-     *     form?: Component|\Closure(): Component,
+     *     form?: Component|\Closure(): Component|mixed,
      *     fill?: \Closure(Model): mixed,
      *     save?: \Closure(Model, mixed): void,
      *     navigate?: \Closure(Model): ?string,

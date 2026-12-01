@@ -39,10 +39,19 @@ class ListOrders extends ListRecords
     }
 
     /**
-     * @return array<string, array{label: string, form: mixed, fill: \Closure, save: \Closure, can?: \Closure, description?: mixed}>
+     * @return array<string, array{
+     *     label: string,
+     *     form?: mixed,
+     *     fill?: \Closure,
+     *     save?: \Closure,
+     *     navigate?: \Closure,
+     *     can?: \Closure,
+     *     description?: mixed
+     * }>
      */
     protected function doubleClickCellEditFields(): array
     {
+        /** @var array<string, array{label: string, form?: mixed, fill?: \Closure, save?: \Closure, navigate?: \Closure, can?: \Closure, description?: mixed}> $fields */
         $fields = [
             'customer_name' => [
                 'label' => 'Customer',

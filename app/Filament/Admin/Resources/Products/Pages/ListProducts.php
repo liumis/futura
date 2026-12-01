@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Products\Pages;
 
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Products\ProductResource;
+use App\Models\Color;
 use App\Models\Collection;
 use App\Models\Product;
 use Filament\Actions;
@@ -48,12 +49,14 @@ class ListProducts extends ListRecords
                     ->preload()
                     ->required()
                     ->native(false),
-                'fill' => fn (Product $record): ?int => $record->color?->collection_id !== null
-                    ? (int) $record->color->collection_id
-                    : null,
+                'fill' => function (Product $record): ?int {
+                    $color = $record->color;
+
+                    return $color instanceof Color ? (int) $color->collection_id : null;
+                },
                 'save' => function (Product $record, mixed $value): void {
                     $color = $record->color;
-                    if ($color === null) {
+                    if (! $color instanceof Color) {
                         throw ValidationException::withMessages(['value' => 'This product has no color.']);
                     }
 
