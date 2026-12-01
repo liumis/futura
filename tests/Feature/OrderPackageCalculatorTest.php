@@ -44,6 +44,36 @@ class OrderPackageCalculatorTest extends TestCase
         $this->assertSame(60.0, $stats['wood']); // 3 * 20
     }
 
+    public function test_auto_pallet_count_with_20_items_on_palette(): void
+    {
+        $package = Package::query()->create([
+            'name' => 'Euro 20',
+            'items_on_palette' => 20,
+            'total_weight' => 2,
+            'plastic_weight' => 0.3,
+            'cardboard_i_weight' => 0.4,
+            'cardboard_ii_weight' => 0.3,
+            'palette_weight' => 20,
+        ]);
+
+        $order = Order::factory()->create([
+            'package_id' => $package->id,
+            'pallet_count' => null,
+        ]);
+        $product = Product::factory()->create();
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'amount' => 35,
+        ]);
+
+        $stats = OrderPackageCalculator::calculate($order->fresh(['orderItems', 'package']));
+
+        $this->assertSame(35, $stats['items']);
+        $this->assertSame(2, $stats['palletes']); // ceil(35/20)
+        $this->assertSame(40.0, $stats['wood']); // 2 * 20
+    }
+
     public function test_pallet_count_override_wins_over_auto(): void
     {
         $package = Package::query()->create([

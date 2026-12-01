@@ -985,6 +985,9 @@ class OrderResource extends Resource
                                 Forms\Components\Textarea::make('email_body')
                                     ->label('Email preview')
                                     ->rows(14)
+                                    ->extraInputAttributes([
+                                        'style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre;',
+                                    ])
                                     ->columnSpanFull()
                                     ->visible(fn (Get $get, Order $record): bool => self::isTransitionToApproved($get('status'), $record->status)
                                         || self::isTransitionToShipped($get('status'), $record->status)),

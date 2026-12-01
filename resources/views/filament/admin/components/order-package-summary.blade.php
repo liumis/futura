@@ -12,6 +12,7 @@
         paletteCount: 0,
         autoPaletteCount: 0,
         recommendedPaletteCount: 0,
+        itemsOnPalette: 0,
         isManualPalette: false,
         overloadWarning: '',
         amountsFingerprint: '',
@@ -226,6 +227,7 @@
                 this.paletteCount = 0;
                 this.autoPaletteCount = 0;
                 this.recommendedPaletteCount = 0;
+                this.itemsOnPalette = 0;
                 this.isManualPalette = false;
                 this.overloadWarning = '';
                 this.draftPalette = '';
@@ -241,6 +243,7 @@
             }
 
             const itemsOnPalette = Math.max(1, parseInt(selected.items_on_palette || 0, 10));
+            this.itemsOnPalette = itemsOnPalette;
             this.packageCount = items;
             this.autoPaletteCount = items > 0 ? Math.max(1, Math.ceil(items / itemsOnPalette)) : 0;
 
@@ -339,8 +342,13 @@
             </div>
             <div
                 class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                x-show="itemsOnPalette > 0 && !isManualPalette"
+                x-text="'Auto: ÷ ' + itemsOnPalette + ' / palette'"
+            ></div>
+            <div
+                class="mt-1 text-xs text-gray-500 dark:text-gray-400"
                 x-show="autoPaletteCount > 0 && isManualPalette"
-                x-text="'Auto would be ' + autoPaletteCount"
+                x-text="'Auto would be ' + autoPaletteCount + ' (÷ ' + itemsOnPalette + ')'"
             ></div>
             <div
                 class="mt-1 text-xs font-medium text-amber-800 dark:text-amber-200"

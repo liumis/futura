@@ -137,7 +137,7 @@ class WarehouseOrderMailer
             ->get()
             ->keyBy('id');
 
-        $lines = [];
+        $rows = [];
 
         foreach ($amounts as $productId => $amount) {
             $amount = (int) $amount;
@@ -152,28 +152,96 @@ class WarehouseOrderMailer
                 continue;
             }
 
+            $code = self::itemCode($product);
+
             if ($product->isCatalog()) {
-                $lines[] = sprintf(
-                    '%s: %s (%s) × %d',
-                    $product->productType?->name ?? 'Catalog',
-                    $product->name ?? '—',
-                    $product->product_code ?? '—',
-                    $amount,
-                );
+                $rows[] = [
+                    sprintf(
+                        '%s: %s',
+                        $product->productType?->name ?? 'Catalog',
+                        $product->name ?? '—',
+                    ),
+                    $code,
+                    (string) $amount,
+                ];
 
                 continue;
             }
 
-            $lines[] = sprintf(
-                '%s: %s (%s) %s × %d',
-                $product->color?->collection?->name ?? '—',
-                $product->color?->color_name ?? '—',
-                $product->color?->color_code ?? '—',
-                $product->product_code ?? '—',
-                $amount,
-            );
+            $rows[] = [
+                sprintf(
+                    '%s: %s (%s)',
+                    $product->color?->collection?->name ?? '—',
+                    $product->color?->color_name ?? '—',
+                    $product->color?->color_code ?? '—',
+                ),
+                $code,
+                (string) $amount,
+            ];
         }
 
-        return implode("\n", $lines);
+        if ($rows === []) {
+            return '';
+        }
+
+        return self::formatItemsTable($rows);
+    }
+
+    /**
+     * Prefer Darbai_6 / Futura prekės kodas (alternative), then DSV, then internal product_code.
+     */
+    public static function itemCode(Product $product): string
+    {
+        foreach ([$product->alternative_code, $product->dsv_code, $product->product_code] as $code) {
+            $value = trim((string) ($code ?? ''));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return '—';
+    }
+
+    /**
+     * Plain-text table so the product code sits in its own column/cell.
+     *
+     * @param  list<array{0: string, 1: string, 2: string}>  $rows
+     */
+    private static function formatItemsTable(array $rows): string
+    {
+        $header = ['Item', 'Code', 'Qty'];
+        $widths = [
+            max(strlen($header[0]), ...array_map(fn (array $row): int => mb_strlen($row[0]), $rows)),
+            max(strlen($header[1]), ...array_map(fn (array $row): int => mb_strlen($row[1]), $rows)),
+            max(strlen($header[2]), ...array_map(fn (array $row): int => mb_strlen($row[2]), $rows)),
+        ];
+
+        $pad = static function (string $value, int $width): string {
+            $padLen = max(0, $width - mb_strlen($value));
+
+            return $value.str_repeat(' ', $padLen);
+        };
+
+        $line = static function (array $cols) use ($pad, $widths): string {
+            return sprintf(
+                '%s | %s | %s',
+                $pad($cols[0], $widths[0]),
+                $pad($cols[1], $widths[1]),
+                $pad($cols[2], $widths[2]),
+            );
+        };
+
+        $separator = sprintf(
+            '%s-+-%s-+-%s',
+            str_repeat('-', $widths[0]),
+            str_repeat('-', $widths[1]),
+            str_repeat('-', $widths[2]),
+        );
+
+        return implode("\n", [
+            $line($header),
+            $separator,
+            ...array_map($line, $rows),
+        ]);
     }
 }

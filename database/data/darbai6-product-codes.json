@@ -1,0 +1,974 @@
+{
+    "source": "F Duomenys Prekės kodas / Darbai_6.html",
+    "exported_at": "2026-12-01T09:08:28+00:00",
+    "f_duomenys_unique_codes": 183,
+    "mapped": 164,
+    "unmapped": [
+        "/FUTURA/CATALOGUES",
+        "ARGANO133POSEIDON30TRANSP",
+        "BORGA114NUTMEG29",
+        "CATANIA1105AG30",
+        "CATANIA1108SB30",
+        "DAKOTA3000BL20",
+        "DAKOTA3000BL30",
+        "ERASER2125LTGR30",
+        "ERASER2126DAGR",
+        "FERRARA1984CHARCOA30",
+        "LUGANO3302MUGR30",
+        "LUGANO3308SB30",
+        "MERINO7702AN30",
+        "MERINO7712ST30",
+        "MERINO7713GR30",
+        "MERINO7716SB30",
+        "MERINO7717TA30",
+        "PALERMO4444PAL",
+        "PALERMO5555PAL"
+    ],
+    "products": [
+        {
+            "product_code": "//SEGTUVAS.",
+            "alternative_code": "//SEGTUVAS.",
+            "dsv_code": "//BINDER."
+        },
+        {
+            "product_code": "/AGNONA/KATALOGAI",
+            "alternative_code": "/AGNONA/KATALOGAI",
+            "dsv_code": "/AGNONA/CATALOGUES"
+        },
+        {
+            "product_code": "/ARGANO/KATALOGAI",
+            "alternative_code": "/ARGANO/KATALOGAI",
+            "dsv_code": "/ARGANO/CATALOGUES"
+        },
+        {
+            "product_code": "/BORGA/KATALOGAI",
+            "alternative_code": "/BORGA/KATALOGAI",
+            "dsv_code": "/BORGA/CATALOGUES"
+        },
+        {
+            "product_code": "/PALOMA/KATALOGAI",
+            "alternative_code": "/PALOMA/KATALOGAI",
+            "dsv_code": "/PALOMA/CATALOGUES"
+        },
+        {
+            "product_code": "/SARAMO/KATALOGAI",
+            "alternative_code": "/SARAMO/KATALOGAI",
+            "dsv_code": "/SARAMO/CATALOGUES"
+        },
+        {
+            "product_code": "AG101-30",
+            "alternative_code": "AGNONA101WHITE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG102-30",
+            "alternative_code": "AGNONA102ARCTIC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG103-25",
+            "alternative_code": "AGNONA103BLANC25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG103-28",
+            "alternative_code": "AGNONA103BLANC28",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG103-30",
+            "alternative_code": "AGNONA103BLANC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG104-25",
+            "alternative_code": "AGNONA104OATMEAL25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG104-30",
+            "alternative_code": "AGNONA104OATMEALC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG105-30",
+            "alternative_code": "AGNONA105PARCHMENT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG106-30",
+            "alternative_code": "AGNONA106BONE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG107-30",
+            "alternative_code": "AGNONA107STARFISH30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG108-30",
+            "alternative_code": "AGNONA108SAFARI30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG109-30",
+            "alternative_code": "AGNONA109COFFEE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG110-30",
+            "alternative_code": "AGNONA110BUFF30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG111-30",
+            "alternative_code": "AGNONA111COBBLE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG112-30",
+            "alternative_code": "AGNONA112TAUPE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG113-30",
+            "alternative_code": "AGNONA113DESERT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG114-30",
+            "alternative_code": "AGNONA114COCOA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG115-30",
+            "alternative_code": "AGNONA115FOXTROT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG116-30",
+            "alternative_code": "AGNONA116ADOBE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG117-30",
+            "alternative_code": "AGNONA117CHESTNUT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG118-30",
+            "alternative_code": "AGNONA118MUSTANG30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG119-30",
+            "alternative_code": "AGNONA119MOCCA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG120-30",
+            "alternative_code": "AGNONA120MULCH30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG121-30",
+            "alternative_code": "AGNONA121BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG122-30",
+            "alternative_code": "AGNONA122SHADOW30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG123-30",
+            "alternative_code": "AGNONA123OWL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG124-30",
+            "alternative_code": "AGNONA124SAGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG125-30",
+            "alternative_code": "AGNONA125MONUMENT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG126-30",
+            "alternative_code": "AGNONA126SHARK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG127-30",
+            "alternative_code": "AGNONA127MOON30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG131-30",
+            "alternative_code": "AGNONA131SKY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG132-26",
+            "alternative_code": "AGNONA132BLUE26",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG132-30",
+            "alternative_code": "AGNONA132BLUE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG133-30",
+            "alternative_code": "AGNONA133NAUTIC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG134-30",
+            "alternative_code": "AGNONA134SPACE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG135-30",
+            "alternative_code": "AGNONA135NAVY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG141-30",
+            "alternative_code": "AGNONA141FLOW30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG142-30",
+            "alternative_code": "AGNONA142TURQUOISE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG143-30",
+            "alternative_code": "AGNONA143VIRIDIAN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG144-30",
+            "alternative_code": "AGNONA144SPRUCE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG145-30",
+            "alternative_code": "AGNONA145GREEN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG146-30",
+            "alternative_code": "AGNONA146CALLISTE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG147-30",
+            "alternative_code": "AGNONA147LENTIL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG151-30",
+            "alternative_code": "AGNONA151GOLDFINCH30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG152-30",
+            "alternative_code": "AGNONA152MIMOSA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG161-30",
+            "alternative_code": "AGNONA161ORANGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG162-30",
+            "alternative_code": "AGNONA162RUST30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG171-28",
+            "alternative_code": "AGNONA171RUBY28",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG171-30",
+            "alternative_code": "AGNONA171RUBY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG172-30",
+            "alternative_code": "AGNONA172AURORA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AG173-30",
+            "alternative_code": "AGNONA173ROSE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR101-30",
+            "alternative_code": "ARGANO101ARCTIC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR102-30",
+            "alternative_code": "ARGANO102CREAM30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR103-30",
+            "alternative_code": "ARGANO103OATMEAL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR104-30",
+            "alternative_code": "ARGANO104GRAVEL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR105-30",
+            "alternative_code": "ARGANO105TAN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR106-30",
+            "alternative_code": "ARGANO106STARFISH30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR107-30",
+            "alternative_code": "ARGANO107MINK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR111-30",
+            "alternative_code": "ARGANO111TAUPE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR112-30",
+            "alternative_code": "ARGANO112MULCH30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR113-30",
+            "alternative_code": "ARGANO113MOCCA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR121-30",
+            "alternative_code": "ARGANO121BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR122-30",
+            "alternative_code": "ARGANO122CARBON30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR123-30",
+            "alternative_code": "ARGANO123SHADOW30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR124-25",
+            "alternative_code": "ARGANO124STEEL25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR124-30",
+            "alternative_code": "ARGANO124STEEL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR125-30",
+            "alternative_code": "ARGANO125ELEPHANT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR126-30",
+            "alternative_code": "ARGANO126HARBOR30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR131-30",
+            "alternative_code": "ARGANO131SEA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR132-30",
+            "alternative_code": "ARGANO132SKYDIVER30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR133-30",
+            "alternative_code": "ARGANO133POSEIDON30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR134-30",
+            "alternative_code": "ARGANO134ORION30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR135-30",
+            "alternative_code": "ARGANO135DRAGONFLY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR141-30",
+            "alternative_code": "ARGANO141LIME30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR142-30",
+            "alternative_code": "ARGANO142OLIVE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR161-30",
+            "alternative_code": "ARGANO161PECAN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR162-24",
+            "alternative_code": "ARGANO162AUTUMN24",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR162-30",
+            "alternative_code": "ARGANO162AUTUMN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR171-30",
+            "alternative_code": "ARGANO171GOJI30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR172-27",
+            "alternative_code": "ARGANO172MERLOT27",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR172-30",
+            "alternative_code": "ARGANO172MERLOT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "AR181-30",
+            "alternative_code": "ARGANO181ACAI30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO101-30",
+            "alternative_code": "BORGA101WHITE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO102-30",
+            "alternative_code": "BORGA102VANILLA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO103-30",
+            "alternative_code": "BORGA103BEIGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO104-30",
+            "alternative_code": "BORGA104SAFARI30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO105-28",
+            "alternative_code": "BORGA105OAK28",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO105-30",
+            "alternative_code": "BORGA105OAK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO106-30",
+            "alternative_code": "BORGA106PEBBLE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO107-30",
+            "alternative_code": "BORGA107TEAK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO111-25",
+            "alternative_code": "BORGA111CAMEL25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO111-30",
+            "alternative_code": "BORGA111CAMEL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO112-30",
+            "alternative_code": "BORGA112TOBACCO30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO113-30",
+            "alternative_code": "BORGA113COGNAC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO114-25",
+            "alternative_code": "BORGA114NUTMEG25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO114-30",
+            "alternative_code": "BORGA114NUTMEG30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO115-30",
+            "alternative_code": "BORGA115MOCCA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO121-30",
+            "alternative_code": "BORGA121BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO122-27",
+            "alternative_code": "BORGA122COAL27",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO122-30",
+            "alternative_code": "BORGA122COAL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO123-30",
+            "alternative_code": "BORGA123ELEPHANT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO124-30",
+            "alternative_code": "BORGA124DRIZZLE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO131-30",
+            "alternative_code": "BORGA131SURF30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO132-25",
+            "alternative_code": "BORGA132TIDE25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO132-30",
+            "alternative_code": "BORGA132TIDE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO133-30",
+            "alternative_code": "BORGA133DEEP30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO141-30",
+            "alternative_code": "BORGA141LAUREL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO142-30",
+            "alternative_code": "BORGA142KOMBU30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO151-30",
+            "alternative_code": "BORGA151MUSTARD30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO161-30",
+            "alternative_code": "BORGA161PICANTE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO171-30",
+            "alternative_code": "BORGA171MERLOT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO172-30",
+            "alternative_code": "BORGA172GOJI30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "BO173-30",
+            "alternative_code": "BORGA173ROSE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "CA1105-30",
+            "alternative_code": "CATANIA1105ALPINEGREY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "CA1108-30",
+            "alternative_code": "CATANIA1108SILKBEIGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "CA1913-23",
+            "alternative_code": "CATANIA1913BLACK23",
+            "dsv_code": null
+        },
+        {
+            "product_code": "CA1913-30",
+            "alternative_code": "CATANIA1913BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "DA3000-20",
+            "alternative_code": "DAKOTA3000BLACK20",
+            "dsv_code": null
+        },
+        {
+            "product_code": "DA3000-30",
+            "alternative_code": "DAKOTA3000BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ER2115-30",
+            "alternative_code": "ERASER2115BEIGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ER2125-30",
+            "alternative_code": "ERASER2125LTGREY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "FE1984-30",
+            "alternative_code": "FERRARA1984CHARCOAL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "LU3302-30",
+            "alternative_code": "LUGANO3302MUSSELGREY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "LU3306-30",
+            "alternative_code": "LUGANO3306CHRYSTALGREY30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "LU3308-30",
+            "alternative_code": "LUGANO3308SILKBEIGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ME7702-30",
+            "alternative_code": "MERINO7702ANTHRACITE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ME7712-30",
+            "alternative_code": "MERINO7712STONE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ME7713-30",
+            "alternative_code": "MERINO7713GRAVEL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ME7716-30",
+            "alternative_code": "MERINO7716SADDLEBROWN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "ME7717-30",
+            "alternative_code": "MERINO7717TARTUFO30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "MEK3000-30",
+            "alternative_code": "MERINOK3000BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "OLD",
+            "alternative_code": null,
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA101-30",
+            "alternative_code": "PALOMA101WHITE30",
+            "dsv_code": "25229E101WHITE30"
+        },
+        {
+            "product_code": "PA102-30",
+            "alternative_code": "PALOMA102VANILLA30",
+            "dsv_code": "25229E102VANILLA30"
+        },
+        {
+            "product_code": "PA103-30",
+            "alternative_code": "PALOMA103PEARL30",
+            "dsv_code": "25229E103PEARL30"
+        },
+        {
+            "product_code": "PA104-30",
+            "alternative_code": "PALOMA104BISCUIT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA105-27",
+            "alternative_code": "PALOMA105CREAM27",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA105-30",
+            "alternative_code": "PALOMA105CREAM30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA106-30",
+            "alternative_code": "PALOMA106STARFISH30",
+            "dsv_code": "25229E106STARFISH30"
+        },
+        {
+            "product_code": "PA107-30",
+            "alternative_code": "PALOMA107KHAKI30",
+            "dsv_code": "25229E107KHAKI30"
+        },
+        {
+            "product_code": "PA108-30",
+            "alternative_code": "PALOMA108TWIG30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA109-30",
+            "alternative_code": "PALOMA109TEAK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA111-30",
+            "alternative_code": "PALOMA111DUNE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA112-30",
+            "alternative_code": "PALOMA112BRICK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA113-30",
+            "alternative_code": "PALOMA113CHESTNUT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA114-30",
+            "alternative_code": "PALOMA114MOCCA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA115-30",
+            "alternative_code": "PALOMA115CHOCOLATE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA121-28",
+            "alternative_code": "PALOMA121BLACK28",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA121-30",
+            "alternative_code": "PALOMA121BLACK30",
+            "dsv_code": "25229E121BLACK30"
+        },
+        {
+            "product_code": "PA122-30",
+            "alternative_code": "PALOMA122COAL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA123-30",
+            "alternative_code": "PALOMA123GRANITE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA124-30",
+            "alternative_code": "PALOMA124GHOST30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA125-30",
+            "alternative_code": "PALOMA125PALOMA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA126-24",
+            "alternative_code": "PALOMA126STONE24",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA126-30",
+            "alternative_code": "PALOMA126STONE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA131-30",
+            "alternative_code": "PALOMA131CORAL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA132-30",
+            "alternative_code": "PALOMA132ADRIA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA133-30",
+            "alternative_code": "PALOMA133ARONA30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA134-30",
+            "alternative_code": "PALOMA134BERING30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA135-30",
+            "alternative_code": "PALOMA135MARITIME30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA141-26",
+            "alternative_code": "PALOMA141PALM26",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA141-30",
+            "alternative_code": "PALOMA141PALM30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA142-30",
+            "alternative_code": "PALOMA142EDEN30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA161-30",
+            "alternative_code": "PALOMA161ORANGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA171-30",
+            "alternative_code": "PALOMA171PINK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA172-30",
+            "alternative_code": "PALOMA172FIRE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "PA173-30",
+            "alternative_code": "PALOMA173GARNET30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA102-25",
+            "alternative_code": "SARAMO102CREAM25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA102-30",
+            "alternative_code": "SARAMO102CREAM30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA103-30",
+            "alternative_code": "SARAMO103BONE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA104-30",
+            "alternative_code": "SARAMO104STARFISH30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA105-30",
+            "alternative_code": "SARAMO105CAMEL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA111-25",
+            "alternative_code": "SARAMO111GREIGE25",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA111-30",
+            "alternative_code": "SARAMO111GREIGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA112-30",
+            "alternative_code": "SARAMO112RUSTIC30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA113-30",
+            "alternative_code": "SARAMO113BISON30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA114-30",
+            "alternative_code": "SARAMO114COFFEE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA121-30",
+            "alternative_code": "SARAMO121BLACK30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA122-30",
+            "alternative_code": "SARAMO122COAL30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA131-30",
+            "alternative_code": "SARAMO131MIRAGE30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA141-30",
+            "alternative_code": "SARAMO141FOREST30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA171-30",
+            "alternative_code": "SARAMO171MERLOT30",
+            "dsv_code": null
+        },
+        {
+            "product_code": "SA172-30",
+            "alternative_code": "SARAMO172PINK30",
+            "dsv_code": null
+        }
+    ]
+}

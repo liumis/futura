@@ -1,0 +1,47 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Collection;
+use App\Models\Color;
+use App\Models\Product;
+use App\Models\Supplier;
+use App\Services\WarehouseOrderMailer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class WarehouseOrderMailerItemsListTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_items_list_puts_product_code_in_own_column(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Mayur']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_name' => 'Coffee',
+            'color_code' => '109',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG109-30',
+            'alternative_code' => 'AGNONA109COFFEE30',
+            'dsv_code' => null,
+        ]);
+
+        $list = WarehouseOrderMailer::formatItemsList([
+            $product->id => 1,
+        ]);
+
+        $this->assertStringContainsString('AGNONA109COFFEE30', $list);
+        $this->assertStringContainsString('Agnona: Coffee (109)', $list);
+        $this->assertMatchesRegularExpression('/Item\s+\|\s+Code\s+\|\s+Qty/', $list);
+        $this->assertMatchesRegularExpression('/Agnona: Coffee \(109\)\s+\|\s+AGNONA109COFFEE30\s+\|\s+1/', $list);
+        $this->assertStringNotContainsString('AG109-30', $list);
+    }
+}

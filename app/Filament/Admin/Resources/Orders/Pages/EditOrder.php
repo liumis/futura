@@ -109,6 +109,9 @@ class EditOrder extends EditRecord
                         ->label('Email preview')
                         ->rows(14)
                         ->required()
+                        ->extraInputAttributes([
+                            'style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre;',
+                        ])
                         ->columnSpanFull(),
                 ])
                 ->fillForm(function (): array {
@@ -240,6 +243,9 @@ class EditOrder extends EditRecord
                 Forms\Components\Textarea::make('email_body')
                     ->label('Email preview')
                     ->rows(14)
+                    ->extraInputAttributes([
+                        'style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre;',
+                    ])
                     ->columnSpanFull(),
             ])
             ->fillForm(fn (): array => [
