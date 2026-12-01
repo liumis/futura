@@ -148,7 +148,7 @@ class OrderPackageCalculator
      */
     public static function resolveItemsOnPalette(?Package $package): int
     {
-        $fromPackage = max(0, (int) ($package?->items_on_palette ?? 0));
+        $fromPackage = max(0, (int) ($package !== null ? $package->items_on_palette : 0));
         $fromShipping = 0;
 
         try {
