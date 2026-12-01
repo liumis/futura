@@ -155,9 +155,12 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             return true;
         }
 
-        $groupName = $group instanceof UnitEnum
-            ? ($group instanceof AdminModule ? $group->navigationGroup() : (string) $group->value)
-            : $group;
+        $groupName = match (true) {
+            $group instanceof AdminModule => $group->navigationGroup(),
+            $group instanceof \BackedEnum => (string) $group->value,
+            is_string($group) => $group,
+            default => null,
+        };
 
         // Catalog items live under Products and orders; either module grants the group.
         if (is_string($groupName) && in_array($groupName, ['Products and orders', 'Orders', 'Catalog'], true)) {
