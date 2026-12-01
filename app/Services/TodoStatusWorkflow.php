@@ -92,22 +92,11 @@ class TodoStatusWorkflow
 
     public static function canTransition(Todo $todo, mixed $from, mixed $to, ?User $actor = null): bool
     {
-        $fromStatus = self::normalize($from) ?? TodoStatus::New;
         $toStatus = self::normalize($to);
 
-        if ($toStatus === null) {
-            return false;
-        }
-
-        if ($fromStatus === $toStatus) {
-            return true;
-        }
-
-        return in_array(
-            $toStatus,
-            self::allowedNextStatuses($todo, $fromStatus, $actor),
-            true,
-        );
+        // Any valid status may be chosen (dropdown / jump) with confirm in the UI.
+        // Back/Forward buttons still use stepForward()/stepBack() for sequential steps.
+        return $toStatus !== null;
     }
 
     public static function assertCanTransition(Todo $todo, mixed $from, mixed $to, ?User $actor = null): void
@@ -116,42 +105,20 @@ class TodoStatusWorkflow
             return;
         }
 
-        $fromStatus = self::normalize($from) ?? TodoStatus::New;
-        $toStatus = self::normalize($to);
-        $toLabel = $toStatus?->getLabel() ?? (string) $to;
+        $toLabel = self::normalize($to)?->getLabel() ?? (string) $to;
 
-        if (
-            ! self::isSelfManaged($todo)
-            && $fromStatus === TodoStatus::Confirm
-            && in_array($toStatus, [TodoStatus::Returned, TodoStatus::Done], true)
-            && ! self::actorIsResponsible($todo, $actor)
-        ) {
-            throw new \RuntimeException(
-                'Only the responsible person can return this task or mark it done.'
-            );
-        }
-
-        if (self::isSelfManaged($todo)) {
-            throw new \RuntimeException(
-                'Self-assigned tasks follow: New → In progress → Done. Cannot move to '.$toLabel.'.'
-            );
-        }
-
-        throw new \RuntimeException(
-            'Delegated tasks follow: New → In progress → Confirm → Returned/Done. Cannot move to '.$toLabel.'.'
-        );
+        throw new \RuntimeException('Cannot move task status to '.$toLabel.'.');
     }
 
     /**
+     * All statuses for the Status dropdown (jumps require confirm in TaskResource / Dashboard).
+     *
      * @return array<string, string>
      */
     public static function optionsFor(Todo $todo, ?User $actor = null): array
     {
-        $current = self::normalize($todo->status) ?? TodoStatus::New;
-        $statuses = [$current, ...self::allowedNextStatuses($todo, $current, $actor)];
-
         $options = [];
-        foreach ($statuses as $status) {
+        foreach (TodoStatus::cases() as $status) {
             $options[$status->value] = (string) ($status->getLabel() ?? $status->value);
         }
 
