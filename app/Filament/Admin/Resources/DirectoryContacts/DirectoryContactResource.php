@@ -9,6 +9,7 @@ use App\Models\DirectoryContactStage;
 use App\Models\OriginCountry;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,6 +17,7 @@ use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Filters\Filter;
@@ -133,7 +135,16 @@ class DirectoryContactResource extends Resource
 
                 Forms\Components\DatePicker::make('next_contact')
                     ->label('Next contact')
-                    ->native(false),
+                    ->native(false)
+                    ->nullable()
+                    ->suffixAction(
+                        Action::make('resetNextContact')
+                            ->label('Reset')
+                            ->icon('heroicon-o-x-mark')
+                            ->tooltip('Clear next contact')
+                            ->visible(fn (?string $state): bool => filled($state))
+                            ->action(fn (Set $set): mixed => $set('next_contact', null)),
+                    ),
 
                 Section::make('Comments')
                     ->description('Internal notes. Each note is stored with a date and author.')

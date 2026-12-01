@@ -198,6 +198,41 @@ class DirectoryContactStageTest extends TestCase
         $this->assertSame('Distributor', $updated['type']);
     }
 
+    public function test_quick_view_can_clear_next_contact(): void
+    {
+        $this->actingAsAdmin();
+        $country = OriginCountry::query()->first()?->name
+            ?? OriginCountry::query()->create(['name' => 'Lithuania'])->name;
+
+        $contact = DirectoryContact::query()->create([
+            'company_name' => 'Clear Next Co',
+            'country' => $country,
+            'last_contact' => '2026-09-03',
+            'next_contact' => '2026-09-20',
+        ]);
+
+        $page = Livewire::test(ContactsBoard::class)
+            ->assertOk()
+            ->assertSee('Reset');
+
+        $result = $page->instance()->saveContactQuickView($contact->id, [
+            'type' => '',
+            'phone' => '',
+            'email' => '',
+            'last_contact' => '2026-09-03',
+            'next_contact' => '',
+            'comment' => '',
+        ]);
+
+        $this->assertTrue($result['ok']);
+        $contact->refresh();
+        $this->assertSame('2026-09-03', $contact->last_contact?->toDateString());
+        $this->assertNull($contact->next_contact);
+
+        $updated = collect($result['items'])->firstWhere('id', $contact->id);
+        $this->assertSame('', $updated['next_contact']);
+    }
+
     public function test_new_contact_comment_notifies_previous_commenters_only(): void
     {
         Notification::fake();

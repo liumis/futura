@@ -452,6 +452,30 @@
             font-size: 9px;
             color: #6B6B6B;
         }
+        .contact-qv__label-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .contact-qv__label-row .contact-qv__label {
+            margin-bottom: 0;
+        }
+        .contact-qv__reset {
+            border: none;
+            background: transparent;
+            padding: 0;
+            font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
+            font-size: 9px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #6B6B6B;
+            cursor: pointer;
+        }
+        .contact-qv__reset:hover {
+            color: #222222;
+        }
         .contact-qv__input,
         .contact-qv__box textarea {
             width: 100%;

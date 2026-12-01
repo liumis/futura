@@ -72,7 +72,17 @@
                         <input type="date" x-model="quickViewForm.last_contact" class="contact-qv__input">
                     </div>
                     <div>
-                        <label class="contact-qv__label">Next contact</label>
+                        <div class="contact-qv__label-row">
+                            <label class="contact-qv__label">Next contact</label>
+                            <button
+                                type="button"
+                                class="contact-qv__reset"
+                                x-show="!!String(quickViewForm.next_contact || '').trim()"
+                                @click="quickViewForm.next_contact = ''"
+                            >
+                                Reset
+                            </button>
+                        </div>
                         <input type="date" x-model="quickViewForm.next_contact" class="contact-qv__input">
                     </div>
                 </div>
