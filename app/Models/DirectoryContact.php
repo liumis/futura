@@ -40,21 +40,33 @@ class DirectoryContact extends Model
         ];
     }
 
+    /**
+     * @return HasMany<DirectoryContactPerson, $this>
+     */
     public function contactPersons(): HasMany
     {
         return $this->hasMany(DirectoryContactPerson::class);
     }
 
+    /**
+     * @return BelongsTo<DirectoryContactStage, $this>
+     */
     public function stage(): BelongsTo
     {
         return $this->belongsTo(DirectoryContactStage::class, 'directory_contact_stage_id');
     }
 
+    /**
+     * @return HasMany<DirectoryContactComment, $this>
+     */
     public function comments(): HasMany
     {
         return $this->hasMany(DirectoryContactComment::class);
     }
 
+    /**
+     * @return HasOne<DirectoryContactComment, $this>
+     */
     public function latestComment(): HasOne
     {
         return $this->hasOne(DirectoryContactComment::class)->latestOfMany('commented_at');

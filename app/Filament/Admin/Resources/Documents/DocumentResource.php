@@ -384,8 +384,9 @@ class DocumentResource extends Resource
                         $labels = $record->approvalColumnLabels();
                         $parts = $labels !== [] ? [implode(', ', $labels)] : [];
 
-                        if ($record->isApproved() && $record->approval_date) {
-                            $parts[] = $record->approval_date->format('Y-m-d H:i:s');
+                        $approvalDate = $record->approval_date;
+                        if ($record->isApproved() && $approvalDate instanceof \Carbon\CarbonInterface) {
+                            $parts[] = $approvalDate->format('Y-m-d H:i:s');
                         } elseif ($record->pendingInternalApproverLabels() !== []) {
                             $parts[] = 'Pending confirmation';
                         }

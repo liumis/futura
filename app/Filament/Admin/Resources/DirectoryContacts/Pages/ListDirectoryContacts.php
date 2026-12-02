@@ -6,6 +6,7 @@ use App\Enums\DirectoryContactPriority;
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\DirectoryContacts\DirectoryContactResource;
 use App\Models\DirectoryContact;
+use App\Models\DirectoryContactPerson;
 use App\Models\DirectoryContactStage;
 use App\Services\DirectoryContactExcelImporter;
 use App\Support\UploadLimits;
@@ -233,7 +234,7 @@ class ListDirectoryContacts extends ListRecords
                     ->placeholder('e.g. Alain Nu, George Fyseros')
                     ->helperText('Separate people with commas.'),
                 'fill' => fn (DirectoryContact $record): string => $record->contactPersons
-                    ->map(fn ($person): string => $person->fullName())
+                    ->map(fn (DirectoryContactPerson $person): string => $person->fullName())
                     ->filter()
                     ->implode(', '),
                 'save' => function (DirectoryContact $record, mixed $value): void {

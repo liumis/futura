@@ -842,7 +842,9 @@ class ContactsBoard extends Page implements HasForms
 
             $comments[] = [
                 'author' => $author !== '' ? $author : 'Unknown user',
-                'commented_at' => $comment->commented_at?->format('Y-m-d H:i') ?? '',
+                'commented_at' => $comment->commented_at instanceof CarbonInterface
+                    ? $comment->commented_at->format('Y-m-d H:i')
+                    : '',
                 'comment' => (string) $comment->comment,
             ];
         }
@@ -865,8 +867,8 @@ class ContactsBoard extends Page implements HasForms
             'type' => (string) ($contact->type ?? ''),
             'phone' => (string) ($contact->phone ?? ''),
             'email' => (string) ($contact->email ?? ''),
-            'last_contact' => $contact->last_contact?->format('Y-m-d') ?? '',
-            'next_contact' => $contact->next_contact?->format('Y-m-d') ?? '',
+            'last_contact' => $this->formatContactDate($contact->last_contact),
+            'next_contact' => $this->formatContactDate($contact->next_contact),
             'edit_url' => DirectoryContactResource::getUrl('edit', ['record' => $contact]),
             'comments' => $comments,
             'persons' => $persons,
@@ -950,8 +952,16 @@ class ContactsBoard extends Page implements HasForms
      */
     protected function mapKanbanItem(DirectoryContact $contact): array
     {
-        $lastComment = $contact->latestComment?->comment;
-        $lastCommentAt = $contact->latestComment?->commented_at?->format('Y-m-d H:i');
+        $latestComment = $contact->latestComment;
+        $lastComment = $latestComment instanceof DirectoryContactComment
+            ? (string) $latestComment->comment
+            : '';
+        $commentedAt = $latestComment instanceof DirectoryContactComment
+            ? $latestComment->commented_at
+            : null;
+        $lastCommentAt = $commentedAt instanceof CarbonInterface
+            ? $commentedAt->format('Y-m-d H:i')
+            : '';
 
         return [
             'id' => $contact->getKey(),
@@ -962,15 +972,15 @@ class ContactsBoard extends Page implements HasForms
             'priority' => $contact->priority?->label() ?: '',
             'country' => $contact->country ?: '—',
             'phone' => $contact->phone ?: '—',
-            'last_contact' => $contact->last_contact?->format('Y-m-d') ?: '',
-            'next_contact' => $contact->next_contact?->format('Y-m-d') ?: '',
+            'last_contact' => $this->formatContactDate($contact->last_contact),
+            'next_contact' => $this->formatContactDate($contact->next_contact),
             'persons' => $contact->contactPersons
-                ->map(fn ($person): string => $person->fullName())
+                ->map(fn (DirectoryContactPerson $person): string => $person->fullName())
                 ->filter()
                 ->implode(', '),
             'comments_count' => (int) ($contact->comments_count ?? 0),
             'last_comment' => $lastComment,
-            'last_comment_at' => $lastCommentAt ?? '',
+            'last_comment_at' => $lastCommentAt,
             'last_comment_preview' => filled($lastComment) ? Str::limit($lastComment, 80, '...') : '',
             'edit_url' => DirectoryContactResource::getUrl('edit', ['record' => $contact]),
         ];

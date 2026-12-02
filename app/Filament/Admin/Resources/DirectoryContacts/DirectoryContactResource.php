@@ -5,6 +5,8 @@ namespace App\Filament\Admin\Resources\DirectoryContacts;
 use App\Enums\DirectoryContactPriority;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\DirectoryContact;
+use App\Models\DirectoryContactComment;
+use App\Models\DirectoryContactPerson;
 use App\Models\DirectoryContactStage;
 use App\Models\OriginCountry;
 use App\Models\User;
@@ -345,7 +347,7 @@ class DirectoryContactResource extends Resource
                     Tables\Columns\TextColumn::make('persons_list')
                         ->label('Contact persons')
                         ->getStateUsing(fn (DirectoryContact $record): string => $record->contactPersons
-                            ->map(fn ($person): string => $person->fullName())
+                            ->map(fn (DirectoryContactPerson $person): string => $person->fullName())
                             ->filter()
                             ->implode(', '))
                         ->placeholder('—')
@@ -359,16 +361,19 @@ class DirectoryContactResource extends Resource
                     ->icon('heroicon-o-chat-bubble-left-right')
                     ->iconColor('gray')
                     ->sortable()
-                    ->tooltip(function (DirectoryContact $record): ?string {
+                    ->tooltip(function (DirectoryContact $record): string {
                         $comment = $record->latestComment;
 
-                        if ($comment === null || blank($comment->comment)) {
+                        if (! $comment instanceof DirectoryContactComment || blank($comment->comment)) {
                             return ((int) ($record->comments_count ?? 0)) > 0
                                 ? 'Open contact to view comments'
                                 : 'No comments';
                         }
 
-                        $date = (string) ($comment->commented_at?->format('Y-m-d H:i') ?? '');
+                        $commentedAt = $comment->commented_at;
+                        $date = $commentedAt instanceof \Carbon\CarbonInterface
+                            ? $commentedAt->format('Y-m-d H:i')
+                            : '';
                         $body = trim((string) $comment->comment);
                         $prefix = $date !== '' ? $date."\n" : '';
 
@@ -377,18 +382,27 @@ class DirectoryContactResource extends Resource
 
                 Tables\Columns\TextColumn::make('latestComment.comment')
                     ->label('Last comment')
-                    ->state(fn (DirectoryContact $record): ?string => $record->latestComment?->comment)
+                    ->state(function (DirectoryContact $record): ?string {
+                        $comment = $record->latestComment;
+
+                        return $comment instanceof DirectoryContactComment
+                            ? $comment->comment
+                            : null;
+                    })
                     ->formatStateUsing(fn (?string $state): ?string => filled($state)
                         ? Str::limit($state, 60, '...')
                         : null)
                     ->tooltip(function (DirectoryContact $record): ?string {
                         $comment = $record->latestComment;
 
-                        if ($comment === null || blank($comment->comment)) {
+                        if (! $comment instanceof DirectoryContactComment || blank($comment->comment)) {
                             return null;
                         }
 
-                        $date = (string) ($comment->commented_at?->format('Y-m-d H:i') ?? '');
+                        $commentedAt = $comment->commented_at;
+                        $date = $commentedAt instanceof \Carbon\CarbonInterface
+                            ? $commentedAt->format('Y-m-d H:i')
+                            : '';
                         $body = (string) $comment->comment;
 
                         return trim($date."\n".$body);

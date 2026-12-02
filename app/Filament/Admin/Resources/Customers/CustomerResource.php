@@ -41,7 +41,12 @@ class CustomerResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return UserResource::getEloquentQuery()->role(User::ROLE_CUSTOMER);
+        return parent::getEloquentQuery()
+            ->with(['customerLevel', 'vatRate', 'roles'])
+            ->whereHas(
+                'roles',
+                fn (Builder $query): Builder => $query->where('name', User::ROLE_CUSTOMER),
+            );
     }
 
     public static function canViewAny(): bool
