@@ -12,6 +12,7 @@ use App\Support\UploadLimits;
 use Filament\Actions;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -61,7 +62,7 @@ class ListDirectoryContacts extends ListRecords
 
     protected function doubleClickCellEditRecord(string|int $key): ?Model
     {
-        return DirectoryContact::query()->with('stage')->find($key);
+        return DirectoryContact::query()->with(['stage', 'contactPersons'])->find($key);
     }
 
     /**
@@ -186,6 +187,89 @@ class ListDirectoryContacts extends ListRecords
                         'exists:directory_contact_stages,id',
                     ]);
                     $record->update(['directory_contact_stage_id' => $stageId]);
+                },
+            ],
+            'country' => [
+                'label' => 'Country',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Country')
+                    ->maxLength(255),
+                'fill' => fn (DirectoryContact $record): ?string => $record->country,
+                'save' => function (DirectoryContact $record, mixed $value): void {
+                    $country = $this->doubleClickValidate($value, ['nullable', 'string', 'max:255']);
+                    $record->update(['country' => filled($country) ? trim((string) $country) : null]);
+                },
+            ],
+            'email' => [
+                'label' => 'Email',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Email')
+                    ->email()
+                    ->maxLength(255),
+                'fill' => fn (DirectoryContact $record): ?string => $record->email,
+                'save' => function (DirectoryContact $record, mixed $value): void {
+                    $email = $this->doubleClickValidate($value, ['nullable', 'email', 'max:255']);
+                    $record->update(['email' => filled($email) ? trim((string) $email) : null]);
+                },
+            ],
+            'phone' => [
+                'label' => 'Phone',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Phone')
+                    ->tel()
+                    ->maxLength(255),
+                'fill' => fn (DirectoryContact $record): ?string => $record->phone,
+                'save' => function (DirectoryContact $record, mixed $value): void {
+                    $phone = $this->doubleClickValidate($value, ['nullable', 'string', 'max:255']);
+                    $record->update(['phone' => filled($phone) ? trim((string) $phone) : null]);
+                },
+            ],
+            'persons' => [
+                'label' => 'Contact persons',
+                'description' => 'Comma-separated full names. Phone/email on existing people are kept when order matches.',
+                'form' => fn (): Textarea => Textarea::make('value')
+                    ->label('Contact persons')
+                    ->rows(3)
+                    ->placeholder('e.g. Alain Nu, George Fyseros')
+                    ->helperText('Separate people with commas.'),
+                'fill' => fn (DirectoryContact $record): string => $record->contactPersons
+                    ->map(fn ($person): string => $person->fullName())
+                    ->filter()
+                    ->implode(', '),
+                'save' => function (DirectoryContact $record, mixed $value): void {
+                    $raw = (string) $this->doubleClickValidate($value, ['nullable', 'string', 'max:2000']);
+                    $names = collect(preg_split('/\s*,\s*/', $raw) ?: [])
+                        ->map(fn (string $name): string => trim($name))
+                        ->filter(fn (string $name): bool => $name !== '' && $name !== '—')
+                        ->values();
+
+                    $existing = $record->contactPersons()->orderBy('id')->get();
+
+                    foreach ($names as $index => $fullName) {
+                        $parts = preg_split('/\s+/', $fullName, 2) ?: [$fullName];
+                        $first = trim((string) ($parts[0] ?? ''));
+                        $last = trim((string) ($parts[1] ?? ''));
+
+                        if ($first === '') {
+                            continue;
+                        }
+
+                        $payload = [
+                            'name' => $first,
+                            'surname' => $last !== '' ? $last : '-',
+                        ];
+
+                        $person = $existing->get($index);
+                        if ($person !== null) {
+                            $person->update($payload);
+                        } else {
+                            $record->contactPersons()->create($payload);
+                        }
+                    }
+
+                    $existing
+                        ->slice($names->count())
+                        ->each(fn ($person) => $person->delete());
                 },
             ],
         ];

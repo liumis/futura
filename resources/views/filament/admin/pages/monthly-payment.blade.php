@@ -269,21 +269,19 @@
                             </td>
                             <td class="px-4 py-3">
                                 @if ($isLocked)
-                                    <input
-                                        type="date"
+                                    <x-iso-date-input
                                         value="{{ $reportRow['payment_date'] }}"
                                         disabled
                                         class="{{ $inputClass }}"
-                                    >
+                                    />
                                 @else
-                                    <input
-                                        type="date"
+                                    <x-iso-date-input
                                         wire:key="payment-date-{{ $rowId }}"
                                         wire:model="reportRows.{{ $rowId }}.payment_date"
                                         name="payment_date_{{ $rowId }}"
                                         id="payment_date_{{ $rowId }}"
                                         class="{{ $inputClass }}"
-                                    >
+                                    />
                                 @endif
                             </td>
                             <td class="px-4 py-3 font-medium text-gray-900 dark:text-gray-100">

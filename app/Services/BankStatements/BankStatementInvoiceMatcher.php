@@ -3,6 +3,8 @@
 namespace App\Services\BankStatements;
 
 use App\Models\BankStatementTransaction;
+use App\Models\CompanyBankAccount;
+use App\Models\Contact;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Support\Money;
@@ -16,6 +18,19 @@ class BankStatementInvoiceMatcher
 
     public const DATE_WINDOW_AFTER_DAYS = 30;
 
+    /** Exact amount match (EUR cents noise). */
+    private const AMOUNT_EXACT_TOLERANCE = 0.005;
+
+    /** Soft amount match when party/IBAN/number supports the pair. */
+    private const AMOUNT_SOFT_TOLERANCE_ABS = 0.50;
+
+    private const AMOUNT_SOFT_TOLERANCE_PCT = 0.001;
+
+    /** Batch subset sums may drift by this when party/IBAN is known. */
+    private const BATCH_AMOUNT_TOLERANCE = 0.50;
+
+    private const MIN_SUGGEST_SCORE = 55;
+
     /**
      * Batch invoice ids keyed by transaction id, filled by the latest suggestFor() call.
      *
@@ -24,12 +39,20 @@ class BankStatementInvoiceMatcher
     private static array $batchInvoiceIdsByTransaction = [];
 
     /**
+     * Soft alternative invoice ids (not auto-confirmed with primary) keyed by transaction id.
+     *
+     * @var array<int, list<int>>
+     */
+    private static array $alternativeInvoiceIdsByTransaction = [];
+
+    /**
      * @param  Collection<int, BankStatementTransaction>  $transactions
      * @return Collection<int, Invoice> keyed by transaction id (primary invoice; see batchInvoicesFor)
      */
     public static function suggestFor(Collection $transactions): Collection
     {
         self::$batchInvoiceIdsByTransaction = [];
+        self::$alternativeInvoiceIdsByTransaction = [];
 
         $unlinked = $transactions
             ->filter(fn (BankStatementTransaction $row): bool => ! $row->isResolved())
@@ -186,8 +209,20 @@ class BankStatementInvoiceMatcher
                 $bestDays = self::dateDistanceDays($transaction, $best['invoice']) ?? 9999;
                 $runnerDays = self::dateDistanceDays($transaction, $runnerUp['invoice']) ?? 9999;
                 if ($bestDays === $runnerDays) {
-                    // Truly ambiguous — do not auto-suggest.
+                    // Truly ambiguous — do not auto-suggest a primary, but keep both as alternatives.
+                    self::$alternativeInvoiceIdsByTransaction[(int) $transaction->getKey()] = [
+                        (int) $best['invoice']->getKey(),
+                        (int) $runnerUp['invoice']->getKey(),
+                    ];
+
                     continue;
+                }
+            }
+
+            $alternativeIds = [];
+            foreach (array_slice($ranked, 1, 2) as $alt) {
+                if ($alt['score'] >= self::MIN_SUGGEST_SCORE && ($best['score'] - $alt['score']) <= 15) {
+                    $alternativeIds[] = (int) $alt['invoice']->getKey();
                 }
             }
 
@@ -195,6 +230,7 @@ class BankStatementInvoiceMatcher
                 'transaction_id' => (int) $transaction->getKey(),
                 'invoice' => $best['invoice'],
                 'score' => $best['score'],
+                'alternatives' => $alternativeIds,
             ];
         }
 
@@ -208,6 +244,14 @@ class BankStatementInvoiceMatcher
 
             $suggestions->put($pair['transaction_id'], $pair['invoice']);
             $usedInvoices[$invoiceId] = true;
+
+            $alts = array_values(array_filter(
+                $pair['alternatives'],
+                fn (int $id): bool => ! isset($usedInvoices[$id]),
+            ));
+            if ($alts !== []) {
+                self::$alternativeInvoiceIdsByTransaction[$pair['transaction_id']] = $alts;
+            }
         }
 
         return $suggestions;
@@ -219,6 +263,25 @@ class BankStatementInvoiceMatcher
     public static function batchInvoicesFor(BankStatementTransaction $transaction): Collection
     {
         $ids = self::$batchInvoiceIdsByTransaction[(int) $transaction->getKey()] ?? null;
+        if ($ids === null || $ids === []) {
+            return collect();
+        }
+
+        return Invoice::query()
+            ->whereIn('id', $ids)
+            ->orderByDesc('sum_inc_vat')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Soft alternatives for a transaction (manual review; not part of Confirm batch).
+     *
+     * @return Collection<int, Invoice>
+     */
+    public static function alternativeInvoicesFor(BankStatementTransaction $transaction): Collection
+    {
+        $ids = self::$alternativeInvoiceIdsByTransaction[(int) $transaction->getKey()] ?? null;
         if ($ids === null || $ids === []) {
             return collect();
         }
@@ -936,21 +999,33 @@ class BankStatementInvoiceMatcher
         $invoiceAmount = abs($invoice->comparableAmountForBank($bankCurrency));
         $outstanding = $invoice->comparableOutstandingForBank($bankCurrency);
         $rawInvoiceAmount = abs(round((float) ($invoice->sum_inc_vat ?? 0), 2));
-        $amountMatchesFull = abs($amount - $invoiceAmount) < 0.005;
-        $amountMatchesOutstanding = $outstanding > 0.004 && abs($amount - $outstanding) < 0.005;
-        // Face-value match (e.g. foreign-currency invoice paid as the same numeric sum).
-        $amountMatchesRaw = abs($amount - $rawInvoiceAmount) < 0.005;
-        $amountMatches = $amountMatchesFull || $amountMatchesOutstanding || $amountMatchesRaw;
+
+        $amountMatchesFull = self::amountsClose($amount, $invoiceAmount, exact: true);
+        $amountMatchesOutstanding = $outstanding > 0.004
+            && self::amountsClose($amount, $outstanding, exact: true);
+        $amountMatchesRaw = self::amountsClose($amount, $rawInvoiceAmount, exact: true);
+        $amountMatchesExact = $amountMatchesFull || $amountMatchesOutstanding || $amountMatchesRaw;
+
         $haystack = self::haystack($transaction);
         $numberInText = self::invoiceNumberAppears($invoice, $haystack);
+        $ibanMatches = self::ibanMatches($transaction, $invoice);
         $customerMatches = self::customerMatches($transaction, $invoice, $haystack);
         $days = self::dateDistanceDays($transaction, $invoice);
         $hasPlausibleNumber = self::isPlausibleInvoiceNumber($invoice->invoice_number);
+
+        $softAllowed = $customerMatches || $numberInText;
+        $amountMatchesSoft = ! $amountMatchesExact && $softAllowed && (
+            self::amountsClose($amount, $invoiceAmount, exact: false)
+            || ($outstanding > 0.004 && self::amountsClose($amount, $outstanding, exact: false))
+            || self::amountsClose($amount, $rawInvoiceAmount, exact: false)
+        );
+        $amountMatches = $amountMatchesExact || $amountMatchesSoft;
 
         // Raw face-value matches without FX conversion need a supplier match to avoid
         // coincidental number collisions across currencies.
         if ($amountMatchesRaw && ! $amountMatchesFull && ! $amountMatchesOutstanding && ! $customerMatches && ! $numberInText) {
             $amountMatches = false;
+            $amountMatchesExact = false;
         }
 
         // Amount + same supplier/customer + nearby dates is enough even without an invoice #.
@@ -981,17 +1056,19 @@ class BankStatementInvoiceMatcher
 
         if ($amountMatchesOutstanding && ! $amountMatchesFull) {
             $score += 55;
-        } elseif ($amountMatchesFull) {
+        } elseif ($amountMatchesFull || $amountMatchesRaw) {
             $score += 50;
-        } elseif ($amountMatchesRaw) {
-            $score += 50;
+        } elseif ($amountMatchesSoft) {
+            $score += 35;
         }
 
         if ($numberInText) {
             $score += 40;
         }
 
-        if ($customerMatches) {
+        if ($ibanMatches) {
+            $score += 35;
+        } elseif ($customerMatches) {
             $score += 30;
         }
 
@@ -1011,7 +1088,7 @@ class BankStatementInvoiceMatcher
         }
 
         // Same supplier + exact sum + close dates is a high-confidence suggestion.
-        if ($strongPartyAmountMatch && $days <= 7) {
+        if ($strongPartyAmountMatch && $amountMatchesExact && $days <= 7) {
             $score += 15;
         } elseif ($strongPartyAmountMatch) {
             $score += 8;
@@ -1023,6 +1100,11 @@ class BankStatementInvoiceMatcher
             return null;
         }
 
+        // Soft amount matches always need party or invoice # (already gated), and a date.
+        if ($amountMatchesSoft && ($days === null || $days > 120)) {
+            return null;
+        }
+
         // Without an invoice # in the remittance, avoid invoices dated long after the
         // payment — unless the supplier matches (card/subscription bills often follow).
         if ($amountMatches && ! $numberInText
@@ -1031,7 +1113,7 @@ class BankStatementInvoiceMatcher
             && $invoice->invoice_date->gt($transaction->booking_date)
         ) {
             $afterDays = (int) $transaction->booking_date->diffInDays($invoice->invoice_date);
-            $maxAfter = $customerMatches ? 21 : 7;
+            $maxAfter = $customerMatches ? 45 : 7;
             if ($afterDays > $maxAfter) {
                 return null;
             }
@@ -1046,7 +1128,22 @@ class BankStatementInvoiceMatcher
             return null;
         }
 
-        return $score >= 60 ? $score : null;
+        return $score >= self::MIN_SUGGEST_SCORE ? $score : null;
+    }
+
+    private static function amountsClose(float $left, float $right, bool $exact): bool
+    {
+        $delta = abs($left - $right);
+        if ($exact) {
+            return $delta < self::AMOUNT_EXACT_TOLERANCE;
+        }
+
+        $tolerance = max(
+            self::AMOUNT_SOFT_TOLERANCE_ABS,
+            max($left, $right) * self::AMOUNT_SOFT_TOLERANCE_PCT,
+        );
+
+        return $delta <= $tolerance;
     }
 
     private static function haystack(BankStatementTransaction $transaction): string
@@ -1122,7 +1219,7 @@ class BankStatementInvoiceMatcher
                 $outstanding = round(abs($invoice->comparableAmountForBank($bankCurrency)), 2);
             }
 
-            if ($outstanding < 0.005 || $outstanding > $paymentAmount + 0.02) {
+            if ($outstanding < 0.005 || $outstanding > $paymentAmount + self::BATCH_AMOUNT_TOLERANCE) {
                 continue;
             }
 
@@ -1144,16 +1241,16 @@ class BankStatementInvoiceMatcher
         // One invoice alone already equals the payment — leave it to the single-invoice scorer.
         $exactSingles = array_values(array_filter(
             $party,
-            fn (array $row): bool => abs($row['outstanding'] - $paymentAmount) <= 0.02,
+            fn (array $row): bool => abs($row['outstanding'] - $paymentAmount) <= self::BATCH_AMOUNT_TOLERANCE,
         ));
         if (count($exactSingles) === 1) {
             return null;
         }
 
         usort($party, fn (array $left, array $right): int => $right['outstanding'] <=> $left['outstanding']);
-        $party = array_slice($party, 0, 14);
+        $party = array_slice($party, 0, 16);
 
-        $combinations = self::exactAmountSubsets($party, $paymentAmount, maxSize: 6, maxResults: 3);
+        $combinations = self::exactAmountSubsets($party, $paymentAmount, maxSize: 8, maxResults: 3);
         if (count($combinations) !== 1) {
             return null;
         }
@@ -1172,6 +1269,7 @@ class BankStatementInvoiceMatcher
     {
         $found = [];
         $n = count($party);
+        $tol = self::BATCH_AMOUNT_TOLERANCE;
 
         $dfs = function (int $start, float $remain, array $picked) use (
             &$dfs,
@@ -1180,24 +1278,25 @@ class BankStatementInvoiceMatcher
             $n,
             $maxSize,
             $maxResults,
+            $tol,
         ): void {
             if (count($found) >= $maxResults) {
                 return;
             }
 
-            if (abs($remain) <= 0.02 && count($picked) >= 2) {
+            if (abs($remain) <= $tol && count($picked) >= 2) {
                 $found[] = $picked;
 
                 return;
             }
 
-            if ($remain < -0.02 || count($picked) >= $maxSize) {
+            if ($remain < -$tol || count($picked) >= $maxSize) {
                 return;
             }
 
             for ($i = $start; $i < $n; $i++) {
                 $outstanding = $party[$i]['outstanding'];
-                if ($outstanding > $remain + 0.02) {
+                if ($outstanding > $remain + $tol) {
                     continue;
                 }
 
@@ -1246,7 +1345,7 @@ class BankStatementInvoiceMatcher
         ), 2);
         $paymentAmount = round(abs((float) $transaction->amount), 2);
 
-        if (abs($comparableSum - $paymentAmount) > 0.02) {
+        if (abs($comparableSum - $paymentAmount) > self::BATCH_AMOUNT_TOLERANCE) {
             return null;
         }
 
@@ -1256,6 +1355,7 @@ class BankStatementInvoiceMatcher
     /**
      * Remittance lists multiple invoice numbers — return every matching unpaid invoice
      * found in the system (partial lists allowed when some numbers are missing).
+     * Also keeps batches when totals only partly cover the payment (partial settlement).
      *
      * @param  Collection<int, Invoice>  $candidates
      * @param  array<int, bool>  $usedInvoiceIds
@@ -1335,6 +1435,10 @@ class BankStatementInvoiceMatcher
             }
 
             if (! $invoice instanceof Invoice) {
+                $invoice = self::findInvoiceByNumberFragment($candidates, $usedInvoiceIds, $number);
+            }
+
+            if (! $invoice instanceof Invoice) {
                 $unresolved[] = $number;
 
                 continue;
@@ -1343,7 +1447,7 @@ class BankStatementInvoiceMatcher
             $matched->put((int) $invoice->getKey(), $invoice);
         }
 
-        // Ignore truncated OCR fragments that are prefixes of a resolved invoice number.
+        // Ignore truncated OCR fragments that are prefixes/suffixes of a resolved invoice number.
         $matchedNumbers = $matched
             ->map(fn (Invoice $invoice): string => trim((string) $invoice->invoice_number))
             ->all();
@@ -1351,7 +1455,10 @@ class BankStatementInvoiceMatcher
             $unresolved,
             function (string $number) use ($matchedNumbers): bool {
                 foreach ($matchedNumbers as $matchedNumber) {
-                    if ($matchedNumber !== $number && str_starts_with($matchedNumber, $number)) {
+                    if ($matchedNumber === $number) {
+                        return false;
+                    }
+                    if (str_starts_with($matchedNumber, $number) || str_ends_with($matchedNumber, $number)) {
                         return false;
                     }
                 }
@@ -1460,17 +1567,82 @@ class BankStatementInvoiceMatcher
                 return false;
             }
 
-            $hasInvoiceCue = (bool) preg_match(
-                '/\b(fte|itc|invoice|inv|serija|rif\.?|faktura|saskait|nr\.?|no\.?)\b/iu',
-                $haystack,
-            );
+            $hasInvoiceCue = self::hasInvoiceNumberCue($haystack);
 
             if ($hasInvoiceCue && preg_match('/(?<![0-9])0*'.preg_quote($digits, '/').'(?![0-9])/', $hay) === 1) {
                 return true;
             }
         }
 
+        // Digit suffix / truncated OCR: stored 1008464 vs remittance "8464".
+        $storedDigits = preg_replace('/\D+/', '', $number) ?? '';
+        $storedDigits = ltrim($storedDigits, '0');
+        if ($storedDigits !== '' && preg_match_all('/(?<![0-9])(\d{4,})(?![0-9])/', $hay, $hayDigits) > 0) {
+            $hasCue = self::hasInvoiceNumberCue($haystack);
+            foreach ($hayDigits[1] as $token) {
+                $token = ltrim((string) $token, '0');
+                if ($token === '' || mb_strlen($token) < 4) {
+                    continue;
+                }
+                if ($token === $storedDigits) {
+                    return true;
+                }
+                if (! str_ends_with($storedDigits, $token)) {
+                    continue;
+                }
+
+                // Cue unlocks 4+ digit suffixes; without cue require 6+.
+                if ($hasCue || mb_strlen($token) >= 6) {
+                    return true;
+                }
+            }
+        }
+
         return false;
+    }
+
+    private static function hasInvoiceNumberCue(string $haystack): bool
+    {
+        return preg_match(
+            '/\b(fte|itc|invoice|inv|serija|rif\.?|faktura|saskait|nr\.?|no\.?)\b/iu',
+            $haystack,
+        ) === 1;
+    }
+
+    /**
+     * @param  Collection<int, Invoice>  $candidates
+     * @param  array<int, bool>  $usedInvoiceIds
+     */
+    private static function findInvoiceByNumberFragment(
+        Collection $candidates,
+        array $usedInvoiceIds,
+        string $number,
+    ): ?Invoice {
+        $needle = Str::upper(ltrim($number, '0'));
+        if ($needle === '' || mb_strlen($needle) < 5) {
+            return null;
+        }
+
+        $hits = $candidates->filter(function (Invoice $row) use ($usedInvoiceIds, $needle): bool {
+            $id = (int) $row->getKey();
+            $orphanPaid = $row->isFullyPaid() && ! $row->hasBankPaymentLinks();
+            if (! $orphanPaid && (isset($usedInvoiceIds[$id]) || $row->isFullyPaid())) {
+                return false;
+            }
+
+            $stored = Str::upper(trim((string) $row->invoice_number));
+            if ($stored === '') {
+                return false;
+            }
+
+            $storedDigits = preg_replace('/\D+/', '', $stored) ?? '';
+            $storedDigits = ltrim($storedDigits, '0');
+
+            return $storedDigits !== ''
+                && (str_ends_with($storedDigits, $needle) || str_ends_with($stored, $needle));
+        })->values();
+
+        return $hits->count() === 1 ? $hits->first() : null;
     }
 
     /**
@@ -1630,6 +1802,10 @@ class BankStatementInvoiceMatcher
         Invoice $invoice,
         ?string $haystack = null,
     ): bool {
+        if (self::ibanMatches($transaction, $invoice)) {
+            return true;
+        }
+
         $haystack ??= self::haystack($transaction);
         $counterpart = trim((string) ($transaction->counterpart_name ?? ''));
         $customerNames = self::invoiceCustomerNames($invoice);
@@ -1651,6 +1827,25 @@ class BankStatementInvoiceMatcher
         return false;
     }
 
+    private static function ibanMatches(BankStatementTransaction $transaction, Invoice $invoice): bool
+    {
+        $txIban = CompanyBankAccount::normalizeIban($transaction->counterpart_iban);
+        if ($txIban === null) {
+            return false;
+        }
+
+        $invoice->loadMissing(['contact', 'order.user']);
+
+        $contact = $invoice->contact;
+        if (! $contact instanceof Contact) {
+            return false;
+        }
+
+        $contactIban = CompanyBankAccount::normalizeIban($contact->bank_account);
+
+        return $contactIban !== null && $contactIban === $txIban;
+    }
+
     /**
      * Prefer the order customer; always include invoice contact (supplier/buyer).
      *
@@ -1668,12 +1863,38 @@ class BankStatementInvoiceMatcher
 
         if ($invoice->contact !== null) {
             $names[] = (string) ($invoice->contact->company_name ?? '');
+            foreach (self::companyNameAliases((string) ($invoice->contact->company_name ?? '')) as $alias) {
+                $names[] = $alias;
+            }
         }
 
         return array_values(array_unique(array_filter(
             array_map(static fn (string $name): string => trim($name), $names),
             static fn (string $name): bool => $name !== '',
         )));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function companyNameAliases(string $companyName): array
+    {
+        $normalized = mb_strtolower(trim($companyName));
+        if ($normalized === '') {
+            return [];
+        }
+
+        foreach (Contact::knownDefaultFinanceMaps() as $map) {
+            $mapNames = array_map(
+                static fn (string $name): string => mb_strtolower(trim($name)),
+                $map['company_names'],
+            );
+            if (in_array($normalized, $mapNames, true)) {
+                return $map['company_names'];
+            }
+        }
+
+        return [];
     }
 
     private static function namesOverlap(string $left, string $right): bool
@@ -1687,6 +1908,14 @@ class BankStatementInvoiceMatcher
 
         if ($a === $b || Str::contains($a, $b) || Str::contains($b, $a)) {
             return true;
+        }
+
+        // Fuzzy whole-string match for OCR typos on longer company names.
+        if (mb_strlen($a) >= 8 && mb_strlen($b) >= 8) {
+            similar_text($a, $b, $percent);
+            if ($percent >= 86.0) {
+                return true;
+            }
         }
 
         $tokensA = array_values(array_filter(
@@ -1712,6 +1941,19 @@ class BankStatementInvoiceMatcher
             }
             if (in_array($token, $tokensB, true)) {
                 return true;
+            }
+
+            if (mb_strlen($token) < 5) {
+                continue;
+            }
+
+            foreach ($tokensB as $other) {
+                if (! $meaningful($other) || mb_strlen($other) < 5) {
+                    continue;
+                }
+                if (levenshtein($token, $other) <= 1) {
+                    return true;
+                }
             }
         }
 

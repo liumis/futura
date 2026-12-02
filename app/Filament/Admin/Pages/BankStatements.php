@@ -2441,6 +2441,12 @@ class BankStatements extends Page implements HasForms
                 $batch->isNotEmpty() ? $batch : collect(),
             );
             $transaction->setRelation(
+                'suggestedInvoiceAlternatives',
+                $shouldSuggest
+                    ? BankStatementInvoiceMatcher::alternativeInvoicesFor($transaction)
+                    : collect(),
+            );
+            $transaction->setRelation(
                 'suggestedPayment',
                 $paymentSuggestions->get($transaction->getKey()),
             );

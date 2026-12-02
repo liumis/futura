@@ -26,16 +26,16 @@
         }
         .contact-kanban-board {
             display: flex;
-            gap: 28px;
+            gap: 18px;
             align-items: flex-start;
             overflow-x: auto;
             padding-bottom: 8px;
         }
         .contact-kanban-column {
             display: flex;
-            min-width: 280px;
+            min-width: 255px;
             min-height: 420px;
-            flex: 1 0 280px;
+            flex: 1 0 255px;
             flex-direction: column;
             border: 1px solid #C9C9C9;
             background-color: #FFFFFF;
@@ -46,8 +46,8 @@
             justify-content: space-between;
             gap: 8px;
             border-bottom: 1px solid #222222;
-            margin: 12px 16px 4px;
-            padding: 0 0 6px;
+            margin: 10px 12px 2px;
+            padding: 0 0 5px;
             background-color: transparent;
         }
         .contact-kanban-column__title {
@@ -64,12 +64,12 @@
             display: flex;
             flex: 1;
             flex-direction: column;
-            padding: 0 16px 14px;
+            padding: 0 12px 10px;
             min-height: 360px;
         }
         .contact-kanban-card {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             border-bottom: 1px solid #F2F2F2;
             background-color: #FFFFFF;
             cursor: grab;
@@ -80,7 +80,7 @@
         .contact-kanban-card__handle {
             display: flex;
             align-items: flex-start;
-            padding: 11px 0 0;
+            padding: 8px 0 0;
             font-size: 11px;
             line-height: 1;
             color: #C9C9C9;
@@ -94,7 +94,7 @@
         .contact-kanban-card__body {
             flex: 1;
             min-width: 0;
-            padding: 9px 0;
+            padding: 6px 0;
             cursor: pointer;
         }
         .contact-kanban-card__title {

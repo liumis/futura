@@ -153,7 +153,7 @@ class DirectoryContactResourceTest extends TestCase
         ]);
 
         $html = Livewire::test(ListDirectoryContacts::class)->html();
-        foreach (['company_name', 'type', 'segment', 'priority', 'website', 'stage'] as $field) {
+        foreach (['company_name', 'type', 'segment', 'priority', 'website', 'stage', 'country', 'email', 'phone', 'persons'] as $field) {
             $this->assertStringContainsString('data-ss-cell-field="'.$field.'"', $html);
         }
         $this->assertStringContainsString('data-ss-record-key="'.$contact->id.'"', $html);
@@ -205,6 +205,26 @@ class DirectoryContactResourceTest extends TestCase
             ])
             ->assertHasNoActionErrors();
         $this->assertSame($otherStage->id, (int) $contact->fresh()?->directory_contact_stage_id);
+
+        Livewire::test(ListDirectoryContacts::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => 'Germany'], arguments: [
+                'recordKey' => (string) $contact->id,
+                'field' => 'country',
+            ])
+            ->assertHasNoActionErrors();
+        $this->assertSame('Germany', $contact->fresh()?->country);
+
+        Livewire::test(ListDirectoryContacts::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => 'Alain Nu, George Fyseros'], arguments: [
+                'recordKey' => (string) $contact->id,
+                'field' => 'persons',
+            ])
+            ->assertHasNoActionErrors();
+
+        $persons = $contact->fresh()?->contactPersons()->orderBy('id')->get() ?? collect();
+        $this->assertCount(2, $persons);
+        $this->assertSame('Alain Nu', $persons[0]->fullName());
+        $this->assertSame('George Fyseros', $persons[1]->fullName());
     }
 
     private function actingAsAdmin(): User

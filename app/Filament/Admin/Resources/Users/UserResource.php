@@ -43,8 +43,11 @@ class UserResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
-    public static function form(Schema $schema): Schema
+    public static function form(Schema $schema, bool $customersOnly = false): Schema
     {
+        $isCustomerContext = static fn (callable $get): bool => $customersOnly
+            || User::formStateIncludesCustomerRole(is_array($get('roles')) ? $get('roles') : null);
+
         return $schema
             ->components([
                 Forms\Components\TextInput::make('name')
@@ -100,7 +103,9 @@ class UserResource extends Resource
                     ->searchable()
                     ->required()
                     ->live()
-                    ->label('Roles'),
+                    ->label('Roles')
+                    ->visible(! $customersOnly)
+                    ->dehydrated(! $customersOnly),
 
                 Forms\Components\Select::make('modules')
                     ->label('Additional modules')
@@ -109,10 +114,10 @@ class UserResource extends Resource
                     ->multiple()
                     ->native(false)
                     ->searchable()
-                    ->visible(fn (callable $get): bool => User::formStateIncludesProjectManagerRole(
+                    ->visible(fn (callable $get): bool => ! $customersOnly && User::formStateIncludesProjectManagerRole(
                         is_array($get('roles')) ? $get('roles') : null
                     ))
-                    ->dehydrated(fn (callable $get): bool => User::formStateIncludesProjectManagerRole(
+                    ->dehydrated(fn (callable $get): bool => ! $customersOnly && User::formStateIncludesProjectManagerRole(
                         is_array($get('roles')) ? $get('roles') : null
                     )),
 
@@ -123,8 +128,12 @@ class UserResource extends Resource
                     ->native(false)
                     ->searchable()
                     ->placeholder('Dashboard')
-                    ->visible(fn (callable $get): bool => filled($get('roles')) && ! User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => filled($get('roles')) && ! User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible(fn (callable $get): bool => ! $customersOnly
+                        && filled($get('roles'))
+                        && ! User::formStateIncludesCustomerRole($get('roles')))
+                    ->dehydrated(fn (callable $get): bool => ! $customersOnly
+                        && filled($get('roles'))
+                        && ! User::formStateIncludesCustomerRole($get('roles'))),
 
                 Forms\Components\Select::make('notification_types')
                     ->label('Notifications')
@@ -132,8 +141,12 @@ class UserResource extends Resource
                     ->options(NotificationType::options())
                     ->multiple()
                     ->native(false)
-                    ->visible(fn (callable $get): bool => filled($get('roles')) && ! User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => filled($get('roles')) && ! User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible(fn (callable $get): bool => ! $customersOnly
+                        && filled($get('roles'))
+                        && ! User::formStateIncludesCustomerRole($get('roles')))
+                    ->dehydrated(fn (callable $get): bool => ! $customersOnly
+                        && filled($get('roles'))
+                        && ! User::formStateIncludesCustomerRole($get('roles'))),
 
                 Forms\Components\Select::make('customer_level_id')
                     ->relationship('customerLevel', 'name')
@@ -141,14 +154,14 @@ class UserResource extends Resource
                     ->preload()
                     ->label('Price group')
                     ->placeholder('Select price group')
-                    ->visible(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible($isCustomerContext)
+                    ->dehydrated($isCustomerContext),
 
                 Forms\Components\Toggle::make('is_stable_forecast')
                     ->label('Stable forecast customer')
                     ->helperText('Demand floor never drops below their typical order rhythm (e.g. BIKINIS BROS).')
-                    ->visible(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible($isCustomerContext)
+                    ->dehydrated($isCustomerContext),
 
                 Forms\Components\Select::make('vat_rate_id')
                     ->label('PVM/VAT classificator')
@@ -164,16 +177,16 @@ class UserResource extends Resource
                     ->searchable()
                     ->preload()
                     ->native(false)
-                    ->visible(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible($isCustomerContext)
+                    ->dehydrated($isCustomerContext),
 
                 Forms\Components\Select::make('invoice_language')
                     ->label('Invoice language')
                     ->options(InvoiceLanguage::options())
                     ->default(InvoiceLanguage::English->value)
                     ->native(false)
-                    ->visible(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible($isCustomerContext)
+                    ->dehydrated($isCustomerContext),
 
                 Forms\Components\TextInput::make('payment_term')
                     ->label('Payment term')
@@ -183,12 +196,12 @@ class UserResource extends Resource
                     ->default(Invoice::DEFAULT_PAYMENT_TERM_DAYS)
                     ->suffix('days')
                     ->helperText('Number of days until payment is due. Default is '.Invoice::DEFAULT_PAYMENT_TERM_DAYS.' days.')
-                    ->visible(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles')))
-                    ->dehydrated(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles'))),
+                    ->visible($isCustomerContext)
+                    ->dehydrated($isCustomerContext),
 
                 Section::make('Company')
-                    ->description('Optional company details (customers only)')
-                    ->visible(fn (callable $get): bool => User::formStateIncludesCustomerRole($get('roles')))
+                    ->description('Optional company details')
+                    ->visible($isCustomerContext)
                     ->schema([
                         Forms\Components\TextInput::make('company_name')
                             ->maxLength(255)
@@ -305,182 +318,196 @@ class UserResource extends Resource
             ]);
     }
 
-    public static function table(Table $table): Table
+    public static function table(Table $table, bool $customersOnly = false): Table
     {
-        return $table
-            ->columns([
-                Tables\Columns\TextColumn::make('name')
-                    ->label('Name')
-                    ->formatStateUsing(fn ($state, User $record): string => $record->fullName() !== '' ? $record->fullName() : '—')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
-                        $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+        $columns = [
+            Tables\Columns\TextColumn::make('name')
+                ->label('Name')
+                ->formatStateUsing(fn ($state, User $record): string => $record->fullName() !== '' ? $record->fullName() : '—')
+                ->searchable(query: function (Builder $query, string $search): Builder {
+                    $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
 
-                        return $query->where(function (Builder $inner) use ($term): void {
-                            $inner
-                                ->where('name', 'like', $term)
-                                ->orWhere('surname', 'like', $term)
-                                ->orWhere('company_name', 'like', $term)
-                                ->orWhereRaw(
-                                    "TRIM(CONCAT(COALESCE(name, ''), ' ', COALESCE(surname, ''))) like ?",
-                                    [$term],
-                                );
-                        });
-                    })
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query
-                            ->orderBy('name', $direction)
-                            ->orderBy('surname', $direction);
-                    }),
-
-                Tables\Columns\TextColumn::make('company_name')
-                    ->label('Company')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('email')
-                    ->searchable()
-                    ->sortable()
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('roles.name')
-                    ->label('Role')
-                    ->badge(),
-
-                Tables\Columns\SelectColumn::make('customer_level_id')
-                    ->label('Price group')
-                    ->options(fn (): array => CustomerLevel::query()->orderBy('name')->pluck('name', 'id')->all())
-                    ->placeholder('—')
-                    ->selectablePlaceholder(true)
-                    ->disabled(fn (User $record): bool => ! $record->hasRole(User::ROLE_CUSTOMER))
-                    ->rules(['nullable', 'integer', 'exists:customer_levels,id'])
-                    ->sortable(),
-
-                Tables\Columns\TextColumn::make('company_country')
-                    ->label('Country')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('vatRate.classificator')
-                    ->label('PVM/VAT')
-                    ->placeholder('—')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-
-                Tables\Columns\TextColumn::make('invoice_language')
-                    ->label('Invoice lang.')
-                    ->formatStateUsing(fn (?string $state): string => InvoiceLanguage::normalize($state)->label())
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-
-                Tables\Columns\TextColumn::make('payment_term')
-                    ->label('Payment term')
-                    ->formatStateUsing(fn (mixed $state): string => filled($state) ? ((int) $state).' days' : '—')
-                    ->placeholder('—')
-                    ->sortable()
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-            ])
-            ->filters([
-                SelectFilter::make('party_type')
-                    ->label('')
-                    ->placeholder('Type: All')
-                    ->options([
-                        'customer' => 'Type: Customer',
-                        'staff' => 'Type: Staff',
-                    ])
-                    ->default('customer')
-                    ->native(false)
-                    ->query(function (Builder $query, array $data): void {
-                        $value = $data['value'] ?? null;
-                        if ($value === 'customer') {
-                            $query->role(User::ROLE_CUSTOMER);
-
-                            return;
-                        }
-
-                        if ($value === 'staff') {
-                            $query->whereDoesntHave(
-                                'roles',
-                                fn (Builder $roles): Builder => $roles->where('name', User::ROLE_CUSTOMER),
+                    return $query->where(function (Builder $inner) use ($term): void {
+                        $inner
+                            ->where('name', 'like', $term)
+                            ->orWhere('surname', 'like', $term)
+                            ->orWhere('company_name', 'like', $term)
+                            ->orWhereRaw(
+                                "TRIM(CONCAT(COALESCE(name, ''), ' ', COALESCE(surname, ''))) like ?",
+                                [$term],
                             );
-                        }
-                    }),
+                    });
+                })
+                ->sortable(query: function (Builder $query, string $direction): Builder {
+                    return $query
+                        ->orderBy('name', $direction)
+                        ->orderBy('surname', $direction);
+                }),
 
-                SelectFilter::make('roles')
-                    ->label('')
-                    ->placeholder('Role: All')
-                    ->relationship(
-                        'roles',
-                        'name',
-                        fn (Builder $query): Builder => $query
-                            ->where('guard_name', 'web')
-                            ->orderBy('name'),
-                    )
-                    ->multiple()
-                    ->preload()
-                    ->searchable()
-                    ->native(false),
+            Tables\Columns\TextColumn::make('company_name')
+                ->label('Company')
+                ->searchable()
+                ->sortable()
+                ->placeholder('—')
+                ->toggleable(),
 
-                SelectFilter::make('customer_level_id')
-                    ->label('')
-                    ->placeholder('Price group: All')
-                    ->relationship('customerLevel', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->native(false),
+            Tables\Columns\TextColumn::make('email')
+                ->searchable()
+                ->sortable()
+                ->toggleable(),
+        ];
 
-                SelectFilter::make('company_country')
-                    ->label('')
-                    ->placeholder('Country: All')
-                    ->options(fn (): array => OriginCountry::options())
-                    ->searchable()
-                    ->preload()
-                    ->native(false),
+        if (! $customersOnly) {
+            $columns[] = Tables\Columns\TextColumn::make('roles.name')
+                ->label('Role')
+                ->badge();
+        }
 
-                Filter::make('name_surname')
-                    ->label('')
-                    ->schema([
-                        Forms\Components\TextInput::make('q')
-                            ->label('')
-                            ->placeholder('Name / company…'),
-                    ])
-                    ->query(function (Builder $query, array $data): void {
-                        $q = trim((string) ($data['q'] ?? ''));
-                        if ($q === '') {
-                            return;
-                        }
+        $columns = [
+            ...$columns,
+            Tables\Columns\SelectColumn::make('customer_level_id')
+                ->label('Price group')
+                ->options(fn (): array => CustomerLevel::query()->orderBy('name')->pluck('name', 'id')->all())
+                ->placeholder('—')
+                ->selectablePlaceholder(true)
+                ->disabled(fn (User $record): bool => ! $customersOnly && ! $record->hasRole(User::ROLE_CUSTOMER))
+                ->rules(['nullable', 'integer', 'exists:customer_levels,id'])
+                ->sortable(),
 
-                        $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%';
+            Tables\Columns\TextColumn::make('company_country')
+                ->label('Country')
+                ->searchable()
+                ->sortable()
+                ->placeholder('—')
+                ->toggleable(),
 
-                        $query->where(function (Builder $inner) use ($term): void {
-                            $inner
-                                ->where('name', 'like', $term)
-                                ->orWhere('surname', 'like', $term)
-                                ->orWhere('company_name', 'like', $term)
-                                ->orWhereRaw(
-                                    "TRIM(CONCAT(COALESCE(name, ''), ' ', COALESCE(surname, ''))) like ?",
-                                    [$term],
-                                );
-                        });
-                    })
-                    ->indicateUsing(function (array $data): array {
-                        if (! filled($data['q'] ?? null)) {
-                            return [];
-                        }
+            Tables\Columns\TextColumn::make('vatRate.classificator')
+                ->label('PVM/VAT')
+                ->placeholder('—')
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
 
-                        return ['Name: '.$data['q']];
-                    }),
-            ])
+            Tables\Columns\TextColumn::make('invoice_language')
+                ->label('Invoice lang.')
+                ->formatStateUsing(fn (?string $state): string => InvoiceLanguage::normalize($state)->label())
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
+
+            Tables\Columns\TextColumn::make('payment_term')
+                ->label('Payment term')
+                ->formatStateUsing(fn (mixed $state): string => filled($state) ? ((int) $state).' days' : '—')
+                ->placeholder('—')
+                ->sortable()
+                ->toggleable(),
+
+            Tables\Columns\TextColumn::make('created_at')
+                ->dateTime()
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
+        ];
+
+        $filters = [];
+
+        if (! $customersOnly) {
+            $filters[] = SelectFilter::make('party_type')
+                ->label('')
+                ->placeholder('Type: All')
+                ->options([
+                    'customer' => 'Type: Customer',
+                    'staff' => 'Type: Staff',
+                ])
+                ->default('customer')
+                ->native(false)
+                ->query(function (Builder $query, array $data): void {
+                    $value = $data['value'] ?? null;
+                    if ($value === 'customer') {
+                        $query->role(User::ROLE_CUSTOMER);
+
+                        return;
+                    }
+
+                    if ($value === 'staff') {
+                        $query->whereDoesntHave(
+                            'roles',
+                            fn (Builder $roles): Builder => $roles->where('name', User::ROLE_CUSTOMER),
+                        );
+                    }
+                });
+
+            $filters[] = SelectFilter::make('roles')
+                ->label('')
+                ->placeholder('Role: All')
+                ->relationship(
+                    'roles',
+                    'name',
+                    fn (Builder $query): Builder => $query
+                        ->where('guard_name', 'web')
+                        ->orderBy('name'),
+                )
+                ->multiple()
+                ->preload()
+                ->searchable()
+                ->native(false);
+        }
+
+        $filters = [
+            ...$filters,
+            SelectFilter::make('customer_level_id')
+                ->label('')
+                ->placeholder('Price group: All')
+                ->relationship('customerLevel', 'name')
+                ->searchable()
+                ->preload()
+                ->native(false),
+
+            SelectFilter::make('company_country')
+                ->label('')
+                ->placeholder('Country: All')
+                ->options(fn (): array => OriginCountry::options())
+                ->searchable()
+                ->preload()
+                ->native(false),
+
+            Filter::make('name_surname')
+                ->label('')
+                ->schema([
+                    Forms\Components\TextInput::make('q')
+                        ->label('')
+                        ->placeholder('Name / company…'),
+                ])
+                ->query(function (Builder $query, array $data): void {
+                    $q = trim((string) ($data['q'] ?? ''));
+                    if ($q === '') {
+                        return;
+                    }
+
+                    $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%';
+
+                    $query->where(function (Builder $inner) use ($term): void {
+                        $inner
+                            ->where('name', 'like', $term)
+                            ->orWhere('surname', 'like', $term)
+                            ->orWhere('company_name', 'like', $term)
+                            ->orWhereRaw(
+                                "TRIM(CONCAT(COALESCE(name, ''), ' ', COALESCE(surname, ''))) like ?",
+                                [$term],
+                            );
+                    });
+                })
+                ->indicateUsing(function (array $data): array {
+                    if (! filled($data['q'] ?? null)) {
+                        return [];
+                    }
+
+                    return ['Name: '.$data['q']];
+                }),
+        ];
+
+        return $table
+            ->columns($columns)
+            ->filters($filters)
             ->filtersLayout(FiltersLayout::AboveContent)
-            ->filtersFormColumns(5)
+            ->filtersFormColumns($customersOnly ? 3 : 5)
             ->deferFilters(false)
             ->persistFiltersInSession()
             ->persistSearchInSession()

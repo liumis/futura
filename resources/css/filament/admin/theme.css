@@ -651,8 +651,8 @@ html.fi,
 .fi-page .todo-kanban-column__header,
 .fi-page .project-kanban-column__header {
     align-items: baseline !important;
-    margin: 12px 16px 4px !important;
-    padding: 0 0 6px !important;
+    margin: 10px 12px 2px !important;
+    padding: 0 0 5px !important;
     border-top: none !important;
     border-bottom: 1px solid #222222 !important;
     border-radius: 0 !important;
@@ -680,7 +680,7 @@ html.fi,
 .fi-page .contact-kanban-column__body,
 .fi-page .todo-kanban-column__body,
 .fi-page .project-kanban-column__body {
-    padding: 0 16px 14px !important;
+    padding: 0 12px 10px !important;
     gap: 0 !important;
 }
 
@@ -707,7 +707,7 @@ html.fi,
 .fi-page .contact-kanban-board,
 .fi-page .todo-kanban-board,
 .fi-page .project-kanban-board {
-    gap: 28px !important;
+    gap: 18px !important;
 }
 
 /* Full HD and up: use the leftover viewport instead of the 1280px content cap. */
@@ -729,6 +729,24 @@ html.fi,
 .fi-resource-products .fi-ta-filters .fi-fo-field-label-content,
 .fi-resource-products .fi-ta-filters label {
     display: none !important;
+}
+
+/* Documents list: keep rows compact (no multi-line wrap blowouts). */
+.fi-resource-documents .fi-ta-text:not(.fi-inline),
+.fi-resource-documents .fi-ta-cell:has(.fi-ta-actions),
+.fi-resource-documents .fi-ta-cell:has(.fi-document-view-file) {
+    padding-block: 0.2rem;
+}
+
+.fi-resource-documents .fi-ta-text-description {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 12rem;
+}
+
+.fi-resource-documents .fi-document-view-file {
+    max-height: 1.5rem;
 }
 
 /* Orders table filters: even 4-column grid above the table. */

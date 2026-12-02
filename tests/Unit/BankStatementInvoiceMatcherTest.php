@@ -862,6 +862,125 @@ class BankStatementInvoiceMatcherTest extends TestCase
         $this->assertSame($invoice->getKey(), $suggestion->getKey());
     }
 
+    public function test_suggests_by_counterpart_iban_when_name_is_noisy(): void
+    {
+        $contact = $this->makeContact('Exact Supplier Name UAB');
+        $contact->forceFill(['bank_account' => 'LT121000011101001000'])->save();
+
+        $invoice = $this->makeInvoice($contact, [
+            'invoice_number' => 'IBAN-77',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 88.40,
+        ]);
+        $transaction = $this->makeTransaction([
+            'amount' => 88.40,
+            'booking_date' => '2026-08-02',
+            'counterpart_name' => 'EXACT SUPPLIER NM UAB PAYMENT',
+            'counterpart_iban' => 'LT12 1000 0111 0100 1000',
+            'description' => 'Settlement',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertSame($invoice->getKey(), $suggestion->getKey());
+    }
+
+    public function test_suggests_soft_amount_when_party_matches(): void
+    {
+        $contact = $this->makeContact('Soft Amount Client');
+        $invoice = $this->makeInvoice($contact, [
+            'invoice_number' => 'SOFT-1',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 100.00,
+        ]);
+        $transaction = $this->makeTransaction([
+            'amount' => 100.35,
+            'booking_date' => '2026-08-03',
+            'counterpart_name' => 'Soft Amount Client',
+            'description' => 'Payment',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertSame($invoice->getKey(), $suggestion->getKey());
+    }
+
+    public function test_suggests_digit_suffix_invoice_number_fragment(): void
+    {
+        $contact = $this->makeContact('Fragment Logistics');
+        $invoice = $this->makeInvoice($contact, [
+            'invoice_number' => '1008464',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 210.00,
+        ]);
+        $transaction = $this->makeTransaction([
+            'amount' => 210.00,
+            'booking_date' => '2026-08-04',
+            'counterpart_name' => 'Fragment Logistics',
+            'description' => 'Invoice nr 8464',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertSame($invoice->getKey(), $suggestion->getKey());
+    }
+
+    public function test_suggests_amount_sum_batch_within_soft_tolerance(): void
+    {
+        $contact = $this->makeContact('Batch Soft Party');
+        $first = $this->makeInvoice($contact, [
+            'invoice_number' => 'BS-1',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 100.00,
+            'sum_without_vat' => 100.00,
+        ]);
+        $second = $this->makeInvoice($contact, [
+            'invoice_number' => 'BS-2',
+            'invoice_date' => '2026-08-05',
+            'sum_inc_vat' => 150.00,
+            'sum_without_vat' => 150.00,
+        ]);
+        $transaction = $this->makeTransaction([
+            'amount' => 250.20,
+            'booking_date' => '2026-08-10',
+            'counterpart_name' => 'Batch Soft Party',
+            'description' => 'Combined payment',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+        $this->assertNotNull($suggestion);
+        $batch = BankStatementInvoiceMatcher::batchInvoicesFor($transaction);
+        $this->assertCount(2, $batch);
+        $this->assertEqualsCanonicalizing(
+            [$first->getKey(), $second->getKey()],
+            $batch->modelKeys(),
+        );
+    }
+
+    public function test_fuzzy_company_name_still_matches_party(): void
+    {
+        $contact = $this->makeContact('Acme Textiles Group');
+        $invoice = $this->makeInvoice($contact, [
+            'invoice_number' => 'FZ-9',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 75.00,
+        ]);
+        $transaction = $this->makeTransaction([
+            'amount' => 75.00,
+            'booking_date' => '2026-08-02',
+            'counterpart_name' => 'Acme Textils Group',
+            'description' => 'Goods',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertSame($invoice->getKey(), $suggestion->getKey());
+    }
+
     private function makeContact(string $name): Contact
     {
         return Contact::query()->create([

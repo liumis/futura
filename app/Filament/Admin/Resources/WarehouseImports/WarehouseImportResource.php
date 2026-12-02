@@ -335,7 +335,8 @@ class WarehouseImportResource extends Resource
                         return implode(' · ', $parts);
                     }),
             )
-            ->collapsedGroupsByDefault()
+            // Keep groups expanded by default — collapsed mode looked like broken pagination
+            // ("1–100 of 239" while only a couple of warehouse-order headers were visible).
             ->groupingSettingsHidden()
             ->filters([
                 SelectFilter::make('cargo_link')

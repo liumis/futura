@@ -319,34 +319,61 @@ class DirectoryContactResource extends Resource
                     ->placeholder('—')
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('country')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('country')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—'),
+                    'country',
+                ),
 
-                Tables\Columns\TextColumn::make('email')
-                    ->searchable()
-                    ->placeholder('—'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('email')
+                        ->searchable()
+                        ->placeholder('—'),
+                    'email',
+                ),
 
-                Tables\Columns\TextColumn::make('phone')
-                    ->searchable()
-                    ->placeholder('—'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('phone')
+                        ->searchable()
+                        ->placeholder('—'),
+                    'phone',
+                ),
 
-                Tables\Columns\TextColumn::make('persons_list')
-                    ->label('Contact persons')
-                    ->getStateUsing(fn (DirectoryContact $record): string => $record->contactPersons
-                        ->map(fn ($person): string => $person->fullName())
-                        ->filter()
-                        ->implode(', '))
-                    ->placeholder('—')
-                    ->wrap(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('persons_list')
+                        ->label('Contact persons')
+                        ->getStateUsing(fn (DirectoryContact $record): string => $record->contactPersons
+                            ->map(fn ($person): string => $person->fullName())
+                            ->filter()
+                            ->implode(', '))
+                        ->placeholder('—')
+                        ->wrap(),
+                    'persons',
+                ),
 
                 Tables\Columns\TextColumn::make('comments_count')
                     ->label('Comments')
                     ->counts('comments')
                     ->icon('heroicon-o-chat-bubble-left-right')
                     ->iconColor('gray')
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip(function (DirectoryContact $record): ?string {
+                        $comment = $record->latestComment;
+
+                        if ($comment === null || blank($comment->comment)) {
+                            return ((int) ($record->comments_count ?? 0)) > 0
+                                ? 'Open contact to view comments'
+                                : 'No comments';
+                        }
+
+                        $date = (string) ($comment->commented_at?->format('Y-m-d H:i') ?? '');
+                        $body = trim((string) $comment->comment);
+                        $prefix = $date !== '' ? $date."\n" : '';
+
+                        return $prefix.$body;
+                    }),
 
                 Tables\Columns\TextColumn::make('latestComment.comment')
                     ->label('Last comment')

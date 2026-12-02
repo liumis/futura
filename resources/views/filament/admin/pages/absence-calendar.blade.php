@@ -394,9 +394,8 @@
                         <label for="annual-leave-as-of" class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
                             Date
                         </label>
-                        <input
+                        <x-iso-date-input
                             id="annual-leave-as-of"
-                            type="date"
                             wire:model="annualLeaveAsOf"
                             class="fi-input block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
                         />
@@ -472,9 +471,8 @@
                         <label for="parental-leave-as-of" class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
                             Date
                         </label>
-                        <input
+                        <x-iso-date-input
                             id="parental-leave-as-of"
-                            type="date"
                             wire:model="parentalLeaveAsOf"
                             class="fi-input block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
                         />

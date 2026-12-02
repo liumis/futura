@@ -472,11 +472,11 @@
             <div class="flex flex-wrap items-center" style="column-gap: 12px; row-gap: 8px;">
                 <label class="todo-date-filter">
                     <span class="todo-date-filter__label">From</span>
-                    <input type="date" x-model="filters.from" @change="applyFilters()" class="todo-date-filter__input">
+                    <x-iso-date-input x-model="filters.from" @change="applyFilters()" class="todo-date-filter__input" />
                 </label>
                 <label class="todo-date-filter">
                     <span class="todo-date-filter__label">To</span>
-                    <input type="date" x-model="filters.to" @change="applyFilters()" class="todo-date-filter__input">
+                    <x-iso-date-input x-model="filters.to" @change="applyFilters()" class="todo-date-filter__input" />
                 </label>
             </div>
             <div class="chart-filter-separator"></div>

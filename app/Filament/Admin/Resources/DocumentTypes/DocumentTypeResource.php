@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\DocumentTypes;
 
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Filament\Admin\Tables\Columns\PeriodicalSignatureMonthsColumn;
 use App\Models\DocumentType;
 use BackedEnum;
@@ -67,10 +68,13 @@ class DocumentTypeResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name')
-                    ->label('Document type')
-                    ->searchable()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('name')
+                        ->label('Document type')
+                        ->searchable()
+                        ->sortable(),
+                    'name',
+                ),
 
                 Tables\Columns\ToggleColumn::make('group_by_year')
                     ->label('Year folder')

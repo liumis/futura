@@ -378,15 +378,27 @@ class DocumentResource extends Resource
                         return $labels !== [] ? implode(', ', $labels) : '—';
                     })
                     ->description(fn (Document $record): ?string => $record->isApproved()
-                        ? optional($record->approval_date)->format('Y-m-d H:i:s')
-                        : ($record->pendingInternalApproverLabels() !== [] ? 'Pending confirmation' : null))
+                        ? optional($record->approval_date)?->format('Y-m-d')
+                        : ($record->pendingInternalApproverLabels() !== [] ? 'Pending' : null))
+                    ->tooltip(function (Document $record): ?string {
+                        $labels = $record->approvalColumnLabels();
+                        $parts = $labels !== [] ? [implode(', ', $labels)] : [];
+
+                        if ($record->isApproved() && $record->approval_date) {
+                            $parts[] = $record->approval_date->format('Y-m-d H:i:s');
+                        } elseif ($record->pendingInternalApproverLabels() !== []) {
+                            $parts[] = 'Pending confirmation';
+                        }
+
+                        return $parts !== [] ? implode(' · ', $parts) : null;
+                    })
+                    ->limit(28)
                     ->icon(fn (Document $record): string => $record->isApproved()
                         ? 'heroicon-o-lock-closed'
                         : 'heroicon-o-lock-open')
                     ->color(fn (Document $record): string => $record->isApproved()
                         ? 'success'
-                        : ($record->pendingInternalApproverLabels() !== [] ? 'warning' : 'gray'))
-                    ->wrap(),
+                        : ($record->pendingInternalApproverLabels() !== [] ? 'warning' : 'gray')),
 
                 Tables\Columns\TextColumn::make('signed_summary')
                     ->label('Signed')
@@ -395,14 +407,19 @@ class DocumentResource extends Resource
 
                         return $labels !== [] ? implode(', ', $labels) : '—';
                     })
+                    ->tooltip(function (Document $record): ?string {
+                        $labels = $record->signedColumnLabels();
+
+                        return $labels !== [] ? implode(', ', $labels) : null;
+                    })
+                    ->limit(28)
                     ->color(fn (Document $record): string => $record->signedColumnLabels() !== []
                         ? (
                             collect($record->signedColumnLabels())->contains(fn (string $label): bool => str_contains($label, '(pending)'))
                                 ? 'warning'
                                 : 'success'
                         )
-                        : 'gray')
-                    ->wrap(),
+                        : 'gray'),
             ])
             ->filters([
                 Filter::make('document_date')

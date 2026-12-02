@@ -69,7 +69,7 @@
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label class="contact-qv__label">Last contact</label>
-                        <input type="date" x-model="quickViewForm.last_contact" class="contact-qv__input">
+                        <x-iso-date-input x-model="quickViewForm.last_contact" class="contact-qv__input" />
                     </div>
                     <div>
                         <div class="contact-qv__label-row">
@@ -83,7 +83,7 @@
                                 Reset
                             </button>
                         </div>
-                        <input type="date" x-model="quickViewForm.next_contact" class="contact-qv__input">
+                        <x-iso-date-input x-model="quickViewForm.next_contact" class="contact-qv__input" />
                     </div>
                 </div>
 

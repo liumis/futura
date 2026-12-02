@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Filament\Admin\Resources\Customers\Pages;
+
+use App\Filament\Admin\Resources\Customers\CustomerResource;
+use App\Models\User;
+use Filament\Resources\Pages\CreateRecord;
+use Spatie\Permission\Models\Role;
+
+class CreateCustomer extends CreateRecord
+{
+    protected static string $resource = CustomerResource::class;
+
+    /**
+     * @var list<int>|null
+     */
+    protected ?array $pendingRoleIds = null;
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        $customerRoleId = Role::query()
+            ->where('name', User::ROLE_CUSTOMER)
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        $rolesState = $customerRoleId ? [(int) $customerRoleId] : [];
+
+        $actor = auth()->user();
+        if ($actor instanceof User) {
+            $rolesState = $actor->filterAssignableRoleIds($rolesState);
+        }
+
+        $this->pendingRoleIds = $rolesState;
+        unset($data['roles'], $data['modules'], $data['homepage_module'], $data['notification_types']);
+
+        $data['modules'] = null;
+        $data['homepage_module'] = null;
+
+        return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        if ($this->pendingRoleIds === null || ! $this->record instanceof User) {
+            return;
+        }
+
+        $this->record->roles()->sync($this->pendingRoleIds);
+    }
+}

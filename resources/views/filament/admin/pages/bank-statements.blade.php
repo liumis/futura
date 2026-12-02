@@ -116,7 +116,7 @@
                             · {{ $summary['banks'] }}
                         @endif
                         @php($unlinkedCount = $transactions->filter(fn ($row) => ! $row->isResolved())->count())
-                        @php($suggestedCount = $transactions->filter(fn ($row) => ! $row->isResolved() && ($row->suggestedInvoice || $row->suggestedPayment || $row->suggestedSalaryPayment || $row->suggestedBusinessTrip))->count())
+                        @php($suggestedCount = $transactions->filter(fn ($row) => ! $row->isResolved() && ($row->suggestedInvoice || ($row->relationLoaded('suggestedInvoiceAlternatives') && $row->suggestedInvoiceAlternatives->isNotEmpty()) || $row->suggestedPayment || $row->suggestedSalaryPayment || $row->suggestedBusinessTrip))->count())
                         @if ($unlinkedCount > 0)
                             · <span class="font-medium text-amber-600 dark:text-amber-400">{{ $unlinkedCount }} unlinked</span>
                         @endif
@@ -250,8 +250,7 @@
                                                 <span x-show="! value" class="bs-inline-edit__placeholder">Add date</span>
                                             </button>
                                             <div x-show="editing" x-cloak class="bs-inline-edit__editor">
-                                                <input
-                                                    type="date"
+                                                <x-iso-date-input
                                                     x-ref="input"
                                                     x-model="draft"
                                                     class="bs-inline-edit__input"
@@ -680,54 +679,63 @@
                                                 </button>
                                             @endif
                                         </div>
-                                    @elseif ($transaction->suggestedInvoice)
+                                    @elseif ($transaction->suggestedInvoice || ($transaction->relationLoaded('suggestedInvoiceAlternatives') && $transaction->suggestedInvoiceAlternatives->isNotEmpty()))
                                         @php($suggestedBatch = $transaction->relationLoaded('suggestedInvoiceBatch') ? $transaction->suggestedInvoiceBatch : collect())
+                                        @php($suggestedAlts = $transaction->relationLoaded('suggestedInvoiceAlternatives') ? $transaction->suggestedInvoiceAlternatives : collect())
                                         <div class="bs-invoice-suggest">
-                                            <div class="bs-invoice-suggest__row">
-                                                <div class="flex flex-col gap-1 min-w-0">
-                                                    @forelse (($suggestedBatch->isNotEmpty() ? $suggestedBatch : collect([$transaction->suggestedInvoice])) as $suggestedInvoice)
-                                                        <div
-                                                            class="bs-invoice-link"
-                                                            title="{{ $suggestedInvoice->displayNumber() }}"
-                                                        >
-                                                            <x-heroicon-o-document-text class="bs-invoice-link__icon" />
-                                                            {!! $suggestedInvoice->openDocumentLinksHtml() !!}
-                                                        </div>
-                                                    @empty
-                                                        <div class="bs-invoice-link">
-                                                            <x-heroicon-o-document-text class="bs-invoice-link__icon" />
-                                                            {!! $transaction->suggestedInvoice->openDocumentLinksHtml() !!}
-                                                        </div>
-                                                    @endforelse
+                                            @if ($transaction->suggestedInvoice)
+                                                <div class="bs-invoice-suggest__row">
+                                                    <div class="flex flex-col gap-1 min-w-0">
+                                                        @forelse (($suggestedBatch->isNotEmpty() ? $suggestedBatch : collect([$transaction->suggestedInvoice])) as $suggestedInvoice)
+                                                            <div
+                                                                class="bs-invoice-link"
+                                                                title="{{ $suggestedInvoice->displayNumber() }}"
+                                                            >
+                                                                <x-heroicon-o-document-text class="bs-invoice-link__icon" />
+                                                                {!! $suggestedInvoice->openDocumentLinksHtml() !!}
+                                                            </div>
+                                                        @empty
+                                                            <div class="bs-invoice-link">
+                                                                <x-heroicon-o-document-text class="bs-invoice-link__icon" />
+                                                                {!! $transaction->suggestedInvoice->openDocumentLinksHtml() !!}
+                                                            </div>
+                                                        @endforelse
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        wire:click="confirmSuggestedInvoice({{ $transaction->getKey() }})"
+                                                        class="bs-invoice-btn bs-invoice-btn--confirm"
+                                                    >
+                                                        Confirm
+                                                    </button>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    wire:click="confirmSuggestedInvoice({{ $transaction->getKey() }})"
-                                                    class="bs-invoice-btn bs-invoice-btn--confirm"
+                                                <div
+                                                    class="bs-invoice-suggest__meta"
+                                                    title="{{ $suggestedBatch->count() > 1
+                                                        ? $suggestedBatch->map->displayNumber()->implode(', ')
+                                                        : trim(implode(' · ', array_filter([
+                                                            optional($transaction->suggestedInvoice->invoice_date)->format('Y-m-d'),
+                                                            $this->formatMoney((float) $transaction->suggestedInvoice->sum_inc_vat),
+                                                            $transaction->suggestedInvoice->contact?->company_name,
+                                                        ]))) }}"
                                                 >
-                                                    Confirm
-                                                </button>
-                                            </div>
-                                            <div
-                                                class="bs-invoice-suggest__meta"
-                                                title="{{ $suggestedBatch->count() > 1
-                                                    ? $suggestedBatch->map->displayNumber()->implode(', ')
-                                                    : trim(implode(' · ', array_filter([
-                                                        optional($transaction->suggestedInvoice->invoice_date)->format('Y-m-d'),
-                                                        $this->formatMoney((float) $transaction->suggestedInvoice->sum_inc_vat),
-                                                        $transaction->suggestedInvoice->contact?->company_name,
-                                                    ]))) }}"
-                                            >
-                                                @if ($suggestedBatch->count() > 1)
-                                                    {{ $suggestedBatch->count() }} invoices
-                                                    · {{ $suggestedBatch->map->displayNumber()->implode(', ') }}
-                                                    · {{ $this->formatMoney((float) $suggestedBatch->sum('sum_inc_vat')) }}
-                                                @else
-                                                    Invoice
-                                                    · {{ optional($transaction->suggestedInvoice->invoice_date)->format('Y-m-d') }}
-                                                    · {{ $this->formatMoney((float) $transaction->suggestedInvoice->sum_inc_vat) }}
-                                                @endif
-                                            </div>
+                                                    @if ($suggestedBatch->count() > 1)
+                                                        {{ $suggestedBatch->count() }} invoices
+                                                        · {{ $suggestedBatch->map->displayNumber()->implode(', ') }}
+                                                        · {{ $this->formatMoney((float) $suggestedBatch->sum('sum_inc_vat')) }}
+                                                    @else
+                                                        Invoice
+                                                        · {{ optional($transaction->suggestedInvoice->invoice_date)->format('Y-m-d') }}
+                                                        · {{ $this->formatMoney((float) $transaction->suggestedInvoice->sum_inc_vat) }}
+                                                    @endif
+                                                </div>
+                                            @endif
+                                            @if ($suggestedAlts->isNotEmpty())
+                                                <div class="bs-invoice-suggest__meta text-amber-700 dark:text-amber-300" title="Other close matches — pick via Other document">
+                                                    {{ $transaction->suggestedInvoice ? 'Also possible' : 'Possible matches' }}
+                                                    · {{ $suggestedAlts->map->displayNumber()->implode(', ') }}
+                                                </div>
+                                            @endif
                                             <div class="bs-invoice-suggest__alts">
                                                 <button
                                                     type="button"

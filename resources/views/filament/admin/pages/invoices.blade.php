@@ -712,8 +712,7 @@
                                     <span x-show="! value" class="bs-inline-edit__placeholder">Add date</span>
                                 </button>
                                 <div x-show="editing" x-cloak class="bs-inline-edit__editor">
-                                    <input
-                                        type="date"
+                                    <x-iso-date-input
                                         x-ref="input"
                                         x-model="draft"
                                         class="bs-inline-edit__input"

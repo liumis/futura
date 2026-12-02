@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Cargos\Concerns;
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Models\CargoItem;
+use App\Models\Collection;
 use App\Models\Color;
 use App\Models\Product;
 use App\Services\CargoQuickOrderParser;
@@ -386,9 +387,13 @@ trait HandlesCargoQuickOrder
     protected function orderCartProductOptionLabel(Product $product): string
     {
         $code = trim((string) ($product->alternative_code ?: $product->product_code ?: $product->getKey()));
-        $collection = trim((string) ($product->color?->collection?->name ?? ''));
-        $colorCode = trim((string) ($product->color?->color_code ?? ''));
-        $colorName = trim((string) ($product->color?->color_name ?? ''));
+        $colorModel = $product->color instanceof Color ? $product->color : null;
+        $collectionModel = $colorModel?->collection instanceof Collection
+            ? $colorModel->collection
+            : null;
+        $collection = $collectionModel !== null ? trim((string) $collectionModel->name) : '';
+        $colorCode = $colorModel !== null ? trim((string) $colorModel->color_code) : '';
+        $colorName = $colorModel !== null ? trim((string) $colorModel->color_name) : '';
         $color = $colorCode !== '' && $colorName !== ''
             ? $colorCode.'-'.$colorName
             : ($colorName !== '' ? $colorName : $colorCode);
@@ -791,20 +796,23 @@ trait HandlesCargoQuickOrder
                 continue;
             }
 
-            $collection = $product->color?->collection?->name;
-            $colorCode = trim((string) ($product->color?->color_code ?? ''));
-            $colorName = trim((string) ($product->color?->color_name ?? ''));
+            $colorModel = $product->color instanceof Color ? $product->color : null;
+            $collectionModel = $colorModel?->collection instanceof Collection
+                ? $colorModel->collection
+                : null;
+            $collection = $collectionModel !== null ? (string) $collectionModel->name : null;
+            $colorCode = $colorModel !== null ? trim((string) $colorModel->color_code) : '';
+            $colorName = $colorModel !== null ? trim((string) $colorModel->color_name) : '';
             $color = trim(implode(' ', array_filter([$colorCode, $colorName])));
             $size = $product->sizeMeters();
             $stockMeters = $product->stockMeters();
             $colorId = (int) ($product->color_id ?? 0);
-            $colorModel = $product->color;
             $colorStockMeters = $colorId > 0 && $colorModel instanceof Color
                 ? round((float) $colorModel->products
                     ->filter(fn ($row): bool => $row instanceof Product && ! $row->isCatalog())
                     ->sum(fn (Product $row): float => $row->stockMeters()), 3)
                 : $stockMeters;
-            $recommended = (int) ($product->color?->recommended_stock ?? 0);
+            $recommended = (int) ($colorModel?->recommended_stock ?? 0);
             $rollsOnOrder = (int) ($onOrderRolls[$productId] ?? 0);
             $onOrderMeters = $colorId > 0
                 ? (float) ($onOrderByColor[$colorId] ?? 0.0)
