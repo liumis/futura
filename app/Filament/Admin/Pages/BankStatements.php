@@ -2428,23 +2428,45 @@ class BankStatements extends Page implements HasForms
                 ->values();
         }
 
+        $relatedInvoiceIds = [];
+        if ($shouldSuggest) {
+            foreach ($visible as $transaction) {
+                $relatedInvoiceIds = [
+                    ...$relatedInvoiceIds,
+                    ...BankStatementInvoiceMatcher::batchInvoiceIdsFor($transaction),
+                    ...BankStatementInvoiceMatcher::alternativeInvoiceIdsFor($transaction),
+                ];
+            }
+        }
+        $relatedInvoices = $shouldSuggest
+            ? BankStatementInvoiceMatcher::invoicesByIds($relatedInvoiceIds)
+            : collect();
+
         foreach ($visible as $transaction) {
             $transaction->setRelation(
                 'suggestedInvoice',
                 $invoiceSuggestions->get($transaction->getKey()),
             );
-            $batch = $shouldSuggest
-                ? BankStatementInvoiceMatcher::batchInvoicesFor($transaction)
-                : collect();
+            $batchIds = $shouldSuggest
+                ? BankStatementInvoiceMatcher::batchInvoiceIdsFor($transaction)
+                : [];
+            $batch = collect($batchIds)
+                ->map(fn (int $id) => $relatedInvoices->get($id))
+                ->filter()
+                ->values();
             $transaction->setRelation(
                 'suggestedInvoiceBatch',
-                $batch->isNotEmpty() ? $batch : collect(),
+                $batch,
             );
+            $altIds = $shouldSuggest
+                ? BankStatementInvoiceMatcher::alternativeInvoiceIdsFor($transaction)
+                : [];
             $transaction->setRelation(
                 'suggestedInvoiceAlternatives',
-                $shouldSuggest
-                    ? BankStatementInvoiceMatcher::alternativeInvoicesFor($transaction)
-                    : collect(),
+                collect($altIds)
+                    ->map(fn (int $id) => $relatedInvoices->get($id))
+                    ->filter()
+                    ->values(),
             );
             $transaction->setRelation(
                 'suggestedPayment',

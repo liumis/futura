@@ -258,12 +258,29 @@ class BankStatementInvoiceMatcher
     }
 
     /**
+     * @return list<int>
+     */
+    public static function batchInvoiceIdsFor(BankStatementTransaction $transaction): array
+    {
+        return self::$batchInvoiceIdsByTransaction[(int) $transaction->getKey()] ?? [];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function alternativeInvoiceIdsFor(BankStatementTransaction $transaction): array
+    {
+        return self::$alternativeInvoiceIdsByTransaction[(int) $transaction->getKey()] ?? [];
+    }
+
+    /**
+     * @param  list<int>  $ids
      * @return Collection<int, Invoice>
      */
-    public static function batchInvoicesFor(BankStatementTransaction $transaction): Collection
+    public static function invoicesByIds(array $ids): Collection
     {
-        $ids = self::$batchInvoiceIdsByTransaction[(int) $transaction->getKey()] ?? null;
-        if ($ids === null || $ids === []) {
+        $ids = array_values(array_unique(array_filter($ids, fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
             return collect();
         }
 
@@ -271,7 +288,21 @@ class BankStatementInvoiceMatcher
             ->whereIn('id', $ids)
             ->orderByDesc('sum_inc_vat')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->keyBy(fn (Invoice $invoice): int => (int) $invoice->getKey());
+    }
+
+    /**
+     * @return Collection<int, Invoice>
+     */
+    public static function batchInvoicesFor(BankStatementTransaction $transaction): Collection
+    {
+        $ids = self::batchInvoiceIdsFor($transaction);
+        if ($ids === []) {
+            return collect();
+        }
+
+        return self::invoicesByIds($ids)->values();
     }
 
     /**
@@ -281,16 +312,12 @@ class BankStatementInvoiceMatcher
      */
     public static function alternativeInvoicesFor(BankStatementTransaction $transaction): Collection
     {
-        $ids = self::$alternativeInvoiceIdsByTransaction[(int) $transaction->getKey()] ?? null;
-        if ($ids === null || $ids === []) {
+        $ids = self::alternativeInvoiceIdsFor($transaction);
+        if ($ids === []) {
             return collect();
         }
 
-        return Invoice::query()
-            ->whereIn('id', $ids)
-            ->orderByDesc('sum_inc_vat')
-            ->orderBy('id')
-            ->get();
+        return self::invoicesByIds($ids)->values();
     }
 
     public static function suggestionFor(BankStatementTransaction $transaction): ?Invoice
@@ -1248,9 +1275,11 @@ class BankStatementInvoiceMatcher
         }
 
         usort($party, fn (array $left, array $right): int => $right['outstanding'] <=> $left['outstanding']);
-        $party = array_slice($party, 0, 16);
+        // Keep the search space small — soft tolerance already widens matches; larger
+        // subsets explode combinatorially and time out Livewire page loads.
+        $party = array_slice($party, 0, 12);
 
-        $combinations = self::exactAmountSubsets($party, $paymentAmount, maxSize: 8, maxResults: 3);
+        $combinations = self::exactAmountSubsets($party, $paymentAmount, maxSize: 6, maxResults: 2);
         if (count($combinations) !== 1) {
             return null;
         }
