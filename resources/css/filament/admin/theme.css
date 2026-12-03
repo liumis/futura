@@ -447,9 +447,10 @@ html.fi,
 
 .fi-input-wrp.fi-fo-select {
     /* Match text inputs — Filament's select wrapper defaults to spacing*9 (36px). */
-    height: 1.6rem;
     min-height: 1.6rem !important;
-    /* Do not use overflow:hidden — it clips the clear “x” when vertically recentered. */
+    height: auto;
+    /* Do not use overflow:hidden — it clips the clear “x” when vertically recentered.
+       Fixed height also breaks multi-select badges (Invoice(s) chips). */
 }
 
 .fi-input,
@@ -473,18 +474,52 @@ html.fi,
 .fi-select-input div[x-ref='select'],
 .fi-select-input-ctn {
     min-height: 1.6rem !important;
-    height: 1.6rem;
+    height: auto;
     width: 100%;
 }
 
 .fi-select-input-btn {
     min-height: 1.6rem !important;
-    height: 1.6rem !important;
+    height: auto !important;
     width: 100% !important;
     padding-block: 0.2rem !important;
     padding-inline-start: 0.55rem !important;
     /* Room for the chevron background at right 0.5rem */
     padding-inline-end: 2.2rem !important;
+}
+
+/* Multi-select chips must wrap inside the field, not float outside a fixed box. */
+.fi-select-input-btn:has(.fi-select-input-value-badges-ctn) {
+    align-items: flex-start;
+    padding-block: 0.35rem !important;
+}
+
+.fi-select-input-value-ctn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+}
+
+.fi-select-input-value-badges-ctn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+    max-width: 100%;
+}
+
+.fi-select-input-value-badges-ctn .fi-badge {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 1.35rem;
+}
+
+.fi-select-input-value-badges-ctn .fi-badge-label.fi-wrapped {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* Clearable selects need extra end padding so the absolute “x” + chevron fit. */
