@@ -2367,6 +2367,94 @@ class Invoices extends Page implements HasForms
     }
 
     /**
+     * Inline edit for sum_without_vat or sum_inc_vat. Recalculates VAT and EUR conversion.
+     *
+     * @return array{
+     *     sum_without_vat: float,
+     *     sum_inc_vat: float,
+     *     vat: float,
+     *     sum_inc_vat_eur: ?float,
+     *     unusual_lt_vat: bool,
+     *     unusual_lt_vat_message: ?string
+     * }|false
+     */
+    public function updateInvoiceSum(int $invoiceId, string $field, mixed $value): array|false
+    {
+        if (! in_array($field, ['sum_without_vat', 'sum_inc_vat'], true)) {
+            return false;
+        }
+
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+
+        if ($value === null || $value === '') {
+            Notification::make()
+                ->title('Amount is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $raw = is_string($value)
+            ? str_replace([' ', ','], ['', '.'], trim($value))
+            : $value;
+
+        if (! is_numeric($raw)) {
+            Notification::make()
+                ->title('Invalid amount')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $amount = round((float) $raw, 2);
+        if ($amount < 0) {
+            Notification::make()
+                ->title('Amount cannot be negative')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $sumWithout = round((float) ($invoice->sum_without_vat ?? 0), 2);
+        $sumInc = round((float) ($invoice->sum_inc_vat ?? 0), 2);
+
+        if ($field === 'sum_without_vat') {
+            $sumWithout = $amount;
+        } else {
+            $sumInc = $amount;
+        }
+
+        $vat = round($sumInc - $sumWithout, 2);
+
+        $invoice->forceFill([
+            'sum_without_vat' => $sumWithout,
+            'sum_inc_vat' => $sumInc,
+            'vat' => $vat,
+            'paid' => Invoice::amountsAreFullyPaid($invoice->paid_amount, $sumInc),
+        ]);
+        $invoice->syncEuroConversion(refreshRate: false);
+        $invoice->save();
+
+        $invoice->refresh()->loadMissing('contact');
+
+        return [
+            'sum_without_vat' => round((float) $invoice->sum_without_vat, 2),
+            'sum_inc_vat' => round((float) $invoice->sum_inc_vat, 2),
+            'vat' => round((float) $invoice->vat, 2),
+            'sum_inc_vat_eur' => $invoice->isEuroCurrency()
+                ? null
+                : ($invoice->sum_inc_vat_eur !== null ? round((float) $invoice->sum_inc_vat_eur, 2) : null),
+            'unusual_lt_vat' => $invoice->hasUnusualLithuaniaVatRate(),
+            'unusual_lt_vat_message' => $invoice->hasUnusualLithuaniaVatRate()
+                ? $invoice->unusualLithuaniaVatWarningMessage()
+                : null,
+        ];
+    }
+
+    /**
      * Inline payment-term edit: updates this invoice and the supplier contact default.
      *
      * @return array{payment_term: int, days_until_due: ?int, due_date: ?string, contact_updated: bool}|false

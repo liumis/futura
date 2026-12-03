@@ -1218,14 +1218,30 @@ class Invoice extends Model
 
     public function hasBankPaymentLinks(): bool
     {
+        // Prefer already-loaded relations so bulk matchers do not fire exists() N×M times.
         if ($this->relationLoaded('bankStatementTransactionLinks')
-            && $this->bankStatementTransactionLinks->isNotEmpty()) {
-            return true;
-        }
+            || $this->relationLoaded('bankStatementTransactions')) {
+            $linksLoaded = $this->relationLoaded('bankStatementTransactionLinks');
+            $directLoaded = $this->relationLoaded('bankStatementTransactions');
 
-        if ($this->relationLoaded('bankStatementTransactions')
-            && $this->bankStatementTransactions->isNotEmpty()) {
-            return true;
+            if ($linksLoaded && $this->bankStatementTransactionLinks->isNotEmpty()) {
+                return true;
+            }
+
+            if ($directLoaded && $this->bankStatementTransactions->isNotEmpty()) {
+                return true;
+            }
+
+            // Both sides loaded (or the only loaded side is empty) — trust memory.
+            if ($linksLoaded && $directLoaded) {
+                return false;
+            }
+
+            if ($linksLoaded) {
+                return $this->bankStatementTransactions()->exists();
+            }
+
+            return $this->bankStatementTransactionLinks()->exists();
         }
 
         return $this->bankStatementTransactionLinks()->exists()
@@ -1590,6 +1606,76 @@ class Invoice extends Model
         $url = trim((string) ($file['web_url'] ?? ''));
 
         return $url !== '' ? $url : null;
+    }
+
+    /**
+     * Supplier/buyer contact is Lithuanian (country or LT VAT code).
+     */
+    public function counterpartIsLithuania(): bool
+    {
+        $this->loadMissing('contact');
+
+        $contact = $this->contact;
+        if (! $contact instanceof Contact) {
+            return false;
+        }
+
+        $country = mb_strtolower(trim((string) ($contact->company_country ?? '')));
+        if (in_array($country, ['lithuania', 'lietuva', 'lt'], true)) {
+            return true;
+        }
+
+        $vat = strtoupper(preg_replace('/\s+/', '', (string) ($contact->company_vat ?? '')) ?? '');
+
+        return str_starts_with($vat, 'LT');
+    }
+
+    /**
+     * Implied VAT % from sum_inc_vat vs sum_without_vat, or null when not computable.
+     */
+    public function impliedVatRatePercent(): ?float
+    {
+        $net = round((float) ($this->sum_without_vat ?? 0), 2);
+        $gross = round((float) ($this->sum_inc_vat ?? 0), 2);
+
+        if ($net <= 0.004) {
+            return abs($gross - $net) < 0.005 ? 0.0 : null;
+        }
+
+        return round((($gross - $net) / $net) * 100, 2);
+    }
+
+    /**
+     * LT counterpart with VAT rate that is neither ~0% nor ~21%.
+     */
+    public function hasUnusualLithuaniaVatRate(): bool
+    {
+        if (! $this->counterpartIsLithuania()) {
+            return false;
+        }
+
+        $rate = $this->impliedVatRatePercent();
+        if ($rate === null) {
+            return false;
+        }
+
+        if (abs($rate) < 0.05) {
+            return false;
+        }
+
+        if (abs($rate - 21.0) < 0.15) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function unusualLithuaniaVatWarningMessage(): string
+    {
+        $rate = $this->impliedVatRatePercent();
+        $label = $rate === null ? 'unknown' : rtrim(rtrim(number_format($rate, 2, '.', ''), '0'), '.').'%';
+
+        return 'Lithuania supplier/buyer: VAT rate looks like '.$label.' (expected 0% or 21%).';
     }
 
     public function hasFinanceDetailsWarning(): bool

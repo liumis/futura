@@ -861,6 +861,20 @@
                                 </div>
                             </div>
                         </td>
+                        @php
+                            $unusualLtVat = $invoice->hasUnusualLithuaniaVatRate();
+                            $unusualLtVatMessage = $unusualLtVat ? $invoice->unusualLithuaniaVatWarningMessage() : null;
+                            $sumWithoutDisplay = match ($amountKind) {
+                                'income' => '+'.\App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()),
+                                'expense' => '−'.\App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()),
+                                default => \App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()),
+                            };
+                            $sumIncDisplay = match ($amountKind) {
+                                'income' => '+'.\App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()),
+                                'expense' => '−'.\App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()),
+                                default => \App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()),
+                            };
+                        @endphp
                         <td @class([
                             'inv-td inv-td--num font-medium tabular-nums',
                             'text-success-700 dark:text-success-400' => $amountKind === 'income',
@@ -868,13 +882,72 @@
                             'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
                             'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
                         ])>
-                            @if ($amountKind === 'income')
-                                +{{ \App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()) }}
-                            @elseif ($amountKind === 'expense')
-                                −{{ \App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()) }}
-                            @else
-                                {{ \App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()) }}
-                            @endif
+                            <div class="flex items-center justify-end gap-1">
+                                @if ($unusualLtVat)
+                                    <span
+                                        class="inline-flex shrink-0 rounded-full bg-amber-100 p-0.5 text-amber-700 ring-1 ring-amber-400 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-400/60"
+                                        title="{{ $unusualLtVatMessage }}"
+                                    >
+                                        <x-heroicon-o-exclamation-triangle class="h-3.5 w-3.5" />
+                                    </span>
+                                @endif
+                                <div
+                                    wire:key="inv-sum-without-{{ $invoice->getKey() }}"
+                                    class="bs-inline-edit"
+                                    x-data="{
+                                        editing: false,
+                                        saving: false,
+                                        draft: '',
+                                        start() {
+                                            this.draft = @js(number_format((float) $invoice->sum_without_vat, 2, '.', ''));
+                                            this.editing = true;
+                                            this.$nextTick(() => this.$refs.input?.focus());
+                                        },
+                                        cancel() {
+                                            this.editing = false;
+                                            this.saving = false;
+                                        },
+                                        async save() {
+                                            this.saving = true;
+                                            try {
+                                                const saved = await $wire.updateInvoiceSum({{ $invoice->getKey() }}, 'sum_without_vat', this.draft);
+                                                if (! saved) {
+                                                    return;
+                                                }
+                                                this.editing = false;
+                                            } finally {
+                                                this.saving = false;
+                                            }
+                                        }
+                                    }"
+                                >
+                                    <button
+                                        type="button"
+                                        x-show="! editing"
+                                        @dblclick.prevent="start()"
+                                        class="bs-inline-edit__trigger text-right"
+                                        title="Double-click to edit sum without VAT"
+                                    >
+                                        <span class="bs-inline-edit__text whitespace-nowrap">{{ $sumWithoutDisplay }}</span>
+                                    </button>
+                                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            x-ref="input"
+                                            x-model="draft"
+                                            class="bs-inline-edit__input w-28 text-right"
+                                            @keydown.enter.prevent="save()"
+                                            @keydown.escape.prevent="cancel()"
+                                        />
+                                        <div class="bs-inline-edit__actions">
+                                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </td>
                         <td @class([
                             'inv-td inv-td--num font-medium tabular-nums',
@@ -883,18 +956,67 @@
                             'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
                             'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
                         ])>
-                            @if ($amountKind === 'income')
-                                +{{ \App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()) }}
-                            @elseif ($amountKind === 'expense')
-                                −{{ \App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()) }}
-                            @else
-                                {{ \App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()) }}
-                            @endif
-                            @if (! $invoice->isEuroCurrency() && $invoice->sum_inc_vat_eur !== null)
-                                <div class="text-[10px] font-normal text-gray-500 dark:text-gray-400">
-                                    ≈ {{ \App\Support\Money::format($invoice->sum_inc_vat_eur, 2, 'EUR') }}
+                            <div
+                                wire:key="inv-sum-inc-{{ $invoice->getKey() }}"
+                                class="bs-inline-edit"
+                                x-data="{
+                                    editing: false,
+                                    saving: false,
+                                    draft: '',
+                                    start() {
+                                        this.draft = @js(number_format((float) $invoice->sum_inc_vat, 2, '.', ''));
+                                        this.editing = true;
+                                        this.$nextTick(() => this.$refs.input?.focus());
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.saving = false;
+                                    },
+                                    async save() {
+                                        this.saving = true;
+                                        try {
+                                            const saved = await $wire.updateInvoiceSum({{ $invoice->getKey() }}, 'sum_inc_vat', this.draft);
+                                            if (! saved) {
+                                                return;
+                                            }
+                                            this.editing = false;
+                                        } finally {
+                                            this.saving = false;
+                                        }
+                                    }
+                                }"
+                            >
+                                <button
+                                    type="button"
+                                    x-show="! editing"
+                                    @dblclick.prevent="start()"
+                                    class="bs-inline-edit__trigger text-right"
+                                    title="Double-click to edit sum inc. VAT"
+                                >
+                                    <span class="bs-inline-edit__text whitespace-nowrap">{{ $sumIncDisplay }}</span>
+                                    @if (! $invoice->isEuroCurrency() && $invoice->sum_inc_vat_eur !== null)
+                                        <div class="text-[10px] font-normal text-gray-500 dark:text-gray-400">
+                                            ≈ {{ \App\Support\Money::format($invoice->sum_inc_vat_eur, 2, 'EUR') }}
+                                        </div>
+                                    @endif
+                                </button>
+                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        x-ref="input"
+                                        x-model="draft"
+                                        class="bs-inline-edit__input w-28 text-right"
+                                        @keydown.enter.prevent="save()"
+                                        @keydown.escape.prevent="cancel()"
+                                    />
+                                    <div class="bs-inline-edit__actions">
+                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                    </div>
                                 </div>
-                            @endif
+                            </div>
                         </td>
                         <td class="inv-td">
                             @if ($invoice->isFullyPaid())

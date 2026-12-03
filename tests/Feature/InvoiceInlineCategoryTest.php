@@ -216,6 +216,51 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame('2026-11-09', optional($invoice->fresh()?->invoice_date)?->format('Y-m-d'));
     }
 
+    public function test_inline_sum_updates_recalculate_vat_and_warn_unusual_lt_rate(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Vilnius Supplier UAB',
+            'company_id' => '777',
+            'company_address' => 'Vilnius',
+            'company_country' => 'Lithuania',
+        ]);
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-SUM',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'sum_inc_vat' => 121,
+        ]);
+
+        $this->assertFalse($invoice->hasUnusualLithuaniaVatRate());
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceSum', $invoice->getKey(), 'sum_inc_vat', '109')
+            ->assertOk();
+
+        $invoice->refresh();
+        $this->assertSame(100.0, (float) $invoice->sum_without_vat);
+        $this->assertSame(109.0, (float) $invoice->sum_inc_vat);
+        $this->assertSame(9.0, (float) $invoice->vat);
+        $this->assertTrue($invoice->hasUnusualLithuaniaVatRate());
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceSum', $invoice->getKey(), 'sum_without_vat', '100')
+            ->assertOk();
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceSum', $invoice->getKey(), 'sum_inc_vat', '121')
+            ->assertOk();
+
+        $this->assertFalse($invoice->fresh()->hasUnusualLithuaniaVatRate());
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

@@ -113,6 +113,13 @@ class BankStatements extends Page implements HasForms
     private array $monthSummariesByKey = [];
 
     /**
+     * Request-local cache so Scan for links + the blade render do not run matching twice.
+     */
+    private ?Collection $monthGroupsCache = null;
+
+    private ?string $monthGroupsCacheKey = null;
+
+    /**
      * @return array<int, string>
      */
     protected function getForms(): array
@@ -2347,6 +2354,23 @@ class BankStatements extends Page implements HasForms
      */
     public function getMonthGroups(): Collection
     {
+        $cacheKey = md5(json_encode([
+            $this->filters,
+            $this->rowLimit,
+        ], JSON_THROW_ON_ERROR));
+
+        if ($this->monthGroupsCache !== null && $this->monthGroupsCacheKey === $cacheKey) {
+            return $this->monthGroupsCache;
+        }
+
+        $this->monthGroupsCache = $this->computeMonthGroups();
+        $this->monthGroupsCacheKey = $cacheKey;
+
+        return $this->monthGroupsCache;
+    }
+
+    private function computeMonthGroups(): Collection
+    {
         // Warm request-local IBAN map (party cells + own-transfer checks).
         CompanyBankAccount::ownAccountIdentifierMap();
 
@@ -2543,11 +2567,15 @@ class BankStatements extends Page implements HasForms
     public function loadMoreRows(): void
     {
         $this->rowLimit += 100;
+        $this->monthGroupsCache = null;
+        $this->monthGroupsCacheKey = null;
     }
 
     public function updatedFilters(): void
     {
         $this->rowLimit = 100;
+        $this->monthGroupsCache = null;
+        $this->monthGroupsCacheKey = null;
     }
 
     /**

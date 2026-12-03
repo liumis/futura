@@ -46,6 +46,11 @@ class BankStatementInvoiceMatcher
     private static array $alternativeInvoiceIdsByTransaction = [];
 
     /**
+     * @var array<string, bool>
+     */
+    private static array $customerMatchCache = [];
+
+    /**
      * @param  Collection<int, BankStatementTransaction>  $transactions
      * @return Collection<int, Invoice> keyed by transaction id (primary invoice; see batchInvoicesFor)
      */
@@ -53,6 +58,7 @@ class BankStatementInvoiceMatcher
     {
         self::$batchInvoiceIdsByTransaction = [];
         self::$alternativeInvoiceIdsByTransaction = [];
+        self::$customerMatchCache = [];
 
         $unlinked = $transactions
             ->filter(fn (BankStatementTransaction $row): bool => ! $row->isResolved())
@@ -78,6 +84,10 @@ class BankStatementInvoiceMatcher
 
         // Prefer exact remittance batches (comma-separated invoice numbers summing to payment).
         foreach ($unlinked as $transaction) {
+            if (count(self::remittanceBatchNumbers(self::remittanceBatchHaystack($transaction))) < 2) {
+                continue;
+            }
+
             $batch = self::findExactRemittanceBatch($transaction, $invoices, $usedInvoices);
             if ($batch === null || $batch->count() < 2) {
                 continue;
@@ -103,6 +113,10 @@ class BankStatementInvoiceMatcher
         // system even when totals do not match yet (missing invoice, partial payment, etc.).
         foreach ($unlinked as $transaction) {
             if ($suggestions->has($transaction->getKey())) {
+                continue;
+            }
+
+            if (count(self::remittanceBatchNumbers(self::remittanceBatchHaystack($transaction))) < 2) {
                 continue;
             }
 
@@ -134,6 +148,13 @@ class BankStatementInvoiceMatcher
                 continue;
             }
 
+            // No party signal → combination search cannot safely attribute invoices.
+            $hasPartySignal = filled(trim((string) ($transaction->counterpart_name ?? '')))
+                || CompanyBankAccount::normalizeIban($transaction->counterpart_iban) !== null;
+            if (! $hasPartySignal) {
+                continue;
+            }
+
             $batch = self::findExactAmountCombinationBatch($transaction, $invoices, $usedInvoices);
             if ($batch === null || $batch->count() < 2) {
                 continue;
@@ -156,6 +177,7 @@ class BankStatementInvoiceMatcher
         }
 
         $pairs = [];
+        $scoreIndex = self::buildScoreCandidateIndex($invoices, $unlinked);
 
         foreach ($unlinked as $transaction) {
             if ($suggestions->has($transaction->getKey())) {
@@ -164,11 +186,7 @@ class BankStatementInvoiceMatcher
 
             $ranked = [];
 
-            foreach ($invoices as $invoice) {
-                if (isset($usedInvoices[(int) $invoice->getKey()])) {
-                    continue;
-                }
-
+            foreach (self::scoreCandidatesFor($transaction, $scoreIndex, $usedInvoices) as $invoice) {
                 $score = self::score($transaction, $invoice);
                 if ($score === null) {
                     continue;
@@ -961,7 +979,16 @@ class BankStatementInvoiceMatcher
             ->map(fn (BankStatementTransaction $row) => $row->booking_date)
             ->filter();
 
-        $query = Invoice::query()->with(['contact', 'order.user']);
+        // Eager-load bank links — hasBankPaymentLinks() otherwise fires exists()
+        // queries per invoice during remittance/combination matching (~tens of thousands).
+        $with = [
+            'contact',
+            'order.user',
+            'bankStatementTransactionLinks',
+            'bankStatementTransactions',
+        ];
+
+        $query = Invoice::query()->with($with);
 
         if ($dates->isNotEmpty()) {
             $from = $dates->min()->copy()->subDays(self::DATE_WINDOW_BEFORE_DAYS)->toDateString();
@@ -991,7 +1018,7 @@ class BankStatementInvoiceMatcher
         if ($mentioned !== []) {
             $numbers = array_keys($mentioned);
             $extra = Invoice::query()
-                ->with(['contact', 'order.user'])
+                ->with($with)
                 ->whereNotNull('invoice_number')
                 ->where(function ($builder) use ($numbers): void {
                     $builder->whereIn('invoice_number', $numbers);
@@ -1017,6 +1044,158 @@ class BankStatementInvoiceMatcher
         }
 
         return $invoices;
+    }
+
+    /**
+     * Indexes for cheap pairwise candidate narrowing (amount / remittance / IBAN).
+     *
+     * @param  Collection<int, Invoice>  $invoices
+     * @param  Collection<int, BankStatementTransaction>  $transactions
+     * @return array{
+     *     by_amount_cents: array<int, list<int>>,
+     *     by_number: array<string, list<int>>,
+     *     by_iban: array<string, list<int>>,
+     *     by_id: array<int, Invoice>
+     * }
+     */
+    private static function buildScoreCandidateIndex(Collection $invoices, Collection $transactions): array
+    {
+        $currencies = $transactions
+            ->map(fn (BankStatementTransaction $row): string => Currency::normalize($row->currency ?? 'EUR'))
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($currencies === []) {
+            $currencies = ['EUR'];
+        }
+
+        $byAmountCents = [];
+        $byNumber = [];
+        $byIban = [];
+        $byId = [];
+
+        foreach ($invoices as $invoice) {
+            $id = (int) $invoice->getKey();
+            $byId[$id] = $invoice;
+
+            $amounts = [(float) ($invoice->sum_inc_vat ?? 0)];
+            foreach ($currencies as $currency) {
+                $amounts[] = $invoice->comparableAmountForBank($currency);
+                $amounts[] = $invoice->comparableOutstandingForBank($currency);
+            }
+
+            foreach ($amounts as $amount) {
+                $cents = (int) round(abs((float) $amount) * 100);
+                if ($cents <= 0) {
+                    continue;
+                }
+                $byAmountCents[$cents][] = $id;
+            }
+
+            $number = trim((string) ($invoice->invoice_number ?? ''));
+            if ($number !== '') {
+                $upper = Str::upper($number);
+                $byNumber[$upper][] = $id;
+                $digits = ltrim(preg_replace('/\D+/', '', $number) ?? '', '0');
+                // Suffix key used only for cue-bearing remittance fragments (see scoreCandidatesFor).
+                if ($digits !== '' && mb_strlen($digits) >= 4) {
+                    $byNumber['suffix:'.$digits][] = $id;
+                }
+            }
+
+            $invoice->loadMissing('contact');
+            $iban = CompanyBankAccount::normalizeIban($invoice->contact?->bank_account);
+            if ($iban !== null) {
+                $byIban[$iban][] = $id;
+            }
+        }
+
+        return [
+            'by_amount_cents' => $byAmountCents,
+            'by_number' => $byNumber,
+            'by_iban' => $byIban,
+            'by_id' => $byId,
+        ];
+    }
+
+    /**
+     * @param  array{
+     *     by_amount_cents: array<int, list<int>>,
+     *     by_number: array<string, list<int>>,
+     *     by_iban: array<string, list<int>>,
+     *     by_id: array<int, Invoice>
+     * }  $index
+     * @param  array<int, bool>  $usedInvoices
+     * @return list<Invoice>
+     */
+    private static function scoreCandidatesFor(
+        BankStatementTransaction $transaction,
+        array $index,
+        array $usedInvoices,
+    ): array {
+        $ids = [];
+
+        $amount = abs((float) $transaction->amount);
+        $amountCents = (int) round($amount * 100);
+        $tolCents = (int) max(
+            (int) round(self::AMOUNT_SOFT_TOLERANCE_ABS * 100),
+            (int) ceil($amount * self::AMOUNT_SOFT_TOLERANCE_PCT * 100),
+        );
+
+        for ($cents = $amountCents - $tolCents; $cents <= $amountCents + $tolCents; $cents++) {
+            foreach ($index['by_amount_cents'][$cents] ?? [] as $id) {
+                $ids[$id] = true;
+            }
+        }
+
+        // Exact remittance / invoice tokens. Digit suffixes only when the text clearly
+        // talks about invoice numbers — otherwise date/account digits flood candidates.
+        $haystack = self::haystack($transaction);
+        $allowSuffix = self::hasExplicitInvoiceReference($haystack) || self::hasInvoiceNumberCue($haystack);
+        foreach ([
+            ...self::invoiceNumbersInText($haystack),
+            ...self::remittanceBatchNumbers(self::remittanceBatchHaystack($transaction)),
+        ] as $number) {
+            $key = Str::upper(trim((string) $number));
+            if ($key === '') {
+                continue;
+            }
+            foreach ($index['by_number'][$key] ?? [] as $id) {
+                $ids[$id] = true;
+            }
+
+            if (! $allowSuffix) {
+                continue;
+            }
+
+            $digits = ltrim(preg_replace('/\D+/', '', $key) ?? '', '0');
+            if ($digits !== '' && mb_strlen($digits) >= 4) {
+                foreach ($index['by_number']['suffix:'.$digits] ?? [] as $id) {
+                    $ids[$id] = true;
+                }
+            }
+        }
+
+        $txIban = CompanyBankAccount::normalizeIban($transaction->counterpart_iban);
+        if ($txIban !== null) {
+            foreach ($index['by_iban'][$txIban] ?? [] as $id) {
+                $ids[$id] = true;
+            }
+        }
+
+        $candidates = [];
+        foreach (array_keys($ids) as $id) {
+            if (isset($usedInvoices[$id])) {
+                continue;
+            }
+            $invoice = $index['by_id'][$id] ?? null;
+            if ($invoice instanceof Invoice) {
+                $candidates[] = $invoice;
+            }
+        }
+
+        return $candidates;
     }
 
     private static function score(BankStatementTransaction $transaction, Invoice $invoice): ?int
@@ -1237,7 +1416,9 @@ class BankStatementInvoiceMatcher
                 continue;
             }
 
-            if (! self::customerMatches($transaction, $invoice)) {
+            // Combination search uses non-fuzzy party matching — fuzzy OCR names are
+            // handled by the single-invoice scorer and were dominating scan runtime.
+            if (! self::customerMatches($transaction, $invoice, fuzzy: false)) {
                 continue;
             }
 
@@ -1830,9 +2011,19 @@ class BankStatementInvoiceMatcher
         BankStatementTransaction $transaction,
         Invoice $invoice,
         ?string $haystack = null,
+        bool $fuzzy = true,
     ): bool {
+        $cacheKey = ((int) $transaction->getKey()).':'
+            .((int) ($invoice->contact_id ?? 0)).':'
+            .((int) ($invoice->order_id ?? 0)).':'
+            .($fuzzy ? '1' : '0');
+
+        if (array_key_exists($cacheKey, self::$customerMatchCache)) {
+            return self::$customerMatchCache[$cacheKey];
+        }
+
         if (self::ibanMatches($transaction, $invoice)) {
-            return true;
+            return self::$customerMatchCache[$cacheKey] = true;
         }
 
         $haystack ??= self::haystack($transaction);
@@ -1840,20 +2031,20 @@ class BankStatementInvoiceMatcher
         $customerNames = self::invoiceCustomerNames($invoice);
 
         if ($customerNames === []) {
-            return false;
+            return self::$customerMatchCache[$cacheKey] = false;
         }
 
         foreach ($customerNames as $customerName) {
-            if ($counterpart !== '' && self::namesOverlap($counterpart, $customerName)) {
-                return true;
+            if ($counterpart !== '' && self::namesOverlap($counterpart, $customerName, $fuzzy)) {
+                return self::$customerMatchCache[$cacheKey] = true;
             }
 
-            if ($haystack !== '' && self::namesOverlap($haystack, $customerName)) {
-                return true;
+            if ($haystack !== '' && self::namesOverlap($haystack, $customerName, $fuzzy)) {
+                return self::$customerMatchCache[$cacheKey] = true;
             }
         }
 
-        return false;
+        return self::$customerMatchCache[$cacheKey] = false;
     }
 
     private static function ibanMatches(BankStatementTransaction $transaction, Invoice $invoice): bool
@@ -1926,7 +2117,7 @@ class BankStatementInvoiceMatcher
         return [];
     }
 
-    private static function namesOverlap(string $left, string $right): bool
+    private static function namesOverlap(string $left, string $right, bool $fuzzy = true): bool
     {
         $a = self::normalizePartyName($left);
         $b = self::normalizePartyName($right);
@@ -1937,14 +2128,6 @@ class BankStatementInvoiceMatcher
 
         if ($a === $b || Str::contains($a, $b) || Str::contains($b, $a)) {
             return true;
-        }
-
-        // Fuzzy whole-string match for OCR typos on longer company names.
-        if (mb_strlen($a) >= 8 && mb_strlen($b) >= 8) {
-            similar_text($a, $b, $percent);
-            if ($percent >= 86.0) {
-                return true;
-            }
         }
 
         $tokensA = array_values(array_filter(
@@ -1971,8 +2154,22 @@ class BankStatementInvoiceMatcher
             if (in_array($token, $tokensB, true)) {
                 return true;
             }
+        }
 
-            if (mb_strlen($token) < 5) {
+        if (! $fuzzy) {
+            return false;
+        }
+
+        // Fuzzy whole-string match for OCR typos on longer company names.
+        if (mb_strlen($a) >= 8 && mb_strlen($b) >= 8) {
+            similar_text($a, $b, $percent);
+            if ($percent >= 86.0) {
+                return true;
+            }
+        }
+
+        foreach ($tokensA as $token) {
+            if (! $meaningful($token) || mb_strlen($token) < 5) {
                 continue;
             }
 
