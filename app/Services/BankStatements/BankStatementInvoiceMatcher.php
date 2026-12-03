@@ -1105,7 +1105,10 @@ class BankStatementInvoiceMatcher
             }
 
             $invoice->loadMissing('contact');
-            $iban = CompanyBankAccount::normalizeIban($invoice->contact?->bank_account);
+            $contact = $invoice->contact;
+            $iban = $contact instanceof Contact
+                ? CompanyBankAccount::normalizeIban($contact->bank_account)
+                : null;
             if ($iban !== null) {
                 $byIban[$iban][] = $id;
             }
