@@ -4243,7 +4243,39 @@ span.ss-cell-edit:hover {
 }
 
 .invoices-table .inv-col-sum {
-    width: 7%;
+    width: 8%;
+    min-width: 5.75rem;
+}
+
+/* Sum cells: do not inherit bank-statement min-width — it overflows fixed columns
+   and overflow:hidden then clips the left digits of right-aligned amounts. */
+.invoices-table .inv-td--num .inv-sum-edit,
+.invoices-table .inv-td--num .bs-inline-edit.inv-sum-edit {
+    min-width: 0;
+    width: auto;
+    max-width: none;
+}
+
+.invoices-table .inv-td--num .inv-sum-edit .bs-inline-edit__trigger {
+    width: auto;
+    max-width: 100%;
+    padding-inline: 0.15rem;
+    margin-inline-start: auto;
+}
+
+.invoices-table .inv-td--num .inv-sum-edit .bs-inline-edit__text {
+    overflow: visible;
+}
+
+.invoices-table .inv-sum-edit__trigger--warn .bs-inline-edit__text {
+    color: #b45309;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 2px;
+}
+
+.dark .invoices-table .inv-sum-edit__trigger--warn .bs-inline-edit__text {
+    color: #fbbf24;
 }
 
 .invoices-table .inv-col-paid {

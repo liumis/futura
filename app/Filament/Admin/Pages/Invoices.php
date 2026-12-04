@@ -120,6 +120,13 @@ class Invoices extends Page implements HasForms
      */
     public bool $includePaymentSuggestions = false;
 
+    /**
+     * Request-local cache so Scan payments + the blade render do not run matching twice.
+     */
+    private ?Collection $invoicesListCache = null;
+
+    private ?string $invoicesListCacheKey = null;
+
     public function mount(): void
     {
         $filters = [];
@@ -1396,31 +1403,30 @@ class Invoices extends Page implements HasForms
 
     public function scanSuggestedPayments(): void
     {
-        $filtersBackup = $this->filters;
+        $this->forgetInvoicesListCache();
+
         $scanFilters = $this->filters ?? [];
         unset($scanFilters['payment_status']);
         $this->filters = $scanFilters;
         $this->includePaymentSuggestions = true;
 
         $invoices = $this->getInvoices();
-        $this->includePaymentSuggestions = false;
-        $this->filters = $filtersBackup;
 
         $suggestedCount = $invoices
             ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
                 && $invoice->getRelation('suggestedBankPayment') !== null)
             ->count();
 
-        $nextFilters = [
-            ...($this->filters ?? []),
-            'payment_status' => $suggestedCount > 0
-                ? 'suggested'
-                : ($this->filters['payment_status'] ?? null),
-        ];
-        $this->filters = $nextFilters;
-        $this->filtersForm->fill($nextFilters);
-
         if ($suggestedCount === 0) {
+            $this->includePaymentSuggestions = false;
+            $cleared = [
+                ...($this->filters ?? []),
+                'payment_status' => null,
+            ];
+            $this->filters = $cleared;
+            $this->filtersForm->fill($cleared);
+            $this->forgetInvoicesListCache();
+
             Notification::make()
                 ->title('No suggested payments found')
                 ->body('No confident bank-payment matches for unpaid invoices in the current month/filters.')
@@ -1430,15 +1436,34 @@ class Invoices extends Page implements HasForms
             return;
         }
 
+        $nextFilters = [
+            ...($this->filters ?? []),
+            'payment_status' => 'suggested',
+        ];
+        $this->filters = $nextFilters;
+        $this->filtersForm->fill($nextFilters);
+
+        // Reuse the already-matched rows for the follow-up render (avoid a second suggestFor).
+        $matched = $invoices
+            ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
+                && $invoice->getRelation('suggestedBankPayment') !== null)
+            ->values();
+        $this->filteredRowCount = $matched->count();
+        $this->invoicesListCache = $matched;
+        $this->invoicesListCacheKey = $this->invoicesListCacheKeyFor();
+
         Notification::make()
             ->title('Suggested payments ready')
-            ->body($suggestedCount.' invoice'.($suggestedCount === 1 ? '' : 's').' can be linked. Review each row or use Confirm all suggested.')
+            ->body($suggestedCount.' invoice'.($suggestedCount === 1 ? '' : 's').' can be linked. Review each row or use Confirm suggested.')
             ->success()
             ->send();
     }
 
     public function confirmAllSuggestedPayments(): void
     {
+        $this->includePaymentSuggestions = true;
+        $this->forgetInvoicesListCache();
+
         $invoices = $this->getInvoices()
             ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
                 && $invoice->getRelation('suggestedBankPayment') !== null)
@@ -2789,6 +2814,31 @@ class Invoices extends Page implements HasForms
 
     public function getInvoices(): Collection
     {
+        $cacheKey = $this->invoicesListCacheKeyFor();
+
+        if ($this->invoicesListCache !== null && $this->invoicesListCacheKey === $cacheKey) {
+            return $this->invoicesListCache;
+        }
+
+        $this->invoicesListCache = $this->computeInvoices();
+        $this->invoicesListCacheKey = $cacheKey;
+
+        return $this->invoicesListCache;
+    }
+
+    private function invoicesListCacheKeyFor(): string
+    {
+        return md5(json_encode([
+            $this->filters,
+            $this->rowLimit,
+            $this->sortColumn,
+            $this->sortDirection,
+            $this->includePaymentSuggestions,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function computeInvoices(): Collection
+    {
         $query = Invoice::query()
             ->with($this->invoiceListEagerLoads());
 
@@ -3294,11 +3344,18 @@ class Invoices extends Page implements HasForms
 
     public function updatedFilters(): void
     {
+        $paymentStatus = $this->filters['payment_status'] ?? null;
+        if ($paymentStatus !== 'suggested') {
+            $this->includePaymentSuggestions = false;
+        }
+
+        $this->forgetInvoicesListCache();
         $this->updatedSelectedInvoiceIds();
     }
 
     public function refreshList(): void
     {
+        $this->forgetInvoicesListCache();
         // Re-render with current filters (Livewire round-trip reloads query results).
     }
 
@@ -3312,6 +3369,7 @@ class Invoices extends Page implements HasForms
         $this->paymentAmounts = [];
         $this->selectAllInvoices = false;
         $this->includePaymentSuggestions = false;
+        $this->forgetInvoicesListCache();
         $this->sortColumn = 'upload_date';
         $this->sortDirection = 'desc';
     }
@@ -3321,8 +3379,15 @@ class Invoices extends Page implements HasForms
         $this->filters = array_merge($this->filters ?? [], ['month' => 'any']);
         $this->filtersForm->fill($this->filters);
         $this->includePaymentSuggestions = false;
+        $this->forgetInvoicesListCache();
         $this->sortColumn = 'upload_date';
         $this->sortDirection = 'desc';
+    }
+
+    private function forgetInvoicesListCache(): void
+    {
+        $this->invoicesListCache = null;
+        $this->invoicesListCacheKey = null;
     }
 
     public function isInvoiceListTruncated(): bool

@@ -242,8 +242,9 @@
                     icon="heroicon-o-magnifying-glass-circle"
                     wire:click="scanSuggestedPayments"
                     wire:loading.attr="disabled"
+                    title="Find unlinked bank payments that match unpaid invoices"
                 >
-                    Scan payments
+                    Scan for payments
                 </x-filament::button>
                 <x-filament::button
                     type="button"
@@ -252,6 +253,7 @@
                     wire:click="confirmAllSuggestedPayments"
                     wire:confirm="Link every invoice that currently has a suggested bank payment?"
                     wire:loading.attr="disabled"
+                    title="Link every invoice that currently has a suggested bank payment"
                 >
                     Confirm suggested
                 </x-filament::button>
@@ -882,69 +884,62 @@
                             'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
                             'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
                         ])>
-                            <div class="flex items-center justify-end gap-1">
-                                @if ($unusualLtVat)
-                                    <span
-                                        class="inline-flex shrink-0 rounded-full bg-amber-100 p-0.5 text-amber-700 ring-1 ring-amber-400 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-400/60"
-                                        title="{{ $unusualLtVatMessage }}"
-                                    >
-                                        <x-heroicon-o-exclamation-triangle class="h-3.5 w-3.5" />
-                                    </span>
-                                @endif
-                                <div
-                                    wire:key="inv-sum-without-{{ $invoice->getKey() }}"
-                                    class="bs-inline-edit"
-                                    x-data="{
-                                        editing: false,
-                                        saving: false,
-                                        draft: '',
-                                        start() {
-                                            this.draft = @js(number_format((float) $invoice->sum_without_vat, 2, '.', ''));
-                                            this.editing = true;
-                                            this.$nextTick(() => this.$refs.input?.focus());
-                                        },
-                                        cancel() {
-                                            this.editing = false;
-                                            this.saving = false;
-                                        },
-                                        async save() {
-                                            this.saving = true;
-                                            try {
-                                                const saved = await $wire.updateInvoiceSum({{ $invoice->getKey() }}, 'sum_without_vat', this.draft);
-                                                if (! saved) {
-                                                    return;
-                                                }
-                                                this.editing = false;
-                                            } finally {
-                                                this.saving = false;
+                            <div
+                                wire:key="inv-sum-without-{{ $invoice->getKey() }}"
+                                class="bs-inline-edit inv-sum-edit"
+                                x-data="{
+                                    editing: false,
+                                    saving: false,
+                                    draft: '',
+                                    start() {
+                                        this.draft = @js(number_format((float) $invoice->sum_without_vat, 2, '.', ''));
+                                        this.editing = true;
+                                        this.$nextTick(() => this.$refs.input?.focus());
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.saving = false;
+                                    },
+                                    async save() {
+                                        this.saving = true;
+                                        try {
+                                            const saved = await $wire.updateInvoiceSum({{ $invoice->getKey() }}, 'sum_without_vat', this.draft);
+                                            if (! saved) {
+                                                return;
                                             }
+                                            this.editing = false;
+                                        } finally {
+                                            this.saving = false;
                                         }
-                                    }"
+                                    }
+                                }"
+                            >
+                                <button
+                                    type="button"
+                                    x-show="! editing"
+                                    @dblclick.prevent="start()"
+                                    @class([
+                                        'bs-inline-edit__trigger text-right',
+                                        'inv-sum-edit__trigger--warn' => $unusualLtVat,
+                                    ])
+                                    title="{{ $unusualLtVat ? $unusualLtVatMessage.' Double-click to edit sum without VAT' : 'Double-click to edit sum without VAT' }}"
                                 >
-                                    <button
-                                        type="button"
-                                        x-show="! editing"
-                                        @dblclick.prevent="start()"
-                                        class="bs-inline-edit__trigger text-right"
-                                        title="Double-click to edit sum without VAT"
-                                    >
-                                        <span class="bs-inline-edit__text whitespace-nowrap">{{ $sumWithoutDisplay }}</span>
-                                    </button>
-                                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
-                                        <input
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            x-ref="input"
-                                            x-model="draft"
-                                            class="bs-inline-edit__input w-28 text-right"
-                                            @keydown.enter.prevent="save()"
-                                            @keydown.escape.prevent="cancel()"
-                                        />
-                                        <div class="bs-inline-edit__actions">
-                                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
-                                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
-                                        </div>
+                                    <span class="bs-inline-edit__text whitespace-nowrap">{{ $sumWithoutDisplay }}</span>
+                                </button>
+                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        x-ref="input"
+                                        x-model="draft"
+                                        class="bs-inline-edit__input w-28 text-right"
+                                        @keydown.enter.prevent="save()"
+                                        @keydown.escape.prevent="cancel()"
+                                    />
+                                    <div class="bs-inline-edit__actions">
+                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
                                     </div>
                                 </div>
                             </div>
@@ -958,7 +953,7 @@
                         ])>
                             <div
                                 wire:key="inv-sum-inc-{{ $invoice->getKey() }}"
-                                class="bs-inline-edit"
+                                class="bs-inline-edit inv-sum-edit"
                                 x-data="{
                                     editing: false,
                                     saving: false,
