@@ -1413,7 +1413,8 @@ class Invoices extends Page implements HasForms
         $invoices = $this->getInvoices();
 
         $suggestedCount = $invoices
-            ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
+            ->filter(fn ($invoice): bool => $invoice instanceof Invoice
+                && $invoice->relationLoaded('suggestedBankPayment')
                 && $invoice->getRelation('suggestedBankPayment') !== null)
             ->count();
 
@@ -1445,7 +1446,8 @@ class Invoices extends Page implements HasForms
 
         // Reuse the already-matched rows for the follow-up render (avoid a second suggestFor).
         $matched = $invoices
-            ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
+            ->filter(fn ($invoice): bool => $invoice instanceof Invoice
+                && $invoice->relationLoaded('suggestedBankPayment')
                 && $invoice->getRelation('suggestedBankPayment') !== null)
             ->values();
         $this->filteredRowCount = $matched->count();
@@ -1465,7 +1467,8 @@ class Invoices extends Page implements HasForms
         $this->forgetInvoicesListCache();
 
         $invoices = $this->getInvoices()
-            ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
+            ->filter(fn ($invoice): bool => $invoice instanceof Invoice
+                && $invoice->relationLoaded('suggestedBankPayment')
                 && $invoice->getRelation('suggestedBankPayment') !== null)
             ->values();
 
@@ -1481,15 +1484,19 @@ class Invoices extends Page implements HasForms
 
         $linked = 0;
 
-        foreach ($invoices as $invoice) {
+        foreach ($invoices as $row) {
+            if (! $row instanceof Invoice) {
+                continue;
+            }
+
             /** @var BankStatementTransaction|null $transaction */
-            $transaction = $invoice->getRelation('suggestedBankPayment');
-            if ($transaction === null || $invoice->isFullyPaid()) {
+            $transaction = $row->getRelation('suggestedBankPayment');
+            if ($transaction === null || $row->isFullyPaid()) {
                 continue;
             }
 
             try {
-                BankStatementInvoiceMatcher::link($transaction, $invoice);
+                BankStatementInvoiceMatcher::link($transaction, $row);
                 $linked++;
             } catch (Throwable) {
                 // Skip conflicts; remaining suggestions stay available after refresh.
@@ -3016,7 +3023,8 @@ class Invoices extends Page implements HasForms
 
         if (($filters['payment_status'] ?? null) === 'suggested') {
             $invoices = $invoices
-                ->filter(fn (Invoice $invoice): bool => $invoice->relationLoaded('suggestedBankPayment')
+                ->filter(fn ($invoice): bool => $invoice instanceof Invoice
+                    && $invoice->relationLoaded('suggestedBankPayment')
                     && $invoice->getRelation('suggestedBankPayment') !== null)
                 ->values();
         }
