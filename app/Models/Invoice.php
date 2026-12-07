@@ -1125,6 +1125,12 @@ class Invoice extends Model
         ]);
         $this->normalizePaymentState();
         $this->save();
+
+        try {
+            \App\Services\BankStatements\BankStatementInvoiceMatcher::linkOrphanPaidIfUnique($this->fresh() ?? $this);
+        } catch (\Throwable) {
+            // Marking paid must succeed even when no unique bank line exists.
+        }
     }
 
     public function markUnpaid(): void

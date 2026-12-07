@@ -573,7 +573,10 @@ class BankStatementInvoiceMatcherTest extends TestCase
             'description' => '2626152000/00001 · INVOICE NR.:0083',
         ]);
 
-        $this->assertNull(BankStatementInvoiceMatcher::suggestionFor($transaction));
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertSame('FTE0083', $suggestion->invoice_number);
     }
 
     public function test_ignores_transfer_note_invoice_numbers(): void

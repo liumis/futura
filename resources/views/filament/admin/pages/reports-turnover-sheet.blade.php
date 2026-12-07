@@ -7,7 +7,6 @@
             </div>
             <div class="fi-report-filters__actions shrink-0 flex flex-wrap items-center gap-2">
                 {{ $this->recalculateLedgerAction }}
-                {{ $this->generateReportAction }}
             </div>
         </div>
         <div class="fi-report-filters__body">

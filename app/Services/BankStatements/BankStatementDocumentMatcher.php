@@ -2,6 +2,7 @@
 
 namespace App\Services\BankStatements;
 
+use App\Enums\BankStatementDirection;
 use App\Models\BankStatementTransaction;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -278,6 +279,89 @@ class BankStatementDocumentMatcher
                 ->whereDate('document_date', $prior->copy()->endOfMonth()->toDateString())
                 ->orderByDesc('id')
                 ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Link unlinked outgoing lines to an existing GPM313 / SAM / FR0600 declaration
+     * when the amount and authority match.
+     *
+     * @param  iterable<int, int|string>|null  $transactionIds  Limit to these lines (e.g. a fresh import). Null scans all unlinked debits.
+     */
+    public static function autoLinkUnlinkedAuthorityDeclarations(?iterable $transactionIds = null): int
+    {
+        $query = BankStatementTransaction::query()
+            ->withoutLinkedDocument()
+            ->where('direction', BankStatementDirection::Debit)
+            ->orderBy('id');
+
+        if ($transactionIds !== null) {
+            $ids = collect($transactionIds)
+                ->map(fn ($id): int => (int) $id)
+                ->filter(fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($ids === []) {
+                return 0;
+            }
+
+            $query->whereIn('id', $ids);
+        }
+
+        $linked = 0;
+
+        foreach ($query->get() as $transaction) {
+            $document = self::suggestedAuthorityDocument($transaction);
+            if (! $document instanceof Document) {
+                continue;
+            }
+
+            try {
+                self::link($transaction, $document);
+                $linked++;
+            } catch (RuntimeException) {
+                continue;
+            }
+        }
+
+        return $linked;
+    }
+
+    /**
+     * Unlinked remittances booked from the declaration month through +45 days
+     * (typical VMI / Sodra payment window).
+     */
+    public static function autoLinkDeclarationsForPeriod(int $year, int $month): int
+    {
+        $start = Carbon::create($year, $month, 1)->startOfMonth();
+        $end = $start->copy()->endOfMonth()->addDays(45);
+
+        $ids = BankStatementTransaction::query()
+            ->withoutLinkedDocument()
+            ->where('direction', BankStatementDirection::Debit)
+            ->whereDate('booking_date', '>=', $start->toDateString())
+            ->whereDate('booking_date', '<=', $end->toDateString())
+            ->pluck('id');
+
+        return self::autoLinkUnlinkedAuthorityDeclarations($ids);
+    }
+
+    public static function suggestedAuthorityDocument(BankStatementTransaction $transaction): ?Document
+    {
+        if (self::isVmiPvmTransfer($transaction)) {
+            return self::suggestionFr0600For($transaction);
+        }
+
+        if (self::isSodraSamTransfer($transaction)) {
+            return self::suggestionSamFor($transaction);
+        }
+
+        if (self::isVmiGpmTransfer($transaction)) {
+            return self::suggestionGpm313For($transaction);
         }
 
         return null;

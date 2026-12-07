@@ -9,6 +9,7 @@ use App\Models\BankStatementTransaction;
 use App\Models\User;
 use App\Notifications\BankStatementImportFinishedNotification;
 use App\Services\BankStatementDocumentGenerator;
+use App\Services\BankStatements\BankStatementDocumentMatcher;
 use App\Services\BankStatements\BankStatementImporter;
 use App\Services\BankStatements\BankStatementInvoiceMatcher;
 use App\Services\BankStatements\BankStatementPaymentMatcher;
@@ -121,6 +122,19 @@ class ImportBankStatementJob
         if ($suggestedSalaries > 0) {
             $body .= ' '.$suggestedSalaries.' salary payment(s) can be confirmed.';
         }
+
+        $newIds = BankStatementTransaction::query()
+            ->where('bank_statement_import_id', $result['import']->getKey())
+            ->pluck('id');
+        $invoiceLinked = BankStatementInvoiceMatcher::autoLinkUnlinked($newIds);
+        if ($invoiceLinked > 0) {
+            $body .= ' '.$invoiceLinked.' invoice payment(s) linked automatically.';
+        }
+        $authorityLinked = BankStatementDocumentMatcher::autoLinkUnlinkedAuthorityDeclarations($newIds);
+        if ($authorityLinked > 0) {
+            $body .= ' '.$authorityLinked.' VMI/Sodra line(s) linked to existing declarations.';
+        }
+
         if ($warnings !== []) {
             $body .= ' '.implode(' ', $warnings);
         }

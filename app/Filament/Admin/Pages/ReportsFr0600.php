@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Invoice;
+use App\Services\BankStatements\BankStatementDocumentMatcher;
 use App\Services\Fr0600ReportBuilder;
 use App\Services\Fr0600ReportDocumentGenerator;
 use App\Services\PvmReportBuilder;
@@ -160,6 +161,7 @@ class ReportsFr0600 extends Page implements HasForms, HasTable
 
         try {
             $document = Fr0600ReportDocumentGenerator::create($year, $month, auth()->user());
+            $linked = BankStatementDocumentMatcher::autoLinkDeclarationsForPeriod($year, $month);
         } catch (Throwable $exception) {
             Notification::make()
                 ->title('Could not generate report')
@@ -170,9 +172,14 @@ class ReportsFr0600 extends Page implements HasForms, HasTable
             return;
         }
 
+        $body = 'The PDF was stored in Documents and uploaded to SharePoint.';
+        if ($linked > 0) {
+            $body .= ' Linked '.$linked.' matching bank payment(s).';
+        }
+
         Notification::make()
             ->title('Report saved')
-            ->body('The PDF was stored in Documents and uploaded to SharePoint.')
+            ->body($body)
             ->success()
             ->actions([
                 Action::make('openDocument')

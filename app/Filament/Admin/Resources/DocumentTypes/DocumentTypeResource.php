@@ -3,7 +3,6 @@
 namespace App\Filament\Admin\Resources\DocumentTypes;
 
 use App\Filament\Admin\Support\DoubleClickCellEdit;
-use App\Filament\Admin\Tables\Columns\PeriodicalSignatureMonthsColumn;
 use App\Models\DocumentType;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -80,15 +79,19 @@ class DocumentTypeResource extends Resource
                     ->label('Year folder')
                     ->sortable(),
 
-                PeriodicalSignatureMonthsColumn::make('periodical_signature_months')
+                Tables\Columns\TextInputColumn::make('periodical_signature_months')
                     ->label('Revalidate in (months)')
+                    ->type('number')
+                    ->inputMode('numeric')
+                    ->rules(['nullable', 'numeric', 'min:0'])
+                    ->width('7rem')
+                    ->grow(false)
+                    ->alignCenter()
                     ->sortable(),
 
                 Tables\Columns\IconColumn::make('confirmation_attachment_required')
                     ->label('Upload on confirm')
                     ->boolean()
-                    ->trueIcon('heroicon-o-paper-clip')
-                    ->falseIcon('heroicon-o-minus')
                     ->alignCenter()
                     ->toggleable(),
 

@@ -1,12 +1,9 @@
 <x-filament-panels::page>
     <section class="fi-report-filters">
-        <div class="fi-report-filters__header flex items-start justify-between gap-4">
+        <div class="fi-report-filters__header">
             <div class="fi-report-filters__heading min-w-0">
                 <h2 class="fi-report-filters__title">Filters</h2>
                 <p class="fi-report-filters__description">Mokestinio laikotarpio PVM deklaracija (FR0600) — sales and purchase invoices for the selected month.</p>
-            </div>
-            <div class="fi-report-filters__actions shrink-0">
-                {{ $this->generateReportAction }}
             </div>
         </div>
         <div class="fi-report-filters__body">

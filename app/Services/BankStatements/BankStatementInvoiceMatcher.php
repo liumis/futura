@@ -73,8 +73,10 @@ class BankStatementInvoiceMatcher
             return collect();
         }
 
+        // Paid invoices that already have a bank link stay settled.
+        // Paid invoices with no bank link are still eligible (orphan paid).
         $settledInvoiceIds = $invoices
-            ->filter(fn (Invoice $invoice): bool => $invoice->isFullyPaid())
+            ->filter(fn (Invoice $invoice): bool => $invoice->isFullyPaid() && $invoice->hasBankPaymentLinks())
             ->pluck('id')
             ->all();
         $settledInvoiceIds = array_fill_keys($settledInvoiceIds, true);
@@ -346,17 +348,33 @@ class BankStatementInvoiceMatcher
     /**
      * Auto-link confident matches for unlinked transactions.
      *
+     * @param  iterable<int, int|string>|null  $transactionIds  Limit to these bank lines. Null = every unlinked line.
      * @return int Number of newly linked transactions
      */
-    public static function autoLinkUnlinked(): int
+    public static function autoLinkUnlinked(?iterable $transactionIds = null): int
     {
-        $unlinked = BankStatementTransaction::query()
+        $query = BankStatementTransaction::query()
             ->withoutLinkedDocument()
             ->where('no_document_needed', false)
             ->where('is_historical', false)
             ->orderBy('booking_date')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if ($transactionIds !== null) {
+            $ids = collect($transactionIds)
+                ->map(fn (mixed $id): int => (int) $id)
+                ->filter(fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values();
+
+            if ($ids->isEmpty()) {
+                return 0;
+            }
+
+            $query->whereIn('id', $ids->all());
+        }
+
+        $unlinked = $query->get();
 
         $suggestions = self::suggestFor($unlinked);
         $linked = 0;
@@ -376,6 +394,34 @@ class BankStatementInvoiceMatcher
         }
 
         return $linked;
+    }
+
+    /**
+     * When an invoice is marked paid with no bank link, attach the single confident bank line.
+     */
+    public static function linkOrphanPaidIfUnique(Invoice $invoice): bool
+    {
+        if (! $invoice->isFullyPaid() || $invoice->hasBankPaymentLinks()) {
+            return false;
+        }
+
+        $matches = self::suggestTransactionsForInvoice($invoice, 2);
+        if ($matches->count() !== 1) {
+            return false;
+        }
+
+        $transaction = $matches->first();
+        if (! $transaction instanceof BankStatementTransaction) {
+            return false;
+        }
+
+        try {
+            self::link($transaction, $invoice->fresh() ?? $invoice);
+        } catch (RuntimeException) {
+            return false;
+        }
+
+        return true;
     }
 
     public static function link(BankStatementTransaction $transaction, Invoice $invoice): void

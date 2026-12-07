@@ -1,12 +1,9 @@
 <x-filament-panels::page>
     <section class="fi-report-filters">
-        <div class="fi-report-filters__header flex items-start justify-between gap-4">
+        <div class="fi-report-filters__header">
             <div class="fi-report-filters__heading min-w-0">
                 <h2 class="fi-report-filters__title">Filters</h2>
                 <p class="fi-report-filters__description">Pridėtinės vertės mokestis — output VAT from sales invoices, input VAT from purchase invoices.</p>
-            </div>
-            <div class="fi-report-filters__actions shrink-0">
-                {{ $this->generateReportAction }}
             </div>
         </div>
         <div class="fi-report-filters__body">

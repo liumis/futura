@@ -3344,48 +3344,6 @@ span.ss-cell-edit:hover {
     vertical-align: middle;
 }
 
-.ss-months-stepper .ss-months-stepper__zone {
-    padding: 0 !important;
-    align-self: stretch;
-}
-
-.ss-months-stepper .ss-months-stepper__btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.75rem;
-    height: 100%;
-    padding: 0.625rem 0.75rem;
-    border: 0;
-    background: transparent;
-    color: rgb(107 114 128);
-    font-size: 1.125rem;
-    font-weight: 600;
-    line-height: 1;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 75ms, color 75ms;
-}
-
-.ss-months-stepper .ss-months-stepper__btn:hover:not(:disabled) {
-    background-color: rgb(243 244 246);
-    color: rgb(55 65 81);
-}
-
-.ss-months-stepper .ss-months-stepper__btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-}
-
-.dark .ss-months-stepper .ss-months-stepper__btn {
-    color: rgb(156 163 175);
-}
-
-.dark .ss-months-stepper .ss-months-stepper__btn:hover:not(:disabled) {
-    background-color: rgb(255 255 255 / 0.08);
-    color: rgb(229 231 235);
-}
-
 .ss-create-pdf-editor.fi-fo-rich-editor-main,
 .ss-create-pdf-editor {
     min-height: 28rem;

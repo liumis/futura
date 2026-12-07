@@ -443,6 +443,7 @@ class BankStatements extends Page implements HasForms
         $errors = [];
         $duplicates = [];
         $foreign = [];
+        $importIds = [];
         $comment = isset($state['comment']) ? (string) $state['comment'] : null;
         $userId = auth()->id();
 
@@ -508,6 +509,7 @@ class BankStatements extends Page implements HasForms
                 $files++;
                 $imported += $result['imported'];
                 $skipped += $result['skipped'];
+                $importIds[] = (int) $result['import']->getKey();
 
                 continue;
             }
@@ -524,6 +526,16 @@ class BankStatements extends Page implements HasForms
             $files++;
             $imported += $result['imported'];
             $skipped += $result['skipped'];
+            $importIds[] = (int) $result['import']->getKey();
+        }
+
+        $authorityLinked = 0;
+        if ($importIds !== []) {
+            $newIds = BankStatementTransaction::query()
+                ->whereIn('bank_statement_import_id', $importIds)
+                ->pluck('id');
+            BankStatementInvoiceMatcher::autoLinkUnlinked($newIds);
+            $authorityLinked = BankStatementDocumentMatcher::autoLinkUnlinkedAuthorityDeclarations($newIds);
         }
 
         if ($queuedPdfs > 0) {
@@ -556,6 +568,9 @@ class BankStatements extends Page implements HasForms
             }
             if ($suggestedSalaries > 0) {
                 $body .= ' '.$suggestedSalaries.' salary payment(s) can be confirmed.';
+            }
+            if ($authorityLinked > 0) {
+                $body .= ' '.$authorityLinked.' VMI/Sodra line(s) linked to existing declarations.';
             }
 
             Notification::make()

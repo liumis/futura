@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Document;
+use App\Services\BankStatements\BankStatementDocumentMatcher;
 use App\Models\DocumentType;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -53,6 +54,7 @@ final class SamReportDocumentGenerator
             ])->save();
 
             DocumentBinaryStore::storeBinary($existing->fresh(['documentType']), $binary, $fileName);
+            BankStatementDocumentMatcher::autoLinkDeclarationsForPeriod($year, $month);
 
             return $existing->fresh(['documentType']);
         }
@@ -97,6 +99,8 @@ final class SamReportDocumentGenerator
             'period' => $report['period_label'],
             'sodra_total' => $report['sodra_total'],
         ]);
+
+        BankStatementDocumentMatcher::autoLinkDeclarationsForPeriod($year, $month);
 
         return $document;
     }
