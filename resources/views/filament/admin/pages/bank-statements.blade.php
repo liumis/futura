@@ -1,5 +1,6 @@
 <x-filament-panels::page>
     @php($pendingPdfImports = $this->pendingPdfImports())
+    @php($stagingUpload = $this->hasStagedUploadFiles())
     <div
         class="bank-statements-page"
         @if ($pendingPdfImports !== [] || $this->watchingPendingPdfImports)
@@ -31,18 +32,42 @@
             </div>
         </div>
     @endif
-    <div class="mb-4 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
-        <form wire:submit="import" class="space-y-3">
+    <div @class([
+        'mb-4 rounded-xl border bg-white p-3 dark:bg-gray-900',
+        'border-primary-400 ring-2 ring-primary-500/30 dark:border-primary-500' => $stagingUpload,
+        'border-gray-200 dark:border-gray-700' => ! $stagingUpload,
+    ])>
+        <form id="bank-statement-upload-form" wire:submit="import" class="space-y-3">
             {{ $this->form }}
 
+            @if ($stagingUpload)
+                <div
+                    class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100"
+                    role="status"
+                >
+                    File(s) ready — add a comment if you want, then press <strong>Upload</strong>. The rest of the page is paused so this step is not skipped.
+                </div>
+            @endif
+
             <div class="flex justify-end">
-                <x-filament::button type="submit" size="lg">
+                <x-filament::button
+                    type="submit"
+                    size="lg"
+                    class="{{ $stagingUpload ? 'animate-pulse ring-2 ring-amber-400 ring-offset-2 dark:ring-offset-gray-900' : '' }}"
+                >
                     Upload
                 </x-filament::button>
             </div>
         </form>
     </div>
 
+    <div
+        @class([
+            'bank-statements-page__rest space-y-0 transition-opacity duration-200',
+            'pointer-events-none select-none opacity-40' => $stagingUpload,
+        ])
+        @if ($stagingUpload) inert aria-disabled="true" @endif
+    >
     <div class="mb-4 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
         {{ $this->filtersForm }}
 
@@ -1162,6 +1187,26 @@
                 wire:loading.attr="disabled"
             >
                 Show more
+            </x-filament::button>
+        </div>
+    @endif
+    </div>{{-- /.bank-statements-page__rest --}}
+
+    @if ($stagingUpload)
+        <div
+            class="pointer-events-auto fixed inset-x-0 bottom-4 z-40 mx-auto flex w-[min(40rem,calc(100%-2rem))] items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-lg dark:border-amber-500/50 dark:bg-amber-950 dark:text-amber-50"
+            role="status"
+        >
+            <span class="min-w-0">
+                Don’t forget — press <strong>Upload</strong> to import the staged file(s).
+            </span>
+            <x-filament::button
+                type="submit"
+                form="bank-statement-upload-form"
+                size="sm"
+                color="warning"
+            >
+                Upload
             </x-filament::button>
         </div>
     @endif

@@ -139,16 +139,43 @@ class BankStatements extends Page implements HasForms
     }
 
     /**
+     * True while files sit in the upload field waiting for the Upload button.
+     */
+    public function hasStagedUploadFiles(): bool
+    {
+        $paths = $this->data['file_paths'] ?? $this->data['xml_paths'] ?? [];
+
+        if (is_string($paths)) {
+            return trim($paths) !== '';
+        }
+
+        if (! is_array($paths)) {
+            return false;
+        }
+
+        foreach ($paths as $path) {
+            if (is_string($path) && trim($path) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @return array<Action>
      */
     protected function getHeaderActions(): array
     {
+        $staging = fn (): bool => $this->hasStagedUploadFiles();
+
         return [
             Action::make('scanSuggestedLinks')
                 ->label('Scan for links')
                 ->icon('heroicon-o-magnifying-glass-circle')
                 ->color('primary')
                 ->tooltip('Find invoice, contract, and salary (DU) matches for unlinked bank payments')
+                ->disabled($staging)
                 ->action(fn () => $this->scanSuggestedLinks()),
 
             Action::make('confirmAllSuggestedLinks')
@@ -156,6 +183,7 @@ class BankStatements extends Page implements HasForms
                 ->icon('heroicon-o-link')
                 ->color('gray')
                 ->tooltip('Link every currently suggested invoice, contract, or salary payment')
+                ->disabled($staging)
                 ->requiresConfirmation()
                 ->modalHeading('Confirm all suggested links')
                 ->modalDescription('This will link every bank payment that currently has a suggested invoice, contract, or salary payslip (respecting active filters).')
@@ -166,12 +194,14 @@ class BankStatements extends Page implements HasForms
                 ->label('Export missing (Excel)')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('gray')
+                ->disabled($staging)
                 ->action(fn (): StreamedResponse => $this->exportMissingDocumentsExcel()),
 
             Action::make('exportMissingPdf')
                 ->label('Export missing (PDF)')
                 ->icon('heroicon-o-document-text')
                 ->color('gray')
+                ->disabled($staging)
                 ->action(function () {
                     $transactions = $this->missingDocumentTransactions();
                     $fileName = 'bank-statements-missing-'.now()->format('Ymd-His').'.pdf';
@@ -196,6 +226,7 @@ class BankStatements extends Page implements HasForms
                 ->color('danger')
                 ->tooltip('Remove imports whose statement IBAN is not a My Company account (including SharePoint files)')
                 ->visible(fn (): bool => BankStatementForeignImportCleaner::count() > 0)
+                ->disabled($staging)
                 ->requiresConfirmation()
                 ->modalHeading('Delete Not My Company imports?')
                 ->modalDescription(function (): string {
