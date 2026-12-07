@@ -121,7 +121,43 @@
         @php($categoryGroups = $this->financeCategorySelectOptions())
         @php($selectedCount = count($this->selectedTransactionIds))
         @php($listedTransactionIds = $this->listedTransactionIds())
-        @php($allVisibleSelected = $selectedCount > 0 && $selectedCount === count($listedTransactionIds))
+        @php($listedForeignIds = $this->listedForeignTransactionIds())
+        @php($foreignCount = count($listedForeignIds))
+        @php($allVisibleSelected = $selectedCount > 0 && count($listedTransactionIds) > 0 && $selectedCount === count($listedTransactionIds))
+
+    @if ($foreignCount > 0)
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+            <div class="min-w-0">
+                <p class="font-semibold">
+                    {{ $foreignCount }} Not My Company line(s) on this page
+                </p>
+                <p class="text-xs text-amber-800/80 dark:text-amber-200/70">
+                    Use Direction → Not My Company account to filter, or delete them here. Tickboxes are in the first column; each row also has Delete.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-filament::button
+                    type="button"
+                    size="sm"
+                    color="gray"
+                    wire:click="selectForeignTransactions"
+                >
+                    Select Not My Co.
+                </x-filament::button>
+                <x-filament::button
+                    type="button"
+                    size="sm"
+                    color="danger"
+                    icon="heroicon-o-trash"
+                    wire:click="deleteForeignTransactions"
+                    wire:confirm="Delete {{ $foreignCount }} Not My Company line(s) on this page? Linked documents will be unlinked. Empty imports (and SharePoint files) will also be removed."
+                    wire:loading.attr="disabled"
+                >
+                    Delete Not My Co.
+                </x-filament::button>
+            </div>
+        </div>
+    @endif
 
     @if ($selectedCount > 0)
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-300 bg-danger-50 px-4 py-3 text-sm text-danger-950 dark:border-danger-500/40 dark:bg-danger-950/40 dark:text-danger-100">
@@ -275,13 +311,24 @@
                                 <td class="bs-td bs-td--date">
                                     <div class="bs-date-stack">
                                         @if ($foreignAccountWarning)
-                                            <span
-                                                class="mb-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-700/60"
-                                                title="{{ $foreignAccountWarning }}"
-                                            >
-                                                <x-heroicon-o-exclamation-triangle class="h-3 w-3" />
-                                                Not My Co.
-                                            </span>
+                                            <div class="mb-1 flex flex-wrap items-center gap-1.5">
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-700/60"
+                                                    title="{{ $foreignAccountWarning }}"
+                                                >
+                                                    <x-heroicon-o-exclamation-triangle class="h-3 w-3" />
+                                                    Not My Co.
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    wire:click="deleteTransaction({{ $transaction->getKey() }})"
+                                                    wire:confirm="Delete this Not My Company bank line?"
+                                                    class="rounded-md bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger-700 ring-1 ring-danger-300 hover:bg-danger-100 dark:bg-danger-950/50 dark:text-danger-200 dark:ring-danger-700/60 dark:hover:bg-danger-900/60"
+                                                    title="Delete this incorrect line"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </div>
                                         @endif
                                         <div
                                             wire:key="bs-date-{{ $transaction->getKey() }}"

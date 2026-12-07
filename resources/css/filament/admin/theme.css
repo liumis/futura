@@ -3630,19 +3630,30 @@ span.ss-cell-edit:hover {
 }
 
 .bank-statements-table .bs-col-check {
-    width: 2.5%;
+    width: 2.75rem;
 }
 
 .bank-statements-table .bs-th--check,
 .bank-statements-table .bs-td--check {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    max-width: 2.75rem;
     text-align: center;
     vertical-align: middle;
-    padding-left: 0.5rem;
-    padding-right: 0.25rem;
+    padding-left: 0.35rem;
+    padding-right: 0.15rem;
+    overflow: visible;
+}
+
+.bank-statements-table .bs-td--check input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    cursor: pointer;
 }
 
 .bank-statements-table .bs-col-date {
-    width: 8%;
+    width: 7.5%;
 }
 
 .bank-statements-table .bs-col-party {

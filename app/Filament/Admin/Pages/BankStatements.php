@@ -652,6 +652,47 @@ class BankStatements extends Page implements HasForms
             ->all();
     }
 
+    /**
+     * Visible lines whose statement/counterpart sides are both outside My Company.
+     *
+     * @return list<int>
+     */
+    public function listedForeignTransactionIds(): array
+    {
+        return $this->getMonthGroups()
+            ->flatten(1)
+            ->filter(fn (BankStatementTransaction $transaction): bool => $transaction->hasForeignAccountWarning())
+            ->map(fn (BankStatementTransaction $transaction): int => (int) $transaction->getKey())
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function selectForeignTransactions(): void
+    {
+        $ids = $this->listedForeignTransactionIds();
+        if ($ids === []) {
+            Notification::make()
+                ->title('No Not My Company lines')
+                ->body('Nothing on this page is flagged as outside My Company accounts.')
+                ->info()
+                ->send();
+
+            return;
+        }
+
+        $this->selectedTransactionIds = array_map(
+            static fn (int $id): string => (string) $id,
+            $ids,
+        );
+    }
+
+    public function deleteForeignTransactions(): void
+    {
+        $this->deleteTransactionsByIds($this->listedForeignTransactionIds());
+    }
+
     public function toggleSelectAllTransactions(): void
     {
         $listedIds = $this->listedTransactionIds();
