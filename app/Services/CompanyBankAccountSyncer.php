@@ -32,19 +32,22 @@ class CompanyBankAccountSyncer
 
         // Seed the three SEB accounts from the live bank overview when missing.
         // 5504 = payments from us (expense), 7970 = customer inflows (income), 9371 = card.
+        /** @var array<string, array{type: CompanyBankAccountType, name: ?string, credit_limit: ?float}> $defaultMeta */
         $defaultMeta = [
             'LT117044090110985504' => [
                 'type' => CompanyBankAccountType::Expense,
                 'name' => 'UAB FUTURA TEXTILES EUROPE Expense',
+                'credit_limit' => null,
             ],
             'LT357044090113587970' => [
                 'type' => CompanyBankAccountType::Income,
                 'name' => 'UAB FUTURA TEXTILES EUROPE Income',
+                'credit_limit' => null,
             ],
             'LT677044090113979371' => [
                 'type' => CompanyBankAccountType::CreditCard,
                 'name' => 'UAB FUTURA TEXTILES EUROPE Credit card',
-                'credit_limit' => 0,
+                'credit_limit' => 0.0,
             ],
         ];
 
@@ -53,13 +56,14 @@ class CompanyBankAccountSyncer
             $meta = $defaultMeta[$iban] ?? [
                 'type' => CompanyBankAccountType::Other,
                 'name' => null,
+                'credit_limit' => null,
             ];
             $created += $this->ensureAccount(
                 $iban,
                 'CBVILT2X',
-                $meta['name'] ?? null,
-                $meta['type'] ?? CompanyBankAccountType::Other,
-                creditLimit: $meta['credit_limit'] ?? null,
+                $meta['name'],
+                $meta['type'],
+                creditLimit: $meta['credit_limit'],
                 aliases: $default['aliases'],
             ) ? 1 : 0;
         }
