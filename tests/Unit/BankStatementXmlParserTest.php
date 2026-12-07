@@ -20,7 +20,7 @@ class BankStatementXmlParserTest extends TestCase
         $parsed = app(BankStatementXmlParser::class)->parse($this->camtXml());
 
         $this->assertSame('Swedbank', $parsed['bank_name']);
-        $this->assertSame('LT123456789012345678', $parsed['account_iban']);
+        $this->assertSame('LT117044090110985504', $parsed['account_iban']);
         $this->assertCount(2, $parsed['transactions']);
         $this->assertSame(BankStatementDirection::Credit, $parsed['transactions'][0]['direction']);
         $this->assertSame(150.5, $parsed['transactions'][0]['amount']);
@@ -111,7 +111,7 @@ class BankStatementXmlParserTest extends TestCase
     <Stmt>
       <Id>STMT-1</Id>
       <Acct>
-        <Id><IBAN>LT123456789012345678</IBAN></Id>
+        <Id><IBAN>LT117044090110985504</IBAN></Id>
         <Ccy>EUR</Ccy>
         <Svcr><FinInstnId><BIC>HABALT22</BIC><Nm>Swedbank</Nm></FinInstnId></Svcr>
       </Acct>
@@ -160,7 +160,7 @@ XML;
     <Stmt>
       <Id>STMT-1B</Id>
       <Acct>
-        <Id><IBAN>LT123456789012345678</IBAN></Id>
+        <Id><IBAN>LT117044090110985504</IBAN></Id>
         <Ccy>EUR</Ccy>
         <Svcr><FinInstnId><BIC>HABALT22</BIC><Nm>Swedbank</Nm></FinInstnId></Svcr>
       </Acct>
@@ -200,7 +200,7 @@ XML;
     <Stmt>
       <Id>STMT-2</Id>
       <Acct>
-        <Id><IBAN>LT998877665544332211</IBAN></Id>
+        <Id><IBAN>LT357044090113587970</IBAN></Id>
         <Ccy>EUR</Ccy>
         <Svcr><FinInstnId><BIC>CBVILT2X</BIC><Nm>SEB</Nm></FinInstnId></Svcr>
       </Acct>

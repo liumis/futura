@@ -4,6 +4,7 @@ namespace App\Services\BankStatements;
 
 use App\Enums\BankStatementDirection;
 use App\Exceptions\BankStatementDuplicateException;
+use App\Exceptions\BankStatementForeignAccountException;
 use App\Exceptions\BankStatementXmlException;
 use App\Models\BankStatementImport;
 use App\Models\BankStatementTransaction;
@@ -196,6 +197,10 @@ class BankStatementImporter
             throw new BankStatementXmlException('No income or outcome lines could be stored from this file.');
         }
 
+        // Reject before insert / SharePoint upload when My Company accounts are configured
+        // and the statement IBAN is not one of them (e.g. sister-company mix-up).
+        $this->assertMyCompanyStatementAccount($accountIban, $newRows);
+
         return DB::transaction(function () use ($parsed, $originalFilename, $storedPath, $uploadedBy, $comment, $contentHash, $accountIban, $newRows, $skipped): array {
             $import = $this->resolveImportRecord([
                 'original_filename' => $originalFilename,
@@ -257,6 +262,39 @@ class BankStatementImporter
                 'total' => count($parsed['transactions']),
             ];
         });
+    }
+
+    /**
+     * @param  array<string, array{transaction: array<string, mixed>, fingerprint: string, no_document_needed: bool}>  $newRows
+     */
+    private function assertMyCompanyStatementAccount(?string $accountIban, array $newRows): void
+    {
+        if (CompanyBankAccount::ownAccountIdentifierMap() === []) {
+            return;
+        }
+
+        $candidates = [];
+        if (filled($accountIban)) {
+            $candidates[] = $accountIban;
+        }
+
+        foreach ($newRows as $row) {
+            $iban = $row['transaction']['account_iban'] ?? null;
+            if (filled($iban)) {
+                $candidates[] = $iban;
+            }
+        }
+
+        $candidates = array_values(array_unique($candidates));
+        if ($candidates === []) {
+            return;
+        }
+
+        foreach ($candidates as $iban) {
+            if (! CompanyBankAccount::isOwnAccountIdentifier($iban)) {
+                throw BankStatementForeignAccountException::forAccount($iban);
+            }
+        }
     }
 
     /**
@@ -414,6 +452,8 @@ class BankStatementImporter
                 'total' => count($parsed['transactions']),
             ];
         }
+
+        $this->assertMyCompanyStatementAccount($accountIban, $newRows);
 
         return DB::transaction(function () use ($parsed, $originalFilename, $uploadedBy, $comment, $contentHash, $accountIban, $newRows, $skipped, $attachToImport): array {
             $import = $attachToImport;

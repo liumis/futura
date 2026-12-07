@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Exceptions\BankStatementDuplicateException;
+use App\Exceptions\BankStatementForeignAccountException;
 use App\Exceptions\BankStatementXmlException;
 use App\Models\BankStatementTransaction;
 use App\Models\User;
@@ -59,6 +60,10 @@ class ImportBankStatementJob
                 $this->userId,
                 $this->comment,
             );
+        } catch (BankStatementForeignAccountException $exception) {
+            $this->notifyUser(success: false, body: $this->originalFilename.': '.$exception->getMessage());
+
+            return;
         } catch (BankStatementDuplicateException $exception) {
             $this->notifyUser(success: false, body: $this->originalFilename.': '.$exception->getMessage(), duplicate: true);
 

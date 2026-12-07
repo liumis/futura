@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\CompanyBankAccountType;
 use App\Exceptions\BankStatementDuplicateException;
+use App\Exceptions\BankStatementForeignAccountException;
 use App\Exceptions\BankStatementXmlException;
 use App\Filament\Admin\Support\CompanyProfileSchema;
 use App\Models\BankStatementTransaction;
@@ -413,6 +414,7 @@ class MyCompany extends Page implements HasForms
         $files = 0;
         $errors = [];
         $duplicates = [];
+        $foreign = [];
 
         foreach ($paths as $path) {
             if (! is_string($path) || $path === '' || ! Storage::disk('local')->exists($path)) {
@@ -434,6 +436,10 @@ class MyCompany extends Page implements HasForms
                     auth()->id(),
                     isset($state['comment']) ? (string) $state['comment'] : null,
                 );
+            } catch (BankStatementForeignAccountException $exception) {
+                $foreign[] = basename($path).': '.$exception->getMessage();
+
+                continue;
             } catch (BankStatementDuplicateException $exception) {
                 $duplicates[] = basename($path).': '.$exception->getMessage();
 
@@ -508,6 +514,15 @@ class MyCompany extends Page implements HasForms
                 ->title('Duplicate bank statement')
                 ->body($duplicate)
                 ->warning()
+                ->send();
+        }
+
+        foreach ($foreign as $message) {
+            Notification::make()
+                ->title('Not a My Company account')
+                ->body($message)
+                ->warning()
+                ->persistent()
                 ->send();
         }
 

@@ -4,11 +4,13 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\BankStatementDirection;
 use App\Exceptions\BankStatementDuplicateException;
+use App\Exceptions\BankStatementForeignAccountException;
 use App\Exceptions\BankStatementXmlException;
 use App\Filament\Admin\Concerns\PrefillsInvoiceFromOcr;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
 use App\Jobs\ImportBankStatementJob;
+use App\Models\BankStatementImport;
 use App\Models\BankStatementTransaction;
 use App\Models\CompanyBankAccount;
 use App\Models\Contact;
@@ -27,6 +29,7 @@ use App\Services\BankStatementDocumentGenerator;
 use App\Services\BankStatements\BankStatementBusinessTripMatcher;
 use App\Services\BankStatements\BankStatementDirectionResolver;
 use App\Services\BankStatements\BankStatementDocumentMatcher;
+use App\Services\BankStatements\BankStatementForeignImportCleaner;
 use App\Services\BankStatements\BankStatementImporter;
 use App\Services\BankStatements\BankStatementInvoiceCreator;
 use App\Services\BankStatements\BankStatementInvoiceMatcher;
@@ -186,6 +189,26 @@ class BankStatements extends Page implements HasForms
                         ['Content-Type' => 'application/pdf'],
                     );
                 }),
+
+            Action::make('deleteForeignImports')
+                ->label('Delete Not My Company')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->tooltip('Remove imports whose statement IBAN is not a My Company account (including SharePoint files)')
+                ->visible(fn (): bool => BankStatementForeignImportCleaner::count() > 0)
+                ->requiresConfirmation()
+                ->modalHeading('Delete Not My Company imports?')
+                ->modalDescription(function (): string {
+                    $imports = BankStatementForeignImportCleaner::foreignImports();
+                    $lines = $imports->sum(fn (BankStatementImport $import): int => $import->transactions->count());
+                    $withSharepoint = $imports->filter(fn (BankStatementImport $import): bool => $import->hasSharepointLink() || $import->document_id !== null)->count();
+
+                    return 'This will permanently delete '.$imports->count()
+                        .' import(s) ('.$lines.' line(s)), including '
+                        .$withSharepoint.' SharePoint/document file(s). Linked invoice/payment links on those lines will be removed. This cannot be undone.';
+                })
+                ->modalSubmitActionLabel('Delete foreign imports')
+                ->action(fn () => $this->deleteForeignImports()),
         ];
     }
 
@@ -380,6 +403,7 @@ class BankStatements extends Page implements HasForms
         $queuedPdfs = 0;
         $errors = [];
         $duplicates = [];
+        $foreign = [];
         $comment = isset($state['comment']) ? (string) $state['comment'] : null;
         $userId = auth()->id();
 
@@ -424,6 +448,10 @@ class BankStatements extends Page implements HasForms
                     $userId,
                     $comment,
                 );
+            } catch (BankStatementForeignAccountException $exception) {
+                $foreign[] = basename($path).': '.$exception->getMessage();
+
+                continue;
             } catch (BankStatementDuplicateException $exception) {
                 $duplicates[] = basename($path).': '.$exception->getMessage();
 
@@ -507,6 +535,15 @@ class BankStatements extends Page implements HasForms
                 ->send();
         }
 
+        foreach ($foreign as $message) {
+            Notification::make()
+                ->title('Not a My Company account')
+                ->body($message)
+                ->warning()
+                ->persistent()
+                ->send();
+        }
+
         foreach ($errors as $error) {
             Notification::make()
                 ->title('Bank statement could not be imported')
@@ -516,6 +553,44 @@ class BankStatements extends Page implements HasForms
         }
 
         $this->form->fill([]);
+    }
+
+    public function deleteForeignImports(): void
+    {
+        $count = BankStatementForeignImportCleaner::count();
+        if ($count === 0) {
+            Notification::make()
+                ->title('Nothing to delete')
+                ->body('No imports use a statement IBAN outside My Company accounts.')
+                ->info()
+                ->send();
+
+            return;
+        }
+
+        try {
+            $stats = BankStatementForeignImportCleaner::deleteAll();
+        } catch (\Throwable $exception) {
+            Notification::make()
+                ->title('Could not delete foreign imports')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $this->monthGroupsCache = null;
+        $this->monthGroupsCacheKey = null;
+
+        Notification::make()
+            ->title('Foreign imports deleted')
+            ->body(
+                $stats['imports'].' import(s), '.$stats['transactions'].' line(s) removed'
+                .($stats['sharepoint'] > 0 ? ', '.$stats['sharepoint'].' SharePoint/document file(s) deleted.' : '.')
+            )
+            ->success()
+            ->send();
     }
 
     #[Renderless]

@@ -155,4 +155,48 @@ class SharepointBankStatementUploader
             ]);
         }
     }
+
+    /**
+     * Delete the SharePoint file for an import that has no Documents entry yet.
+     * Missing remote files (404) are ignored. Clears SharePoint columns on success.
+     */
+    public static function deleteRemoteForImport(BankStatementImport $import): bool
+    {
+        $itemId = trim((string) ($import->sharepoint_item_id ?? ''));
+        if ($itemId === '') {
+            return false;
+        }
+
+        $settings = SharepointSetting::instance();
+        if (! $settings->isReady()) {
+            Log::info('SharePoint bank-statement delete skipped — integration not ready', [
+                'import_id' => $import->getKey(),
+            ]);
+
+            return false;
+        }
+
+        try {
+            SharepointGraphClient::make($settings)->deleteItem($itemId);
+        } catch (Throwable $exception) {
+            $message = $exception->getMessage();
+            if (! str_contains($message, '404') && ! str_contains(strtolower($message), 'not found')) {
+                Log::warning('SharePoint bank-statement file delete failed', [
+                    'import_id' => $import->getKey(),
+                    'item_id' => $itemId,
+                    'message' => $message,
+                ]);
+
+                throw $exception;
+            }
+        }
+
+        $import->forceFill([
+            'sharepoint_web_url' => null,
+            'sharepoint_item_id' => null,
+            'sharepoint_path' => null,
+        ])->saveQuietly();
+
+        return true;
+    }
 }
