@@ -63,6 +63,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Renderless;
@@ -107,6 +108,13 @@ class BankStatements extends Page implements HasForms
 
     /** Tracks whether a PDF background import was in progress (for finish toast). */
     public bool $watchingPendingPdfImports = false;
+
+    /**
+     * Selected bank-statement line IDs for bulk delete.
+     *
+     * @var list<string>
+     */
+    public array $selectedTransactionIds = [];
 
     /**
      * Full-filter month totals (not limited to the visible page of rows).
@@ -611,6 +619,7 @@ class BankStatements extends Page implements HasForms
             return;
         }
 
+        $this->selectedTransactionIds = [];
         $this->monthGroupsCache = null;
         $this->monthGroupsCacheKey = null;
 
@@ -620,6 +629,152 @@ class BankStatements extends Page implements HasForms
                 $stats['imports'].' import(s), '.$stats['transactions'].' line(s) removed'
                 .($stats['sharepoint'] > 0 ? ', '.$stats['sharepoint'].' SharePoint/document file(s) deleted.' : '.')
             )
+            ->success()
+            ->send();
+    }
+
+    public function clearTransactionSelection(): void
+    {
+        $this->selectedTransactionIds = [];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function listedTransactionIds(): array
+    {
+        return $this->getMonthGroups()
+            ->flatten(1)
+            ->map(fn (BankStatementTransaction $transaction): int => (int) $transaction->getKey())
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function toggleSelectAllTransactions(): void
+    {
+        $listedIds = $this->listedTransactionIds();
+        if ($listedIds === []) {
+            $this->selectedTransactionIds = [];
+
+            return;
+        }
+
+        $selected = collect($this->selectedTransactionIds)
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($selected === collect($listedIds)->sort()->values()->all()) {
+            $this->selectedTransactionIds = [];
+
+            return;
+        }
+
+        $this->selectedTransactionIds = array_map(
+            static fn (int $id): string => (string) $id,
+            $listedIds,
+        );
+    }
+
+    public function deleteTransaction(int $transactionId): void
+    {
+        $this->deleteTransactionsByIds([$transactionId]);
+    }
+
+    public function deleteSelectedTransactions(): void
+    {
+        $ids = collect($this->selectedTransactionIds)
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $this->deleteTransactionsByIds($ids);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function deleteTransactionsByIds(array $ids): void
+    {
+        if ($ids === []) {
+            Notification::make()
+                ->title('Nothing selected')
+                ->body('Select one or more bank lines to delete.')
+                ->info()
+                ->send();
+
+            return;
+        }
+
+        $deleted = 0;
+        $importsCleaned = 0;
+
+        try {
+            DB::transaction(function () use ($ids, &$deleted, &$importsCleaned): void {
+                $transactions = BankStatementTransaction::query()
+                    ->whereIn('id', $ids)
+                    ->get();
+
+                $importIds = $transactions
+                    ->pluck('bank_statement_import_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                foreach ($transactions as $transaction) {
+                    BankStatementInvoiceMatcher::unlink($transaction);
+                    BankStatementPaymentMatcher::unlink($transaction->fresh() ?? $transaction);
+                    BankStatementSalaryMatcher::unlink($transaction->fresh() ?? $transaction);
+                    BankStatementBusinessTripMatcher::unlink($transaction->fresh() ?? $transaction);
+                    BankStatementDocumentMatcher::unlink($transaction->fresh() ?? $transaction);
+                    ($transaction->fresh() ?? $transaction)->delete();
+                    $deleted++;
+                }
+
+                foreach ($importIds as $importId) {
+                    $import = BankStatementImport::query()->find($importId);
+                    if (! $import instanceof BankStatementImport) {
+                        continue;
+                    }
+
+                    if ($import->transactions()->exists()) {
+                        continue;
+                    }
+
+                    BankStatementForeignImportCleaner::deleteImport($import);
+                    $importsCleaned++;
+                }
+            });
+        } catch (\Throwable $exception) {
+            Notification::make()
+                ->title('Could not delete bank lines')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $this->selectedTransactionIds = [];
+        $this->monthGroupsCache = null;
+        $this->monthGroupsCacheKey = null;
+
+        $body = $deleted.' line(s) deleted.';
+        if ($importsCleaned > 0) {
+            $body .= ' '.$importsCleaned.' empty import(s) and related SharePoint/document file(s) removed.';
+        }
+
+        Notification::make()
+            ->title('Bank lines deleted')
+            ->body($body)
             ->success()
             ->send();
     }
@@ -2681,6 +2836,7 @@ class BankStatements extends Page implements HasForms
     public function updatedFilters(): void
     {
         $this->rowLimit = 100;
+        $this->selectedTransactionIds = [];
         $this->monthGroupsCache = null;
         $this->monthGroupsCacheKey = null;
     }
@@ -2760,6 +2916,7 @@ class BankStatements extends Page implements HasForms
         $filters = ['month' => 'last'];
 
         $this->rowLimit = 100;
+        $this->selectedTransactionIds = [];
         $this->filters = $filters;
         $this->filtersForm->fill($filters);
     }

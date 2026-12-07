@@ -3629,6 +3629,18 @@ span.ss-cell-edit:hover {
     border-spacing: 0;
 }
 
+.bank-statements-table .bs-col-check {
+    width: 2.5%;
+}
+
+.bank-statements-table .bs-th--check,
+.bank-statements-table .bs-td--check {
+    text-align: center;
+    vertical-align: middle;
+    padding-left: 0.5rem;
+    padding-right: 0.25rem;
+}
+
 .bank-statements-table .bs-col-date {
     width: 8%;
 }

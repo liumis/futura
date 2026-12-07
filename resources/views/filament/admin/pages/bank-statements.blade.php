@@ -119,6 +119,38 @@
         @php($monthGroups = $this->getMonthGroups())
         @php($expandMonths = $this->hasActiveFilters() || $monthGroups->count() <= 1)
         @php($categoryGroups = $this->financeCategorySelectOptions())
+        @php($selectedCount = count($this->selectedTransactionIds))
+        @php($listedTransactionIds = $this->listedTransactionIds())
+        @php($allVisibleSelected = $selectedCount > 0 && $selectedCount === count($listedTransactionIds))
+
+    @if ($selectedCount > 0)
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-300 bg-danger-50 px-4 py-3 text-sm text-danger-950 dark:border-danger-500/40 dark:bg-danger-950/40 dark:text-danger-100">
+            <span>
+                <strong>{{ $selectedCount }}</strong> line(s) selected
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-filament::button
+                    type="button"
+                    size="sm"
+                    color="gray"
+                    wire:click="clearTransactionSelection"
+                >
+                    Clear
+                </x-filament::button>
+                <x-filament::button
+                    type="button"
+                    size="sm"
+                    color="danger"
+                    icon="heroicon-o-trash"
+                    wire:click="deleteSelectedTransactions"
+                    wire:confirm="Delete {{ $selectedCount }} selected bank line(s)? Linked documents will be unlinked. Empty imports (and their SharePoint files) will also be removed."
+                    wire:loading.attr="disabled"
+                >
+                    Delete selected
+                </x-filament::button>
+            </div>
+        </div>
+    @endif
 
     @forelse ($monthGroups as $monthKey => $transactions)
         @php($summary = $this->monthSummaryFor((string) $monthKey))
@@ -186,6 +218,7 @@
                 @endif
                 <table class="invoice-table bank-statements-table w-full text-sm">
                     <colgroup>
+                        <col class="bs-col-check" />
                         <col class="bs-col-date" />
                         <col class="bs-col-party" />
                         <col class="bs-col-party" />
@@ -198,6 +231,15 @@
                     </colgroup>
                     <thead class="bg-gray-50 dark:bg-gray-800">
                         <tr>
+                            <th class="bs-th bs-th--check">
+                                <input
+                                    type="checkbox"
+                                    class="rounded border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-800"
+                                    title="Select all visible lines"
+                                    @checked($allVisibleSelected)
+                                    wire:click.prevent="toggleSelectAllTransactions"
+                                >
+                            </th>
                             <th class="bs-th">Date</th>
                             <th class="bs-th">From</th>
                             <th class="bs-th">To</th>
@@ -221,6 +263,15 @@
                                     'invoice-row--expense' => $foreignAccountWarning === null && ! $transaction->isInternalTransfer() && ! $transaction->direction?->isIncome(),
                                 ])
                             >
+                                <td class="bs-td bs-td--check">
+                                    <input
+                                        type="checkbox"
+                                        value="{{ $transaction->getKey() }}"
+                                        wire:model.live="selectedTransactionIds"
+                                        wire:key="bs-check-{{ $transaction->getKey() }}"
+                                        class="rounded border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-800"
+                                    >
+                                </td>
                                 <td class="bs-td bs-td--date">
                                     <div class="bs-date-stack">
                                         @if ($foreignAccountWarning)
@@ -1085,6 +1136,15 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <button
+                                        type="button"
+                                        wire:click="deleteTransaction({{ $transaction->getKey() }})"
+                                        wire:confirm="Delete this bank line? Linked documents will be unlinked. If it was the last line of the import, the SharePoint file is removed too."
+                                        class="bs-invoice-quiet text-danger-600 hover:text-danger-700 dark:text-danger-400 dark:hover:text-danger-300"
+                                        title="Delete this incorrect bank line"
+                                    >
+                                        Delete
+                                    </button>
                                     </div>
                                 </td>
                                 <td class="bs-td bs-td--category">
