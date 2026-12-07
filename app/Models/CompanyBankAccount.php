@@ -208,7 +208,83 @@ class CompanyBankAccount extends Model
     }
 
     /**
+     * Known Futura Textiles SEB operating accounts (not sister-company IBANs).
+     *
+     * @return list<array{iban: string, aliases: list<string>}>
+     */
+    public static function futuraCoreAccountDefinitions(): array
+    {
+        return [
+            [
+                'iban' => 'LT117044090110985504',
+                'aliases' => ['ACC-27101-5504'],
+            ],
+            [
+                'iban' => 'LT357044090113587970',
+                'aliases' => ['ACC-27102-7970'],
+            ],
+            [
+                'iban' => 'LT677044090113979371',
+                'aliases' => ['ACC-27103-9371'],
+            ],
+        ];
+    }
+
+    /**
+     * Futura-only identifiers (seeded SEB + My Company primary IBAN).
+     * Related-company accounts (e.g. UAB Vinilas) are excluded on purpose.
+     *
+     * @return array<string, true>
+     */
+    public static function futuraCoreIdentifierMap(bool $fresh = false): array
+    {
+        static $cache = null;
+
+        if ($fresh) {
+            $cache = null;
+        }
+
+        if ($cache !== null) {
+            return $cache;
+        }
+
+        $map = [];
+        foreach (self::futuraCoreAccountDefinitions() as $account) {
+            $iban = self::normalizeIban($account['iban']);
+            if ($iban !== null) {
+                $map[$iban] = true;
+            }
+            foreach ($account['aliases'] as $alias) {
+                $key = strtoupper(trim($alias));
+                if ($key !== '') {
+                    $map[$key] = true;
+                }
+            }
+        }
+
+        $companyIban = self::normalizeIban(
+            CompanySetting::query()->value('company_iban')
+        );
+        if ($companyIban !== null) {
+            $map[$companyIban] = true;
+        }
+
+        return $cache = $map;
+    }
+
+    public static function isFuturaCoreIdentifier(?string $accountKey): bool
+    {
+        $normalized = self::normalizeIban($accountKey) ?? strtoupper(trim((string) $accountKey));
+        if ($normalized === '') {
+            return false;
+        }
+
+        return isset(self::futuraCoreIdentifierMap()[$normalized]);
+    }
+
+    /**
      * Active company IBANs + statement aliases + My Company primary IBAN.
+     * Related-company IBANs (Vinilas, …) are never treated as Futura “own”.
      *
      * @return array<string, true>
      */
@@ -219,6 +295,7 @@ class CompanyBankAccount extends Model
         if ($fresh) {
             $cache = null;
             self::$statementAccountResolveMap = null;
+            self::futuraCoreIdentifierMap(fresh: true);
         }
 
         if ($cache !== null) {
@@ -229,7 +306,11 @@ class CompanyBankAccount extends Model
 
         foreach (static::query()->where('is_active', true)->get() as $account) {
             foreach ($account->allIdentifiers() as $id) {
-                $map[$id] = true;
+                $normalized = self::normalizeIban($id) ?? strtoupper(trim((string) $id));
+                if ($normalized === '') {
+                    continue;
+                }
+                $map[$normalized] = true;
             }
         }
 

@@ -209,6 +209,49 @@ class BankStatementTransaction extends Model
         );
     }
 
+    /**
+     * True when the statement account or the counterpart IBAN is one of My Company accounts.
+     */
+    public function involvesMyCompanyAccount(): bool
+    {
+        return CompanyBankAccount::isOwnAccountIdentifier($this->account_iban)
+            || CompanyBankAccount::isOwnAccountIdentifier($this->counterpart_iban);
+    }
+
+    public function hasForeignAccountWarning(): bool
+    {
+        return $this->foreignAccountWarningMessage() !== null;
+    }
+
+    /**
+     * Warn when neither side of the payment is a My Company (Futura) bank account.
+     * Typical case: a sister-company statement was imported by mistake.
+     */
+    public function foreignAccountWarningMessage(): ?string
+    {
+        if (! filled($this->account_iban) && ! filled($this->counterpart_iban)) {
+            return null;
+        }
+
+        if ($this->involvesMyCompanyAccount()) {
+            return null;
+        }
+
+        return 'Neither side is a My Company bank account. Check this import before linking.';
+    }
+
+    /** @deprecated Use hasForeignAccountWarning() */
+    public function hasRelatedCompanyAccountWarning(): bool
+    {
+        return $this->hasForeignAccountWarning();
+    }
+
+    /** @deprecated Use foreignAccountWarningMessage() */
+    public function relatedCompanyAccountWarningMessage(): ?string
+    {
+        return $this->foreignAccountWarningMessage();
+    }
+
     public function isBankServiceFee(): bool
     {
         if ($this->isInternalTransfer()) {

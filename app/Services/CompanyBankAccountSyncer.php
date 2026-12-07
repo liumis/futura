@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\CompanyBankAccountType;
-use App\Models\BankStatementTransaction;
 use App\Models\CompanyBankAccount;
 use App\Models\CompanySetting;
 use Illuminate\Support\Collection;
@@ -33,56 +32,40 @@ class CompanyBankAccountSyncer
 
         // Seed the three SEB accounts from the live bank overview when missing.
         // 5504 = payments from us (expense), 7970 = customer inflows (income), 9371 = card.
-        $defaults = [
-            [
-                'iban' => 'LT117044090110985504',
+        $defaultMeta = [
+            'LT117044090110985504' => [
                 'type' => CompanyBankAccountType::Expense,
                 'name' => 'UAB FUTURA TEXTILES EUROPE Expense',
-                'aliases' => ['ACC-27101-5504'],
             ],
-            [
-                'iban' => 'LT357044090113587970',
+            'LT357044090113587970' => [
                 'type' => CompanyBankAccountType::Income,
                 'name' => 'UAB FUTURA TEXTILES EUROPE Income',
-                'aliases' => ['ACC-27102-7970'],
             ],
-            [
-                'iban' => 'LT677044090113979371',
+            'LT677044090113979371' => [
                 'type' => CompanyBankAccountType::CreditCard,
                 'name' => 'UAB FUTURA TEXTILES EUROPE Credit card',
                 'credit_limit' => 0,
-                'aliases' => ['ACC-27103-9371'],
             ],
         ];
 
-        foreach ($defaults as $default) {
+        foreach (CompanyBankAccount::futuraCoreAccountDefinitions() as $default) {
+            $iban = CompanyBankAccount::normalizeIban($default['iban']) ?? $default['iban'];
+            $meta = $defaultMeta[$iban] ?? [
+                'type' => CompanyBankAccountType::Other,
+                'name' => null,
+            ];
             $created += $this->ensureAccount(
-                $default['iban'],
+                $iban,
                 'CBVILT2X',
-                $default['name'],
-                $default['type'],
-                creditLimit: $default['credit_limit'] ?? null,
+                $meta['name'] ?? null,
+                $meta['type'] ?? CompanyBankAccountType::Other,
+                creditLimit: $meta['credit_limit'] ?? null,
                 aliases: $default['aliases'],
             ) ? 1 : 0;
         }
 
-        $fromStatements = BankStatementTransaction::query()
-            ->whereNotNull('account_iban')
-            ->where('account_iban', '!=', '')
-            ->where('account_iban', 'like', 'LT%')
-            ->selectRaw('account_iban, MAX(bank_name) as bank_name')
-            ->groupBy('account_iban')
-            ->get();
-
-        foreach ($fromStatements as $row) {
-            $created += $this->ensureAccount(
-                (string) $row->account_iban,
-                null,
-                null,
-                CompanyBankAccountType::Other,
-                bankName: $row->bank_name,
-            ) ? 1 : 0;
-        }
+        // Do not auto-add every statement IBAN into My Company — that mixed in
+        // sister-company accounts. Extra Futura accounts are added manually in My Company.
 
         return $created;
     }

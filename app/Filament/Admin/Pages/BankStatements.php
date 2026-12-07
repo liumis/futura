@@ -252,6 +252,7 @@ class BankStatements extends Page implements HasForms
                                 BankStatementDirection::Credit->value => BankStatementDirection::Credit->label(),
                                 BankStatementDirection::Debit->value => BankStatementDirection::Debit->label(),
                                 'own' => 'Between own accounts',
+                                'foreign' => 'Not My Company account',
                             ])
                             ->placeholder('All')
                             ->native(false)
@@ -2790,6 +2791,17 @@ class BankStatements extends Page implements HasForms
         $direction = $filters['direction'] ?? null;
         if ($direction === 'own') {
             $query->ownTransfer();
+        } elseif ($direction === 'foreign') {
+            // Statement account is not one of the active My Company IBANs / aliases.
+            $own = array_keys(CompanyBankAccount::ownAccountIdentifierMap());
+            if ($own === []) {
+                $query->whereNotNull('account_iban')->where('account_iban', '!=', '');
+            } else {
+                $query
+                    ->whereNotNull('account_iban')
+                    ->where('account_iban', '!=', '')
+                    ->whereNotIn('account_iban', $own);
+            }
         } elseif (filled($direction) && BankStatementDirection::tryFrom((string) $direction) !== null) {
             $query
                 ->where('direction', (string) $direction)

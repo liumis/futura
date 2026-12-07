@@ -186,16 +186,27 @@
                     </thead>
                     <tbody class="bg-white dark:bg-gray-900">
                         @foreach ($transactions as $transaction)
+                            @php($foreignAccountWarning = $transaction->foreignAccountWarningMessage())
                             <tr
                                 wire:key="bs-tx-{{ $transaction->getKey() }}"
                                 @class([
-                                    'invoice-row--own-account' => $transaction->isInternalTransfer(),
-                                    'invoice-row--income' => ! $transaction->isInternalTransfer() && $transaction->direction?->isIncome(),
-                                    'invoice-row--expense' => ! $transaction->isInternalTransfer() && ! $transaction->direction?->isIncome(),
+                                    'invoice-row--warning' => $foreignAccountWarning !== null,
+                                    'invoice-row--own-account' => $foreignAccountWarning === null && $transaction->isInternalTransfer(),
+                                    'invoice-row--income' => $foreignAccountWarning === null && ! $transaction->isInternalTransfer() && $transaction->direction?->isIncome(),
+                                    'invoice-row--expense' => $foreignAccountWarning === null && ! $transaction->isInternalTransfer() && ! $transaction->direction?->isIncome(),
                                 ])
                             >
                                 <td class="bs-td bs-td--date">
                                     <div class="bs-date-stack">
+                                        @if ($foreignAccountWarning)
+                                            <span
+                                                class="mb-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-700/60"
+                                                title="{{ $foreignAccountWarning }}"
+                                            >
+                                                <x-heroicon-o-exclamation-triangle class="h-3 w-3" />
+                                                Not My Co.
+                                            </span>
+                                        @endif
                                         <div
                                             wire:key="bs-date-{{ $transaction->getKey() }}"
                                             class="bs-inline-edit"

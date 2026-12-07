@@ -487,13 +487,14 @@
                 @foreach ($invoices as $invoice)
                     @php
                         $hasFinanceWarning = $invoice->hasFinanceDetailsWarning();
+                        $foreignAccountWarning = $invoice->foreignAccountWarningMessage();
                         $financeKind = $invoice->isSupplierCreditNote()
                             ? 'income'
                             : $invoice->financeCategoryKind();
                         $amountKind = $invoice->displayAmountKind();
                     @endphp
                     <tr @class([
-                        'invoice-row--warning' => $hasFinanceWarning,
+                        'invoice-row--warning' => $hasFinanceWarning || $foreignAccountWarning !== null,
                         'invoice-row--income bg-success-50/70 dark:bg-success-950/25' => $financeKind === 'income',
                         'invoice-row--expense bg-rose-50/80 dark:bg-rose-950/30' => $financeKind === 'expense',
                         'invoice-row--own-account bg-slate-50/90 dark:bg-slate-900/40' => $financeKind === 'own_account',
@@ -516,6 +517,14 @@
                                         title="{{ $invoice->financeDetailsWarningMessage() }}"
                                     >
                                         <x-heroicon-o-exclamation-triangle class="h-4 w-4" />
+                                    </span>
+                                @endif
+                                @if ($foreignAccountWarning)
+                                    <span
+                                        class="mt-0.5 inline-flex shrink-0 text-amber-600 dark:text-amber-400"
+                                        title="{{ $foreignAccountWarning }}"
+                                    >
+                                        <x-heroicon-o-building-office-2 class="h-4 w-4" />
                                     </span>
                                 @endif
                                 <div
@@ -1102,13 +1111,20 @@
                                                     optional($payment->booking_date)->format('Y-m-d'),
                                                     \App\Support\Money::format(abs((float) $payment->amount), 2, \App\Models\Currency::normalize($payment->currency ?? 'EUR')),
                                                 ])));
+                                                $paymentForeignWarning = $payment->foreignAccountWarningMessage();
                                             @endphp
                                             <div class="flex items-center gap-2">
-                                                <div class="bs-invoice-link bs-invoice-link--static" title="{{ $payment->counterpart_name ?: 'Bank payment' }}">
+                                                <div
+                                                    class="bs-invoice-link bs-invoice-link--static"
+                                                    title="{{ $paymentForeignWarning ?: ($payment->counterpart_name ?: 'Bank payment') }}"
+                                                >
                                                     <x-heroicon-o-banknotes class="bs-invoice-link__icon" />
                                                     <span>
                                                         {{ $paymentLabel !== '' ? $paymentLabel : '#'.$payment->getKey() }}
                                                     </span>
+                                                    @if ($paymentForeignWarning)
+                                                        <span class="ms-1 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-300">Not My Co.</span>
+                                                    @endif
                                                 </div>
                                                 <button
                                                     type="button"

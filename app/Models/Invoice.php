@@ -1678,6 +1678,42 @@ class Invoice extends Model
         return 'Lithuania supplier/buyer: VAT rate looks like '.$label.' (expected 0% or 21%).';
     }
 
+    /**
+     * Linked bank payment does not involve any My Company (Futura) bank account.
+     */
+    public function hasForeignAccountWarning(): bool
+    {
+        return $this->foreignAccountWarningMessage() !== null;
+    }
+
+    public function foreignAccountWarningMessage(): ?string
+    {
+        foreach ($this->linkedBankStatementTransactions() as $transaction) {
+            if (! $transaction instanceof BankStatementTransaction) {
+                continue;
+            }
+
+            $message = $transaction->foreignAccountWarningMessage();
+            if ($message !== null) {
+                return $message;
+            }
+        }
+
+        return null;
+    }
+
+    /** @deprecated Use hasForeignAccountWarning() */
+    public function hasRelatedCompanyAccountWarning(): bool
+    {
+        return $this->hasForeignAccountWarning();
+    }
+
+    /** @deprecated Use foreignAccountWarningMessage() */
+    public function relatedCompanyAccountWarningMessage(): ?string
+    {
+        return $this->foreignAccountWarningMessage();
+    }
+
     public function hasFinanceDetailsWarning(): bool
     {
         $this->loadMissing('financeLines');
