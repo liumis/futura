@@ -23,6 +23,22 @@ class Nov22DocumentImportsTest extends TestCase
         $this->assertSame('stock', $payload['rows'][0]['section'] ?? null);
     }
 
+    public function test_stock_likuciai_2026_12_08_snapshot_shape(): void
+    {
+        $path = database_path('data/stock-likuciai-2026-12-08.json');
+        $this->assertFileExists($path);
+
+        /** @var array{as_of?: string, row_count?: int, rows?: list<array<string, mixed>>, source?: string} $payload */
+        $payload = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame('2026-12-08', $payload['as_of'] ?? null);
+        $this->assertSame('Futura_prek_s_2026.12.08_1.pdf', $payload['source'] ?? null);
+        $this->assertSame(295, $payload['row_count'] ?? null);
+        $this->assertCount(295, $payload['rows'] ?? []);
+        $this->assertSame('stock', $payload['rows'][0]['section'] ?? null);
+        $this->assertSame('reservation', $payload['rows'][294]['section'] ?? null);
+    }
+
     public function test_bank_statement_2026_11_01_20_snapshot_shape(): void
     {
         $path = database_path('data/bank-statement-2026-11-01-20.json');
