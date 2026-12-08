@@ -3564,25 +3564,33 @@ span.ss-cell-edit:hover {
     @apply bg-gray-200/80 dark:bg-gray-800;
 }
 
-/* Current stock — zero rolls / below recommended (forecast) */
+/* Current stock — full row background (zero / below recommended) */
+.fi-ta-row.ss-stock-row--zero,
 .fi-ta-row.ss-stock-row--zero > .fi-ta-cell,
+.fi-ta-row.ss-stock-row--zero > .fi-ta-cell .fi-ta-col,
 .fi-ta-row.ss-stock-row--zero > td {
-    background-color: #FEE2E2 !important;
-}
-
-.fi-ta-row.ss-stock-row--zero:hover > .fi-ta-cell,
-.fi-ta-row.ss-stock-row--zero:hover > td {
     background-color: #FECACA !important;
 }
 
-.fi-ta-row.ss-stock-row--low > .fi-ta-cell,
-.fi-ta-row.ss-stock-row--low > td {
-    background-color: #FFEDD5 !important;
+.fi-ta-row.ss-stock-row--zero:hover,
+.fi-ta-row.ss-stock-row--zero:hover > .fi-ta-cell,
+.fi-ta-row.ss-stock-row--zero:hover > .fi-ta-cell .fi-ta-col,
+.fi-ta-row.ss-stock-row--zero:hover > td {
+    background-color: #FCA5A5 !important;
 }
 
+.fi-ta-row.ss-stock-row--low,
+.fi-ta-row.ss-stock-row--low > .fi-ta-cell,
+.fi-ta-row.ss-stock-row--low > .fi-ta-cell .fi-ta-col,
+.fi-ta-row.ss-stock-row--low > td {
+    background-color: #FDBA74 !important;
+}
+
+.fi-ta-row.ss-stock-row--low:hover,
 .fi-ta-row.ss-stock-row--low:hover > .fi-ta-cell,
+.fi-ta-row.ss-stock-row--low:hover > .fi-ta-cell .fi-ta-col,
 .fi-ta-row.ss-stock-row--low:hover > td {
-    background-color: #FED7AA !important;
+    background-color: #FB923C !important;
 }
 
 /* Bank statements: fit ~1920px content width without horizontal scroll */
