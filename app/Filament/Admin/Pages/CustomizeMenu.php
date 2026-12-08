@@ -45,7 +45,10 @@ class CustomizeMenu extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->check();
+        /** @var User|null $user */
+        $user = auth()->user();
+
+        return $user?->isAdmin() ?? false;
     }
 
     public function getMaxContentWidth(): Width|string|null
@@ -70,8 +73,8 @@ class CustomizeMenu extends Page
                 ->label('Reset to default')
                 ->color('gray')
                 ->requiresConfirmation()
-                ->modalHeading('Reset menu customization?')
-                ->modalDescription('This removes your custom groups, order, labels, and landing page override.')
+                ->modalHeading('Reset global menu?')
+                ->modalDescription('This removes the shared menu groups, order, labels, and landing page for everyone. Personal dashboards are not changed.')
                 ->action(function (): void {
                     /** @var User $user */
                     $user = auth()->user();
@@ -81,7 +84,7 @@ class CustomizeMenu extends Page
                     $this->items = $state['items'];
 
                     Notification::make()
-                        ->title('Menu reset to default')
+                        ->title('Global menu reset to default')
                         ->success()
                         ->send();
                 }),
@@ -135,7 +138,8 @@ class CustomizeMenu extends Page
         $this->items = $state['items'];
 
         Notification::make()
-            ->title('Menu saved')
+            ->title('Global menu saved')
+            ->body('This menu layout applies to all users. Dashboard layouts stay personal.')
             ->success()
             ->send();
     }

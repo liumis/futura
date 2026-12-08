@@ -11,9 +11,9 @@ use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Tasks\TaskResource;
+use App\Models\NavigationGroup as NavigationGroupModel;
+use App\Models\NavigationItem as NavigationItemModel;
 use App\Models\User;
-use App\Models\UserNavigationGroup;
-use App\Models\UserNavigationItem;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationGroup;
@@ -162,15 +162,9 @@ final class AdminNavigation
         return 'page:'.$class;
     }
 
-    public static function hasCustomization(?User $user): bool
+    public static function hasCustomization(?User $user = null): bool
     {
-        if ($user === null) {
-            return false;
-        }
-
-        return UserNavigationItem::query()
-            ->where('user_id', $user->getKey())
-            ->exists();
+        return NavigationItemModel::query()->exists();
     }
 
     /**
@@ -289,11 +283,11 @@ final class AdminNavigation
             return $builder;
         }
 
-        if (! self::hasCustomization($user)) {
+        if (! self::hasCustomization()) {
             return self::buildDefault($builder, $catalog);
         }
 
-        return self::buildCustom($builder, $user, $catalog);
+        return self::buildCustom($builder, $catalog);
     }
 
     /**
@@ -355,16 +349,14 @@ final class AdminNavigation
     /**
      * @param  array<string, array<string, mixed>>  $catalog
      */
-    private static function buildCustom(NavigationBuilder $builder, User $user, array $catalog): NavigationBuilder
+    private static function buildCustom(NavigationBuilder $builder, array $catalog): NavigationBuilder
     {
-        $groups = UserNavigationGroup::query()
-            ->where('user_id', $user->getKey())
+        $groups = NavigationGroupModel::query()
             ->orderBy('sort')
             ->get()
             ->keyBy('id');
 
-        $prefs = UserNavigationItem::query()
-            ->where('user_id', $user->getKey())
+        $prefs = NavigationItemModel::query()
             ->orderBy('sort')
             ->get()
             ->keyBy('item_key');
@@ -529,8 +521,7 @@ final class AdminNavigation
 
     public static function landingItemKey(User $user): ?string
     {
-        $key = UserNavigationItem::query()
-            ->where('user_id', $user->getKey())
+        $key = NavigationItemModel::query()
             ->where('is_landing', true)
             ->value('item_key');
 
@@ -538,7 +529,7 @@ final class AdminNavigation
     }
 
     /**
-     * Persist customize-menu editor state.
+     * Persist global customize-menu editor state (shared by all users).
      *
      * @param  list<array{id?: int|string|null, name: string, color?: ?string, sort: int}>  $groups
      * @param  list<array{
@@ -555,9 +546,9 @@ final class AdminNavigation
         $catalog = self::catalogFor($user);
         $allowedKeys = array_keys($catalog);
 
-        DB::transaction(function () use ($user, $groups, $items, $allowedKeys): void {
-            UserNavigationItem::query()->where('user_id', $user->getKey())->delete();
-            UserNavigationGroup::query()->where('user_id', $user->getKey())->delete();
+        DB::transaction(function () use ($groups, $items, $allowedKeys): void {
+            NavigationItemModel::query()->delete();
+            NavigationGroupModel::query()->delete();
 
             $tempToId = [];
 
@@ -568,8 +559,7 @@ final class AdminNavigation
                     continue;
                 }
 
-                $created = UserNavigationGroup::query()->create([
-                    'user_id' => $user->getKey(),
+                $created = NavigationGroupModel::query()->create([
                     'name' => $name,
                     'color' => self::normalizeColor($group['color'] ?? null),
                     'sort' => (int) ($group['sort'] ?? $index),
@@ -606,8 +596,7 @@ final class AdminNavigation
 
                 $customLabel = isset($item['custom_label']) ? trim((string) $item['custom_label']) : null;
 
-                UserNavigationItem::query()->create([
-                    'user_id' => $user->getKey(),
+                NavigationItemModel::query()->create([
                     'item_key' => $key,
                     'visible' => (bool) ($item['visible'] ?? true),
                     'sort' => (int) ($item['sort'] ?? $index),
@@ -621,9 +610,9 @@ final class AdminNavigation
 
     public static function resetCustomization(User $user): void
     {
-        DB::transaction(function () use ($user): void {
-            UserNavigationItem::query()->where('user_id', $user->getKey())->delete();
-            UserNavigationGroup::query()->where('user_id', $user->getKey())->delete();
+        DB::transaction(function (): void {
+            NavigationItemModel::query()->delete();
+            NavigationGroupModel::query()->delete();
         });
     }
 
@@ -650,13 +639,11 @@ final class AdminNavigation
     {
         $catalog = self::catalogFor($user);
 
-        $groups = UserNavigationGroup::query()
-            ->where('user_id', $user->getKey())
+        $groups = NavigationGroupModel::query()
             ->orderBy('sort')
             ->get();
 
-        $prefs = UserNavigationItem::query()
-            ->where('user_id', $user->getKey())
+        $prefs = NavigationItemModel::query()
             ->orderBy('sort')
             ->get()
             ->keyBy('item_key');
@@ -713,7 +700,7 @@ final class AdminNavigation
             ];
         }
 
-        $groupPayload = $groups->values()->map(function (UserNavigationGroup $group, int $index): array {
+        $groupPayload = $groups->values()->map(function (NavigationGroupModel $group, int $index): array {
             return [
                 'id' => (string) $group->getKey(),
                 'name' => $group->name,
@@ -781,12 +768,11 @@ final class AdminNavigation
     {
         $catalog = self::catalogFor($user);
 
-        if (! self::hasCustomization($user)) {
+        if (! self::hasCustomization()) {
             return [];
         }
 
-        $prefs = UserNavigationItem::query()
-            ->where('user_id', $user->getKey())
+        $prefs = NavigationItemModel::query()
             ->get()
             ->keyBy('item_key');
 

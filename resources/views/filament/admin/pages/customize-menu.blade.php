@@ -9,8 +9,8 @@
     >
         <div class="ss-nav-customize__toolbar">
             <p class="ss-nav-customize__hint">
-                Drag items between groups, rename labels, hide items (they appear under View all), and pick a home page.
-                Only modules you can access are listed.
+                This menu is global — changes apply to every user. Drag items between groups, rename labels, hide items
+                (they appear under View all), and pick a shared home page. Personal dashboard layouts stay per user.
             </p>
             <button type="button" class="ss-nav-customize__btn" wire:click="addGroup">
                 Add group
