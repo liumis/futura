@@ -77,6 +77,63 @@ class StockExcelImportTest extends TestCase
             ->assertCanNotSeeTableRecords([$leather]);
     }
 
+    public function test_stock_page_highlights_zero_and_low_recommended_rows(): void
+    {
+        $this->actingAsAdmin();
+
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $zeroColor = Color::factory()->create([
+            'collection_id' => $collection->getKey(),
+            'color_code' => '101',
+            'color_name' => 'WHITE',
+            'recommended_stock' => 100,
+        ]);
+        $lowColor = Color::factory()->create([
+            'collection_id' => $collection->getKey(),
+            'color_code' => '102',
+            'color_name' => 'ARCTIC',
+            'recommended_stock' => 500,
+        ]);
+        $okColor = Color::factory()->create([
+            'collection_id' => $collection->getKey(),
+            'color_code' => '103',
+            'color_name' => 'BLANC',
+            'recommended_stock' => 30,
+        ]);
+
+        $zero = Product::factory()->create([
+            'color_id' => $zeroColor->getKey(),
+            'name' => '30',
+            'product_code' => 'AG101-30',
+            'current_amount' => 0,
+        ]);
+        $low = Product::factory()->create([
+            'color_id' => $lowColor->getKey(),
+            'name' => '30',
+            'product_code' => 'AG102-30',
+            'current_amount' => 2,
+        ]);
+        $ok = Product::factory()->create([
+            'color_id' => $okColor->getKey(),
+            'name' => '30',
+            'product_code' => 'AG103-30',
+            'current_amount' => 5,
+        ]);
+
+        $page = Livewire::test(Stock::class)
+            ->assertOk()
+            ->assertCanSeeTableRecords([$zero, $low, $ok]);
+
+        $table = $page->instance()->getTable();
+        $zero->loadMissing(['productType', 'color.collection']);
+        $low->loadMissing(['productType', 'color.collection']);
+        $ok->loadMissing(['productType', 'color.collection']);
+
+        $this->assertContains('ss-stock-row--zero', $table->getRecordClasses($zero));
+        $this->assertContains('ss-stock-row--low', $table->getRecordClasses($low));
+        $this->assertSame([], $table->getRecordClasses($ok));
+    }
+
     public function test_stock_page_imports_excel_and_writes_activity_log(): void
     {
         $admin = $this->actingAsAdmin();

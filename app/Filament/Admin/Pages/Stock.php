@@ -29,6 +29,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Pagination\AbstractPaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -56,6 +57,9 @@ class Stock extends Page implements HasTable
 
     /** @var array<string, int> product id => pending write-off amount */
     public array $writeOffAmounts = [];
+
+    /** @var array<int, float> color_id => total stock meters (current table page) */
+    protected array $colorStockMetersCache = [];
 
     public static function canAccess(): bool
     {
@@ -218,11 +222,73 @@ class Stock extends Page implements HasTable
             ->filtersLayout(FiltersLayout::AboveContent)
             ->deferFilters(false)
             ->recordActions([])
+            ->recordClasses(fn (Product $record): ?string => $this->stockRowClasses($record))
             ->defaultSort('product_code')
             ->paginated([20, 50, 100])
             ->defaultPaginationPageOption(50)
             ->emptyStateHeading('No stock items')
             ->emptyStateDescription('Products will appear here once they are added to the catalog.');
+    }
+
+    protected function stockRowClasses(Product $record): ?string
+    {
+        if ((int) $record->current_amount === 0) {
+            return 'ss-stock-row--zero';
+        }
+
+        if ($record->isCatalog() || $record->color_id === null) {
+            return null;
+        }
+
+        $recommended = (int) ($record->color?->recommended_stock ?? 0);
+        if ($recommended <= 0) {
+            return null;
+        }
+
+        $colorId = (int) $record->color_id;
+        if ($this->colorStockMeters($colorId) < $recommended) {
+            return 'ss-stock-row--low';
+        }
+
+        return null;
+    }
+
+    protected function colorStockMeters(int $colorId): float
+    {
+        if ($colorId <= 0) {
+            return 0.0;
+        }
+
+        if ($this->colorStockMetersCache === []) {
+            $records = $this->cachedTableRecords ?? null;
+            $items = null;
+            if ($records instanceof AbstractPaginator) {
+                $items = $records->getCollection();
+            } elseif (is_iterable($records)) {
+                $items = collect($records);
+            }
+
+            if ($items !== null) {
+                $colorIds = $items
+                    ->pluck('color_id')
+                    ->filter(fn (mixed $id): bool => filled($id))
+                    ->map(fn (mixed $id): int => (int) $id)
+                    ->unique()
+                    ->values()
+                    ->all();
+                foreach (Color::stockMetersByIds($colorIds) as $id => $meters) {
+                    $this->colorStockMetersCache[(int) $id] = (float) $meters;
+                }
+            }
+        }
+
+        if (! array_key_exists($colorId, $this->colorStockMetersCache)) {
+            foreach (Color::stockMetersByIds([$colorId]) as $id => $meters) {
+                $this->colorStockMetersCache[(int) $id] = (float) $meters;
+            }
+        }
+
+        return (float) ($this->colorStockMetersCache[$colorId] ?? 0.0);
     }
 
     protected function doubleClickCellEditRecord(string|int $key): ?Model
