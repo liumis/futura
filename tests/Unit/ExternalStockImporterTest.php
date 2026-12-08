@@ -371,6 +371,48 @@ class ExternalStockImporterTest extends TestCase
         );
     }
 
+    public function test_import_splits_non_divisible_meters_onto_matching_roll_size(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->getKey(),
+            'color_code' => '104',
+            'color_name' => 'OATMEAL',
+        ]);
+        $size30 = Product::factory()->create([
+            'color_id' => $color->getKey(),
+            'name' => '30',
+            'product_code' => 'AG104-30',
+            'alternative_code' => 'AGNONA104OATMEALC30',
+            'current_amount' => 1,
+        ]);
+        $size25 = Product::factory()->create([
+            'color_id' => $color->getKey(),
+            'name' => '25',
+            'product_code' => 'AG104-25',
+            'alternative_code' => 'AGNONA104OATMEAL25',
+            'current_amount' => 0,
+        ]);
+
+        $path = $this->writeSpreadsheet([
+            ['A1' => 'Prekė', 'C1' => 'Pavadinimas', 'G1' => 'Kiekis'],
+            ['A2' => 'AGNONA104OATMEALC30', 'C2' => 'Dirbtinė oda  AGNONA 104-OATMEAL 30m', 'G2' => 25, 'L2' => 'm'],
+            ['A3' => 'BORGA114NUTMEG30', 'C3' => 'Dirbtinė oda  BORGA 114-NUTMEG 30m', 'G3' => 50, 'L3' => 'm'],
+        ]);
+
+        (new ExternalStockImporter)->import($path, 'roll-sizes.xls');
+
+        $this->assertSame(0, (int) $size30->fresh()->current_amount);
+        $this->assertSame(1, (int) $size25->fresh()->current_amount);
+
+        $borga30 = Product::query()->where('product_code', 'BO114-30')->first();
+        $borga25 = Product::query()->where('product_code', 'BO114-25')->first();
+        $this->assertNotNull($borga25);
+        $this->assertSame(0, (int) ($borga30?->current_amount ?? 0));
+        $this->assertSame(2, (int) $borga25->current_amount);
+        $this->assertSame('25', (string) $borga25->name);
+    }
+
     public function test_import_sends_samples_warehouse_rows_to_reservations(): void
     {
         $collection = Collection::factory()->create(['name' => 'Agnona']);

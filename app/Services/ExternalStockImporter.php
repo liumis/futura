@@ -113,25 +113,39 @@ class ExternalStockImporter
             $grouped = $this->groupImportRows($stockRows, $unmatchedCodes);
 
             foreach ($grouped['leather'] as $group) {
-                $createdBefore = $created;
-                $product = $this->syncLeatherProduct($group, $index, $products, $leatherType, $created);
                 $price = $group['has_price'] && $group['quantity'] > 0
                     ? round($group['value'] / $group['quantity'], 2)
                     : null;
+                $excelCode = $this->preferredExcelCode($group['codes'], $group['parsed']['collection']);
 
-                $this->applyProductSync(
-                    $product,
-                    $group['quantity'],
-                    $group['unit'],
-                    $price,
-                    $this->preferredExcelCode($group['codes'], $group['parsed']['collection']),
-                    $userId,
-                    $updated,
-                    $unchanged,
-                    countStockChange: $created === $createdBefore,
+                $synced = $this->syncLeatherGroupByRollSizes(
+                    $group,
+                    $index,
+                    $products,
+                    $leatherType,
+                    $created,
+                    function (Product $product, float $rolls, bool $createdNow) use (
+                        $price,
+                        $excelCode,
+                        $userId,
+                        &$updated,
+                        &$unchanged,
+                    ): void {
+                        $this->applyProductSync(
+                            $product,
+                            $rolls,
+                            'VNT',
+                            $price,
+                            $excelCode,
+                            $userId,
+                            $updated,
+                            $unchanged,
+                            countStockChange: ! $createdNow,
+                        );
+                    },
                 );
 
-                $collectionId = $product->color?->collection_id;
+                $collectionId = $synced['collection_id'];
                 if ($collectionId && $group['has_price'] && $group['quantity'] > 0) {
                     $collectionCostMeters[$collectionId] = ($collectionCostMeters[$collectionId] ?? 0) + $group['quantity'];
                     $collectionCostValue[$collectionId] = ($collectionCostValue[$collectionId] ?? 0) + $group['value'];
@@ -324,17 +338,221 @@ class ExternalStockImporter
         $grouped = $this->groupImportRows($rows, $unmatchedCodes);
 
         foreach ($grouped['leather'] as $group) {
-            $product = $this->syncLeatherProduct($group, $index, $products, $leatherType, $created);
-            $this->applyReservationQuantity(
-                $product,
-                $group['quantity'],
-                $group['unit'] ?? null,
-                $reservationsUpdated,
-                $reservationsUnchanged,
+            $this->syncLeatherGroupByRollSizes(
+                $group,
+                $index,
+                $products,
+                $leatherType,
+                $created,
+                function (Product $product, float $rolls) use (&$reservationsUpdated, &$reservationsUnchanged): void {
+                    $this->applyReservationQuantity(
+                        $product,
+                        $rolls,
+                        'VNT',
+                        $reservationsUpdated,
+                        $reservationsUnchanged,
+                    );
+                },
             );
         }
 
         // Reservations are artificial leather only — catalog sample rows are ignored.
+    }
+
+    /**
+     * Split meter quantities into whole rolls by length (30m / 25m / …), sync each size SKU,
+     * and zero the title-size product when stock moved onto another length.
+     *
+     * @param  array{
+     *     parsed: array{collection: string, color_code: string, color_name: string, size: string},
+     *     quantity: float,
+     *     value: float,
+     *     has_price: bool,
+     *     codes: list<string>,
+     *     unit: ?string
+     * }  $group
+     * @param  array{codes: array<string, Product>, suffixes: array<string, Product>, prefixes: list<array{prefix: string, size: string, product: Product}>}  $index
+     * @param  EloquentCollection<int, Product>  $products
+     * @param  callable(Product, float, bool): void  $apply
+     * @return array{collection_id: ?int}
+     */
+    private function syncLeatherGroupByRollSizes(
+        array $group,
+        array &$index,
+        EloquentCollection $products,
+        ProductType $leatherType,
+        int &$created,
+        callable $apply,
+    ): array {
+        $parsed = $group['parsed'];
+        $collection = $this->findOrCreateCollection($parsed['collection']);
+        $color = $this->findOrCreateColor($collection, $parsed['color_code'], $parsed['color_name']);
+        $titleSize = $this->normalizeRollSize($parsed['size']);
+        $unitNorm = strtolower(trim((string) ($group['unit'] ?? '')));
+        $quantityIsPieces = in_array($unitNorm, ['vnt', 'vnt.', 'pcs', 'pc', 'un', 'unit'], true);
+
+        if ($quantityIsPieces) {
+            $allocations = [[
+                'size' => $titleSize !== null ? $this->formatRollSize($titleSize) : (string) $parsed['size'],
+                'rolls' => (int) round(max(0.0, (float) $group['quantity'])),
+            ]];
+        } else {
+            $candidateSizes = $this->leatherRollSizeCandidates($color, $titleSize, $products);
+            $allocations = $this->allocateLeatherMeters((float) $group['quantity'], $titleSize, $candidateSizes);
+        }
+
+        $touchedSizes = [];
+        foreach ($allocations as $allocation) {
+            $sizeGroup = $group;
+            $sizeGroup['parsed']['size'] = $allocation['size'];
+            $createdBefore = $created;
+            $product = $this->syncLeatherProduct($sizeGroup, $index, $products, $leatherType, $created);
+            $apply($product, (float) $allocation['rolls'], $created !== $createdBefore);
+            $touchedSizes[$allocation['size']] = true;
+        }
+
+        if ($titleSize !== null && ! isset($touchedSizes[$this->formatRollSize($titleSize)])) {
+            $sizeGroup = $group;
+            $sizeGroup['parsed']['size'] = $this->formatRollSize($titleSize);
+            $createdBefore = $created;
+            $product = $this->syncLeatherProduct($sizeGroup, $index, $products, $leatherType, $created);
+            $apply($product, 0.0, $created !== $createdBefore);
+        }
+
+        return ['collection_id' => $color->collection_id !== null ? (int) $color->collection_id : null];
+    }
+
+    /**
+     * @param  EloquentCollection<int, Product>  $products
+     * @return list<float>
+     */
+    private function leatherRollSizeCandidates(Color $color, ?float $titleSize, EloquentCollection $products): array
+    {
+        $sizes = [];
+        foreach ([25.0, 28.0, 27.0, 26.0, 24.0, 20.0] as $size) {
+            $sizes[] = $size;
+        }
+        if ($titleSize !== null) {
+            $sizes[] = $titleSize;
+        }
+
+        foreach ($products as $product) {
+            if ((int) $product->color_id !== (int) $color->getKey() || $product->isCatalog()) {
+                continue;
+            }
+            $meters = $product->sizeMeters();
+            if ($meters !== null) {
+                $sizes[] = $meters;
+            }
+        }
+
+        return array_values(array_unique($sizes));
+    }
+
+    /**
+     * @param  list<float>  $candidateSizes
+     * @return list<array{size: string, rolls: int}>
+     */
+    private function allocateLeatherMeters(float $meters, ?float $preferredSize, array $candidateSizes): array
+    {
+        $meters = round(max(0.0, $meters), 3);
+        $preferredSize = $preferredSize !== null && $preferredSize > 0 ? round($preferredSize, 3) : null;
+
+        if ($meters <= 0.0) {
+            return $preferredSize !== null
+                ? [['size' => $this->formatRollSize($preferredSize), 'rolls' => 0]]
+                : [];
+        }
+
+        if ($preferredSize !== null && $this->metersDivideEvenly($meters, $preferredSize)) {
+            return [[
+                'size' => $this->formatRollSize($preferredSize),
+                'rolls' => (int) round($meters / $preferredSize),
+            ]];
+        }
+
+        $sizes = [];
+        foreach ($candidateSizes as $size) {
+            $size = round((float) $size, 3);
+            if ($size > 0) {
+                $sizes[$this->formatRollSize($size)] = $size;
+            }
+        }
+        if ($preferredSize !== null) {
+            $sizes[$this->formatRollSize($preferredSize)] = $preferredSize;
+        }
+
+        $exact = [];
+        foreach ($sizes as $label => $size) {
+            if ($preferredSize !== null && abs($size - $preferredSize) < 0.001) {
+                continue;
+            }
+            if ($this->metersDivideEvenly($meters, $size)) {
+                $exact[] = ['size' => $label, 'rolls' => (int) round($meters / $size), 'meters' => $size];
+            }
+        }
+        if ($exact !== []) {
+            usort($exact, fn (array $a, array $b): int => $b['meters'] <=> $a['meters']);
+
+            return [['size' => $exact[0]['size'], 'rolls' => $exact[0]['rolls']]];
+        }
+
+        if ($preferredSize !== null) {
+            $full = (int) floor(($meters / $preferredSize) + 1e-9);
+            $remainder = round($meters - ($full * $preferredSize), 3);
+            if ($full > 0 && $remainder > 0.0) {
+                foreach ($sizes as $label => $size) {
+                    if (abs($size - $preferredSize) < 0.001) {
+                        continue;
+                    }
+                    if ($this->metersDivideEvenly($remainder, $size)) {
+                        return [
+                            ['size' => $this->formatRollSize($preferredSize), 'rolls' => $full],
+                            ['size' => $label, 'rolls' => (int) round($remainder / $size)],
+                        ];
+                    }
+                }
+            }
+
+            return [[
+                'size' => $this->formatRollSize($preferredSize),
+                'rolls' => (int) round($meters / $preferredSize),
+            ]];
+        }
+
+        return [];
+    }
+
+    private function metersDivideEvenly(float $meters, float $size): bool
+    {
+        if ($size <= 0) {
+            return false;
+        }
+
+        $rolls = $meters / $size;
+
+        return abs($rolls - round($rolls)) <= 0.001;
+    }
+
+    private function normalizeRollSize(mixed $size): ?float
+    {
+        if (! is_numeric($size)) {
+            return null;
+        }
+
+        $meters = round((float) $size, 3);
+
+        return $meters > 0 ? $meters : null;
+    }
+
+    private function formatRollSize(float $size): string
+    {
+        $rounded = round($size, 3);
+        if (abs($rounded - round($rounded)) < 0.001) {
+            return (string) (int) round($rounded);
+        }
+
+        return rtrim(rtrim(number_format($rounded, 3, '.', ''), '0'), '.');
     }
 
     private function applyReservationQuantity(
@@ -386,7 +604,11 @@ class ExternalStockImporter
 
         foreach ($group['codes'] as $code) {
             $candidate = $this->matchProduct($code, null, $index, $products);
-            if ($candidate !== null && $this->productMatchesLeatherCollection($candidate, $expectedCollection)) {
+            if (
+                $candidate !== null
+                && $this->productMatchesLeatherCollection($candidate, $expectedCollection)
+                && $this->productRollSizeMatches($candidate, $size)
+            ) {
                 $product = $candidate;
                 break;
             }
@@ -394,7 +616,11 @@ class ExternalStockImporter
 
         if ($product === null) {
             $candidate = $index['codes'][$this->parser->normalizeCode($generatedCode)] ?? null;
-            if ($candidate !== null && $this->productMatchesLeatherCollection($candidate, $expectedCollection)) {
+            if (
+                $candidate !== null
+                && $this->productMatchesLeatherCollection($candidate, $expectedCollection)
+                && $this->productRollSizeMatches($candidate, $size)
+            ) {
                 $product = $candidate;
             }
         }
@@ -555,6 +781,18 @@ class ExternalStockImporter
         }
 
         return $actual === $expectedCollection;
+    }
+
+    private function productRollSizeMatches(Product $product, string $size): bool
+    {
+        $expected = $this->normalizeRollSize($size);
+        $actual = $product->sizeMeters();
+
+        if ($expected === null || $actual === null) {
+            return (string) $product->name === $size;
+        }
+
+        return abs($actual - $expected) < 0.001;
     }
 
     private function applyProductSync(
