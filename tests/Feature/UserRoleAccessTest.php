@@ -51,6 +51,24 @@ class UserRoleAccessTest extends TestCase
         $this->assertFalse($customer->canAccessPanel(Filament::getPanel('admin')));
     }
 
+    public function test_staff_and_project_managers_can_customize_menu_but_customers_cannot(): void
+    {
+        foreach ([
+            User::ROLE_ADMIN,
+            User::ROLE_MANAGER,
+            User::ROLE_ACCOUNTANT,
+            User::ROLE_PROJECT_MANAGER,
+        ] as $role) {
+            $user = User::factory()->create();
+            $user->assignRole($role);
+            $this->assertTrue($user->canCustomizeMenu(), $role.' should customize menu');
+        }
+
+        $customer = User::factory()->create();
+        $customer->assignRole(User::ROLE_CUSTOMER);
+        $this->assertFalse($customer->canCustomizeMenu());
+    }
+
     public function test_user_deletion_is_soft_delete_and_last_admin_cannot_be_deleted(): void
     {
         $admin = $this->makeUserWithRole(User::ROLE_ADMIN, 'admin-main@example.com');

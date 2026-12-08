@@ -92,7 +92,7 @@ class AdminPanelProvider extends PanelProvider
                     ->label('Customize menu')
                     ->icon(Heroicon::OutlinedBars3BottomLeft)
                     ->url(fn (): string => CustomizeMenu::getUrl())
-                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false)
+                    ->visible(fn (): bool => auth()->user()?->canCustomizeMenu() ?? false)
                     ->sort(10),
 
                 'logout' => fn (Action $action): Action => $action

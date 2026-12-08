@@ -48,7 +48,7 @@ class CustomizeMenu extends Page
         /** @var User|null $user */
         $user = auth()->user();
 
-        return $user?->isAdmin() ?? false;
+        return $user?->canCustomizeMenu() ?? false;
     }
 
     public function getMaxContentWidth(): Width|string|null

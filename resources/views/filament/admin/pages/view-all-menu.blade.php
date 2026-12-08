@@ -28,11 +28,13 @@
             </div>
         @endif
 
-        <div class="ss-view-all-menu__footer">
-            <a href="{{ \App\Filament\Admin\Pages\CustomizeMenu::getUrl() }}" class="ss-view-all-menu__manage">
-                Customize menu
-            </a>
-        </div>
+        @if (auth()->user()?->canCustomizeMenu())
+            <div class="ss-view-all-menu__footer">
+                <a href="{{ \App\Filament\Admin\Pages\CustomizeMenu::getUrl() }}" class="ss-view-all-menu__manage">
+                    Customize menu
+                </a>
+            </div>
+        @endif
     </div>
 
     <style>

@@ -238,7 +238,7 @@ class CargoQuickOrderParserTest extends TestCase
         $this->assertNotSame('', $lines[0]['warning']);
     }
 
-    public function test_rit_unit_means_rolls_and_qty_ge_25_means_meters(): void
+    public function test_rit_unit_and_bare_qty_are_items_not_meters(): void
     {
         $collection = Collection::factory()->create(['name' => 'Agnona']);
         $color = Color::factory()->create([
@@ -259,10 +259,117 @@ class CargoQuickOrderParserTest extends TestCase
         $this->assertSame($product->id, $ritLines[0]['product_id']);
         $this->assertSame(3, $ritLines[0]['amount']);
 
-        $meterLines = $parser->parse("agnona\n102 - 50\n");
-        $this->assertSame($product->id, $meterLines[0]['product_id']);
-        // 50 m / 25 m roll = 2 rolls
-        $this->assertSame(2, $meterLines[0]['amount']);
+        $bareLines = $parser->parse("agnona\n102 - 50\n");
+        $this->assertSame($product->id, $bareLines[0]['product_id']);
+        // Orders are items — bare 50 stays 50 rolls, not meters.
+        $this->assertSame(50, $bareLines[0]['amount']);
+    }
+
+    public function test_parses_short_code_color_and_full_roll(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $navy = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '135',
+            'color_name' => 'Navy',
+        ]);
+        $nautic = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '133',
+            'color_name' => 'Nautic',
+        ]);
+        $navyProduct = Product::factory()->create([
+            'color_id' => $navy->id,
+            'name' => '30',
+            'product_code' => 'AG135-30',
+            'alternative_code' => 'AGNONA135NAVY30',
+            'current_amount' => 4,
+        ]);
+        $nauticProduct = Product::factory()->create([
+            'color_id' => $nautic->id,
+            'name' => '30',
+            'product_code' => 'AG133-30',
+            'alternative_code' => 'AGNONA133NAUTIC30',
+            'current_amount' => 2,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse(
+            "AG135 NAVY – 1 full roll\n- AG133 NAUTIC – 1 full roll\n",
+        );
+
+        $this->assertCount(2, $lines);
+        $byId = collect($lines)->keyBy('product_id');
+        $this->assertTrue($byId[$navyProduct->id]['matched']);
+        $this->assertSame(1, $byId[$navyProduct->id]['amount']);
+        $this->assertTrue($byId[$nauticProduct->id]['matched']);
+        $this->assertSame(1, $byId[$nauticProduct->id]['amount']);
+    }
+
+    public function test_parses_glued_collection_code_without_eating_digits(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $navy = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '135',
+            'color_name' => 'Navy',
+        ]);
+        $shark = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '126',
+            'color_name' => 'Shark',
+        ]);
+        $navyProduct = Product::factory()->create([
+            'color_id' => $navy->id,
+            'name' => '30',
+            'product_code' => 'AG135-30',
+            'alternative_code' => 'AGNONA135NAVY30',
+            'current_amount' => 4,
+        ]);
+        $sharkProduct = Product::factory()->create([
+            'color_id' => $shark->id,
+            'name' => '30',
+            'product_code' => 'AG126-30',
+            'alternative_code' => 'AGNONA126SHARK30',
+            'current_amount' => 3,
+        ]);
+
+        $lines = app(CargoQuickOrderParser::class)->parse(
+            "AGnona135 NAVY – 1 full roll\n- AGnona126 SHARK – 1 full roll\n",
+        );
+
+        $this->assertCount(2, $lines);
+        $byId = collect($lines)->keyBy('product_id');
+        $this->assertSame(1, $byId[$navyProduct->id]['amount']);
+        $this->assertSame(1, $byId[$sharkProduct->id]['amount']);
+    }
+
+    public function test_defaults_missing_qty_to_one_and_reads_word_qty(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '135',
+            'color_name' => 'Navy',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG135-30',
+            'alternative_code' => 'AGNONA135NAVY30',
+            'current_amount' => 4,
+        ]);
+
+        $parser = app(CargoQuickOrderParser::class);
+
+        $bare = $parser->parse('AG135 NAVY');
+        $this->assertCount(1, $bare);
+        $this->assertSame($product->id, $bare[0]['product_id']);
+        $this->assertSame(1, $bare[0]['amount']);
+
+        $word = $parser->parse('AG135 NAVY single itm');
+        $this->assertCount(1, $word);
+        $this->assertSame($product->id, $word[0]['product_id']);
+        $this->assertSame(1, $word[0]['amount']);
     }
 
     public function test_rit_prefers_30m_roll_over_25m_to_clear_stock(): void

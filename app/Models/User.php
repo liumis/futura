@@ -97,6 +97,14 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
     }
 
     /**
+     * Global menu editor: staff + project managers (not customers).
+     */
+    public function canCustomizeMenu(): bool
+    {
+        return $this->isStaff() || $this->isProjectManager();
+    }
+
+    /**
      * Additional admin modules assigned to a project manager (Tasks is always included).
      *
      * @return list<string>

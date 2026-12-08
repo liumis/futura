@@ -13,9 +13,6 @@ class CargoQuickOrderParser
     /** Default roll length when product size is unknown (meters). */
     public const DEFAULT_ROLL_METERS = 25.0;
 
-    /** Bare qty ≥ this (no unit) is treated as meters, not rolls. */
-    public const METERS_QTY_THRESHOLD = 25.0;
-
     public function __construct(
         protected ExternalStockExcelParser $codes = new ExternalStockExcelParser,
     ) {}
@@ -207,6 +204,7 @@ class CargoQuickOrderParser
 
             foreach ($segments as $segment) {
                 $segment = rtrim(trim($segment), " \t,;");
+                $segment = preg_replace('/^[\-\x{2013}\x{2014}*•·]+\s*/u', '', $segment) ?? $segment;
                 if ($segment === '') {
                     continue;
                 }
@@ -362,7 +360,159 @@ class CargoQuickOrderParser
 
     protected function unitRegex(): string
     {
-        return 'vnt|pcs?|pc|rolls?|rit(?:imas|imai|us)?|m|lm|meters?';
+        return 'full\s+rolls?|rolls?|rit(?:imas|imai|us)?|items?|itm|vnt|pcs?|pc|lm|meters?|m';
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    protected function wordQuantities(): array
+    {
+        return [
+            'one' => 1.0,
+            'a' => 1.0,
+            'an' => 1.0,
+            'single' => 1.0,
+            'vienas' => 1.0,
+            'viena' => 1.0,
+            'vieną' => 1.0,
+            'two' => 2.0,
+            'du' => 2.0,
+            'dvi' => 2.0,
+            'three' => 3.0,
+            'trys' => 3.0,
+            'tris' => 3.0,
+            'four' => 4.0,
+            'keturi' => 4.0,
+            'five' => 5.0,
+            'penki' => 5.0,
+        ];
+    }
+
+    protected function normalizeUnitToken(string $unit): string
+    {
+        $unit = strtolower(trim(preg_replace('/\s+/u', ' ', $unit) ?? $unit));
+
+        if ($unit === '') {
+            return '';
+        }
+
+        if (preg_match('/^(m|lm|meters?)$/u', $unit)) {
+            return 'm';
+        }
+
+        if (preg_match('/roll|rit|item|itm|vnt|pcs?|pc|full/u', $unit)) {
+            return 'rolls';
+        }
+
+        return $unit;
+    }
+
+    /**
+     * Pull qty/unit from the end of a paste line so SKU digits are never eaten as quantity.
+     *
+     * @return array{line: string, amount: float, unit: string, found: bool}
+     */
+    protected function extractTrailingQuantity(string $line): array
+    {
+        $line = rtrim(trim($line), " \t,;");
+        $unit = $this->unitRegex();
+        $words = array_keys($this->wordQuantities());
+        usort($words, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+        $wordAlt = implode('|', array_map(static fn (string $w): string => preg_quote($w, '/'), $words));
+
+        // "AG135 NAVY – 1 full roll" / "101 - 10" / "code — 3 vnt"
+        if (preg_match(
+            '/^(?P<head>.+)\s+(?:—|–|:|=|-)\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
+            $line,
+            $m,
+        )) {
+            return [
+                'line' => rtrim(trim($m['head']), " \t,;"),
+                'amount' => (float) str_replace(',', '.', $m['qty']),
+                'unit' => $this->normalizeUnitToken($m['unit'] ?? ''),
+                'found' => true,
+            ];
+        }
+
+        // Em/en dash without spaces: "CODE—3"
+        if (preg_match(
+            '/^(?P<head>.+?)(?:—|–)\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
+            $line,
+            $m,
+        )) {
+            return [
+                'line' => rtrim(trim($m['head']), " \t,;"),
+                'amount' => (float) str_replace(',', '.', $m['qty']),
+                'unit' => $this->normalizeUnitToken($m['unit'] ?? ''),
+                'found' => true,
+            ];
+        }
+
+        // "… 3 rit" / "… 1 full roll" (unit required so sizes like -30 stay in the code)
+        if (preg_match(
+            '/^(?P<head>.+[A-Za-z0-9])\s+(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<unit>'.$unit.')\s*$/iu',
+            $line,
+            $m,
+        )) {
+            return [
+                'line' => rtrim(trim($m['head']), " \t,;"),
+                'amount' => (float) str_replace(',', '.', $m['qty']),
+                'unit' => $this->normalizeUnitToken($m['unit'] ?? ''),
+                'found' => true,
+            ];
+        }
+
+        // Word qty: "single itm", "one roll", "vienas ritimas"
+        if ($wordAlt !== '' && preg_match(
+            '/^(?P<head>.+?)(?:\s+(?:—|–|:|=|-))?\s+(?P<word>'.$wordAlt.')\s*(?P<unit>'.$unit.')?\s*$/iu',
+            $line,
+            $m,
+        )) {
+            $word = strtolower($m['word']);
+
+            return [
+                'line' => rtrim(trim($m['head']), " \t,;"),
+                'amount' => $this->wordQuantities()[$word] ?? 1.0,
+                'unit' => $this->normalizeUnitToken($m['unit'] ?? ''),
+                'found' => true,
+            ];
+        }
+
+        // Bare unit/descriptor = 1 item: "… full roll", "… roll"
+        if (preg_match(
+            '/^(?P<head>.+?)(?:\s+(?:—|–|:|=|-))?\s+(?P<unit>'.$unit.')\s*$/iu',
+            $line,
+            $m,
+        )) {
+            return [
+                'line' => rtrim(trim($m['head']), " \t,;"),
+                'amount' => 1.0,
+                'unit' => $this->normalizeUnitToken($m['unit'] ?? ''),
+                'found' => true,
+            ];
+        }
+
+        // Trailing bare number after a code/name: "AG102ARCTIC-30 2", "Arctic 20"
+        if (preg_match(
+            '/^(?P<head>[A-Za-z][A-Za-z0-9\-\/]*(?:\s+[A-Za-z][A-Za-z0-9\-\/]*){0,4}|[A-Za-z]*\d{2,5}[A-Za-z0-9\-\/]*|\d{1,8})\s+(?P<qty>\d+(?:[.,]\d+)?)\s*$/u',
+            $line,
+            $m,
+        )) {
+            return [
+                'line' => rtrim(trim($m['head']), " \t,;"),
+                'amount' => (float) str_replace(',', '.', $m['qty']),
+                'unit' => '',
+                'found' => true,
+            ];
+        }
+
+        return [
+            'line' => $line,
+            'amount' => 1.0,
+            'unit' => '',
+            'found' => false,
+        ];
     }
 
     /**
@@ -398,37 +548,23 @@ class CargoQuickOrderParser
      */
     protected function parseColorQtyLine(string $line): ?array
     {
-        $unit = $this->unitRegex();
         $line = rtrim(trim($line), " \t,;");
+        $extracted = $this->extractTrailingQuantity($line);
+        $color = trim($extracted['line']);
 
-        if (preg_match(
-            '/^(?P<color>.+?)\s*(?:—|-|–|:|=)\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
-            $line,
-            $m,
-        )) {
-            $color = trim($m['color']);
-            if ($color !== '') {
-                return [
-                    'color' => $color,
-                    'amount' => (float) str_replace(',', '.', $m['qty']),
-                    'unit' => strtolower($m['unit'] ?? ''),
-                ];
-            }
+        if ($color === '' || ! $extracted['found']) {
+            return null;
         }
 
-        if (preg_match(
-            '/^(?P<color>\d{1,8}|[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,4})\s+(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
-            $line,
-            $m,
-        )) {
-            return [
-                'color' => trim($m['color']),
-                'amount' => (float) str_replace(',', '.', $m['qty']),
-                'unit' => strtolower($m['unit'] ?? ''),
-            ];
+        if (! preg_match('/^(\d{1,8}|[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,6})$/u', $color)) {
+            return null;
         }
 
-        return null;
+        return [
+            'color' => $color,
+            'amount' => $extracted['amount'],
+            'unit' => $extracted['unit'],
+        ];
     }
 
     /**
@@ -437,168 +573,122 @@ class CargoQuickOrderParser
      */
     protected function parseLine(string $line, array $collections = []): ?array
     {
+        $line = rtrim(trim($line), " \t,;");
+        if ($line === '') {
+            return null;
+        }
+
+        // "3 x CODE" / "2×AG135"
         $unit = $this->unitRegex();
-
-        if ($collections !== []) {
-            $normalizedLine = $this->codes->normalizeCode($line);
-            $sorted = $collections;
-            uksort($sorted, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
-
-            foreach ($sorted as $normalizedCollection => $displayName) {
-                if ($normalizedCollection === '' || ! str_starts_with($normalizedLine, $normalizedCollection)) {
-                    continue;
-                }
-
-                $prefixPattern = preg_quote($displayName, '/');
-                if (preg_match(
-                    '/^'.$prefixPattern.'\s+(?P<color>.+?)\s*(?:—|-|–|:|=)\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
-                    $line,
-                    $m,
-                )) {
-                    return [
-                        'code' => $displayName.' '.trim($m['color']),
-                        'amount' => (float) str_replace(',', '.', $m['qty']),
-                        'unit' => strtolower($m['unit'] ?? ''),
-                        'collection_hint' => $displayName,
-                        'collection_confidence' => 'high',
-                    ];
-                }
-
-                if (preg_match(
-                    '/^'.$prefixPattern.'\s+(?P<color>\d{1,8}|[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,4})\s+(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
-                    $line,
-                    $m,
-                )) {
-                    return [
-                        'code' => $displayName.' '.trim($m['color']),
-                        'amount' => (float) str_replace(',', '.', $m['qty']),
-                        'unit' => strtolower($m['unit'] ?? ''),
-                        'collection_hint' => $displayName,
-                        'collection_confidence' => 'high',
-                    ];
-                }
+        if (preg_match(
+            '/^(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*[x×*]\s*(?P<code>.+)$/iu',
+            $line,
+            $m,
+        )) {
+            $identity = $this->parseIdentityCode(trim($m['code']), $collections);
+            if ($identity === null) {
+                return null;
             }
 
-            // Fuzzy collection prefix on one line: "agnana 101 - 10"
-            if (preg_match(
-                '/^(?P<collection>[A-Za-z][A-Za-z0-9\/\-]*(?:\s+[A-Za-z][A-Za-z0-9\/\-]*){0,5})\s+(?P<rest>.+)$/u',
-                $line,
-                $parts,
-            )) {
-                $resolved = $this->resolveCollectionName($parts['collection'], $collections);
-                if ($resolved !== null) {
-                    $restLine = $resolved['name'].' '.$parts['rest'];
-                    $normalizedRest = $this->codes->normalizeCode($restLine);
-                    if (str_starts_with($normalizedRest, $this->codes->normalizeCode($resolved['name']))) {
-                        $colorQty = $this->parseColorQtyLine($parts['rest']);
-                        if ($colorQty !== null) {
-                            return [
-                                'code' => $resolved['name'].' '.$colorQty['color'],
-                                'amount' => $colorQty['amount'],
-                                'unit' => $colorQty['unit'],
-                                'collection_hint' => $resolved['name'],
-                                'collection_confidence' => $resolved['confidence'],
-                            ];
-                        }
-                    }
-                }
+            return array_merge($identity, [
+                'amount' => (float) str_replace(',', '.', $m['qty']),
+                'unit' => $this->normalizeUnitToken($m['unit'] ?? ''),
+            ]);
+        }
+
+        $extracted = $this->extractTrailingQuantity($line);
+        $identity = $this->parseIdentityCode($extracted['line'], $collections);
+        if ($identity === null) {
+            return null;
+        }
+
+        return array_merge($identity, [
+            'amount' => $extracted['amount'],
+            'unit' => $extracted['unit'],
+        ]);
+    }
+
+    /**
+     * Turn the product side of a line into a matchable code (+ optional collection hint).
+     *
+     * @param  array<string, string>  $collections
+     * @return array{code: string, collection_hint?: string, collection_confidence?: string}|null
+     */
+    protected function parseIdentityCode(string $identity, array $collections = []): ?array
+    {
+        $identity = rtrim(trim($identity), " \t,;");
+        if ($identity === '') {
+            return null;
+        }
+
+        // Bare color / number (matched later under collection or uniqueness)
+        if (preg_match('/^(?P<code>\d{1,8})$/u', $identity, $m)) {
+            return ['code' => $m['code']];
+        }
+
+        // Spaced collection + color: "Agnona 101", "agnana 135 NAVY"
+        if ($collections !== [] && preg_match(
+            '/^(?P<collection>[A-Za-z][A-Za-z0-9\/\-]*(?:\s+[A-Za-z][A-Za-z0-9\/\-]*){0,5})\s+(?P<color>\d{1,8}(?:\s+[A-Za-z][A-Za-z0-9]*)*|[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,4})$/u',
+            $identity,
+            $m,
+        )) {
+            $resolved = $this->resolveCollectionName($m['collection'], $collections);
+            if ($resolved !== null) {
+                return [
+                    'code' => $resolved['name'].' '.trim($m['color']),
+                    'collection_hint' => $resolved['name'],
+                    'collection_confidence' => $resolved['confidence'],
+                ];
             }
         }
 
+        // Glued or short: "AGnona135 NAVY", "AG135 NAVY", "AGNONA135", "AG135-30"
         if (preg_match(
-            '/^(?P<collection>[A-Za-z][A-Za-z0-9\/\-]*(?:\s+[A-Za-z][A-Za-z0-9\/\-]*){0,5})\s+(?P<color>\d{1,8}|[A-Za-z]{0,3}\d{1,8})\s*(?:—|-|–|:|=)\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
-            $line,
+            '/^(?P<pre>[A-Za-z][A-Za-z]*)(?P<num>\d{2,5})(?:\s*(?:-|–|—)?\s*(?P<size>\d{2,3}))?(?:\s+(?P<color>[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z][A-Za-z0-9]*){0,3}))?$/u',
+            $identity,
             $m,
         )) {
-            $resolved = $collections !== []
-                ? ($this->resolveCollectionName($m['collection'], $collections) ?? [
-                    'name' => trim($m['collection']),
-                    'confidence' => 'low',
-                    'warning' => '',
-                ])
-                : [
-                    'name' => trim($m['collection']),
-                    'confidence' => 'high',
-                    'warning' => '',
+            $pre = $m['pre'];
+            $num = $m['num'];
+            $colorName = trim($m['color'] ?? '');
+            $size = trim($m['size'] ?? '');
+
+            $resolved = strlen($pre) >= 3
+                ? $this->resolveCollectionName($pre, $collections)
+                : null;
+
+            if ($resolved !== null) {
+                $code = $resolved['name'].' '.$num;
+                if ($colorName !== '') {
+                    $code .= ' '.$colorName;
+                }
+
+                return [
+                    'code' => $code,
+                    'collection_hint' => $resolved['name'],
+                    'collection_confidence' => $resolved['confidence'],
                 ];
+            }
 
-            return [
-                'code' => $resolved['name'].' '.trim($m['color']),
-                'amount' => (float) str_replace(',', '.', $m['qty']),
-                'unit' => strtolower($m['unit'] ?? ''),
-                'collection_hint' => $resolved['name'],
-                'collection_confidence' => $resolved['confidence'],
-            ];
+            // Keep short catalog stems like AG135 / AG135 NAVY / AG135-30
+            $code = $pre.$num;
+            if ($size !== '') {
+                $code .= '-'.$size;
+            }
+            if ($colorName !== '') {
+                $code .= ' '.$colorName;
+            }
+
+            return ['code' => $code];
         }
 
-        if (preg_match(
-            '/^(?P<collection>[A-Za-z][A-Za-z0-9\/\-]*(?:\s+[A-Za-z][A-Za-z0-9\/\-]*){0,5})\s+(?P<color>\d{1,8})\s+(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*$/iu',
-            $line,
-            $m,
-        )) {
-            $resolved = $collections !== []
-                ? ($this->resolveCollectionName($m['collection'], $collections) ?? [
-                    'name' => trim($m['collection']),
-                    'confidence' => 'low',
-                    'warning' => '',
-                ])
-                : [
-                    'name' => trim($m['collection']),
-                    'confidence' => 'high',
-                    'warning' => '',
-                ];
-
-            return [
-                'code' => $resolved['name'].' '.trim($m['color']),
-                'amount' => (float) str_replace(',', '.', $m['qty']),
-                'unit' => strtolower($m['unit'] ?? ''),
-                'collection_hint' => $resolved['name'],
-                'collection_confidence' => $resolved['confidence'],
-            ];
+        // Full SKU / free-form token
+        if (preg_match('/^[A-Za-z][A-Za-z0-9\-\/\s]{1,}$/u', $identity)) {
+            return ['code' => preg_replace('/\s+/u', ' ', $identity) ?? $identity];
         }
 
-        // Full SKU + qty (optional unit, including rit). First match only —
-        // multi-SKU lines are split earlier in extractCandidates().
-        if (preg_match(
-            '/(?P<code>[A-Za-z][A-Za-z0-9\-\/]{5,})\s*(?:—|-|–|:|=|,)?\s*(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\b/iu',
-            $line,
-            $m,
-        )) {
-            return [
-                'code' => $m['code'],
-                'amount' => (float) str_replace(',', '.', $m['qty']),
-                'unit' => strtolower($m['unit'] ?? ''),
-            ];
-        }
-
-        if (preg_match(
-            '/(?P<qty>\d+(?:[.,]\d+)?)\s*(?P<unit>'.$unit.')?\s*[x×*]\s*(?P<code>[A-Za-z][A-Za-z0-9\-\/]{5,})/iu',
-            $line,
-            $m,
-        )) {
-            return [
-                'code' => $m['code'],
-                'amount' => (float) str_replace(',', '.', $m['qty']),
-                'unit' => strtolower($m['unit'] ?? ''),
-            ];
-        }
-
-        // Only a product-like code → 1 roll
-        if (preg_match('/^(?P<code>[A-Za-z][A-Za-z0-9\-\/]{5,})$/u', $line, $m)) {
-            return [
-                'code' => $m['code'],
-                'amount' => 1.0,
-                'unit' => '',
-            ];
-        }
-
-        // Only a number (color code) — match later if unique
-        if (preg_match('/^(?P<code>\d{1,8})$/u', $line, $m)) {
-            return [
-                'code' => $m['code'],
-                'amount' => 1.0,
-                'unit' => '',
-            ];
+        if (mb_strlen($identity) >= 2) {
+            return ['code' => $identity];
         }
 
         return null;
@@ -610,10 +700,9 @@ class CargoQuickOrderParser
     protected function parseLoosePairs(string $text): array
     {
         $candidates = [];
-        $unit = $this->unitRegex();
 
         if (preg_match_all(
-            '/\b(?P<code>[A-Za-z][A-Za-z0-9\-\/]{5,})\b(?:\s*(?:—|-|–|:|=)?\s*(?P<qty>\d+(?:[.,]\d+)?)?\s*(?P<unit>'.$unit.')?)?/u',
+            '/\b(?P<code>[A-Za-z]{2,}\d{2,5}[A-Za-z0-9\-\/]*)\b/u',
             $text,
             $matches,
             PREG_SET_ORDER,
@@ -621,16 +710,14 @@ class CargoQuickOrderParser
             foreach ($matches as $m) {
                 $code = $m['code'];
                 $normalized = $this->codes->normalizeCode($code);
-                if (strlen($normalized) < 8) {
+                if (strlen($normalized) < 5) {
                     continue;
                 }
 
                 $candidates[] = [
                     'code' => $code,
-                    'amount' => isset($m['qty']) && $m['qty'] !== ''
-                        ? (float) str_replace(',', '.', $m['qty'])
-                        : 1.0,
-                    'unit' => strtolower($m['unit'] ?? ''),
+                    'amount' => 1.0,
+                    'unit' => '',
                 ];
             }
         }
@@ -639,13 +726,11 @@ class CargoQuickOrderParser
     }
 
     /**
-     * Resolve unit + convert meters → rolls.
-     * Default: rolls. Explicit rit/ritimas/vnt/pcs = rolls.
-     * Explicit m/lm = meters. Bare qty ≥ 25 = meters.
+     * Orders are in items/rolls. Only an explicit meters unit converts to rolls.
      */
     protected function normalizeAmount(float $amount, string $unit, ?Product $product): int
     {
-        $resolved = $this->resolveUnit($unit, $amount);
+        $resolved = $this->resolveUnit($unit);
         $size = $product?->sizeMeters() ?: self::DEFAULT_ROLL_METERS;
 
         if ($resolved === 'm') {
@@ -655,19 +740,11 @@ class CargoQuickOrderParser
         return max(0, (int) round($amount));
     }
 
-    protected function resolveUnit(string $unit, float $amount): string
+    protected function resolveUnit(string $unit): string
     {
-        $unit = strtolower(trim($unit));
+        $unit = $this->normalizeUnitToken($unit);
 
-        if (in_array($unit, ['m', 'lm', 'meter', 'meters'], true)) {
-            return 'm';
-        }
-
-        if ($unit !== '' && preg_match('/^(vnt|pcs?|pc|rolls?|rit)/u', $unit)) {
-            return 'rolls';
-        }
-
-        if ($unit === '' && $amount >= self::METERS_QTY_THRESHOLD) {
+        if ($unit === 'm') {
             return 'm';
         }
 
@@ -790,9 +867,13 @@ class CargoQuickOrderParser
         foreach ($products as $product) {
             foreach ([$product->product_code, $product->alternative_code, $product->dsv_code] as $code) {
                 $normalized = $this->codes->normalizeCode((string) $code);
-                if ($normalized !== '' && ! isset($codes[$normalized])) {
-                    $codes[$normalized] = $product;
+                if ($normalized === '') {
+                    continue;
                 }
+
+                $codes[$normalized] = isset($codes[$normalized])
+                    ? $this->preferRollProduct($codes[$normalized], $product)
+                    : $product;
             }
 
             $collection = $this->codes->normalizeCode((string) ($product->color?->collection?->name ?? ''));
@@ -801,8 +882,40 @@ class CargoQuickOrderParser
             $size = $this->codes->normalizeCode((string) $product->name);
 
             $reconstructed = $collection.$colorCode.$colorName.$size;
-            if ($reconstructed !== '' && ! isset($codes[$reconstructed])) {
-                $codes[$reconstructed] = $product;
+            if ($reconstructed !== '') {
+                $codes[$reconstructed] = isset($codes[$reconstructed])
+                    ? $this->preferRollProduct($codes[$reconstructed], $product)
+                    : $product;
+            }
+
+            // Stem keys without roll size: AG135, AG135NAVY, AGNONA135NAVY
+            foreach ([$product->product_code, $product->alternative_code] as $rawCode) {
+                $normalized = $this->codes->normalizeCode((string) $rawCode);
+                if ($normalized === '') {
+                    continue;
+                }
+
+                $stems = [$normalized];
+                if ($size !== '' && str_ends_with($normalized, $size) && strlen($normalized) > strlen($size)) {
+                    $stems[] = substr($normalized, 0, -strlen($size));
+                }
+
+                foreach ($stems as $stem) {
+                    if ($stem === '') {
+                        continue;
+                    }
+
+                    $codes[$stem] = isset($codes[$stem])
+                        ? $this->preferRollProduct($codes[$stem], $product)
+                        : $product;
+
+                    if ($colorName !== '' && ! str_ends_with($stem, $colorName)) {
+                        $withName = $stem.$colorName;
+                        $codes[$withName] = isset($codes[$withName])
+                            ? $this->preferRollProduct($codes[$withName], $product)
+                            : $product;
+                    }
+                }
             }
 
             if ($colorCode !== '') {
@@ -826,6 +939,14 @@ class CargoQuickOrderParser
                 }
 
                 $codes[$collectionColorKey] = $collectionColors[$collectionColorKey];
+
+                if ($colorCode !== '' && $colorName !== '' && $colorKey === $colorCode) {
+                    $withBoth = $collection.$colorCode.$colorName;
+                    $codes[$withBoth] = isset($codes[$withBoth])
+                        ? $this->preferRollProduct($codes[$withBoth], $product)
+                        : $product;
+                    $collectionColors[$withBoth] = $codes[$withBoth];
+                }
             }
 
             if ($colorCode !== '' && $colorName !== '' && $size !== '') {
@@ -842,13 +963,6 @@ class CargoQuickOrderParser
                     'product' => $product,
                 ];
             }
-
-            if ($product->product_code) {
-                $internal = $this->codes->normalizeCode((string) $product->product_code);
-                if ($internal !== '' && ! isset($codes[$internal])) {
-                    $codes[$internal] = $product;
-                }
-            }
         }
 
         usort(
@@ -857,6 +971,59 @@ class CargoQuickOrderParser
         );
 
         return compact('codes', 'suffixes', 'prefixes', 'collectionColors', 'colorCodes');
+    }
+
+    /**
+     * Candidate normalized keys for a pasted identity (AG135 NAVY, AGnona135, …).
+     *
+     * @param  array<string, string>  $collections
+     * @return list<string>
+     */
+    protected function identityLookupKeys(string $code, array $collections, string $collectionHint = ''): array
+    {
+        $normalized = $this->codes->normalizeCode($code);
+        $keys = [];
+        $push = static function (string $key) use (&$keys): void {
+            if ($key !== '' && ! in_array($key, $keys, true)) {
+                $keys[] = $key;
+            }
+        };
+
+        $push($normalized);
+
+        if (preg_match('/^(?P<pre>[A-Z]*?)(?P<num>\d{2,5})(?P<name>[A-Z]*)$/', $normalized, $m)) {
+            $push($m['pre'].$m['num']);
+            $push($m['pre'].$m['num'].$m['name']);
+            if ($m['name'] !== '') {
+                $push($m['pre'].$m['name']);
+            }
+
+            if ($m['pre'] !== '') {
+                $resolved = $this->resolveCollectionName($m['pre'], $collections);
+                if ($resolved !== null) {
+                    $col = $this->codes->normalizeCode($resolved['name']);
+                    $push($col.$m['num']);
+                    $push($col.$m['num'].$m['name']);
+                    if ($m['name'] !== '') {
+                        $push($col.$m['name']);
+                    }
+                }
+            }
+        }
+
+        if ($collectionHint !== '') {
+            $hint = $this->codes->normalizeCode($collectionHint);
+            $push($hint.$normalized);
+            if (preg_match('/^(?P<num>\d{2,5})(?P<name>[A-Z]*)$/', $normalized, $m)) {
+                $push($hint.$m['num']);
+                $push($hint.$m['num'].$m['name']);
+                if ($m['name'] !== '') {
+                    $push($hint.$m['name']);
+                }
+            }
+        }
+
+        return $keys;
     }
 
     /**
@@ -883,35 +1050,69 @@ class CargoQuickOrderParser
         $warning = '';
         $confidence = $collectionConfidence !== '' ? $collectionConfidence : 'high';
 
-        if ($normalized !== '' && isset($index['codes'][$normalized])) {
-            return [
-                'product' => $index['codes'][$normalized],
-                'confidence' => $this->worseConfidence('high', $confidence),
-                'warning' => $confidence === 'high' ? '' : $this->softCollectionWarning($collectionHint, $confidence),
-            ];
+        $lookupKeys = $this->identityLookupKeys($code, $collections, $collectionHint);
+        foreach ($lookupKeys as $key) {
+            if ($key === '') {
+                continue;
+            }
+
+            $product = $index['codes'][$key] ?? $index['collectionColors'][$key] ?? null;
+            if ($product !== null) {
+                return [
+                    'product' => $product,
+                    'confidence' => $this->worseConfidence('high', $confidence),
+                    'warning' => $confidence === 'high' ? '' : $this->softCollectionWarning($collectionHint, $confidence),
+                ];
+            }
         }
 
-        if ($normalized !== '' && isset($index['collectionColors'][$normalized])) {
-            return [
-                'product' => $index['collectionColors'][$normalized],
-                'confidence' => $this->worseConfidence('high', $confidence),
-                'warning' => $confidence === 'high' ? '' : $this->softCollectionWarning($collectionHint, $confidence),
-            ];
-        }
-
-        // "Agnona 101" / fuzzy collection + color token
+        // "Agnona 101" / "Agnona 135 NAVY" / fuzzy collection + color token(s)
         $parts = preg_split('/\s+/u', trim($code)) ?: [];
         if (count($parts) >= 2) {
-            $colorToken = (string) array_pop($parts);
-            $colToken = implode(' ', $parts);
-            $resolved = $this->resolveCollectionName($colToken, $collections);
-            if ($resolved !== null) {
-                $keyAlt = $this->codes->normalizeCode($resolved['name']).$this->codes->normalizeCode($colorToken);
-                $key = $this->codes->normalizeCode($resolved['name'].$colorToken);
+            $resolved = null;
+            $colorTokens = [];
+
+            for ($take = min(count($parts) - 1, 3); $take >= 1; $take--) {
+                $colToken = implode(' ', array_slice($parts, 0, $take));
+                $resolved = $this->resolveCollectionName($colToken, $collections);
+                if ($resolved !== null) {
+                    $colorTokens = array_slice($parts, $take);
+                    break;
+                }
+            }
+
+            if ($resolved === null) {
+                $colorToken = (string) array_pop($parts);
+                $colToken = implode(' ', $parts);
+                $resolved = $this->resolveCollectionName($colToken, $collections);
+                $colorTokens = $resolved !== null ? [$colorToken] : [];
+            }
+
+            if ($resolved !== null && $colorTokens !== []) {
+                $colorJoined = implode(' ', $colorTokens);
+                $keyAlt = $this->codes->normalizeCode($resolved['name']).$this->codes->normalizeCode($colorJoined);
+                $key = $this->codes->normalizeCode($resolved['name'].$colorJoined);
                 $product = $index['codes'][$key]
                     ?? $index['codes'][$keyAlt]
                     ?? $index['collectionColors'][$keyAlt]
                     ?? null;
+
+                // Also try first token as color code and rest as name: 135 NAVY
+                if ($product === null && count($colorTokens) >= 2) {
+                    $num = $this->codes->normalizeCode($colorTokens[0]);
+                    $name = $this->codes->normalizeCode(implode('', array_slice($colorTokens, 1)));
+                    foreach ([
+                        $this->codes->normalizeCode($resolved['name']).$num,
+                        $this->codes->normalizeCode($resolved['name']).$num.$name,
+                        $this->codes->normalizeCode($resolved['name']).$name,
+                    ] as $variant) {
+                        $product = $index['codes'][$variant] ?? $index['collectionColors'][$variant] ?? null;
+                        if ($product !== null) {
+                            break;
+                        }
+                    }
+                }
+
                 if ($product !== null) {
                     return [
                         'product' => $product,
