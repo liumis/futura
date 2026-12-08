@@ -8,6 +8,7 @@ use App\Models\Collection;
 use App\Models\Color;
 use App\Models\Product;
 use App\Models\ProductType;
+use App\Services\ActivityLogger;
 use App\Services\ExternalStockImporter;
 use App\Services\StockManualUpdateLogger;
 use App\Support\Money;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 use UnitEnum;
 
@@ -358,6 +360,11 @@ class Stock extends Page implements HasTable
                         filled($data['comment'] ?? null) ? trim((string) $data['comment']) : null,
                     );
                 }),
+            Action::make('exportExcel')
+                ->label('Export to Excel')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->action(fn (): ?StreamedResponse => $this->exportStockExcel()),
             Action::make('importExcel')
                 ->label('Update from Excel')
                 ->icon('heroicon-o-arrow-up-tray')
@@ -393,6 +400,92 @@ class Stock extends Page implements HasTable
                     $this->importStockFromExcel($data['file'] ?? null);
                 }),
         ];
+    }
+
+    public function exportStockExcel(): ?StreamedResponse
+    {
+        $query = $this->getFilteredTableQuery() ?? Product::query();
+        $products = (clone $query)
+            ->with(['productType', 'color.collection'])
+            ->reorder()
+            ->orderBy('product_code')
+            ->orderBy('id')
+            ->get();
+
+        if ($products->isEmpty()) {
+            Notification::make()
+                ->title('No stock items to export')
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
+        $fileName = 'current-stock-'.now()->format('Ymd-His').'.xls';
+
+        ActivityLogger::logReportDownloaded('Current stock Excel export', 'xls', properties: [
+            'file_name' => $fileName,
+            'count' => $products->count(),
+        ]);
+
+        $headers = [
+            'Type',
+            'Collection',
+            'Color/Name',
+            'Color code',
+            'Size (m)',
+            'Product code',
+            'Alternative code',
+            'Cost',
+            'Stock items',
+            'Stock (m)',
+        ];
+
+        $rows = [];
+        foreach ($products as $product) {
+            if (! $product instanceof Product) {
+                continue;
+            }
+
+            $stockMeters = $product->sizeMeters() === null ? null : $product->stockMeters();
+            $cost = $product->collectionUnitCost();
+
+            $rows[] = [
+                (string) ($product->productType?->name ?? ''),
+                (string) ($product->color?->collection?->name ?? ''),
+                (string) ($product->color?->color_name ?? ''),
+                (string) ($product->color?->color_code ?? ''),
+                $product->isCatalog() ? '' : (string) ($product->name ?? ''),
+                (string) ($product->product_code ?? ''),
+                (string) ($product->alternative_code ?? ''),
+                $cost === null ? '' : number_format((float) $cost, 2, '.', ''),
+                (string) (int) $product->current_amount,
+                $stockMeters === null
+                    ? ''
+                    : rtrim(rtrim(number_format((float) $stockMeters, 3, '.', ''), '0'), '.'),
+            ];
+        }
+
+        return response()->streamDownload(function () use ($headers, $rows): void {
+            echo "\xEF\xBB\xBF";
+            echo '<table border="1"><thead><tr>';
+            foreach ($headers as $header) {
+                echo '<th>'.e($header).'</th>';
+            }
+            echo '</tr></thead><tbody>';
+
+            foreach ($rows as $row) {
+                echo '<tr>';
+                foreach ($row as $cell) {
+                    echo '<td>'.e((string) $cell).'</td>';
+                }
+                echo '</tr>';
+            }
+
+            echo '</tbody></table>';
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+        ]);
     }
 
     public function pendingWriteOffCount(): int
