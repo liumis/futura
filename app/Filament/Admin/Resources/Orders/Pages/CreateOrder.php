@@ -43,9 +43,6 @@ class CreateOrder extends CreateRecord
 
     protected ?string $pendingEmailSubject = null;
 
-    /**
-     * @return array<Action>
-     */
     public function mount(): void
     {
         parent::mount();
@@ -312,7 +309,9 @@ class CreateOrder extends CreateRecord
 
     protected function getCreatedNotificationTitle(): ?string
     {
-        return $this->record?->status === OrderStatus::Draft
+        $record = $this->record;
+
+        return $record instanceof \App\Models\Order && $record->status === OrderStatus::Draft
             ? 'Order saved as draft'
             : parent::getCreatedNotificationTitle();
     }

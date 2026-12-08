@@ -448,10 +448,7 @@ trait HandlesOrderQuickOrder
         $this->orderCartOpen = (bool) ($draft['order_cart_open'] ?? false)
             || $this->orderCartCount() > 0;
         $this->orderCreateDraftRestored = true;
-
-        if (method_exists($this, 'form')) {
-            $this->form->fill($this->data);
-        }
+        $this->form->fill($this->data);
 
         return true;
     }
@@ -502,9 +499,7 @@ trait HandlesOrderQuickOrder
                 $this->data['order_notes'] = [];
                 $this->data['warehouse_comment'] = null;
                 $this->clearOrderCreateDraft();
-                if (method_exists($this, 'form')) {
-                    $this->form->fill($this->data);
-                }
+                $this->form->fill($this->data);
             });
     }
 
