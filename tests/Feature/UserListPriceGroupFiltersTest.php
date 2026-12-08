@@ -52,8 +52,12 @@ class UserListPriceGroupFiltersTest extends TestCase
         $list = Livewire::test(ListUsers::class);
         $html = $list->html();
         $this->assertStringContainsString('Price group', $html);
-        $this->assertStringContainsString('Type: All', $html);
-        $this->assertStringContainsString('Country: All', $html);
+        $this->assertMatchesRegularExpression('/>\s*Type\s*</', $html);
+        $this->assertMatchesRegularExpression('/>\s*Country\s*</', $html);
+        $this->assertMatchesRegularExpression('/>\s*Status\s*</', $html);
+        $this->assertMatchesRegularExpression('/>\s*Search\s*</', $html);
+        $this->assertDoesNotMatchRegularExpression('/>\s*VALUE\s*</', $html);
+        $this->assertDoesNotMatchRegularExpression('/>\s*VALUES\s*</', $html);
 
         // Default type filter is Customer.
         $list
