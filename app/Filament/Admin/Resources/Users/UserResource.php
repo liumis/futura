@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Users;
 use App\Enums\AdminModule;
 use App\Enums\InvoiceLanguage;
 use App\Enums\NotificationType;
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\CustomerLevel;
 use App\Models\Invoice;
 use App\Models\OriginCountry;
@@ -330,40 +331,49 @@ class UserResource extends Resource
     public static function table(Table $table, bool $customersOnly = false): Table
     {
         $columns = [
-            Tables\Columns\TextColumn::make('name')
-                ->label('Name')
-                ->formatStateUsing(fn ($state, User $record): string => $record->fullName() !== '' ? $record->fullName() : '—')
-                ->searchable(query: function (Builder $query, string $search): Builder {
-                    $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('name')
+                    ->label('Name')
+                    ->formatStateUsing(fn ($state, User $record): string => $record->fullName() !== '' ? $record->fullName() : '—')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
 
-                    return $query->where(function (Builder $inner) use ($term): void {
-                        $inner
-                            ->where('name', 'like', $term)
-                            ->orWhere('surname', 'like', $term)
-                            ->orWhere('company_name', 'like', $term)
-                            ->orWhereRaw(
-                                "TRIM(CONCAT(COALESCE(name, ''), ' ', COALESCE(surname, ''))) like ?",
-                                [$term],
-                            );
-                    });
-                })
-                ->sortable(query: function (Builder $query, string $direction): Builder {
-                    return $query
-                        ->orderBy('name', $direction)
-                        ->orderBy('surname', $direction);
-                }),
+                        return $query->where(function (Builder $inner) use ($term): void {
+                            $inner
+                                ->where('name', 'like', $term)
+                                ->orWhere('surname', 'like', $term)
+                                ->orWhere('company_name', 'like', $term)
+                                ->orWhereRaw(
+                                    "TRIM(CONCAT(COALESCE(name, ''), ' ', COALESCE(surname, ''))) like ?",
+                                    [$term],
+                                );
+                        });
+                    })
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query
+                            ->orderBy('name', $direction)
+                            ->orderBy('surname', $direction);
+                    }),
+                'full_name',
+            ),
 
-            Tables\Columns\TextColumn::make('company_name')
-                ->label('Company')
-                ->searchable()
-                ->sortable()
-                ->placeholder('—')
-                ->toggleable(),
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('company_name')
+                    ->label('Company')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—')
+                    ->toggleable(),
+                'company_name',
+            ),
 
-            Tables\Columns\TextColumn::make('email')
-                ->searchable()
-                ->sortable()
-                ->toggleable(),
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('email')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(),
+                'email',
+            ),
 
             Tables\Columns\ToggleColumn::make('is_active')
                 ->label('Active')
@@ -391,12 +401,15 @@ class UserResource extends Resource
                 ->rules(['nullable', 'integer', 'exists:customer_levels,id'])
                 ->sortable(),
 
-            Tables\Columns\TextColumn::make('company_country')
-                ->label('Country')
-                ->searchable()
-                ->sortable()
-                ->placeholder('—')
-                ->toggleable(),
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('company_country')
+                    ->label('Country')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—')
+                    ->toggleable(),
+                'company_country',
+            ),
 
             Tables\Columns\TextColumn::make('vatRate.classificator')
                 ->label('PVM/VAT')
@@ -410,12 +423,15 @@ class UserResource extends Resource
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
 
-            Tables\Columns\TextColumn::make('payment_term')
-                ->label('Payment term')
-                ->formatStateUsing(fn (mixed $state): string => filled($state) ? ((int) $state).' days' : '—')
-                ->placeholder('—')
-                ->sortable()
-                ->toggleable(),
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('payment_term')
+                    ->label('Payment term')
+                    ->formatStateUsing(fn (mixed $state): string => filled($state) ? ((int) $state).' days' : '—')
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(),
+                'payment_term',
+            ),
 
             Tables\Columns\TextColumn::make('created_at')
                 ->dateTime()
