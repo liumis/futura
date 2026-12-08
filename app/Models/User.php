@@ -55,11 +55,20 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
 
     public function canAccessPanel(Panel $panel): bool
     {
+        if (! $this->isActive()) {
+            return false;
+        }
+
         return match ($panel->getId()) {
             'admin' => $this->isStaff() || $this->isProjectManager(),
             'customer' => $this->hasRole(self::ROLE_CUSTOMER),
             default => false,
         };
+    }
+
+    public function isActive(): bool
+    {
+        return (bool) ($this->is_active ?? true);
     }
 
     public function isAdmin(): bool
@@ -181,6 +190,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
 
         return ! static::query()
             ->role(self::ROLE_ADMIN)
+            ->where('is_active', true)
             ->whereKeyNot($this->getKey())
             ->exists();
     }
@@ -350,6 +360,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         'name',
         'surname',
         'email',
+        'is_active',
         'phone',
         'password',
         'customer_level_id',
@@ -390,6 +401,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
             'export' => 'boolean',
             'is_stable_forecast' => 'boolean',
             'payment_term' => 'integer',

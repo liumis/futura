@@ -49,6 +49,16 @@ class EditUser extends EditRecord
             unset($data['password']);
         }
 
+        $record = $this->getRecord();
+        if ($record instanceof User
+            && $record->isLastAdmin()
+            && $record->isActive()
+            && array_key_exists('is_active', $data)
+            && ! (bool) $data['is_active']
+        ) {
+            $data['is_active'] = true;
+        }
+
         $rolesState = $formState['roles'] ?? ($data['roles'] ?? []);
         $rolesState = is_array($rolesState) ? $rolesState : [];
 

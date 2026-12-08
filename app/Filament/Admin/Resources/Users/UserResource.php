@@ -66,6 +66,15 @@ class UserResource extends Resource
                     ->unique(ignoreRecord: true)
                     ->maxLength(255),
 
+                Forms\Components\Toggle::make('is_active')
+                    ->label('Active')
+                    ->helperText('Inactive users cannot log in. Use this for former staff or customers.')
+                    ->default(true)
+                    ->required()
+                    ->inline(false)
+                    ->disabled(fn (?User $record): bool => $record?->isLastAdmin() && $record->isActive())
+                    ->dehydrated(),
+
                 Forms\Components\TextInput::make('phone')
                     ->tel()
                     ->maxLength(50)
@@ -355,6 +364,14 @@ class UserResource extends Resource
                 ->searchable()
                 ->sortable()
                 ->toggleable(),
+
+            Tables\Columns\ToggleColumn::make('is_active')
+                ->label('Active')
+                ->sortable()
+                ->disabled(fn (User $record): bool => $record->isLastAdmin() && $record->isActive())
+                ->tooltip(fn (User $record): ?string => $record->isLastAdmin() && $record->isActive()
+                    ? 'Cannot deactivate the last admin'
+                    : null),
         ];
 
         if (! $customersOnly) {
@@ -452,6 +469,16 @@ class UserResource extends Resource
 
         $filters = [
             ...$filters,
+            SelectFilter::make('is_active')
+                ->label('')
+                ->placeholder('Status: All')
+                ->options([
+                    '1' => 'Status: Active',
+                    '0' => 'Status: Inactive',
+                ])
+                ->default('1')
+                ->native(false),
+
             SelectFilter::make('customer_level_id')
                 ->label('')
                 ->placeholder('Price group: All')
@@ -472,7 +499,8 @@ class UserResource extends Resource
                 ->label('')
                 ->schema([
                     Forms\Components\TextInput::make('q')
-                        ->label('')
+                        ->label('Search')
+                        ->hiddenLabel()
                         ->placeholder('Name / company…'),
                 ])
                 ->query(function (Builder $query, array $data): void {
@@ -507,7 +535,7 @@ class UserResource extends Resource
             ->columns($columns)
             ->filters($filters)
             ->filtersLayout(FiltersLayout::AboveContent)
-            ->filtersFormColumns($customersOnly ? 3 : 5)
+            ->filtersFormColumns($customersOnly ? 4 : 6)
             ->deferFilters(false)
             ->persistFiltersInSession()
             ->persistSearchInSession()
