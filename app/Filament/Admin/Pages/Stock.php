@@ -258,10 +258,14 @@ class Stock extends Page implements HasTable
                     ->options(fn (): array => Collection::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->searchable()
                     ->required(),
-                'fill' => fn (Product $record): ?int => $record->color?->collection_id,
+                'fill' => function (Product $record): ?int {
+                    $color = $record->color;
+
+                    return $color instanceof Color ? $color->collection_id : null;
+                },
                 'save' => function (Product $record, mixed $value): void {
                     $color = $record->color;
-                    if ($color === null) {
+                    if (! $color instanceof Color) {
                         throw ValidationException::withMessages(['value' => 'This product has no color.']);
                     }
 
@@ -277,10 +281,14 @@ class Stock extends Page implements HasTable
                     ->label('Color name')
                     ->required()
                     ->maxLength(255),
-                'fill' => fn (Product $record): ?string => $record->color?->color_name,
+                'fill' => function (Product $record): ?string {
+                    $color = $record->color;
+
+                    return $color instanceof Color ? (string) $color->color_name : null;
+                },
                 'save' => function (Product $record, mixed $value): void {
                     $color = $record->color;
-                    if ($color === null) {
+                    if (! $color instanceof Color) {
                         throw ValidationException::withMessages(['value' => 'This product has no color.']);
                     }
 
@@ -296,10 +304,14 @@ class Stock extends Page implements HasTable
                     ->label('Color code')
                     ->required()
                     ->maxLength(255),
-                'fill' => fn (Product $record): ?string => $record->color?->color_code,
+                'fill' => function (Product $record): ?string {
+                    $color = $record->color;
+
+                    return $color instanceof Color ? (string) $color->color_code : null;
+                },
                 'save' => function (Product $record, mixed $value): void {
                     $color = $record->color;
-                    if ($color === null) {
+                    if (! $color instanceof Color) {
                         throw ValidationException::withMessages(['value' => 'This product has no color.']);
                     }
 

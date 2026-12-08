@@ -81,6 +81,9 @@ class Color extends Model
         return $hex;
     }
 
+    /**
+     * @return BelongsTo<Collection, $this>
+     */
     public function collection(): BelongsTo
     {
         return $this->belongsTo(Collection::class);

@@ -98,11 +98,17 @@ class Product extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<ProductType, $this>
+     */
     public function productType(): BelongsTo
     {
         return $this->belongsTo(ProductType::class);
     }
 
+    /**
+     * @return BelongsTo<Color, $this>
+     */
     public function color(): BelongsTo
     {
         return $this->belongsTo(Color::class);
