@@ -217,11 +217,14 @@ class ManualImportResource extends Resource
                     ->sortable()
                     ->summarize(Tables\Columns\Summarizers\Summarizer::make()
                         ->label('Total')
-                        ->using(fn ($query): string => Money::format(
-                            round((float) (clone $query)->toBase()
+                        ->using(function ($query): string {
+                            // Filament passes a Query\Builder here (already toBase()'d).
+                            $total = (float) (clone $query)
                                 ->selectRaw('COALESCE(SUM(amount * price), 0) as aggregate')
-                                ->value('aggregate'), 2),
-                        ))),
+                                ->value('aggregate');
+
+                            return Money::format(round($total, 2));
+                        })),
 
                 Tables\Columns\TextColumn::make('contact.company_name')
                     ->label('Company')
