@@ -44,7 +44,7 @@ trait HandlesUserListDoubleClickCellEdit
                     $parts = preg_split('/\s+/u', $full, 2) ?: [$full];
 
                     $record->update([
-                        'name' => (string) ($parts[0] ?? ''),
+                        'name' => (string) $parts[0],
                         'surname' => filled($parts[1] ?? null) ? trim((string) $parts[1]) : null,
                     ]);
                 },
@@ -71,7 +71,7 @@ trait HandlesUserListDoubleClickCellEdit
                     ->required()
                     ->maxLength(255)
                     ->autofocus(),
-                'fill' => fn (User $record): ?string => $record->email,
+                'fill' => fn (User $record): string => $record->email,
                 'save' => function (User $record, mixed $value): void {
                     $email = (string) $this->doubleClickValidate($value, [
                         'required',
