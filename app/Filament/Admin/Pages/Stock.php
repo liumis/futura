@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Filament\Admin\Support\QuantityTableSummaries;
 use App\Models\Collection;
 use App\Models\Color;
 use App\Models\Product;
@@ -139,13 +140,15 @@ class Stock extends Page implements HasTable
                     ->label('Cost')
                     ->money(Money::currency())
                     ->getStateUsing(fn (Product $record): float => $record->collectionUnitCost())
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->summarize(QuantityTableSummaries::euroTotal()),
 
                 Tables\Columns\TextColumn::make('current_amount')
                     ->label('Stock items')
                     ->numeric()
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize(QuantityTableSummaries::integerTotal()),
 
                 Tables\Columns\TextColumn::make('stock_meters')
                     ->label('Stock (m)')
@@ -163,7 +166,8 @@ class Stock extends Page implements HasTable
                     ->alignEnd()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         return $query->orderByRaw(Product::stockMetersSqlExpression().' '.$direction);
-                    }),
+                    })
+                    ->summarize(QuantityTableSummaries::stockMetersSqlTotal()),
 
                 Tables\Columns\TextInputColumn::make('write_off')
                     ->label('Write off')
@@ -240,7 +244,8 @@ class Stock extends Page implements HasTable
             return null;
         }
 
-        $recommended = (int) ($record->color?->recommended_stock ?? 0);
+        $color = $record->color;
+        $recommended = (int) ($color !== null ? $color->recommended_stock : 0);
         if ($recommended <= 0) {
             return null;
         }

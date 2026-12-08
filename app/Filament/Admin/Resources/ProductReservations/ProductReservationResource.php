@@ -3,8 +3,10 @@
 namespace App\Filament\Admin\Resources\ProductReservations;
 
 use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Filament\Admin\Support\QuantityTableSummaries;
 use App\Models\Product;
 use App\Models\ProductReservation;
+use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -136,7 +138,8 @@ class ProductReservationResource extends Resource
                         if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
                             $livewire->resetTable();
                         }
-                    }),
+                    })
+                    ->summarize(QuantityTableSummaries::integerTotal()),
 
                 Tables\Columns\TextColumn::make('quantity_meters')
                     ->label('Quantity (m)')
@@ -149,7 +152,27 @@ class ProductReservationResource extends Resource
                         return rtrim(rtrim(number_format((float) $state, 3, '.', ''), '0'), '.');
                     })
                     ->placeholder('—')
-                    ->alignEnd(),
+                    ->alignEnd()
+                    ->summarize(QuantityTableSummaries::metersTotal()),
+
+                Tables\Columns\TextColumn::make('value')
+                    ->label('Value')
+                    ->getStateUsing(function (ProductReservation $record): float {
+                        $product = $record->product;
+                        if (! $product instanceof Product) {
+                            return 0.0;
+                        }
+
+                        $meters = $record->quantityMeters();
+                        if ($meters === null) {
+                            return max(0, (int) $record->quantity) * $product->collectionUnitCost();
+                        }
+
+                        return $meters * $product->collectionUnitCost();
+                    })
+                    ->money(Money::currency())
+                    ->alignEnd()
+                    ->summarize(QuantityTableSummaries::euroTotal()),
             ])
             ->defaultSort('id', 'desc')
             ->recordActions([

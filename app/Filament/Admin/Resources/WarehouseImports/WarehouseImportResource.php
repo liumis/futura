@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\WarehouseImports;
 
 use App\Enums\WarehouseImportStatus;
+use App\Filament\Admin\Support\QuantityTableSummaries;
 use App\Models\Product;
 use App\Models\WarehouseImport;
 use App\Support\Money;
@@ -255,7 +256,8 @@ class WarehouseImportResource extends Resource
                     ->disabled(fn (WarehouseImport $record): bool => self::isLocked($record))
                     ->afterStateUpdated(function (WarehouseImport $record, mixed $livewire): void {
                         self::recalculateOverheadsAfterAmountChange($record, $livewire);
-                    }),
+                    })
+                    ->summarize(QuantityTableSummaries::integerTotal()),
 
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')

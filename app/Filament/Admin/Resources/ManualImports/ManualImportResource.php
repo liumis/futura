@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\ManualImports;
 
 use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Filament\Admin\Support\QuantityTableSummaries;
 use App\Models\Contact;
 use App\Models\ManualImport;
 use App\Models\Product;
@@ -206,13 +207,21 @@ class ManualImportResource extends Resource
                     ->label('Amount')
                     ->numeric()
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize(QuantityTableSummaries::integerTotal()),
 
                 Tables\Columns\TextColumn::make('price')
                     ->label('Price')
                     ->formatStateUsing(fn ($state): string => Money::format($state))
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize(Tables\Columns\Summarizers\Summarizer::make()
+                        ->label('Total')
+                        ->using(fn ($query): string => Money::format(
+                            round((float) (clone $query)->toBase()
+                                ->selectRaw('COALESCE(SUM(amount * price), 0) as aggregate')
+                                ->value('aggregate'), 2),
+                        ))),
 
                 Tables\Columns\TextColumn::make('contact.company_name')
                     ->label('Company')

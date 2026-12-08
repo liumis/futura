@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Filament\Admin\Support\QuantityTableSummaries;
 use App\Models\Collection;
 use App\Models\Color;
 use BackedEnum;
@@ -76,14 +77,34 @@ class ReportsLowStock extends Page implements HasTable
                         return $query->orderByRaw($metersSql.' '.$direction);
                     })
                     ->color('danger')
-                    ->weight('semibold'),
+                    ->weight('semibold')
+                    ->summarize(Tables\Columns\Summarizers\Summarizer::make()
+                        ->label('Total')
+                        ->using(function (mixed $livewire) use ($metersSql): string {
+                            if (! is_object($livewire) || ! method_exists($livewire, 'getFilteredSortedTableQuery')) {
+                                return QuantityTableSummaries::formatMeters(0);
+                            }
+
+                            /** @var Builder|null $query */
+                            $query = $livewire->getFilteredSortedTableQuery();
+                            if ($query === null) {
+                                return QuantityTableSummaries::formatMeters(0);
+                            }
+
+                            $total = (float) (clone $query)->toBase()
+                                ->selectRaw("COALESCE(SUM({$metersSql}), 0) as aggregate")
+                                ->value('aggregate');
+
+                            return QuantityTableSummaries::formatMeters($total);
+                        })),
 
                 DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('recommended_stock')
                         ->label('Recommended (m)')
                         ->numeric()
                         ->alignEnd()
-                        ->sortable(),
+                        ->sortable()
+                        ->summarize(QuantityTableSummaries::integerTotal()),
                     'recommended_stock',
                 ),
             ])
