@@ -447,18 +447,20 @@ class Stock extends Page implements HasTable
                 continue;
             }
 
+            $productType = $product->productType;
+            $color = $product->color;
+            $collection = $color instanceof Color ? $color->collection : null;
             $stockMeters = $product->sizeMeters() === null ? null : $product->stockMeters();
-            $cost = $product->collectionUnitCost();
 
             $rows[] = [
-                (string) ($product->productType?->name ?? ''),
-                (string) ($product->color?->collection?->name ?? ''),
-                (string) ($product->color?->color_name ?? ''),
-                (string) ($product->color?->color_code ?? ''),
+                $productType instanceof ProductType ? (string) $productType->name : '',
+                $collection instanceof Collection ? (string) $collection->name : '',
+                $color instanceof Color ? (string) $color->color_name : '',
+                $color instanceof Color ? (string) $color->color_code : '',
                 $product->isCatalog() ? '' : (string) ($product->name ?? ''),
                 (string) ($product->product_code ?? ''),
                 (string) ($product->alternative_code ?? ''),
-                $cost === null ? '' : number_format((float) $cost, 2, '.', ''),
+                number_format($product->collectionUnitCost(), 2, '.', ''),
                 (string) (int) $product->current_amount,
                 $stockMeters === null
                     ? ''
