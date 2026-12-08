@@ -427,11 +427,11 @@ class UserResource extends Resource
 
         if (! $customersOnly) {
             $filters[] = SelectFilter::make('party_type')
-                ->label('')
-                ->placeholder('Type: All')
+                ->label('Type')
+                ->placeholder('All')
                 ->options([
-                    'customer' => 'Type: Customer',
-                    'staff' => 'Type: Staff',
+                    'customer' => 'Customer',
+                    'staff' => 'Staff',
                 ])
                 ->default('customer')
                 ->native(false)
@@ -452,8 +452,8 @@ class UserResource extends Resource
                 });
 
             $filters[] = SelectFilter::make('roles')
-                ->label('')
-                ->placeholder('Role: All')
+                ->label('Role')
+                ->placeholder('All')
                 ->relationship(
                     'roles',
                     'name',
@@ -470,33 +470,33 @@ class UserResource extends Resource
         $filters = [
             ...$filters,
             SelectFilter::make('is_active')
-                ->label('')
-                ->placeholder('Status: All')
+                ->label('Status')
+                ->placeholder('All')
                 ->options([
-                    '1' => 'Status: Active',
-                    '0' => 'Status: Inactive',
+                    '1' => 'Active',
+                    '0' => 'Inactive',
                 ])
                 ->default('1')
                 ->native(false),
 
             SelectFilter::make('customer_level_id')
-                ->label('')
-                ->placeholder('Price group: All')
+                ->label('Price group')
+                ->placeholder('All')
                 ->relationship('customerLevel', 'name')
                 ->searchable()
                 ->preload()
                 ->native(false),
 
             SelectFilter::make('company_country')
-                ->label('')
-                ->placeholder('Country: All')
+                ->label('Country')
+                ->placeholder('All')
                 ->options(fn (): array => OriginCountry::options())
                 ->searchable()
                 ->preload()
                 ->native(false),
 
             Filter::make('name_surname')
-                ->label('')
+                ->label('Search')
                 ->schema([
                     Forms\Components\TextInput::make('q')
                         ->label('Search')
