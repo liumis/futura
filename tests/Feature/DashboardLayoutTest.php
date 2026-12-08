@@ -116,4 +116,51 @@ class DashboardLayoutTest extends TestCase
         $this->assertSame(DashboardLayout::BLOCK_NOTES, $layout[0]['blocks'][0]['id']);
         $this->assertTrue($layout[0]['blocks'][0]['collapsed']);
     }
+
+    public function test_block_background_persists_per_user_and_survives_reorder(): void
+    {
+        $user = $this->staffUser();
+
+        $layout = DashboardLayout::setBackground($user, DashboardLayout::BLOCK_TASKS, '#eef3f8');
+        $tasks = collect($layout)->flatMap(fn (array $col) => $col['blocks'])
+            ->firstWhere('id', DashboardLayout::BLOCK_TASKS);
+
+        $this->assertSame('#EEF3F8', $tasks['background']);
+        $this->assertSame('#EEF3F8', DashboardLayout::backgroundMap($user->fresh())[DashboardLayout::BLOCK_TASKS]);
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('setDashboardBlockBackground', DashboardLayout::BLOCK_ORDERS, '#F8F0F2')
+            ->call('reorderDashboardFromClient', [
+                [
+                    'id' => 'ops',
+                    'blocks' => [
+                        DashboardLayout::BLOCK_ORDERS,
+                        DashboardLayout::BLOCK_TASKS,
+                    ],
+                ],
+                [
+                    'id' => 'rest',
+                    'blocks' => array_values(array_diff(
+                        DashboardLayout::blockIds(),
+                        [DashboardLayout::BLOCK_ORDERS, DashboardLayout::BLOCK_TASKS]
+                    )),
+                ],
+            ])
+            ->call('saveDashboardLayout');
+
+        $saved = DashboardLayout::forUser($user->fresh());
+        $this->assertSame(DashboardLayout::BLOCK_ORDERS, $saved[0]['blocks'][0]['id']);
+        $this->assertSame('#F8F0F2', $saved[0]['blocks'][0]['background']);
+        $this->assertSame('#EEF3F8', $saved[0]['blocks'][1]['background']);
+    }
+
+    public function test_normalize_background_rejects_invalid_and_treats_white_as_default(): void
+    {
+        $this->assertNull(DashboardLayout::normalizeBackground('#fff'));
+        $this->assertNull(DashboardLayout::normalizeBackground('#FFFFFF'));
+        $this->assertNull(DashboardLayout::normalizeBackground('not-a-color'));
+        $this->assertSame('#AABBCC', DashboardLayout::normalizeBackground('#aAbBcC'));
+        $this->assertSame('#AABBCC', DashboardLayout::normalizeBackground('#abc'));
+    }
 }

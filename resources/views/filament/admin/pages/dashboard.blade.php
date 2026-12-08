@@ -271,7 +271,7 @@
             margin-top: 8px;
             padding: 10px 12px 10px;
             border: 1px solid #DDDED9;
-            background-color: #FFFFFF;
+            background-color: var(--dash-block-bg, #FFFFFF);
         }
         .dash-stack-block:first-child {
             margin-top: 0;
@@ -440,6 +440,41 @@
             color: #222222;
             border-color: #222222;
         }
+        .dash-layout-item__colors {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .dash-layout-item__swatch {
+            width: 14px;
+            height: 14px;
+            border: 1px solid #C9C9C9;
+            padding: 0;
+            cursor: pointer;
+            border-radius: 0;
+        }
+        .dash-layout-item__swatch.is-active {
+            border-color: #222222;
+            box-shadow: inset 0 0 0 1px #FFFFFF;
+        }
+        .dash-layout-item__color {
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border: 1px solid #C9C9C9;
+            background: #FFFFFF;
+            cursor: pointer;
+        }
+        .dash-layout-item__color::-webkit-color-swatch-wrapper {
+            padding: 2px;
+        }
+        .dash-layout-item__color::-webkit-color-swatch {
+            border: none;
+        }
+        .dash-layout-item__color::-moz-color-swatch {
+            border: none;
+        }
         .dash-stack-block .dash-col__body {
             flex: 1;
         }
@@ -580,7 +615,9 @@
             ? $this->dashboardColumns
             : \App\Services\DashboardLayout::defaults();
         $collapsedBlocks = $this->collapsedBlocksMap();
+        $blockBackgrounds = $this->backgroundBlocksMap();
         $blockLabels = \App\Services\DashboardLayout::blockLabels();
+        $backgroundPresets = \App\Services\DashboardLayout::backgroundPresets();
     @endphp
 
     <div class="dash-board">
@@ -610,9 +647,9 @@
         <div class="dash-layout-bar">
             <p class="dash-layout-bar__hint">
                 @if ($this->customizingDashboard)
-                    Drag columns and blocks (max {{ \App\Services\DashboardLayout::MAX_COLUMNS }} columns). Opened/Collapsed is your default for each block.
+                    Drag columns and blocks (max {{ \App\Services\DashboardLayout::MAX_COLUMNS }} columns). Set opened/collapsed and background color per block.
                 @else
-                    Layout is personal — reorder and collapse blocks for yourself.
+                    Layout is personal — reorder, collapse, and tint blocks for yourself.
                 @endif
             </p>
             <div class="dash-layout-bar__actions">
@@ -645,9 +682,33 @@
                             </header>
                             <ul class="dash-layout-list" :data-column-id="column.id">
                                 <template x-for="block in column.blocks" :key="block.id">
-                                    <li class="dash-layout-item" :data-block-id="block.id">
+                                    <li
+                                        class="dash-layout-item"
+                                        :data-block-id="block.id"
+                                        :style="block.background ? ('--dash-block-bg: ' + block.background) : null"
+                                        style="background-color: var(--dash-block-bg, #FFFFFF)"
+                                    >
                                         <span class="dash-layout-item__handle" title="Drag">⋮⋮</span>
                                         <span class="dash-layout-item__label" x-text="labels[block.id] || block.id"></span>
+                                        <div class="dash-layout-item__colors" title="Block background">
+                                            <template x-for="preset in presets" :key="preset">
+                                                <button
+                                                    type="button"
+                                                    class="dash-layout-item__swatch"
+                                                    :class="{ 'is-active': (block.background || '#FFFFFF').toUpperCase() === preset }"
+                                                    :style="'background-color: ' + preset"
+                                                    x-on:click="setBackground(block.id, preset === '#FFFFFF' ? null : preset)"
+                                                    :aria-label="'Background ' + preset"
+                                                ></button>
+                                            </template>
+                                            <input
+                                                type="color"
+                                                class="dash-layout-item__color"
+                                                :value="block.background || '#FFFFFF'"
+                                                x-on:input="setBackground(block.id, $event.target.value)"
+                                                aria-label="Custom background"
+                                            >
+                                        </div>
                                         <button
                                             type="button"
                                             class="dash-layout-item__chip"
@@ -671,6 +732,7 @@
                     @foreach ($column['blocks'] as $block)
                         @includeIf('filament.admin.pages.dashboard.blocks.'.$block['id'], [
                             'collapsedBlocks' => $collapsedBlocks,
+                            'blockBackgrounds' => $blockBackgrounds,
                         ])
                     @endforeach
                 </section>
@@ -685,6 +747,7 @@
                 Alpine.data('ssDashLayout', (initialColumns) => ({
                     columns: Array.isArray(initialColumns) ? initialColumns : [],
                     labels: @js($blockLabels),
+                    presets: @js($backgroundPresets),
                     sortables: [],
                     init() {
                         this.$watch('$wire.dashboardColumns', (value) => {
@@ -705,6 +768,22 @@
                                     return block;
                                 }
                                 return { ...block, collapsed: !block.collapsed };
+                            }),
+                        }));
+                        this.columns = next;
+                        this.$wire.set('dashboardColumns', next);
+                    },
+                    setBackground(blockId, color) {
+                        const normalized = (!color || String(color).toUpperCase() === '#FFFFFF')
+                            ? null
+                            : String(color).toUpperCase();
+                        const next = (this.columns || []).map((column) => ({
+                            ...column,
+                            blocks: (column.blocks || []).map((block) => {
+                                if (block.id !== blockId) {
+                                    return block;
+                                }
+                                return { ...block, background: normalized };
                             }),
                         }));
                         this.columns = next;

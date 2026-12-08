@@ -152,11 +152,11 @@ html.fi,
 
 .fi-sidebar .fi-sidebar-group-label {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.02em;
     line-height: 1.2;
-    text-transform: uppercase;
+    text-transform: none;
     color: #6B6B6B;
 }
 
@@ -182,10 +182,10 @@ html.fi,
 
 .fi-sidebar .fi-sidebar-item-label {
     font-family: 'Jost', sans-serif;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 400;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: #6B6B6B;
 }
 
@@ -324,9 +324,9 @@ html.fi,
 .fi-btn {
     border-radius: 0 !important;
     font-family: 'Jost', sans-serif;
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-transform: none;
 }
 
 .fi-btn-primary,
@@ -393,10 +393,10 @@ html.fi,
 .fi-fo-field-wrp-label,
 .fi-ta-header-cell {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-    font-size: 10px; /* Darbai_6 section labels */
-    font-weight: 400;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
 }
 
@@ -701,10 +701,10 @@ html.fi,
 .fi-page .todo-kanban-column__count,
 .fi-page .project-kanban-column__count {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif !important;
-    font-size: 10px !important;
-    font-weight: 400 !important;
-    letter-spacing: 0.16em !important;
-    text-transform: uppercase !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.02em !important;
+    text-transform: none !important;
     color: #6B6B6B !important;
     background: transparent !important;
     border-radius: 0 !important;
@@ -735,7 +735,7 @@ html.fi,
     font-family: 'Jost', sans-serif !important;
     font-size: 14px !important;
     font-weight: 400 !important;
-    text-transform: uppercase !important;
+    text-transform: none !important;
     color: #222222 !important;
 }
 
@@ -941,9 +941,9 @@ html.fi,
 .fi-cargo-cart-expanded__hint {
     margin-bottom: 10px;
     font-family: 'Azeret Mono', ui-monospace, monospace;
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #8E9095;
 }
 
@@ -976,10 +976,10 @@ html.fi,
     background: #FFFFFF;
     padding: 6px 4px;
     font-family: 'Azeret Mono', ui-monospace, monospace;
-    font-size: 9px;
-    font-weight: 400;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #8E9095;
 }
 
@@ -1012,7 +1012,7 @@ html.fi,
 
 .fi-cargo-cart-expanded__description {
     min-width: 12rem;
-    text-transform: uppercase;
+    text-transform: none;
 }
 
 .fi-cargo-cart-expanded__table td.is-low-stock .fi-cargo-cart-expanded__stock-value {
@@ -1320,7 +1320,7 @@ html.fi,
 }
 
 .fi-cargo-order-head {
-    @apply border-b border-gray-200 px-1 pb-2 text-[0.7rem] font-semibold tracking-wide text-gray-500 uppercase dark:border-gray-700 dark:text-gray-400;
+    @apply border-b border-gray-200 px-1 pb-2 text-[0.75rem] font-semibold tracking-normal text-gray-500 dark:border-gray-700 dark:text-gray-400;
 }
 
 .fi-cargo-order-collection {
@@ -1362,8 +1362,25 @@ html.fi,
 }
 
 .fi-cargo-order-row--low-stock {
-    /* Border only — inset rings paint badly in Safari. */
-    @apply rounded-sm border border-red-500;
+    /* Red labels instead of a frame — clearer in dense list layout. */
+    @apply text-red-600 dark:text-red-400;
+}
+
+.fi-cargo-order-row--low-stock .fi-cargo-order-name,
+.fi-cargo-order-row--low-stock .fi-cargo-order-code,
+.fi-cargo-order-row--low-stock .fi-cargo-order-stock,
+.fi-cargo-order-row--low-stock .fi-cargo-order-meta,
+.fi-cargo-order-row--low-stock .fi-cargo-order-meta-formula,
+.fi-cargo-order-row--low-stock .fi-cargo-order-meta-rec,
+.fi-cargo-order-row--low-stock .fi-cargo-order-meta-text,
+.fi-cargo-order-row--low-stock .fi-cargo-order-meta-total,
+.fi-cargo-order-row--low-stock .fi-cargo-order-rec-btn,
+.fi-cargo-order-row--low-stock .fi-cargo-order-rec-btn.is-disabled {
+    @apply text-red-600 dark:text-red-400;
+}
+
+.fi-cargo-order-row--low-stock .fi-cargo-order-rec-btn.is-disabled:hover {
+    @apply text-red-600 dark:text-red-400;
 }
 
 /* Double-click cell edit (Stock and other opted-in tables) */
@@ -1420,7 +1437,7 @@ span.ss-cell-edit:hover {
 }
 
 .fi-cargo-order-rec-popover__title {
-    @apply mb-2 text-[0.7rem] font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400;
+    @apply mb-2 text-[0.75rem] font-semibold tracking-normal text-gray-500 dark:text-gray-400;
 }
 
 .fi-cargo-order-rec-popover__row {
@@ -1613,8 +1630,8 @@ span.ss-cell-edit:hover {
 .fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--low-stock,
 .fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--low-stock:not(.fi-cargo-order-row--ordered),
 .fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--low-stock.fi-cargo-order-row--ordered {
-    /* Keep a single red border (no inset ring) so Safari does not double-paint cards. */
-    @apply box-border border-2 border-red-500 shadow-none;
+    /* Card chrome stays neutral; low stock is marked by red text. */
+    @apply text-red-600 shadow-none dark:text-red-400;
 }
 
 /* Card body: flex column so amount/notes pin to the bottom. */
@@ -1870,8 +1887,8 @@ span.ss-cell-edit:hover {
     background: #222222;
     font-size: 0.95rem;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    text-transform: none;
     box-shadow: none;
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
@@ -2933,7 +2950,7 @@ span.ss-cell-edit:hover {
 }
 
 .fi-report-stat-summary__label {
-    @apply text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400;
+    @apply text-xs font-medium tracking-normal text-gray-500 dark:text-gray-400;
 }
 
 .fi-report-stat-summary__value {
@@ -3377,7 +3394,7 @@ span.ss-cell-edit:hover {
 }
 
 .fi-customer-price-matrix thead th {
-    @apply whitespace-nowrap bg-gray-50 px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-700 dark:bg-gray-800 dark:text-gray-200;
+    @apply whitespace-nowrap bg-gray-50 px-3 py-3 text-left text-xs font-semibold tracking-normal text-gray-700 dark:bg-gray-800 dark:text-gray-200;
 }
 
 .fi-customer-price-matrix tbody tr:nth-child(even) {
@@ -3401,7 +3418,7 @@ span.ss-cell-edit:hover {
 }
 
 .fi-customer-price-matrix__name {
-    @apply w-full min-w-[12rem] border-0 bg-transparent px-1 py-1 text-xs font-semibold uppercase tracking-wide text-gray-900 outline-none focus:ring-1 focus:ring-primary-500 dark:text-gray-100;
+    @apply w-full min-w-[12rem] border-0 bg-transparent px-1 py-1 text-xs font-semibold tracking-normal text-gray-900 outline-none focus:ring-1 focus:ring-primary-500 dark:text-gray-100;
 }
 
 .fi-customer-price-matrix__cell {
@@ -3431,10 +3448,10 @@ span.ss-cell-edit:hover {
 
 .fi-catalog-pricing-title {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-    font-size: 10px;
-    font-weight: 400;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
 }
 
@@ -3457,10 +3474,10 @@ span.ss-cell-edit:hover {
 
 .fi-catalog-pricing thead th {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
-    font-size: 10px;
-    font-weight: 400;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
     white-space: nowrap;
     text-align: left;
     color: #6B6B6B;
@@ -3483,8 +3500,8 @@ span.ss-cell-edit:hover {
     padding: 0;
     font-size: 0.8125rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     line-height: 1.25;
     color: #111111;
     outline: none;
@@ -3968,10 +3985,10 @@ span.ss-cell-edit:hover {
 
 .invoices-panel__eyebrow {
     margin: 0;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
 }
 
@@ -4063,10 +4080,10 @@ span.ss-cell-edit:hover {
 
 .invoice-edit-preview__eyebrow {
     margin: 0 0 0.35rem;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
 }
 
@@ -4142,10 +4159,10 @@ span.ss-cell-edit:hover {
 }
 
 .invoice-edit-preview__lines th {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
     background: #F2F2F2;
 }
@@ -4357,10 +4374,10 @@ span.ss-cell-edit:hover {
 .invoices-table .inv-th {
     padding: 0.55rem 0.45rem;
     text-align: left;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
     white-space: nowrap;
     overflow: hidden;
@@ -4545,8 +4562,8 @@ span.ss-cell-edit:hover {
     font-family: 'Jost', ui-sans-serif, system-ui, sans-serif;
     font-size: 0.8125rem;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: #6B6B6B;
     cursor: pointer;
 }

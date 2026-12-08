@@ -387,6 +387,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         'modules',
         'homepage_module',
         'dashboard_layout',
+        'order_create_draft',
     ];
 
     /**
@@ -416,6 +417,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             'notification_types' => 'array',
             'modules' => 'array',
             'dashboard_layout' => 'array',
+            'order_create_draft' => 'array',
             'deleted_at' => 'datetime',
         ];
     }

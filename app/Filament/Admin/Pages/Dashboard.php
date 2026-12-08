@@ -73,7 +73,7 @@ class Dashboard extends Page
     public bool $customizingDashboard = false;
 
     /**
-     * @var list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @var list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public array $dashboardColumns = [];
 
@@ -105,6 +105,21 @@ class Dashboard extends Page
         foreach ($this->dashboardColumns as $column) {
             foreach ($column['blocks'] as $block) {
                 $map[$block['id']] = (bool) $block['collapsed'];
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return array<string, ?string>
+     */
+    public function backgroundBlocksMap(): array
+    {
+        $map = [];
+        foreach ($this->dashboardColumns as $column) {
+            foreach ($column['blocks'] as $block) {
+                $map[$block['id']] = DashboardLayout::normalizeBackground($block['background'] ?? null);
             }
         }
 
@@ -154,12 +169,34 @@ class Dashboard extends Page
         $this->dashboardColumns = DashboardLayout::toggleCollapsed($user, $blockId, $collapsed);
     }
 
+    public function setDashboardBlockBackground(string $blockId, ?string $background): void
+    {
+        if (! in_array($blockId, DashboardLayout::blockIds(), true)) {
+            return;
+        }
+
+        $normalized = DashboardLayout::normalizeBackground($background);
+
+        foreach ($this->dashboardColumns as &$column) {
+            foreach ($column['blocks'] as &$block) {
+                if ($block['id'] !== $blockId) {
+                    continue;
+                }
+
+                $block['background'] = $normalized;
+                break 2;
+            }
+        }
+        unset($column, $block);
+    }
+
     /**
-     * @param  list<array{id?: string, blocks?: list<string>}>  $payload
+     * @param  list<array{id?: string, blocks?: list<string|array{id?: string}>}>  $payload
      */
     public function reorderDashboardFromClient(array $payload): void
     {
         $collapsed = $this->collapsedBlocksMap();
+        $backgrounds = $this->backgroundBlocksMap();
         $known = array_flip(DashboardLayout::blockIds());
         $seen = [];
         $columns = [];
@@ -181,10 +218,11 @@ class Dashboard extends Page
                     continue;
                 }
 
-                $blocks[] = [
-                    'id' => $id,
-                    'collapsed' => (bool) ($collapsed[$id] ?? false),
-                ];
+                $blocks[] = DashboardLayout::defaultBlock(
+                    $id,
+                    (bool) ($collapsed[$id] ?? false),
+                    $backgrounds[$id] ?? null,
+                );
                 $seen[$id] = true;
             }
 
@@ -200,10 +238,11 @@ class Dashboard extends Page
                 continue;
             }
 
-            $missing[] = [
-                'id' => $blockId,
-                'collapsed' => (bool) ($collapsed[$blockId] ?? false),
-            ];
+            $missing[] = DashboardLayout::defaultBlock(
+                $blockId,
+                (bool) ($collapsed[$blockId] ?? false),
+                $backgrounds[$blockId] ?? null,
+            );
         }
 
         if ($missing !== []) {

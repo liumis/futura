@@ -1,5 +1,6 @@
 @php($blockId = 'last_contacts')
 @php($collapsed = $collapsedBlocks[$blockId] ?? false)
+@php($blockBg = $blockBackgrounds[$blockId] ?? null)
 <div
     @class([
         'dash-stack-block',
@@ -7,6 +8,7 @@
         'is-collapsed' => $collapsed,
     ])
     data-dash-block="{{ $blockId }}"
+    @if ($blockBg) style="--dash-block-bg: {{ $blockBg }}" @endif
 >
 
                     <header class="dash-col__header">

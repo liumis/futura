@@ -271,7 +271,7 @@ class OrderResource extends Resource
     /**
      * Customer select: "Company name (First name Last name)" — space between name and surname, no comma.
      */
-    private static function formatCustomerOptionLabel(User $record): string
+    public static function formatCustomerOptionLabel(User $record): string
     {
         $person = trim(implode(' ', array_filter([$record->name, $record->surname])));
 

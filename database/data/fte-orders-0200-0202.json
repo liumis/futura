@@ -1,0 +1,74 @@
+{
+    "source": "FTE0200–FTE0202 (parsed locally; PDF not stored). FTE0200 meters taken from invoice qty; FTE0202 is private-consumption / representation write-off (no leather lines).",
+    "generated_at": "2026-12-08T14:35:00+00:00",
+    "invoice_count": 3,
+    "errors": [],
+    "rows": [
+        {
+            "invoice_number": "FTE0200",
+            "invoice_date": "2026-12-03",
+            "customer_code": "SVETMAR",
+            "customer_name": "Svetmar d.o.o",
+            "provider_company_vat": "HR73004539228",
+            "provider_company_id": null,
+            "sum_without_vat": 7552,
+            "vat": 0,
+            "sum_inc_vat": 7552,
+            "lines": [
+                {"code": "AGNONA109COFFEE30", "meters": 30},
+                {"code": "AGNONA120MULCH30", "meters": 30},
+                {"code": "AGNONA127MOON30", "meters": 60},
+                {"code": "AGNONA135NAVY30", "meters": 120},
+                {"code": "AGNONA141FLOW30", "meters": 30},
+                {"code": "AGNONA147LENTIL30", "meters": 30},
+                {"code": "AGNONA162RUST30", "meters": 30},
+                {"code": "ARGANO101ARCTIC30", "meters": 30},
+                {"code": "ARGANO102CREAM30", "meters": 30},
+                {"code": "ARGANO105TAN30", "meters": 60},
+                {"code": "ARGANO132SKYDIVER30", "meters": 30},
+                {"code": "ARGANO141LIME30", "meters": 30},
+                {"code": "BORGA101WHITE30", "meters": 30},
+                {"code": "BORGA103BEIGE30", "meters": 30},
+                {"code": "BORGA106PEBBLE30", "meters": 30},
+                {"code": "PALOMA102VANILLA30", "meters": 210},
+                {"code": "PALOMA103PEARL30", "meters": 30},
+                {"code": "PALOMA123GRANITE30", "meters": 30},
+                {"code": "PALOMA124GHOST30", "meters": 30},
+                {"code": "PALOMA141PALM30", "meters": 30},
+                {"code": "PALOMA142EDEN30", "meters": 30},
+                {"code": "SARAMO121BLACK30", "meters": 60},
+                {"code": "SARAMO171MERLOT30", "meters": 30}
+            ]
+        },
+        {
+            "invoice_number": "FTE0201",
+            "invoice_date": "2026-12-07",
+            "customer_code": "VINILAS",
+            "customer_name": "Vinilas, UAB",
+            "provider_company_vat": null,
+            "provider_company_id": "304140910",
+            "sum_without_vat": 960,
+            "vat": 201.6,
+            "sum_inc_vat": 1161.6,
+            "lines": [
+                {"code": "AGNONA142TURQUOISE30", "meters": 30},
+                {"code": "SARAMO112RUSTIC30", "meters": 30},
+                {"code": "PALOMA161ORANGE30", "meters": 30},
+                {"code": "PALOMA126STONE30", "meters": 30},
+                {"code": "AGNONA131SKY30", "meters": 30}
+            ]
+        },
+        {
+            "invoice_number": "FTE0202",
+            "invoice_date": "2026-12-07",
+            "customer_code": "FUTURA",
+            "customer_name": "UAB Futura Textiles Europe",
+            "provider_company_vat": "LT100017651210",
+            "provider_company_id": "306740042",
+            "sum_without_vat": 0,
+            "vat": 273,
+            "sum_inc_vat": 273,
+            "lines": []
+        }
+    ]
+}

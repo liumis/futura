@@ -46,10 +46,34 @@ class CreateOrder extends CreateRecord
     /**
      * @return array<Action>
      */
+    public function mount(): void
+    {
+        parent::mount();
+
+        if ($this->restoreOrderCreateDraft()) {
+            Notification::make()
+                ->title('Unfinished order draft restored')
+                ->body('Cart, quick-order paste, and comments were loaded from your last session. Use Clear draft to discard.')
+                ->info()
+                ->send();
+        }
+    }
+
+    public function updated(string $name, mixed $value): void
+    {
+        if (str_starts_with($name, 'data.')) {
+            $this->persistOrderCreateDraft();
+        }
+    }
+
+    /**
+     * @return array<Action>
+     */
     protected function getHeaderActions(): array
     {
         return [
             $this->quickOrderAction(),
+            $this->clearOrderCreateDraftAction(),
             $this->expandOrderCartAction(),
         ];
     }
@@ -197,6 +221,7 @@ class CreateOrder extends CreateRecord
         OrderNotifier::created($order);
 
         $this->saveAsDraft = false;
+        $this->clearOrderCreateDraft(notify: false);
 
         if (! $this->sendEmailAfterCreate) {
             $this->pendingEmailBody = null;
@@ -283,5 +308,12 @@ class CreateOrder extends CreateRecord
         $status = $this->form->getRawState()['status'] ?? OrderStatus::Placed->value;
 
         return OrderResource::isApprovedStatus($status);
+    }
+
+    protected function getCreatedNotificationTitle(): ?string
+    {
+        return $this->record?->status === OrderStatus::Draft
+            ? 'Order saved as draft'
+            : parent::getCreatedNotificationTitle();
     }
 }

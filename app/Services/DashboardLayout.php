@@ -32,6 +32,26 @@ class DashboardLayout
 
     public const BLOCK_STOCK_ALERTS = 'stock_alerts';
 
+    public const DEFAULT_BACKGROUND = '#FFFFFF';
+
+    /**
+     * Soft presets shown next to the free color picker.
+     *
+     * @return list<string>
+     */
+    public static function backgroundPresets(): array
+    {
+        return [
+            '#FFFFFF',
+            '#F7F4EF',
+            '#F3F6F2',
+            '#EEF3F8',
+            '#F8F0F2',
+            '#F8F5E9',
+            '#F2F2F2',
+        ];
+    }
+
     /**
      * @return list<string>
      */
@@ -77,7 +97,7 @@ class DashboardLayout
     /**
      * Default 3-column layout (fits MacBook / ~1280–1440px content widths).
      *
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public static function defaults(): array
     {
@@ -85,35 +105,47 @@ class DashboardLayout
             [
                 'id' => 'ops',
                 'blocks' => [
-                    ['id' => self::BLOCK_MISSING_APPROVALS, 'collapsed' => false],
-                    ['id' => self::BLOCK_TASKS, 'collapsed' => false],
-                    ['id' => self::BLOCK_NOTES, 'collapsed' => false],
+                    self::defaultBlock(self::BLOCK_MISSING_APPROVALS),
+                    self::defaultBlock(self::BLOCK_TASKS),
+                    self::defaultBlock(self::BLOCK_NOTES),
                 ],
             ],
             [
                 'id' => 'pipeline',
                 'blocks' => [
-                    ['id' => self::BLOCK_CARGOS, 'collapsed' => false],
-                    ['id' => self::BLOCK_CONTACTS, 'collapsed' => false],
-                    ['id' => self::BLOCK_LAST_CONTACTS, 'collapsed' => false],
-                    ['id' => self::BLOCK_NEVER_CONTACTS, 'collapsed' => false],
+                    self::defaultBlock(self::BLOCK_CARGOS),
+                    self::defaultBlock(self::BLOCK_CONTACTS),
+                    self::defaultBlock(self::BLOCK_LAST_CONTACTS),
+                    self::defaultBlock(self::BLOCK_NEVER_CONTACTS),
                 ],
             ],
             [
                 'id' => 'activity',
                 'blocks' => [
-                    ['id' => self::BLOCK_ORDERS, 'collapsed' => false],
-                    ['id' => self::BLOCK_NOTIFICATIONS, 'collapsed' => false],
-                    ['id' => self::BLOCK_MY_LATE_PAYMENTS, 'collapsed' => false],
-                    ['id' => self::BLOCK_CUSTOMER_LATE_PAYMENTS, 'collapsed' => false],
-                    ['id' => self::BLOCK_STOCK_ALERTS, 'collapsed' => false],
+                    self::defaultBlock(self::BLOCK_ORDERS),
+                    self::defaultBlock(self::BLOCK_NOTIFICATIONS),
+                    self::defaultBlock(self::BLOCK_MY_LATE_PAYMENTS),
+                    self::defaultBlock(self::BLOCK_CUSTOMER_LATE_PAYMENTS),
+                    self::defaultBlock(self::BLOCK_STOCK_ALERTS),
                 ],
             ],
         ];
     }
 
     /**
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @return array{id: string, collapsed: bool, background: ?string}
+     */
+    public static function defaultBlock(string $id, bool $collapsed = false, ?string $background = null): array
+    {
+        return [
+            'id' => $id,
+            'collapsed' => $collapsed,
+            'background' => self::normalizeBackground($background),
+        ];
+    }
+
+    /**
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public static function forUser(User $user): array
     {
@@ -122,12 +154,12 @@ class DashboardLayout
 
     /**
      * @param  mixed  $raw
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public static function normalize(mixed $raw): array
     {
         $known = array_flip(self::blockIds());
-        $collapsedById = [];
+        $metaById = [];
         $seen = [];
         $columns = [];
 
@@ -155,12 +187,13 @@ class DashboardLayout
                             continue;
                         }
 
-                        $collapsed = (bool) ($block['collapsed'] ?? false);
-                        $blocks[] = [
-                            'id' => $blockId,
-                            'collapsed' => $collapsed,
-                        ];
-                        $collapsedById[$blockId] = $collapsed;
+                        $normalizedBlock = self::defaultBlock(
+                            $blockId,
+                            (bool) ($block['collapsed'] ?? false),
+                            isset($block['background']) ? (string) $block['background'] : null,
+                        );
+                        $blocks[] = $normalizedBlock;
+                        $metaById[$blockId] = $normalizedBlock;
                         $seen[$blockId] = true;
                     }
 
@@ -181,10 +214,11 @@ class DashboardLayout
                     continue;
                 }
 
-                $blocks[] = [
-                    'id' => $block['id'],
-                    'collapsed' => $collapsedById[$block['id']] ?? $block['collapsed'],
-                ];
+                $blocks[] = self::defaultBlock(
+                    $block['id'],
+                    $metaById[$block['id']]['collapsed'] ?? $block['collapsed'],
+                    $metaById[$block['id']]['background'] ?? null,
+                );
                 $seen[$block['id']] = true;
             }
 
@@ -202,8 +236,8 @@ class DashboardLayout
     /**
      * Keep at most MAX_COLUMNS; spill leftover blocks into the last kept column.
      *
-     * @param  list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>  $columns
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @param  list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>  $columns
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public static function capColumns(array $columns): array
     {
@@ -227,8 +261,8 @@ class DashboardLayout
     }
 
     /**
-     * @param  list<array{id?: string, blocks?: list<array{id?: string, collapsed?: bool}>}>  $columns
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @param  list<array{id?: string, blocks?: list<array{id?: string, collapsed?: bool, background?: ?string}>}>  $columns
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public static function save(User $user, array $columns): array
     {
@@ -251,7 +285,7 @@ class DashboardLayout
     }
 
     /**
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
      */
     public static function toggleCollapsed(User $user, string $blockId, ?bool $collapsed = null): array
     {
@@ -265,6 +299,35 @@ class DashboardLayout
                 }
 
                 $block['collapsed'] = $collapsed ?? ! $block['collapsed'];
+                $found = true;
+                break 2;
+            }
+        }
+        unset($column, $block);
+
+        if (! $found) {
+            return $layout;
+        }
+
+        return self::save($user, $layout);
+    }
+
+    /**
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     */
+    public static function setBackground(User $user, string $blockId, ?string $background): array
+    {
+        $layout = self::forUser($user);
+        $found = false;
+        $normalized = self::normalizeBackground($background);
+
+        foreach ($layout as &$column) {
+            foreach ($column['blocks'] as &$block) {
+                if ($block['id'] !== $blockId) {
+                    continue;
+                }
+
+                $block['background'] = $normalized;
                 $found = true;
                 break 2;
             }
@@ -293,5 +356,49 @@ class DashboardLayout
         }
 
         return $map;
+    }
+
+    /**
+     * Flat map of block id => background hex (or null for default white).
+     *
+     * @return array<string, ?string>
+     */
+    public static function backgroundMap(User $user): array
+    {
+        $map = [];
+        foreach (self::forUser($user) as $column) {
+            foreach ($column['blocks'] as $block) {
+                $map[$block['id']] = $block['background'];
+            }
+        }
+
+        return $map;
+    }
+
+    public static function normalizeBackground(mixed $color): ?string
+    {
+        if (! is_string($color)) {
+            return null;
+        }
+
+        $color = strtoupper(trim($color));
+        if ($color === '') {
+            return null;
+        }
+
+        if (preg_match('/^#([A-F0-9]{3})$/', $color, $m) === 1) {
+            $hex = $m[1];
+            $color = '#'.$hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+
+        if (preg_match('/^#([A-F0-9]{6})$/', $color) !== 1) {
+            return null;
+        }
+
+        if ($color === self::DEFAULT_BACKGROUND) {
+            return null;
+        }
+
+        return $color;
     }
 }

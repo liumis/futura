@@ -64,9 +64,9 @@
         }
 
         .ss-view-all-menu__group {
-            font-size: 0.68rem;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.02em;
+            text-transform: none;
             color: #8a8a8a;
             margin-bottom: 0.35rem;
         }
@@ -91,9 +91,9 @@
 
         .ss-view-all-menu__manage {
             color: #222;
-            font-size: 0.8rem;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 0.01em;
+            text-transform: none;
             text-decoration: underline;
         }
     </style>

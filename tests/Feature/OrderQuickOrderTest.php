@@ -33,6 +33,14 @@ class OrderQuickOrderTest extends TestCase
     {
         $this->actingAsAdmin();
 
+        Role::findOrCreate(User::ROLE_CUSTOMER, 'web');
+        $customer = User::factory()->create([
+            'company_name' => 'Test Customer UAB',
+            'name' => 'Jonas',
+            'surname' => 'Jonaitis',
+        ]);
+        $customer->assignRole(User::ROLE_CUSTOMER);
+
         $collection = Collection::factory()->create(['name' => 'Agnona']);
         $color = Color::factory()->create([
             'collection_id' => $collection->id,
@@ -50,6 +58,7 @@ class OrderQuickOrderTest extends TestCase
 
         Livewire::test(CreateOrder::class)
             ->callAction('quickOrder', data: [
+                'user_id' => $customer->id,
                 'raw_text' => 'AGNONA102ARCTIC30 — 4',
                 'lines' => [
                     [
@@ -66,6 +75,7 @@ class OrderQuickOrderTest extends TestCase
                 ],
                 'summary' => 'Užsakymas:',
             ])
+            ->assertSet('data.user_id', $customer->id)
             ->assertSet('data.order_amounts.'.$product->id, 4)
             ->assertSet('orderCartOpen', true);
     }

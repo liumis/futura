@@ -6,10 +6,13 @@ use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Models\CargoItem;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\CargoQuickOrderParser;
+use App\Services\OrderCreateDraft;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -18,21 +21,27 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View as ViewContract;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Renderless;
 
 trait HandlesOrderQuickOrder
 {
     /**
-     * @var array{raw_text: string, lines: list<array<string, mixed>>, summary: string, warehouse_comment: string}
+     * @var array{raw_text: string, lines: list<array<string, mixed>>, summary: string, warehouse_comment: string, user_id: int|null}
      */
     public array $quickOrderDraft = [
         'raw_text' => '',
         'lines' => [],
         'summary' => '',
         'warehouse_comment' => '',
+        'user_id' => null,
     ];
 
     public bool $orderCartOpen = false;
+
+    public bool $orderCreateDraftRestored = false;
+
+    protected ?float $orderCreateDraftPersistedAt = null;
 
     public function quickOrderAction(): Action
     {
@@ -41,9 +50,39 @@ trait HandlesOrderQuickOrder
             ->icon('heroicon-o-bolt')
             ->color('gray')
             ->modalHeading('Quick order')
-            ->modalDescription('Paste plain text from an email. Map collection/color codes and amounts, edit, then add to this order.')
+            ->modalDescription('Paste plain text from an email. Map collection/color codes and amounts, edit, then add to this order. Unfinished work is kept as your personal draft.')
             ->modalWidth('5xl')
             ->schema([
+                Forms\Components\Select::make('user_id')
+                    ->label('Customer')
+                    ->searchable()
+                    ->preload()
+                    ->helperText('Optional while drafting — required when you add lines to the order.')
+                    ->options(fn (): array => $this->quickOrderCustomerOptions())
+                    ->getSearchResultsUsing(fn (string $search): array => $this->quickOrderCustomerOptions($search))
+                    ->getOptionLabelUsing(function (mixed $value): ?string {
+                        if (blank($value)) {
+                            return null;
+                        }
+
+                        $customer = User::query()->find((int) $value);
+
+                        return $customer instanceof User
+                            ? OrderResource::formatCustomerOptionLabel($customer)
+                            : null;
+                    })
+                    ->live()
+                    ->afterStateUpdated(function (mixed $state, Get $get): void {
+                        $this->rememberQuickOrderDraft(
+                            (string) ($get('raw_text') ?? ''),
+                            is_array($get('lines') ?? null) ? $get('lines') : [],
+                            (string) ($get('summary') ?? ''),
+                            trim((string) ($get('warehouse_comment') ?? '')),
+                            filled($state) ? (int) $state : null,
+                        );
+                    })
+                    ->columnSpanFull(),
+
                 Grid::make(2)
                     ->schema([
                         Group::make([
@@ -71,6 +110,7 @@ trait HandlesOrderQuickOrder
                                             $lines,
                                             $summary,
                                             trim((string) ($get('warehouse_comment') ?? '')),
+                                            filled($get('user_id') ?? null) ? (int) $get('user_id') : null,
                                         );
 
                                         $matched = collect($lines)->where('matched', true)->count();
@@ -201,6 +241,7 @@ trait HandlesOrderQuickOrder
                                         $state ?? [],
                                         $summary,
                                         trim((string) ($get('warehouse_comment') ?? '')),
+                                        filled($get('user_id') ?? null) ? (int) $get('user_id') : null,
                                     );
                                 })
                                 ->itemLabel(function (array $state): ?string {
@@ -232,6 +273,7 @@ trait HandlesOrderQuickOrder
                     ]),
             ])
             ->fillForm(fn (): array => [
+                'user_id' => $this->quickOrderCustomerId(),
                 'raw_text' => (string) ($this->quickOrderDraft['raw_text'] ?? ''),
                 'lines' => is_array($this->quickOrderDraft['lines'] ?? null)
                     ? $this->quickOrderDraft['lines']
@@ -248,9 +290,20 @@ trait HandlesOrderQuickOrder
                 $lines = is_array($data['lines'] ?? null) ? $data['lines'] : [];
                 $rawText = (string) ($data['raw_text'] ?? '');
                 $warehouseComment = trim((string) ($data['warehouse_comment'] ?? ''));
+                $customerId = filled($data['user_id'] ?? null) ? (int) $data['user_id'] : null;
                 $parser = app(CargoQuickOrderParser::class);
                 $summary = $parser->summary($lines);
-                $this->rememberQuickOrderDraft($rawText, $lines, $summary, $warehouseComment);
+                $this->rememberQuickOrderDraft($rawText, $lines, $summary, $warehouseComment, $customerId);
+
+                if ($customerId === null) {
+                    Notification::make()
+                        ->title('Select a customer')
+                        ->body('Choose the customer for this order before adding items.')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
 
                 $pending = $parser->unconfirmedSoftMatches($lines);
                 if ($pending !== []) {
@@ -263,6 +316,7 @@ trait HandlesOrderQuickOrder
                     return;
                 }
 
+                $this->data['user_id'] = $customerId;
                 $this->applyQuickOrderLines($lines);
                 $this->data['warehouse_comment'] = $warehouseComment !== '' ? $warehouseComment : null;
                 $this->orderCartOpen = $this->orderCartCount() > 0;
@@ -296,13 +350,208 @@ trait HandlesOrderQuickOrder
         array $lines,
         string $summary,
         string $warehouseComment = '',
+        ?int $userId = null,
     ): void {
         $this->quickOrderDraft = [
             'raw_text' => $rawText,
             'lines' => array_values($lines),
             'summary' => $summary,
             'warehouse_comment' => $warehouseComment,
+            'user_id' => $userId ?? $this->quickOrderCustomerId(),
         ];
+
+        $this->persistOrderCreateDraft(force: true);
+    }
+
+    protected function shouldPersistOrderCreateDraft(): bool
+    {
+        return $this instanceof CreateRecord;
+    }
+
+    public function persistOrderCreateDraft(bool $force = false): void
+    {
+        if (! $this->shouldPersistOrderCreateDraft()) {
+            return;
+        }
+
+        $now = microtime(true);
+        if (
+            ! $force
+            && $this->orderCreateDraftPersistedAt !== null
+            && ($now - $this->orderCreateDraftPersistedAt) < 0.75
+        ) {
+            return;
+        }
+
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        OrderCreateDraft::save($user, [
+            'form' => [
+                'user_id' => $this->data['user_id'] ?? null,
+                'status' => $this->data['status'] ?? null,
+                'package_id' => $this->data['package_id'] ?? null,
+                'pallet_count' => $this->data['pallet_count'] ?? null,
+                'shipping_cost' => $this->data['shipping_cost'] ?? null,
+                'warehouse_comment' => $this->data['warehouse_comment'] ?? null,
+                'order_amounts' => is_array($this->data['order_amounts'] ?? null)
+                    ? $this->data['order_amounts']
+                    : [],
+                'order_notes' => is_array($this->data['order_notes'] ?? null)
+                    ? $this->data['order_notes']
+                    : [],
+            ],
+            'quick_order' => $this->quickOrderDraft,
+            'order_cart_open' => $this->orderCartOpen,
+        ]);
+
+        $this->orderCreateDraftPersistedAt = $now;
+    }
+
+    protected function restoreOrderCreateDraft(): bool
+    {
+        if (! $this->shouldPersistOrderCreateDraft()) {
+            return false;
+        }
+
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        $draft = OrderCreateDraft::forUser($user);
+        if ($draft === null) {
+            return false;
+        }
+
+        foreach ($draft['form'] as $key => $value) {
+            if ($value === null || $value === [] || $value === '') {
+                continue;
+            }
+
+            $this->data[$key] = $value;
+        }
+
+        $this->quickOrderDraft = [
+            'raw_text' => (string) ($draft['quick_order']['raw_text'] ?? ''),
+            'lines' => is_array($draft['quick_order']['lines'] ?? null)
+                ? $draft['quick_order']['lines']
+                : [],
+            'summary' => (string) ($draft['quick_order']['summary'] ?? ''),
+            'warehouse_comment' => (string) ($draft['quick_order']['warehouse_comment'] ?? ''),
+            'user_id' => $draft['quick_order']['user_id'] ?? null,
+        ];
+        $this->orderCartOpen = (bool) ($draft['order_cart_open'] ?? false)
+            || $this->orderCartCount() > 0;
+        $this->orderCreateDraftRestored = true;
+
+        if (method_exists($this, 'form')) {
+            $this->form->fill($this->data);
+        }
+
+        return true;
+    }
+
+    public function clearOrderCreateDraft(bool $notify = true): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if ($user instanceof User) {
+            OrderCreateDraft::clear($user);
+        }
+
+        $this->quickOrderDraft = [
+            'raw_text' => '',
+            'lines' => [],
+            'summary' => '',
+            'warehouse_comment' => '',
+            'user_id' => null,
+        ];
+        $this->orderCreateDraftRestored = false;
+        $this->orderCreateDraftPersistedAt = null;
+
+        if ($notify) {
+            Notification::make()
+                ->title('Order draft cleared')
+                ->success()
+                ->send();
+        }
+    }
+
+    public function clearOrderCreateDraftAction(): Action
+    {
+        return Action::make('clearOrderCreateDraft')
+            ->label('Clear draft')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading('Clear unfinished order draft?')
+            ->modalDescription('Removes the saved draft for this create form (cart, quick-order paste, and comments).')
+            ->visible(fn (): bool => $this->shouldPersistOrderCreateDraft()
+                && (
+                    $this->orderCreateDraftRestored
+                    || $this->orderCartCount() > 0
+                    || trim((string) ($this->quickOrderDraft['raw_text'] ?? '')) !== ''
+                    || (is_array($this->quickOrderDraft['lines'] ?? null) && $this->quickOrderDraft['lines'] !== [])
+                ))
+            ->action(function (): void {
+                $this->clearOrderCart();
+                $this->data['order_notes'] = [];
+                $this->data['warehouse_comment'] = null;
+                $this->clearOrderCreateDraft();
+                if (method_exists($this, 'form')) {
+                    $this->form->fill($this->data);
+                }
+            });
+    }
+
+    protected function quickOrderCustomerId(): ?int
+    {
+        $draftId = $this->quickOrderDraft['user_id'] ?? null;
+        if (filled($draftId)) {
+            return (int) $draftId;
+        }
+
+        $userId = $this->data['user_id'] ?? null;
+        if (blank($userId)) {
+            $userId = $this->form->getRawState()['user_id'] ?? null;
+        }
+
+        return filled($userId) ? (int) $userId : null;
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    protected function quickOrderCustomerOptions(string $search = ''): array
+    {
+        $term = trim($search);
+
+        $query = User::query()
+            ->role(User::ROLE_CUSTOMER)
+            ->orderByRaw('COALESCE(NULLIF(company_name, ""), name) asc')
+            ->limit(40);
+
+        if ($term !== '') {
+            $like = '%'.$term.'%';
+            $query->where(function (Builder $builder) use ($like): void {
+                $builder
+                    ->where('company_name', 'like', $like)
+                    ->orWhere('name', 'like', $like)
+                    ->orWhere('surname', 'like', $like)
+                    ->orWhere('email', 'like', $like);
+            });
+        }
+
+        return $query
+            ->get()
+            ->mapWithKeys(fn (User $customer): array => [
+                $customer->getKey() => OrderResource::formatCustomerOptionLabel($customer),
+            ])
+            ->all();
     }
 
     /**
@@ -338,6 +587,7 @@ trait HandlesOrderQuickOrder
         }
 
         $this->data['order_amounts'] = $amounts;
+        $this->persistOrderCreateDraft(force: true);
 
         Notification::make()
             ->title($added > 0 ? 'Quick order applied' : 'Nothing applied')
@@ -365,6 +615,7 @@ trait HandlesOrderQuickOrder
             : [];
         $amounts[(string) $productId] = max(0, $amount);
         $this->data['order_amounts'] = $amounts;
+        $this->persistOrderCreateDraft();
 
         if ($this->orderCartCount() > 0) {
             $this->orderCartOpen = true;
@@ -382,6 +633,7 @@ trait HandlesOrderQuickOrder
             : [];
         $allNotes[(string) $productId] = $notes;
         $this->data['order_notes'] = $allNotes;
+        $this->persistOrderCreateDraft();
     }
 
     #[Renderless]
@@ -393,6 +645,7 @@ trait HandlesOrderQuickOrder
             : [];
         $amounts[(string) $productId] = $qty;
         $this->data['order_amounts'] = $amounts;
+        $this->persistOrderCreateDraft();
 
         if ($qty === 0 && $this->orderCartCount() === 0) {
             $this->orderCartOpen = false;
@@ -441,6 +694,7 @@ trait HandlesOrderQuickOrder
 
         $this->data['order_amounts'] = $amounts;
         $this->orderCartOpen = false;
+        $this->persistOrderCreateDraft(force: true);
 
         if ($cleared !== []) {
             $this->dispatch('order-amounts-batch-synced', items: $cleared);

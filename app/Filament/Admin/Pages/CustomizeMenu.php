@@ -106,7 +106,7 @@ class CustomizeMenu extends Page
                     'id' => $group['id'] ?? ('tmp-'.$index),
                     'name' => trim((string) ($group['name'] ?? '')),
                     'color' => $group['color'] ?? null,
-                    'sort' => (int) ($group['sort'] ?? $index),
+                    'sort' => $index,
                 ];
             })
             ->filter(fn (array $group): bool => $group['name'] !== '')

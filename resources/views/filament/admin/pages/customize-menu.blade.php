@@ -9,8 +9,9 @@
     >
         <div class="ss-nav-customize__toolbar">
             <p class="ss-nav-customize__hint">
-                This menu is global — changes apply to every user. Drag items between groups, rename labels, hide items
-                (they appear under View all), and pick a shared home page. Personal dashboard layouts stay per user.
+                This menu is global — changes apply to every user. Drag groups to reorder them, drag items between groups,
+                rename labels, hide items (they appear under View all), and pick a shared home page. Personal dashboard
+                layouts stay per user.
             </p>
             <button type="button" class="ss-nav-customize__btn" wire:click="addGroup">
                 Add group
@@ -59,8 +60,9 @@
             </section>
 
             <template x-for="group in groups" :key="group.id">
-                <section class="ss-nav-customize__group" :data-group-id="group.id">
+                <section class="ss-nav-customize__group ss-nav-customize__group--sortable" :data-group-id="group.id">
                     <header class="ss-nav-customize__group-head">
+                        <span class="ss-nav-customize__group-handle" title="Drag group">⋮⋮</span>
                         <input
                             type="text"
                             class="ss-nav-customize__group-name"
@@ -209,6 +211,18 @@
 
                         this.destroySortable();
 
+                        if (this.$refs.board) {
+                            this.sortables.push(Sortable.create(this.$refs.board, {
+                                animation: 150,
+                                draggable: '.ss-nav-customize__group--sortable',
+                                handle: '.ss-nav-customize__group-handle',
+                                ghostClass: 'ss-nav-customize__item--ghost',
+                                filter: '[data-group-id="__ungrouped"]',
+                                preventOnFilter: false,
+                                onEnd: () => this.syncOrder(),
+                            }));
+                        }
+
                         this.$el.querySelectorAll('.ss-nav-customize__list').forEach((list) => {
                             const sortable = Sortable.create(list, {
                                 group: {
@@ -229,7 +243,7 @@
                         const payload = [];
                         this.$el.querySelectorAll('.ss-nav-customize__group').forEach((section) => {
                             const id = section.getAttribute('data-group-id') || '__ungrouped';
-                            const items = Array.from(section.querySelectorAll('.ss-nav-customize__item'))
+                            const items = Array.from(section.querySelectorAll(':scope > .ss-nav-customize__list > .ss-nav-customize__item'))
                                 .map((el) => el.getAttribute('data-item-key'))
                                 .filter(Boolean);
                             payload.push({ id, items });
@@ -291,10 +305,10 @@
             flex: 1;
             min-width: 0;
             font-family: 'Jost', sans-serif;
-            font-size: 0.72rem;
+            font-size: 0.85rem;
             font-weight: 500;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
+            letter-spacing: 0.01em;
+            text-transform: none;
             color: #222;
             border: 0;
             background: transparent;
@@ -336,12 +350,19 @@
             opacity: 0.45;
         }
 
-        .ss-nav-customize__handle {
+        .ss-nav-customize__handle,
+        .ss-nav-customize__group-handle {
             cursor: grab;
             color: #9a9a9a;
             user-select: none;
             line-height: 1.2;
             padding-top: 0.15rem;
+            flex-shrink: 0;
+        }
+
+        .ss-nav-customize__group-handle {
+            padding-top: 0;
+            font-size: 0.95rem;
         }
 
         .ss-nav-customize__item-main {
@@ -381,9 +402,9 @@
             border: 1px solid #c9c9c9;
             background: #fff;
             color: #222;
-            font-size: 0.7rem;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.01em;
+            text-transform: none;
             padding: 0.25rem 0.45rem;
             cursor: pointer;
             white-space: nowrap;
