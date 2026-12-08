@@ -389,9 +389,20 @@ class FuturaSalesInvoicePdfImporter
 
                     continue;
                 }
+
+                $meters = max(1, (int) ($line['meters'] ?? 30));
+                $explicitRolls = null;
+                foreach (['rolls', 'amount', 'qty'] as $rollKey) {
+                    if (array_key_exists($rollKey, $line) && filled($line[$rollKey] ?? null)) {
+                        $explicitRolls = max(1, (int) $line[$rollKey]);
+                        break;
+                    }
+                }
+
                 $lines[] = [
                     'product' => $product,
-                    'meters' => max(1, (int) ($line['meters'] ?? 30)),
+                    'meters' => $meters,
+                    'rolls' => $explicitRolls,
                     'code' => $code,
                 ];
             }
@@ -421,7 +432,7 @@ class FuturaSalesInvoicePdfImporter
                         OrderItem::query()->create([
                             'order_id' => $order->id,
                             'product_id' => $product->id,
-                            'amount' => max(1, $product->rollAmountFromMeters((int) $line['meters'])),
+                            'amount' => self::snapshotLineRollAmount($product, $line),
                         ]);
                         $stats['items_created']++;
                     }
@@ -469,7 +480,7 @@ class FuturaSalesInvoicePdfImporter
                             OrderItem::query()->create([
                                 'order_id' => $order->id,
                                 'product_id' => $product->id,
-                                'amount' => max(1, $product->rollAmountFromMeters((int) $line['meters'])),
+                                'amount' => self::snapshotLineRollAmount($product, $line),
                             ]);
                             $stats['items_created']++;
                         }
@@ -697,5 +708,17 @@ class FuturaSalesInvoicePdfImporter
     private function productLookup(): array
     {
         return $this->orders->productLookup();
+    }
+
+    /**
+     * @param  array{product: Product, meters: int, rolls?: ?int}  $line
+     */
+    private static function snapshotLineRollAmount(Product $product, array $line): int
+    {
+        if (isset($line['rolls']) && is_int($line['rolls']) && $line['rolls'] > 0) {
+            return $line['rolls'];
+        }
+
+        return max(1, $product->rollAmountFromMeters((int) ($line['meters'] ?? 30)));
     }
 }

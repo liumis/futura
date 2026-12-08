@@ -1,0 +1,27 @@
+{
+    "source": "FTE0203.2026.12.08.pdf (Vinilas sale). Parsed locally; PDF not stored. rolls=1 explicit because some AG*30 SKUs still have name=25.",
+    "generated_at": "2026-12-08T17:35:00+00:00",
+    "invoice_count": 1,
+    "errors": [],
+    "rows": [
+        {
+            "invoice_number": "FTE0203",
+            "invoice_date": "2026-12-08",
+            "customer_code": "VINILAS",
+            "customer_name": "Vinilas, UAB",
+            "provider_company_vat": "LT100009844217",
+            "provider_company_id": "304140910",
+            "sum_without_vat": 1161,
+            "vat": 243.81,
+            "sum_inc_vat": 1404.81,
+            "lines": [
+                {"code": "AGNONA126SHARK30", "meters": 30, "rolls": 1},
+                {"code": "AGNONA127MOON30", "meters": 30, "rolls": 1},
+                {"code": "AGNONA132BLUE30", "meters": 30, "rolls": 1},
+                {"code": "AGNONA133NAUTIC30", "meters": 30, "rolls": 1},
+                {"code": "AGNONA135NAVY30", "meters": 30, "rolls": 1},
+                {"code": "ARGANO132SKYDIVER30", "meters": 30, "rolls": 1}
+            ]
+        }
+    ]
+}
