@@ -5,6 +5,8 @@
     /** @var \App\Models\Invoice $invoice */
     $data = \App\Services\InvoicePdfGenerator::buildInvoiceData($invoice);
     $currency = $invoice->currencyCode();
+    $ltFileUrl = $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('lt') : null;
+    $enFileUrl = $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('en') : null;
     $fileUrl = $invoice->displayFileUrl();
     $editUrl = Invoices::getUrl([
         'edit_invoice' => $invoice->getKey(),
@@ -29,7 +31,20 @@
             @endif
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-2">
-            @if (filled($fileUrl))
+            @if (filled($ltFileUrl) && filled($enFileUrl))
+                <a
+                    href="{{ $ltFileUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                >LT</a>
+                <a
+                    href="{{ $enFileUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                >EN</a>
+            @elseif (filled($fileUrl))
                 <a
                     href="{{ $fileUrl }}"
                     target="_blank"

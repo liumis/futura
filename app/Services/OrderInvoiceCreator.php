@@ -99,4 +99,24 @@ class OrderInvoiceCreator
 
         return InvoicePdfGenerator::storeForInvoice($invoice->fresh(), $order);
     }
+
+    /**
+     * Recalculate amounts and regenerate SharePoint LT/EN PDFs for every invoice linked to the order.
+     *
+     * @return list<Invoice>
+     */
+    public static function syncExistingForOrder(Order $order): array
+    {
+        $synced = [];
+
+        foreach ($order->invoiceCollection() as $invoice) {
+            if (! $invoice instanceof Invoice) {
+                continue;
+            }
+
+            $synced[] = self::syncAmountsAndPdf($invoice, $order);
+        }
+
+        return $synced;
+    }
 }

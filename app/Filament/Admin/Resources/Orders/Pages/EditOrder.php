@@ -16,6 +16,7 @@ use App\Models\ProductType;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\FulfillmentOrderMailer;
+use App\Services\OrderInvoiceCreator;
 use App\Services\OrderPackageCalculator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -693,6 +694,25 @@ class EditOrder extends EditRecord
             'Order #'.$freshOrder->id.' line items updated ('.$freshOrder->order_items_count.' lines)',
             $freshOrder,
         );
+
+        try {
+            $syncedInvoices = OrderInvoiceCreator::syncExistingForOrder($freshOrder->load('invoices'));
+            if ($syncedInvoices !== []) {
+                Notification::make()
+                    ->title('Invoice PDF regenerated on SharePoint')
+                    ->body(count($syncedInvoices) === 1
+                        ? 'Linked sales invoice was updated.'
+                        : count($syncedInvoices).' linked sales invoices were updated.')
+                    ->success()
+                    ->send();
+            }
+        } catch (\Throwable $exception) {
+            Notification::make()
+                ->title('Order saved, but invoice PDF was not regenerated')
+                ->body($exception->getMessage())
+                ->warning()
+                ->send();
+        }
 
         if (! $this->sendEmailAfterSave) {
             $this->pendingEmailBody = null;

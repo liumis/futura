@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\InvoiceLanguage;
 use App\Filament\Admin\Concerns\ManagesInvoiceUploads;
+use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Jobs\ImportInvoiceUploadJob;
 use App\Models\BankStatementTransaction;
 use App\Models\CompanySetting;
@@ -24,6 +25,7 @@ use App\Services\InvoiceDefaultFinanceLines;
 use App\Services\InvoiceMailer;
 use App\Services\InvoicePdfGenerator;
 use App\Services\InvoiceSepaExporter;
+use App\Services\OrderInvoiceCreator;
 use App\Services\VatRateResolver;
 use App\Support\Money;
 use App\Support\ReportDateRange;
@@ -1865,6 +1867,14 @@ class Invoices extends Page implements HasForms
                         ->openUrlInNewTab();
                 }
 
+                if ($invoice !== null && filled($invoice->order_id)) {
+                    $actions[] = Action::make('openOrder')
+                        ->label('Open order')
+                        ->icon('heroicon-o-shopping-bag')
+                        ->url(OrderResource::getUrl('edit', ['record' => $invoice->order_id]))
+                        ->openUrlInNewTab();
+                }
+
                 $actions[] = Action::make('deleteInvoice')
                     ->label('Delete')
                     ->color('danger')
@@ -1925,7 +1935,13 @@ class Invoices extends Page implements HasForms
                                 'sumIncVat' => 0,
                                 'hasOrderTotals' => false,
                                 'currency' => 'EUR',
+                                'currencyOptions' => [],
+                                'editable' => false,
+                                'invoiceId' => 0,
                                 'fileUrl' => null,
+                                'ltFileUrl' => null,
+                                'enFileUrl' => null,
+                                'orderEditUrl' => null,
                             ];
                         }
                     })
@@ -2739,6 +2755,143 @@ class Invoices extends Page implements HasForms
     }
 
     /**
+     * Inline currency edit from invoice preview / list.
+     */
+    public function updateInvoiceCurrency(int $invoiceId, mixed $value): bool
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        $code = Currency::normalize(is_string($value) ? $value : null);
+
+        $invoice->forceFill([
+            'currency' => $code,
+        ]);
+        $invoice->syncEuroConversion(refreshRate: true);
+        $invoice->save();
+
+        Notification::make()
+            ->title('Currency updated')
+            ->body($code)
+            ->success()
+            ->send();
+
+        return true;
+    }
+
+    /**
+     * Inline edit of order-line product labels shown on the invoice preview.
+     * Updates catalog Product / Color / Collection (or ProductType for catalogs).
+     */
+    public function updateInvoiceLineField(int $invoiceId, int $productId, string $field, mixed $value): bool
+    {
+        if (! in_array($field, ['collection', 'color', 'product_code'], true)) {
+            return false;
+        }
+
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        if ($invoice->order_id === null || $productId <= 0) {
+            Notification::make()
+                ->title('Line is not linked to an order product')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $belongsToOrder = Order::query()
+            ->whereKey($invoice->order_id)
+            ->whereHas('orderItems', fn ($query) => $query->where('product_id', $productId))
+            ->exists();
+
+        if (! $belongsToOrder) {
+            Notification::make()
+                ->title('Product is not on this invoice order')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $product = \App\Models\Product::query()
+            ->with(['color.collection', 'productType'])
+            ->find($productId);
+
+        if ($product === null) {
+            Notification::make()
+                ->title('Product not found')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $text = trim((string) ($value ?? ''));
+        if ($text === '') {
+            Notification::make()
+                ->title('Value is required')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        if ($field === 'product_code') {
+            if (filled($product->alternative_code)) {
+                $product->forceFill(['alternative_code' => $text])->save();
+            } else {
+                $product->forceFill(['product_code' => $text])->save();
+            }
+        } elseif ($product->isCatalog()) {
+            if ($field === 'collection') {
+                $type = $product->productType;
+                if ($type === null) {
+                    Notification::make()->title('Catalog type missing')->warning()->send();
+
+                    return false;
+                }
+                $type->forceFill(['name' => $text])->save();
+            } else {
+                $product->forceFill(['name' => $text])->save();
+            }
+        } elseif ($field === 'collection') {
+            $collection = $product->color?->collection;
+            if ($collection === null) {
+                Notification::make()->title('Collection missing')->warning()->send();
+
+                return false;
+            }
+            $collection->forceFill(['name' => $text])->save();
+        } else {
+            $color = $product->color;
+            if ($color === null) {
+                Notification::make()->title('Color missing')->warning()->send();
+
+                return false;
+            }
+            $color->forceFill(['color_name' => $text])->save();
+        }
+
+        try {
+            OrderInvoiceCreator::syncAmountsAndPdf($invoice->fresh(['order.user']) ?? $invoice);
+        } catch (Throwable $exception) {
+            Notification::make()
+                ->title('Line updated, but SharePoint PDF was not regenerated')
+                ->body($exception->getMessage())
+                ->warning()
+                ->send();
+
+            return true;
+        }
+
+        Notification::make()
+            ->title('Line updated')
+            ->body('Sales invoice PDF regenerated on SharePoint.')
+            ->success()
+            ->send();
+
+        return true;
+    }
+
+    /**
      * Inline PVM classificator change for one invoice. Keeps net, recalculates VAT/total.
      *
      * @return array{
@@ -2822,7 +2975,7 @@ class Invoices extends Page implements HasForms
     }
 
     /**
-     * Inline edit for sum_without_vat or sum_inc_vat. Recalculates VAT and EUR conversion.
+     * Inline edit for sum_without_vat, sum_inc_vat, or vat. Recalculates related amounts and EUR conversion.
      *
      * @return array{
      *     sum_without_vat: float,
@@ -2835,7 +2988,7 @@ class Invoices extends Page implements HasForms
      */
     public function updateInvoiceSum(int $invoiceId, string $field, mixed $value): array|false
     {
-        if (! in_array($field, ['sum_without_vat', 'sum_inc_vat'], true)) {
+        if (! in_array($field, ['sum_without_vat', 'sum_inc_vat', 'vat'], true)) {
             return false;
         }
 
@@ -2878,11 +3031,14 @@ class Invoices extends Page implements HasForms
 
         if ($field === 'sum_without_vat') {
             $sumWithout = $amount;
-        } else {
+            $vat = round($sumInc - $sumWithout, 2);
+        } elseif ($field === 'sum_inc_vat') {
             $sumInc = $amount;
+            $vat = round($sumInc - $sumWithout, 2);
+        } else {
+            $vat = $amount;
+            $sumInc = round($sumWithout + $vat, 2);
         }
-
-        $vat = round($sumInc - $sumWithout, 2);
 
         $invoice->forceFill([
             'sum_without_vat' => $sumWithout,
@@ -3076,14 +3232,39 @@ class Invoices extends Page implements HasForms
         ]);
 
         $data = InvoicePdfGenerator::buildInvoiceData($invoice);
+        $lines = collect($data['lines'] ?? [])
+            ->map(function (array $line) use ($invoice): array {
+                $productId = (int) ($line['product_id'] ?? 0);
+                $line['editable'] = $invoice->order_id !== null && $productId > 0;
+                $line['edit_collection'] = (string) ($line['collection'] ?? '');
+                $line['edit_product_code'] = (string) ($line['product_code'] ?? '');
+
+                if ($productId > 0) {
+                    $product = \App\Models\Product::query()
+                        ->with(['color', 'productType'])
+                        ->find($productId);
+                    if ($product?->isCatalog()) {
+                        $line['edit_color'] = (string) ($product->name ?? '');
+                    } else {
+                        $line['edit_color'] = (string) ($product?->color?->color_name ?? '');
+                    }
+                } else {
+                    $line['edit_color'] = (string) ($line['color'] ?? '');
+                }
+
+                return $line;
+            })
+            ->all();
 
         return [
+            'editable' => true,
+            'invoiceId' => (int) $invoice->getKey(),
             'issuer' => $data['issuer'],
             'customer' => $data['customer'],
             'invoiceNumber' => $data['invoiceNumber'],
             'invoiceDate' => $data['invoiceDate'],
             'orderNumber' => $data['orderNumber'],
-            'lines' => $data['lines'],
+            'lines' => $lines,
             'subtotal' => $data['subtotal'],
             'shipping' => $data['shipping'],
             'sumWithoutVat' => $data['sumWithoutVat'],
@@ -3091,7 +3272,13 @@ class Invoices extends Page implements HasForms
             'sumIncVat' => $data['sumIncVat'],
             'hasOrderTotals' => $invoice->order_id !== null,
             'currency' => $invoice->currencyCode(),
+            'currencyOptions' => Currency::selectOptions($invoice->currencyCode()),
             'fileUrl' => $invoice->displayFileUrl(),
+            'ltFileUrl' => $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('lt') : null,
+            'enFileUrl' => $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('en') : null,
+            'orderEditUrl' => filled($invoice->order_id)
+                ? OrderResource::getUrl('edit', ['record' => $invoice->order_id])
+                : null,
         ];
     }
 

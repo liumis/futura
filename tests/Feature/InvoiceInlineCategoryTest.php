@@ -390,6 +390,115 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame(100.0, (float) $invoice->sum_inc_vat);
     }
 
+    public function test_inline_vat_amount_keeps_net_and_updates_total(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => null,
+            'invoice_number' => 'INV-VAT-AMOUNT',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'deductible_vat' => 21,
+            'sum_inc_vat' => 121,
+            'income_type_id' => \App\Models\IncomeType::query()->create(['name' => 'Sales'])->getKey(),
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceSum', $invoice->getKey(), 'vat', '10.50')
+            ->assertOk();
+
+        $invoice->refresh();
+        $this->assertSame(100.0, (float) $invoice->sum_without_vat);
+        $this->assertSame(10.5, (float) $invoice->vat);
+        $this->assertSame(10.5, (float) $invoice->deductible_vat);
+        $this->assertSame(110.5, (float) $invoice->sum_inc_vat);
+    }
+
+    public function test_inline_currency_update_syncs_euro_amount(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => null,
+            'invoice_number' => 'INV-CURRENCY',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 0,
+            'sum_inc_vat' => 100,
+            'currency' => 'EUR',
+            'income_type_id' => \App\Models\IncomeType::query()->create(['name' => 'Sales'])->getKey(),
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceCurrency', $invoice->getKey(), 'USD')
+            ->assertOk()
+            ->assertNotified('Currency updated');
+
+        $this->assertSame('USD', $invoice->fresh()->currencyCode());
+    }
+
+    public function test_inline_invoice_line_field_updates_product_labels(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $collection = \App\Models\Collection::factory()->create(['name' => 'Agnona']);
+        $color = \App\Models\Color::factory()->create([
+            'collection_id' => $collection->getKey(),
+            'color_name' => 'Arctic',
+            'color_code' => 'AR',
+        ]);
+        $product = \App\Models\Product::factory()->create([
+            'color_id' => $color->getKey(),
+            'product_code' => 'AG-AR-20',
+            'alternative_code' => null,
+            'name' => '20',
+        ]);
+        $order = \App\Models\Order::factory()->create();
+        \App\Models\OrderItem::query()->create([
+            'order_id' => $order->getKey(),
+            'product_id' => $product->getKey(),
+            'amount' => 1,
+        ]);
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => null,
+            'order_id' => $order->getKey(),
+            'invoice_number' => 'FTE0999',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 0,
+            'sum_inc_vat' => 100,
+            'income_type_id' => \App\Models\IncomeType::query()->create(['name' => 'Sales'])->getKey(),
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceLineField', $invoice->getKey(), $product->getKey(), 'collection', 'Borga')
+            ->assertOk();
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceLineField', $invoice->getKey(), $product->getKey(), 'color', 'Black')
+            ->assertOk();
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceLineField', $invoice->getKey(), $product->getKey(), 'product_code', 'BO-BK-20')
+            ->assertOk();
+
+        $this->assertSame('Borga', $collection->fresh()->name);
+        $this->assertSame('Black', $color->fresh()->color_name);
+        $this->assertSame('BO-BK-20', $product->fresh()->product_code);
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

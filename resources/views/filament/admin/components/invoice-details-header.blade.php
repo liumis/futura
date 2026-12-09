@@ -3,20 +3,52 @@
 
     $currency = $currency ?? Money::currency();
     $fileUrl = $fileUrl ?? null;
+    $ltFileUrl = $ltFileUrl ?? null;
+    $enFileUrl = $enFileUrl ?? null;
+    $orderEditUrl = $orderEditUrl ?? null;
+    $editable = (bool) ($editable ?? false);
+    $invoiceId = isset($invoiceId) ? (int) $invoiceId : 0;
+    $currencyOptions = is_array($currencyOptions ?? null) ? $currencyOptions : [];
 @endphp
 
 <div class="invoice-edit-preview">
-    @if (filled($fileUrl))
+    @if (filled($ltFileUrl) || filled($enFileUrl) || filled($fileUrl) || filled($orderEditUrl))
         <div class="mb-3 flex flex-wrap items-center gap-2">
-            <a
-                href="{{ $fileUrl }}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-            >
-                <x-heroicon-m-document-text class="h-3.5 w-3.5" />
-                Open file
-            </a>
+            @if (filled($ltFileUrl) && filled($enFileUrl))
+                <a
+                    href="{{ $ltFileUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                >LT</a>
+                <a
+                    href="{{ $enFileUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                >EN</a>
+            @elseif (filled($fileUrl))
+                <a
+                    href="{{ $fileUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                >
+                    <x-heroicon-m-document-text class="h-3.5 w-3.5" />
+                    Open file
+                </a>
+            @endif
+            @if (filled($orderEditUrl))
+                <a
+                    href="{{ $orderEditUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                    <x-heroicon-m-shopping-bag class="h-3.5 w-3.5" />
+                    Open order
+                </a>
+            @endif
         </div>
     @endif
 
@@ -76,11 +108,92 @@
         </div>
         <div class="invoice-edit-preview__fact">
             <span class="invoice-edit-preview__eyebrow">Date</span>
-            <strong>{{ $invoiceDate ?: '—' }}</strong>
+            @if ($editable && $invoiceId > 0)
+                <div
+                    class="bs-inline-edit"
+                    x-data="{
+                        editing: false,
+                        saving: false,
+                        value: @js($invoiceDate ?: ''),
+                        draft: '',
+                        start() {
+                            this.draft = this.value || '';
+                            this.editing = true;
+                            this.$nextTick(() => this.$refs.input?.focus());
+                        },
+                        cancel() { this.editing = false; this.saving = false; },
+                        async save() {
+                            this.saving = true;
+                            try {
+                                const ok = await $wire.updateInvoiceDate({{ $invoiceId }}, this.draft || null);
+                                if (! ok) return;
+                                this.value = this.draft;
+                                this.editing = false;
+                            } finally { this.saving = false; }
+                        }
+                    }"
+                >
+                    <button type="button" x-show="! editing" @dblclick.prevent="start()" class="bs-inline-edit__trigger text-left" title="Double-click to edit date">
+                        <strong class="bs-inline-edit__text" x-text="value || '—'"></strong>
+                    </button>
+                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                        <input type="date" x-ref="input" x-model="draft" class="bs-inline-edit__input" @keydown.enter.prevent="save()" @keydown.escape.prevent="cancel()" />
+                        <div class="bs-inline-edit__actions">
+                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            @else
+                <strong>{{ $invoiceDate ?: '—' }}</strong>
+            @endif
         </div>
         <div class="invoice-edit-preview__fact">
             <span class="invoice-edit-preview__eyebrow">Currency</span>
-            <strong>{{ $currency }}</strong>
+            @if ($editable && $invoiceId > 0)
+                <div
+                    class="bs-inline-edit"
+                    x-data="{
+                        editing: false,
+                        saving: false,
+                        value: @js($currency),
+                        draft: '',
+                        options: @js($currencyOptions),
+                        start() {
+                            this.draft = this.value || 'EUR';
+                            this.editing = true;
+                            this.$nextTick(() => this.$refs.input?.focus());
+                        },
+                        cancel() { this.editing = false; this.saving = false; },
+                        async save() {
+                            this.saving = true;
+                            try {
+                                const ok = await $wire.updateInvoiceCurrency({{ $invoiceId }}, this.draft);
+                                if (! ok) return;
+                                this.value = this.draft;
+                                this.editing = false;
+                            } finally { this.saving = false; }
+                        }
+                    }"
+                >
+                    <button type="button" x-show="! editing" @dblclick.prevent="start()" class="bs-inline-edit__trigger text-left" title="Double-click to edit currency">
+                        <strong class="bs-inline-edit__text" x-text="value || '—'"></strong>
+                    </button>
+                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                        <select x-ref="input" x-model="draft" class="bs-inline-edit__input w-36" @keydown.enter.prevent="save()" @keydown.escape.prevent="cancel()">
+                            <template x-for="(label, code) in options" :key="code">
+                                <option :value="code" x-text="label"></option>
+                            </template>
+                        </select>
+                        <div class="bs-inline-edit__actions">
+                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            @else
+                <strong>{{ $currency }}</strong>
+            @endif
         </div>
         @if (filled($orderNumber))
             <div class="invoice-edit-preview__fact">
@@ -109,11 +222,125 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($lines as $line)
+                    @foreach ($lines as $index => $line)
+                        @php
+                            $lineEditable = $editable && $invoiceId > 0 && ($line['editable'] ?? false);
+                            $productId = (int) ($line['product_id'] ?? 0);
+                        @endphp
                         <tr>
-                            <td>{{ $line['collection'] }}</td>
-                            <td>{{ $line['color'] }}</td>
-                            <td>{{ $line['product_code'] }}</td>
+                            <td>
+                                @if ($lineEditable)
+                                    <div
+                                        class="bs-inline-edit"
+                                        x-data="{
+                                            editing: false,
+                                            saving: false,
+                                            value: @js($line['edit_collection'] ?? $line['collection'] ?? ''),
+                                            draft: '',
+                                            start() { this.draft = this.value; this.editing = true; this.$nextTick(() => this.$refs.input?.focus()); },
+                                            cancel() { this.editing = false; this.saving = false; },
+                                            async save() {
+                                                this.saving = true;
+                                                try {
+                                                    const ok = await $wire.updateInvoiceLineField({{ $invoiceId }}, {{ $productId }}, 'collection', this.draft);
+                                                    if (! ok) return;
+                                                    this.value = this.draft;
+                                                    this.editing = false;
+                                                } finally { this.saving = false; }
+                                            }
+                                        }"
+                                    >
+                                        <button type="button" x-show="! editing" @dblclick.prevent="start()" class="bs-inline-edit__trigger text-left" title="Double-click to edit collection">
+                                            <span class="bs-inline-edit__text" x-text="value || '—'"></span>
+                                        </button>
+                                        <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                            <input type="text" x-ref="input" x-model="draft" class="bs-inline-edit__input w-36" @keydown.enter.prevent="save()" @keydown.escape.prevent="cancel()" />
+                                            <div class="bs-inline-edit__actions">
+                                                <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                                <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @else
+                                    {{ $line['collection'] }}
+                                @endif
+                            </td>
+                            <td>
+                                @if ($lineEditable)
+                                    <div
+                                        class="bs-inline-edit"
+                                        x-data="{
+                                            editing: false,
+                                            saving: false,
+                                            value: @js($line['edit_color'] ?? ''),
+                                            display: @js($line['color'] ?? ''),
+                                            draft: '',
+                                            start() { this.draft = this.value; this.editing = true; this.$nextTick(() => this.$refs.input?.focus()); },
+                                            cancel() { this.editing = false; this.saving = false; },
+                                            async save() {
+                                                this.saving = true;
+                                                try {
+                                                    const ok = await $wire.updateInvoiceLineField({{ $invoiceId }}, {{ $productId }}, 'color', this.draft);
+                                                    if (! ok) return;
+                                                    this.value = this.draft;
+                                                    this.display = this.draft;
+                                                    this.editing = false;
+                                                } finally { this.saving = false; }
+                                            }
+                                        }"
+                                    >
+                                        <button type="button" x-show="! editing" @dblclick.prevent="start()" class="bs-inline-edit__trigger text-left" title="Double-click to edit color">
+                                            <span class="bs-inline-edit__text" x-text="display || '—'"></span>
+                                        </button>
+                                        <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                            <input type="text" x-ref="input" x-model="draft" class="bs-inline-edit__input w-36" @keydown.enter.prevent="save()" @keydown.escape.prevent="cancel()" />
+                                            <div class="bs-inline-edit__actions">
+                                                <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                                <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @else
+                                    {{ $line['color'] }}
+                                @endif
+                            </td>
+                            <td>
+                                @if ($lineEditable)
+                                    <div
+                                        class="bs-inline-edit"
+                                        x-data="{
+                                            editing: false,
+                                            saving: false,
+                                            value: @js($line['edit_product_code'] ?? $line['product_code'] ?? ''),
+                                            draft: '',
+                                            start() { this.draft = this.value; this.editing = true; this.$nextTick(() => this.$refs.input?.focus()); },
+                                            cancel() { this.editing = false; this.saving = false; },
+                                            async save() {
+                                                this.saving = true;
+                                                try {
+                                                    const ok = await $wire.updateInvoiceLineField({{ $invoiceId }}, {{ $productId }}, 'product_code', this.draft);
+                                                    if (! ok) return;
+                                                    this.value = this.draft;
+                                                    this.editing = false;
+                                                } finally { this.saving = false; }
+                                            }
+                                        }"
+                                    >
+                                        <button type="button" x-show="! editing" @dblclick.prevent="start()" class="bs-inline-edit__trigger text-left" title="Double-click to edit product code">
+                                            <span class="bs-inline-edit__text" x-text="value || '—'"></span>
+                                        </button>
+                                        <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                            <input type="text" x-ref="input" x-model="draft" class="bs-inline-edit__input w-36" @keydown.enter.prevent="save()" @keydown.escape.prevent="cancel()" />
+                                            <div class="bs-inline-edit__actions">
+                                                <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                                <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @else
+                                    {{ $line['product_code'] }}
+                                @endif
+                            </td>
                             <td>{{ $line['size'] }}</td>
                             <td class="is-num">{{ $line['amount'] }}</td>
                             <td class="is-num">{{ Money::format($line['unit_price'], 2, $currency) }}</td>

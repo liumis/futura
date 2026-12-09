@@ -624,7 +624,15 @@
                                 </span>
                             @endif
                             @php
+                                $invoiceLtPdfUrl = $invoice->canOpenLanguagePdf()
+                                    ? $invoice->displayFileUrl('lt')
+                                    : $invoice->languagePdfUrl('lt');
+                                $invoiceEnPdfUrl = $invoice->canOpenLanguagePdf()
+                                    ? $invoice->displayFileUrl('en')
+                                    : $invoice->languagePdfUrl('en');
                                 $invoicePdfUrl = $invoice->displayFileUrl();
+                                $showBilingualPdfLinks = filled($invoiceLtPdfUrl) && filled($invoiceEnPdfUrl)
+                                    && $invoice->canOpenLanguagePdf();
                             @endphp
                             <div
                                 wire:key="inv-number-{{ $invoice->getKey() }}"
@@ -675,7 +683,23 @@
                                         <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
                                     </button>
                                     <div class="flex flex-nowrap items-center gap-0.5">
-                                        @if (filled($invoicePdfUrl))
+                                        @if ($showBilingualPdfLinks)
+                                            <a
+                                                href="{{ $invoiceLtPdfUrl }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title="Open Lithuanian PDF"
+                                                class="inline-flex items-center rounded-md px-1 py-0.5 text-[11px] font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                            >LT</a>
+                                            <span class="text-[11px] text-gray-300 dark:text-gray-600">/</span>
+                                            <a
+                                                href="{{ $invoiceEnPdfUrl }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title="Open English PDF"
+                                                class="inline-flex items-center rounded-md px-1 py-0.5 text-[11px] font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                            >EN</a>
+                                        @elseif (filled($invoicePdfUrl))
                                             <a
                                                 href="{{ $invoicePdfUrl }}"
                                                 target="_blank"
@@ -1019,66 +1043,124 @@
                             'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
                             'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
                         ])>
-                            <div
-                                wire:key="inv-vat-rate-{{ $invoice->getKey() }}"
-                                class="bs-inline-edit inv-vat-rate-edit"
-                                x-data="{
-                                    editing: false,
-                                    saving: false,
-                                    draft: @js($invoiceVatRateId !== null ? (string) $invoiceVatRateId : ''),
-                                    options: @js($this->vatRateSelectOptions()),
-                                    start() {
-                                        this.draft = @js($invoiceVatRateId !== null ? (string) $invoiceVatRateId : '');
-                                        this.editing = true;
-                                        this.$nextTick(() => this.$refs.input?.focus());
-                                    },
-                                    cancel() {
-                                        this.editing = false;
-                                        this.saving = false;
-                                    },
-                                    async save() {
-                                        this.saving = true;
-                                        try {
-                                            const saved = await $wire.updateInvoiceVatRate(
-                                                {{ $invoice->getKey() }},
-                                                this.draft === '' ? null : this.draft
-                                            );
-                                            if (! saved) {
-                                                return;
-                                            }
+                            <div class="flex flex-col items-end gap-0.5">
+                                <div
+                                    wire:key="inv-vat-amount-{{ $invoice->getKey() }}"
+                                    class="bs-inline-edit inv-sum-edit"
+                                    x-data="{
+                                        editing: false,
+                                        saving: false,
+                                        draft: '',
+                                        start() {
+                                            this.draft = @js(number_format((float) $invoice->vat, 2, '.', ''));
+                                            this.editing = true;
+                                            this.$nextTick(() => this.$refs.input?.focus());
+                                        },
+                                        cancel() {
                                             this.editing = false;
-                                        } finally {
                                             this.saving = false;
+                                        },
+                                        async save() {
+                                            this.saving = true;
+                                            try {
+                                                const saved = await $wire.updateInvoiceSum({{ $invoice->getKey() }}, 'vat', this.draft);
+                                                if (! saved) {
+                                                    return;
+                                                }
+                                                this.editing = false;
+                                            } finally {
+                                                this.saving = false;
+                                            }
                                         }
-                                    }
-                                }"
-                            >
-                                <button
-                                    type="button"
-                                    x-show="! editing"
-                                    @dblclick.prevent="start()"
-                                    class="bs-inline-edit__trigger text-right"
-                                    title="Double-click to change PVM classificator for this invoice"
+                                    }"
                                 >
-                                    <span class="bs-inline-edit__text whitespace-nowrap block">{{ $vatDisplay }}</span>
-                                    <span class="block text-[11px] font-medium tracking-wide text-gray-500 dark:text-gray-400">{{ $invoiceVatClassificator }}</span>
-                                </button>
-                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
-                                    <select
-                                        x-ref="input"
-                                        x-model="draft"
-                                        class="bs-inline-edit__input w-40 text-left"
-                                        @keydown.enter.prevent="save()"
-                                        @keydown.escape.prevent="cancel()"
+                                    <button
+                                        type="button"
+                                        x-show="! editing"
+                                        @dblclick.prevent="start()"
+                                        class="bs-inline-edit__trigger text-right"
+                                        title="Double-click to edit VAT amount"
                                     >
-                                        <option value="">—</option>
-                                        <template x-for="(label, id) in options" :key="id">
-                                            <option :value="id" x-text="label"></option>
-                                        </template>
-                                    </select>
-                                    <div class="bs-inline-edit__actions">
-                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
-                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                        <span class="bs-inline-edit__text whitespace-nowrap">{{ $vatDisplay }}</span>
+                                    </button>
+                                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            x-ref="input"
+                                            x-model="draft"
+                                            class="bs-inline-edit__input w-28 text-right"
+                                            @keydown.enter.prevent="save()"
+                                            @keydown.escape.prevent="cancel()"
+                                        />
+                                        <div class="bs-inline-edit__actions">
+                                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div
+                                    wire:key="inv-vat-rate-{{ $invoice->getKey() }}"
+                                    class="bs-inline-edit inv-vat-rate-edit"
+                                    x-data="{
+                                        editing: false,
+                                        saving: false,
+                                        draft: @js($invoiceVatRateId !== null ? (string) $invoiceVatRateId : ''),
+                                        options: @js($this->vatRateSelectOptions()),
+                                        start() {
+                                            this.draft = @js($invoiceVatRateId !== null ? (string) $invoiceVatRateId : '');
+                                            this.editing = true;
+                                            this.$nextTick(() => this.$refs.input?.focus());
+                                        },
+                                        cancel() {
+                                            this.editing = false;
+                                            this.saving = false;
+                                        },
+                                        async save() {
+                                            this.saving = true;
+                                            try {
+                                                const saved = await $wire.updateInvoiceVatRate(
+                                                    {{ $invoice->getKey() }},
+                                                    this.draft === '' ? null : this.draft
+                                                );
+                                                if (! saved) {
+                                                    return;
+                                                }
+                                                this.editing = false;
+                                            } finally {
+                                                this.saving = false;
+                                            }
+                                        }
+                                    }"
+                                >
+                                    <button
+                                        type="button"
+                                        x-show="! editing"
+                                        @dblclick.prevent="start()"
+                                        class="bs-inline-edit__trigger text-right"
+                                        title="Double-click to change PVM classificator for this invoice"
+                                    >
+                                        <span class="bs-inline-edit__text block text-[11px] font-medium tracking-wide text-gray-500 dark:text-gray-400">{{ $invoiceVatClassificator }}</span>
+                                    </button>
+                                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                        <select
+                                            x-ref="input"
+                                            x-model="draft"
+                                            class="bs-inline-edit__input w-40 text-left"
+                                            @keydown.enter.prevent="save()"
+                                            @keydown.escape.prevent="cancel()"
+                                        >
+                                            <option value="">—</option>
+                                            <template x-for="(label, id) in options" :key="id">
+                                                <option :value="id" x-text="label"></option>
+                                            </template>
+                                        </select>
+                                        <div class="bs-inline-edit__actions">
+                                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1623,17 +1705,21 @@
                         <td class="inv-td inv-td--actions">
                             <div class="flex flex-nowrap items-center gap-0.5">
                                 @php
-                                    $ltPdfUrl = $invoice->languagePdfUrl('lt');
-                                    $enPdfUrl = $invoice->languagePdfUrl('en');
-                                    $primaryPdfUrl = $invoice->primarySharepointUrl();
+                                    $ltPdfUrl = $invoice->canOpenLanguagePdf()
+                                        ? $invoice->displayFileUrl('lt')
+                                        : $invoice->languagePdfUrl('lt');
+                                    $enPdfUrl = $invoice->canOpenLanguagePdf()
+                                        ? $invoice->displayFileUrl('en')
+                                        : $invoice->languagePdfUrl('en');
+                                    $primaryPdfUrl = $invoice->displayFileUrl();
                                 @endphp
-                                @if ($ltPdfUrl && $enPdfUrl)
+                                @if ($ltPdfUrl && $enPdfUrl && $invoice->canOpenLanguagePdf())
                                     <span class="inline-flex flex-nowrap items-center gap-0.5">
                                         <a
                                             href="{{ $ltPdfUrl }}"
                                             target="_blank"
                                             rel="noopener"
-                                            title="Open Lithuanian invoice on SharePoint"
+                                            title="Open Lithuanian invoice PDF"
                                             class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
                                         >
                                             LT
@@ -1643,7 +1729,7 @@
                                             href="{{ $enPdfUrl }}"
                                             target="_blank"
                                             rel="noopener"
-                                            title="Open English invoice on SharePoint"
+                                            title="Open English invoice PDF"
                                             class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
                                         >
                                             EN
