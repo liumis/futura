@@ -13,15 +13,15 @@ class SyncCustomerCountriesAndVat extends Command
     protected $signature = 'app:sync-customer-countries-and-vat
                             {--dry-run : Show changes without saving}';
 
-    protected $description = 'Fill missing customer countries and set PVM1 (LT) / PVM4 (export)';
+    protected $description = 'Fill missing customer countries and set PVM1 (LT) / PVM13 (export / intra-EU)';
 
     public function handle(): int
     {
         $pvm1 = VatRate::query()->where('classificator', 'PVM1')->value('id');
-        $pvm4 = VatRate::query()->where('classificator', 'PVM4')->value('id');
+        $pvm13 = VatRate::query()->where('classificator', 'PVM13')->value('id');
 
-        if ($pvm1 === null || $pvm4 === null) {
-            $this->error('PVM1 and/or PVM4 vat rates are missing.');
+        if ($pvm1 === null || $pvm13 === null) {
+            $this->error('PVM1 and/or PVM13 vat rates are missing.');
 
             return self::FAILURE;
         }
@@ -32,10 +32,10 @@ class SyncCustomerCountriesAndVat extends Command
         User::query()
             ->role(User::ROLE_CUSTOMER)
             ->orderBy('id')
-            ->each(function (User $user) use ($pvm1, $pvm4, $dryRun, &$updated): void {
+            ->each(function (User $user) use ($pvm1, $pvm13, $dryRun, &$updated): void {
                 $country = $this->resolveCountry($user);
                 $isLithuania = $this->isLithuania($country);
-                $vatRateId = $isLithuania ? (int) $pvm1 : (int) $pvm4;
+                $vatRateId = $isLithuania ? (int) $pvm1 : (int) $pvm13;
                 $export = ! $isLithuania;
 
                 $changes = [];
@@ -57,7 +57,7 @@ class SyncCustomerCountriesAndVat extends Command
                 $this->line(($dryRun ? '[dry-run] ' : '').$label.' → '
                     .$country
                     .' · '.($export ? 'export' : 'domestic')
-                    .' · '.($isLithuania ? 'PVM1' : 'PVM4'));
+                    .' · '.($isLithuania ? 'PVM1' : 'PVM13'));
 
                 if (! $dryRun) {
                     OriginCountry::query()->firstOrCreate(['name' => $country]);

@@ -68,4 +68,17 @@ class SharepointInvoiceUploaderTest extends TestCase
             ]),
         );
     }
+
+    public function test_packing_slip_remote_file_name_includes_id_date_and_original(): void
+    {
+        $invoice = new Invoice([
+            'invoice_date' => '2026-08-03',
+        ]);
+        $invoice->id = 9;
+
+        $this->assertSame(
+            '9-2026-08-03-packing-slip-pakavimo-lapas.pdf',
+            SharepointInvoiceUploader::packingSlipRemoteFileName($invoice, 'pakavimo-lapas.pdf'),
+        );
+    }
 }

@@ -133,7 +133,7 @@ class FuturaAddressBookCustomerImporter
             'export' => ! $isLithuania,
             'vat_rate_id' => $isLithuania
                 ? VatRate::query()->where('classificator', 'PVM1')->value('id')
-                : VatRate::query()->where('classificator', 'PVM4')->value('id'),
+                : VatRate::query()->where('classificator', 'PVM13')->value('id'),
             'invoice_language' => $isLithuania
                 ? InvoiceLanguage::Lithuanian->value
                 : InvoiceLanguage::English->value,

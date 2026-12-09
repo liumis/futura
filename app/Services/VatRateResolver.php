@@ -35,7 +35,7 @@ class VatRateResolver
     }
 
     /**
-     * LT / domestic → PVM1, export → PVM4.
+     * LT / domestic → PVM1, export (intra-EU goods) → PVM13.
      */
     public static function forCustomerCountry(?User $user): ?VatRate
     {
@@ -51,7 +51,7 @@ class VatRateResolver
             $isExport = true;
         }
 
-        $classificator = $isExport ? 'PVM4' : 'PVM1';
+        $classificator = $isExport ? 'PVM13' : 'PVM1';
 
         return VatRate::query()->where('classificator', $classificator)->first();
     }
@@ -154,18 +154,18 @@ class VatRateResolver
         $classificator = (string) $vatRate->classificator;
         $rate = self::numericRate($vatRate);
 
-        if (in_array($classificator, ['PVM4', 'PVM33', 'PVM16'], true) || $rate <= 0) {
-            if ($classificator === 'PVM16') {
-                return [
-                    'PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).',
-                    'Reverse charge — VAT to be accounted for by the recipient.',
-                ];
-            }
+        if ($classificator === 'PVM25') {
+            return [
+                'PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).',
+                'Reverse charge — VAT to be accounted for by the recipient.',
+            ];
+        }
 
-            if (in_array($classificator, ['PVM15', 'PVM34'], true) && filled($vatRate->description)) {
-                return [(string) $vatRate->description];
-            }
+        if ($classificator === 'NEOBJ.' && filled($vatRate->description)) {
+            return [(string) $vatRate->description];
+        }
 
+        if (in_array($classificator, ['PVM13', 'PVM12', 'PVM14', 'PVM15', 'PVM100', 'PVM48', 'PVM41', 'PVM4'], true) || $rate <= 0) {
             return [
                 'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.',
                 'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',

@@ -211,4 +211,33 @@ class OrderPackageCalculatorTest extends TestCase
         $this->assertStringContainsString('Warehouse comment:', $body);
         $this->assertStringContainsString('Please stack on 2 pallets and mark fragile.', $body);
     }
+
+    public function test_sales_invoice_package_lines_match_legacy_layout(): void
+    {
+        $order = new Order(['tracking_number' => null]);
+        $stats = [
+            'items' => 35,
+            'packages' => 35,
+            'palletes' => 2,
+            'netto' => 1190.0,
+            'brutto' => 1225.0,
+            'plastic' => 10.5,
+            'cardboard_i' => 14.0,
+            'cardboard_ii' => 10.5,
+            'wood' => 40.0,
+        ];
+
+        $this->assertSame(
+            '35 roll. Netto 1190 kg Brutto 1225 kg',
+            OrderPackageCalculator::formatTrackingLine($order, $stats),
+        );
+        $this->assertSame(
+            'WAY-1 35 roll. Netto 1190 kg Brutto 1225 kg',
+            OrderPackageCalculator::formatTrackingLine($order, $stats, packingSlipCode: 'WAY-1'),
+        );
+        $this->assertSame(
+            'Packing: 10,5 kg-plastic; 14 kg-cardboard I; 10,5 kg-cardboard II',
+            OrderPackageCalculator::formatWeightsLine($stats),
+        );
+    }
 }

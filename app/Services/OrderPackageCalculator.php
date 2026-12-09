@@ -79,20 +79,33 @@ class OrderPackageCalculator
      *     wood: float
      * }  $stats
      */
-    public static function formatTrackingLine(Order $order, array $stats, InvoiceLanguage $language = InvoiceLanguage::English): ?string
-    {
+    public static function formatTrackingLine(
+        Order $order,
+        array $stats,
+        InvoiceLanguage $language = InvoiceLanguage::English,
+        ?string $packingSlipCode = null,
+    ): ?string {
         if ($stats['items'] <= 0) {
             return null;
         }
 
-        $unit = InvoicePdfTranslator::strings($language)['roll_unit'];
-        $tracking = trim((string) ($order->tracking_number ?? ''));
+        $t = InvoicePdfTranslator::strings($language);
+        $unit = $t['roll_unit'];
+        $tracking = trim((string) ($packingSlipCode ?? $order->tracking_number ?? ''));
 
-        if ($tracking === '') {
-            return sprintf('%d %s', $stats['items'], $unit);
-        }
+        $rolls = $tracking === ''
+            ? sprintf('%d %s', $stats['items'], $unit)
+            : sprintf('%s %d %s', $tracking, $stats['items'], $unit);
 
-        return sprintf('%s %d %s', $tracking, $stats['items'], $unit);
+        // Legacy layout: "35 roll. Netto 1190 kg Brutto 1225 kg"
+        return sprintf(
+            '%s %s %s kg %s %s kg',
+            $rolls,
+            $t['netto'],
+            self::formatKg($stats['netto']),
+            $t['brutto'],
+            self::formatKg($stats['brutto']),
+        );
     }
 
     /**
@@ -116,11 +129,6 @@ class OrderPackageCalculator
 
         $t = InvoicePdfTranslator::strings($language);
 
-        $parts = [
-            sprintf('%s %s kg', $t['netto'], self::formatKg($stats['netto'])),
-            sprintf('%s %s kg', $t['brutto'], self::formatKg($stats['brutto'])),
-        ];
-
         $packingParts = [];
 
         if ($stats['plastic'] > 0) {
@@ -135,11 +143,12 @@ class OrderPackageCalculator
             $packingParts[] = sprintf('%s kg-%s', self::formatKg($stats['cardboard_ii']), $t['carton_ii']);
         }
 
-        if ($packingParts !== []) {
-            $parts[] = $t['packing'].': '.implode('; ', $packingParts);
+        if ($packingParts === []) {
+            return null;
         }
 
-        return implode('; ', $parts);
+        // Legacy layout: "Packing: 10,5 kg-plastic; 14 kg-cardboard I; 10,5 kg-cardboard II"
+        return $t['packing'].': '.implode('; ', $packingParts);
     }
 
     /**

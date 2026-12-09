@@ -119,7 +119,7 @@ class InvoiceCustomerVatSynchronizer
         );
 
         return VatRate::query()
-            ->where('classificator', $isLt ? 'PVM1' : 'PVM4')
+            ->where('classificator', $isLt ? 'PVM1' : 'PVM13')
             ->first();
     }
 

@@ -176,7 +176,7 @@ class Fr0600ReportBuilder
             return;
         }
 
-        if ($code === 'PVM33' || ($code === 'PVM4' && $rate <= 0)) {
+        if (in_array($code, ['PVM13', 'PVM4'], true) || ($code === 'PVM15' && $rate <= 0)) {
             $fields['18'] = round($fields['18'] + $base, 2);
 
             return;

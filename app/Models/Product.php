@@ -36,6 +36,10 @@ class Product extends Model
         'alternative_code',
         'dsv_code',
         'cost',
+        'weight',
+        'tube_weight',
+        'box_weight',
+        'bag_weight',
         'current_amount',
     ];
 
@@ -47,6 +51,10 @@ class Product extends Model
         return [
             'current_amount' => 'integer',
             'cost' => 'decimal:2',
+            'weight' => 'decimal:4',
+            'tube_weight' => 'decimal:4',
+            'box_weight' => 'decimal:4',
+            'bag_weight' => 'decimal:4',
         ];
     }
 

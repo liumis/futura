@@ -127,6 +127,42 @@ class LedgerMvpTest extends TestCase
         $this->assertSame(100.0, (float) $byCode['5000']->credit);
     }
 
+    public function test_service_sales_lines_use_5001_without_cogs(): void
+    {
+        $income = IncomeType::query()->create(['name' => 'Paslaugos']);
+        $contact = $this->makeContact('Service Buyer UAB', '3');
+
+        $invoice = $this->makeInvoice([
+            'contact_id' => $contact->id,
+            'invoice_number' => 'FTE0300',
+            'invoice_date' => '2026-05-10',
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'sum_inc_vat' => 121,
+            'sum_inc_vat_eur' => 121,
+            'income_type_id' => $income->id,
+            'sales_lines' => [
+                [
+                    'description' => 'Consulting',
+                    'quantity' => 1,
+                    'unit_price' => 100,
+                    'line_total' => 100,
+                ],
+            ],
+        ]);
+
+        InvoiceDefaultFinanceLines::apply($invoice);
+        $invoice->load('financeLines.invoiceCode');
+        $byCode = $invoice->financeLines->keyBy(fn ($line) => $line->invoiceCode->code);
+
+        $this->assertSame(121.0, (float) $byCode['2410']->debit);
+        $this->assertSame(21.0, (float) $byCode['4492']->credit);
+        $this->assertSame(100.0, (float) $byCode['5001']->credit);
+        $this->assertFalse($byCode->has('5000'));
+        $this->assertFalse($byCode->has('6000'));
+        $this->assertFalse($byCode->has('2040'));
+    }
+
     public function test_payroll_month_posts_balanced_accrual(): void
     {
         ExpenseType::query()->create(['name' => 'Atlyginimai']);

@@ -231,7 +231,7 @@ class UserResource extends Resource
                                 $set(
                                     'vat_rate_id',
                                     VatRate::query()
-                                        ->where('classificator', $isLt || blank($state) ? 'PVM1' : 'PVM4')
+                                        ->where('classificator', $isLt || blank($state) ? 'PVM1' : 'PVM13')
                                         ->value('id'),
                                 );
                             })
@@ -245,7 +245,7 @@ class UserResource extends Resource
                                 $set(
                                     'vat_rate_id',
                                     VatRate::query()
-                                        ->where('classificator', $state ? 'PVM4' : 'PVM1')
+                                        ->where('classificator', $state ? 'PVM13' : 'PVM1')
                                         ->value('id'),
                                 );
                             })

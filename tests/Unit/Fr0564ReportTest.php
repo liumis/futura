@@ -51,12 +51,12 @@ class Fr0564ReportTest extends TestCase
         $lithuania = $this->makeContact('LT Buyer', 'Lithuania', 'LT100000000');
         $local = $this->makeContact('Local 21%', 'Portugal', 'PT111111111');
 
-        $this->makeInvoice($portugal, 'PVM4', 0, 1000, '2026-07-05');
-        $this->makeInvoice($portugal, 'PVM4', 0, 1275, '2026-07-18');
-        $this->makeInvoice($ireland, 'PVM4', 0, 10738, '2026-07-20');
-        $this->makeInvoice($lithuania, 'PVM4', 0, 5000, '2026-07-21');
+        $this->makeInvoice($portugal, 'PVM13', 0, 1000, '2026-07-05');
+        $this->makeInvoice($portugal, 'PVM13', 0, 1275, '2026-07-18');
+        $this->makeInvoice($ireland, 'PVM13', 0, 10738, '2026-07-20');
+        $this->makeInvoice($lithuania, 'PVM13', 0, 5000, '2026-07-21');
         $this->makeInvoice($local, 'PVM1', 21, 800, '2026-07-22');
-        $this->makeInvoice($portugal, 'PVM4', 0, 50, '2026-06-30');
+        $this->makeInvoice($portugal, 'PVM13', 0, 50, '2026-06-30');
 
         $report = Fr0564ReportBuilder::build(2026, 7);
 
@@ -81,7 +81,7 @@ class Fr0564ReportTest extends TestCase
     public function test_builder_uses_country_when_vat_has_no_prefix(): void
     {
         $contact = $this->makeContact('CZ Buyer', 'Czech Republic', '26900882');
-        $this->makeInvoice($contact, 'PVM4', 0, 7161, '2026-07-10');
+        $this->makeInvoice($contact, 'PVM13', 0, 7161, '2026-07-10');
 
         $report = Fr0564ReportBuilder::build(2026, 7);
 
@@ -96,8 +96,8 @@ class Fr0564ReportTest extends TestCase
         $noVat = $this->makeContact('No VAT', 'Portugal', null);
         $usa = $this->makeContact('US Buyer', 'United States', 'US123456789');
 
-        $this->makeInvoice($noVat, 'PVM4', 0, 100, '2026-07-10');
-        $this->makeInvoice($usa, 'PVM4', 0, 200, '2026-07-11');
+        $this->makeInvoice($noVat, 'PVM13', 0, 100, '2026-07-10');
+        $this->makeInvoice($usa, 'PVM13', 0, 200, '2026-07-11');
 
         $report = Fr0564ReportBuilder::build(2026, 7);
 
@@ -108,7 +108,7 @@ class Fr0564ReportTest extends TestCase
     public function test_pdf_builds_for_the_month(): void
     {
         $contact = $this->makeContact('PT Buyer', 'Portugal', 'PT509331858');
-        $this->makeInvoice($contact, 'PVM4', 0, 2275, '2026-07-05');
+        $this->makeInvoice($contact, 'PVM13', 0, 2275, '2026-07-05');
 
         $payload = Fr0564PdfGenerator::build(2026, 7);
 

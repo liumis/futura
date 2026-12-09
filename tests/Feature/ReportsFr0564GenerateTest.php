@@ -72,7 +72,7 @@ class ReportsFr0564GenerateTest extends TestCase
             'company_address' => 'Lisbon',
         ]);
         $rate = VatRate::query()->create([
-            'classificator' => 'PVM4',
+            'classificator' => 'PVM13',
             'rate' => 0,
         ]);
         $income = IncomeType::query()->create(['name' => 'Sales']);

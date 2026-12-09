@@ -175,6 +175,23 @@ trait ManagesInvoiceUploads
         return max(0, count($invoice->fresh()?->additionalDocuments() ?? []) - $before);
     }
 
+    protected function storePackingSlipDocuments(Invoice $invoice, mixed $uploads, mixed $originalNames = []): int
+    {
+        $paths = $this->normalizeUploadPaths($uploads);
+        if ($paths === []) {
+            return 0;
+        }
+
+        $before = count($invoice->packingSlipDocuments());
+        SharepointInvoiceUploader::ingestPackingSlipDocuments(
+            $invoice,
+            $paths,
+            $this->normalizeOriginalNames($originalNames),
+        );
+
+        return max(0, count($invoice->fresh()?->packingSlipDocuments() ?? []) - $before);
+    }
+
     /**
      * @return array<string, string>
      */

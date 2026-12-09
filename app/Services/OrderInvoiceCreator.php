@@ -40,6 +40,8 @@ class OrderInvoiceCreator
         $vatRate = VatRateResolver::forUser($order->user);
         [$sumWithoutVat, $vat, $sumIncVat] = VatRateResolver::calculateFromNet((float) $order->amount, $vatRate);
 
+        $tracking = trim((string) ($order->tracking_number ?? ''));
+
         $invoice = Invoice::query()->create([
             'order_id' => $order->id,
             'invoice_series_id' => $series->id,
@@ -54,6 +56,7 @@ class OrderInvoiceCreator
             'payment_term' => Invoice::paymentTermFromCustomer($order->user),
             'paid_amount' => 0,
             'paid' => false,
+            'packing_slip_code' => $tracking !== '' ? $tracking : null,
             'upload_date' => now()->toDateString(),
             'uploaded_by' => auth()->id(),
             'pdf_path' => null,
@@ -80,12 +83,19 @@ class OrderInvoiceCreator
         $vatRate = VatRateResolver::forUser($order->user);
         [$sumWithoutVat, $vat, $sumIncVat] = VatRateResolver::calculateFromNet((float) $order->amount, $vatRate);
 
-        $invoice->update([
+        $tracking = trim((string) ($order->tracking_number ?? ''));
+        $payload = [
             'sum_without_vat' => $sumWithoutVat,
             'vat' => $vat,
             'sum_inc_vat' => $sumIncVat,
             'vat_rate_id' => $vatRate?->id ?? $invoice->vat_rate_id,
-        ]);
+        ];
+
+        if (! $invoice->hasPackingSlipCode() && $tracking !== '') {
+            $payload['packing_slip_code'] = $tracking;
+        }
+
+        $invoice->update($payload);
 
         return InvoicePdfGenerator::storeForInvoice($invoice->fresh(), $order);
     }

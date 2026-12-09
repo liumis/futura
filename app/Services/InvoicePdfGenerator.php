@@ -41,8 +41,15 @@ class InvoicePdfGenerator
         $shipping = round((float) ($order->shipping_cost ?? 0), 2);
         $vatRateModel = VatRateResolver::forInvoice($invoice, $customer);
         $vatRate = VatRateResolver::numericRate($vatRateModel);
+        $packingSlipCode = $invoice->packingSlipCode()
+            ?? (filled($order->tracking_number) ? trim((string) $order->tracking_number) : null);
         $packageStats = OrderPackageCalculator::calculate($order);
-        $packageTrackingLine = OrderPackageCalculator::formatTrackingLine($order, $packageStats, $language);
+        $packageTrackingLine = OrderPackageCalculator::formatTrackingLine(
+            $order,
+            $packageStats,
+            $language,
+            $packingSlipCode,
+        );
         $packageWeightsLine = OrderPackageCalculator::formatWeightsLine($packageStats, $language);
 
         return [
@@ -51,7 +58,8 @@ class InvoicePdfGenerator
             'invoiceNumber' => $invoice->invoice_number ?? ('INV-'.$invoice->id),
             'invoiceDate' => optional($invoice->invoice_date)->format('Y-m-d') ?? now()->format('Y-m-d'),
             'orderNumber' => $order->id,
-            'trackingNumber' => $order->tracking_number,
+            'trackingNumber' => $packingSlipCode,
+            'packingSlipCode' => $packingSlipCode,
             'issuer' => self::issuerBlock($company),
             'customer' => self::customerBlockFromUser($customer),
             'lines' => $lines,
@@ -62,7 +70,7 @@ class InvoicePdfGenerator
             'sumIncVat' => (float) $invoice->sum_inc_vat,
             'vatRate' => $vatRate,
             'vatClassificator' => VatRateResolver::displayLabel($vatRateModel),
-            'vatLegalLines' => InvoicePdfTranslator::legalLines($vatRateModel, $language),
+            'vatLegalLines' => InvoicePdfTranslator::legalLines($vatRateModel, $language, $invoice),
             'packageTrackingLine' => $packageTrackingLine,
             'packageWeightsLine' => $packageWeightsLine,
             'logoDataUri' => self::logoDataUri(),
@@ -87,17 +95,37 @@ class InvoicePdfGenerator
         $vatRateModel = VatRateResolver::forInvoice($invoice, null);
         $vatRate = VatRateResolver::numericRate($vatRateModel);
         $net = round((float) $invoice->sum_without_vat, 2);
-        $goodsLabel = $language === InvoiceLanguage::Lithuanian ? 'Prekės' : 'Goods';
+        $manualLines = $invoice->salesLines();
 
-        $lines = [[
-            'collection' => $goodsLabel,
-            'color' => '—',
-            'product_code' => '—',
-            'size' => '—',
-            'amount' => 1,
-            'unit_price' => $net,
-            'line_total' => $net,
-        ]];
+        if ($manualLines !== []) {
+            $lines = array_map(static function (array $line) use ($language): array {
+                return [
+                    'collection' => $line['description'],
+                    'color' => '—',
+                    'product_code' => '—',
+                    'size' => '—',
+                    'amount' => $line['quantity'],
+                    'unit_price' => $line['unit_price'],
+                    'line_total' => $line['line_total'],
+                ];
+            }, $manualLines);
+            $subtotal = round(array_sum(array_column($manualLines, 'line_total')), 2);
+        } else {
+            $goodsLabel = $invoice->isServiceSalesInvoice()
+                ? ($language === InvoiceLanguage::Lithuanian ? 'Paslaugos' : 'Services')
+                : ($language === InvoiceLanguage::Lithuanian ? 'Prekės' : 'Goods');
+
+            $lines = [[
+                'collection' => $goodsLabel,
+                'color' => '—',
+                'product_code' => '—',
+                'size' => '—',
+                'amount' => 1,
+                'unit_price' => $net,
+                'line_total' => $net,
+            ]];
+            $subtotal = $net;
+        }
 
         return [
             'locale' => $language->value,
@@ -105,18 +133,19 @@ class InvoicePdfGenerator
             'invoiceNumber' => $invoice->invoice_number ?? ('INV-'.$invoice->id),
             'invoiceDate' => optional($invoice->invoice_date)->format('Y-m-d') ?? now()->format('Y-m-d'),
             'orderNumber' => null,
-            'trackingNumber' => null,
+            'trackingNumber' => $invoice->packingSlipCode(),
+            'packingSlipCode' => $invoice->packingSlipCode(),
             'issuer' => self::issuerBlock($company),
             'customer' => self::customerBlockFromContact($invoice->contact),
             'lines' => $lines,
-            'subtotal' => $net,
+            'subtotal' => $subtotal,
             'shipping' => 0.0,
             'sumWithoutVat' => $net,
             'vat' => (float) $invoice->vat,
             'sumIncVat' => (float) $invoice->sum_inc_vat,
             'vatRate' => $vatRate,
             'vatClassificator' => VatRateResolver::displayLabel($vatRateModel),
-            'vatLegalLines' => InvoicePdfTranslator::legalLines($vatRateModel, $language),
+            'vatLegalLines' => InvoicePdfTranslator::legalLines($vatRateModel, $language, $invoice),
             'packageTrackingLine' => null,
             'packageWeightsLine' => null,
             'logoDataUri' => self::logoDataUri(),
@@ -158,16 +187,17 @@ class InvoicePdfGenerator
     /**
      * Generate LT + EN sales PDFs and store both on SharePoint (no local copies).
      */
-    public static function generateBothLanguagesOnSharepoint(Invoice $invoice, ?CompanySetting $company = null): Invoice
-    {
+    public static function generateBothLanguagesOnSharepoint(
+        Invoice $invoice,
+        ?CompanySetting $company = null,
+        ?InvoiceLanguage $preferredLanguage = null,
+    ): Invoice {
         if ($invoice->is_own_account) {
             throw new RuntimeException('Own-account transfers do not get a sales invoice PDF.');
         }
 
         $invoice->loadMissing(['order.user', 'contact', 'vatRate']);
-        $preferred = InvoiceLanguage::normalize(
-            $invoice->order?->user?->invoice_language
-        );
+        $preferred = $preferredLanguage ?? self::preferredLanguageFor($invoice);
 
         foreach ([InvoiceLanguage::Lithuanian, InvoiceLanguage::English] as $language) {
             $data = self::buildInvoiceData($invoice, $company, $language);
@@ -263,6 +293,23 @@ class InvoicePdfGenerator
     /**
      * @return array<string, mixed>
      */
+    private static function preferredLanguageFor(Invoice $invoice): InvoiceLanguage
+    {
+        if ($invoice->order?->user !== null) {
+            return InvoiceLanguage::normalize($invoice->order->user->invoice_language);
+        }
+
+        $email = trim((string) ($invoice->contact?->company_email ?? $invoice->contact?->contact_email ?? ''));
+        if ($email !== '') {
+            $language = User::query()->where('email', $email)->value('invoice_language');
+            if (filled($language)) {
+                return InvoiceLanguage::normalize((string) $language);
+            }
+        }
+
+        return InvoiceLanguage::English;
+    }
+
     private static function issuerBlock(CompanySetting $company): array
     {
         return [

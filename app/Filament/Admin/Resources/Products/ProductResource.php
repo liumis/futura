@@ -99,6 +99,30 @@ class ProductResource extends Resource
                     ->prefix(Money::prefix())
                     ->default(0)
                     ->label(fn (Get $get): string => self::typeRequiresColor($get('product_type_id')) ? 'Cost/m' : 'Cost'),
+
+                Forms\Components\TextInput::make('weight')
+                    ->label(fn (Get $get): string => self::typeRequiresColor($get('product_type_id')) ? 'Weight kg/m' : 'Weight (kg)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.0001),
+
+                Forms\Components\TextInput::make('tube_weight')
+                    ->label('Tube / tūta (kg)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.0001),
+
+                Forms\Components\TextInput::make('box_weight')
+                    ->label('Box / dėžė (kg)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.0001),
+
+                Forms\Components\TextInput::make('bag_weight')
+                    ->label('Bag / maišas (kg)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.0001),
             ]);
     }
 
@@ -166,6 +190,33 @@ class ProductResource extends Resource
                         ->formatStateUsing(fn ($state): string => Money::format((float) ($state ?? 0), 2)),
                     'cost',
                 ),
+
+                Tables\Columns\TextColumn::make('weight')
+                    ->label('Weight')
+                    ->alignEnd()
+                    ->sortable()
+                    ->placeholder('—')
+                    ->formatStateUsing(fn ($state): string => $state === null || $state === ''
+                        ? '—'
+                        : rtrim(rtrim(number_format((float) $state, 4, '.', ''), '0'), '.')),
+
+                Tables\Columns\TextColumn::make('tube_weight')
+                    ->label('Tūta')
+                    ->alignEnd()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->placeholder('—'),
+
+                Tables\Columns\TextColumn::make('box_weight')
+                    ->label('Dėžė')
+                    ->alignEnd()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->placeholder('—'),
+
+                Tables\Columns\TextColumn::make('bag_weight')
+                    ->label('Maišas')
+                    ->alignEnd()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->placeholder('—'),
 
                 Tables\Columns\TextColumn::make('alternative_code')
                     ->searchable()

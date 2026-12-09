@@ -187,11 +187,120 @@ class SharepointInvoiceUploader
     }
 
     /**
+     * Upload packing slips (pakavimo lapas) next to the invoice on SharePoint.
+     *
+     * @param  list<string>  $localPaths
+     * @param  array<string, string>  $originalNames  Stored path => original filename
+     * @return list<array{name: string, path: string, item_id: ?string, web_url: ?string, original_name: string, uploaded_at: string}>
+     */
+    public static function ingestPackingSlipDocuments(Invoice $invoice, array $localPaths, array $originalNames = []): array
+    {
+        $settings = SharepointSetting::instance();
+        if (! $settings->isReady()) {
+            throw new RuntimeException('SharePoint must be enabled and configured. Packing slips are stored only on SharePoint.');
+        }
+
+        $localPaths = array_values(array_filter($localPaths, fn ($path): bool => filled($path) && is_string($path)));
+        if ($localPaths === []) {
+            return $invoice->packingSlipDocuments();
+        }
+
+        if (! $invoice->exists) {
+            throw new RuntimeException('Save the invoice before uploading packing slips.');
+        }
+
+        $folderPath = self::folderPathForInvoice($invoice, $settings);
+        $client = SharepointGraphClient::make($settings);
+        $meta = $invoice->packingSlipDocuments();
+
+        foreach ($localPaths as $localPath) {
+            if (! Storage::disk('public')->exists($localPath)) {
+                throw new RuntimeException('Uploaded file is missing: '.$localPath);
+            }
+
+            $binary = Storage::disk('public')->get($localPath);
+            if (! is_string($binary) || $binary === '') {
+                throw new RuntimeException('Could not read the uploaded packing slip.');
+            }
+
+            $fallbackName = basename(str_replace('\\', '/', $localPath));
+            $originalName = trim((string) ($originalNames[$localPath] ?? $originalNames[$fallbackName] ?? ''));
+            if ($originalName === '') {
+                $originalName = $fallbackName;
+            }
+            $remoteName = self::packingSlipRemoteFileName($invoice, $originalName, $meta, $client);
+            $item = $client->uploadBinary($folderPath, $remoteName, $binary);
+            $path = $folderPath.'/'.$remoteName;
+
+            $meta[] = [
+                'name' => $remoteName,
+                'original_name' => $originalName,
+                'path' => $path,
+                'item_id' => filled($item['id'] ?? null) ? (string) $item['id'] : null,
+                'web_url' => filled($item['webUrl'] ?? null) ? (string) $item['webUrl'] : null,
+                'uploaded_at' => now()->toIso8601String(),
+            ];
+        }
+
+        $invoice->forceFill([
+            'packing_slip_documents' => $meta,
+        ])->save();
+
+        foreach ($localPaths as $localPath) {
+            self::deleteLocalPath($localPath);
+        }
+
+        Log::info('Invoice packing slips stored on SharePoint', [
+            'invoice_id' => $invoice->getKey(),
+            'count' => count($meta),
+            'folder' => $folderPath,
+        ]);
+
+        ActivityLogger::logFileUploaded('Invoice '.$invoice->displayNumber().' packing slips', 'multi', $invoice, [
+            'count' => count($meta),
+            'invoice_id' => $invoice->getKey(),
+            'invoice_number' => $invoice->invoice_number,
+            'sharepoint_folder' => $folderPath,
+            'file_names' => array_values(array_filter(array_map(
+                fn (array $row): ?string => isset($row['name']) ? (string) $row['name'] : null,
+                $meta,
+            ))),
+        ]);
+
+        return $meta;
+    }
+
+    /**
      * @param  list<array{name?: string}>  $existing
      */
     public static function additionalRemoteFileName(
         Invoice $invoice,
         string $originalName,
+        array $existing = [],
+        ?SharepointGraphClient $client = null,
+    ): string {
+        return self::typedRemoteFileName($invoice, $originalName, 'additional', $existing, $client);
+    }
+
+    /**
+     * @param  list<array{name?: string}>  $existing
+     */
+    public static function packingSlipRemoteFileName(
+        Invoice $invoice,
+        string $originalName,
+        array $existing = [],
+        ?SharepointGraphClient $client = null,
+    ): string {
+        return self::typedRemoteFileName($invoice, $originalName, 'packing-slip', $existing, $client);
+    }
+
+    /**
+     * @param  list<array{name?: string}>  $existing
+     */
+    private static function typedRemoteFileName(
+        Invoice $invoice,
+        string $originalName,
+        string $type,
         array $existing = [],
         ?SharepointGraphClient $client = null,
     ): string {
@@ -205,7 +314,7 @@ class SharepointInvoiceUploader
 
         $date = $invoice->invoice_date?->format('Y-m-d') ?: now()->format('Y-m-d');
         $id = filled($invoice->getKey()) ? (string) $invoice->getKey() : 'new';
-        $remoteName = $id.'-'.$date.'-additional-'.$base.'.'.$ext;
+        $remoteName = $id.'-'.$date.'-'.$type.'-'.$base.'.'.$ext;
 
         $used = [];
         foreach ($existing as $row) {

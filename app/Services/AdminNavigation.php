@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AdminModule;
 use App\Filament\Admin\Pages\CustomizeMenu;
 use App\Filament\Admin\Pages\MonthlyPayment;
+use App\Filament\Admin\Pages\IssueInvoice;
 use App\Filament\Admin\Pages\NewInvoice;
 use App\Filament\Admin\Pages\ViewAllMenu;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
@@ -35,6 +36,8 @@ final class AdminNavigation
     public const CTA_NEW_TASK = 'cta:new-task';
 
     public const CTA_NEW_INVOICE = 'cta:new-invoice';
+
+    public const CTA_ISSUE_INVOICE = 'cta:issue-invoice';
 
     public const CTA_NEW_DOCUMENT = 'cta:new-document';
 
@@ -91,10 +94,21 @@ final class AdminNavigation
                 'extra_attributes' => ['class' => 'fi-sidebar-new-order'],
             ],
             [
-                'key' => self::CTA_NEW_INVOICE,
-                'label' => 'New invoice',
+                'key' => self::CTA_ISSUE_INVOICE,
+                'label' => 'Issue invoice',
                 'group' => 'Finances',
-                'icon' => 'heroicon-o-plus-circle',
+                'icon' => 'heroicon-o-document-plus',
+                'sort' => 98,
+                'url' => fn (): string => IssueInvoice::getUrl(),
+                'active_when' => fn (): bool => request()->routeIs(IssueInvoice::getRouteName()),
+                'module' => AdminModule::Finances,
+                'extra_attributes' => ['class' => 'fi-sidebar-new-order'],
+            ],
+            [
+                'key' => self::CTA_NEW_INVOICE,
+                'label' => 'Upload invoice',
+                'group' => 'Finances',
+                'icon' => 'heroicon-o-arrow-up-tray',
                 'sort' => 99,
                 'url' => fn (): string => NewInvoice::getUrl(),
                 'active_when' => fn (): bool => request()->routeIs(NewInvoice::getRouteName()),

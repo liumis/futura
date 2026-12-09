@@ -96,11 +96,11 @@ class Fr0564ReportBuilder
         $code = strtoupper(trim((string) ($invoice->vatRate?->classificator ?? '')));
         $rate = VatRateResolver::numericRate($invoice->vatRate);
 
-        if (in_array($code, ['PVM15', 'PVM34', 'PVM16', 'PVM33'], true)) {
+        if (in_array($code, ['NEOBJ.', 'PVM16', 'PVM20', 'PVM21', 'PVM25', 'PVM41', 'PVM6'], true)) {
             return false;
         }
 
-        if ($code !== 'PVM4' && $rate > 0) {
+        if (! in_array($code, ['PVM13', 'PVM4', 'PVM15', 'PVM12', 'PVM14', 'PVM100', 'PVM48'], true) && $rate > 0) {
             return false;
         }
 

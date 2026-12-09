@@ -357,10 +357,17 @@ class Invoices extends Page implements HasForms
                 ->modalSubmitActionLabel('Confirm all')
                 ->action(fn () => $this->confirmAllSuggestedPayments()),
 
-            Action::make('newInvoice')
-                ->label('New invoice')
-                ->icon('heroicon-o-plus')
+            Action::make('issueInvoice')
+                ->label('Issue invoice')
+                ->icon('heroicon-o-document-plus')
                 ->color('primary')
+                ->tooltip('Create an outgoing invoice (e.g. services) with the next FTE number and generate PDF')
+                ->url(IssueInvoice::getUrl()),
+            Action::make('newInvoice')
+                ->label('Upload invoice')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('gray')
+                ->tooltip('Upload a supplier / incoming invoice PDF')
                 ->url(NewInvoice::getUrl()),
             $this->makeBankPaymentAction(),
             $this->exportSelectedExcelAction(),
@@ -891,6 +898,8 @@ class Invoices extends Page implements HasForms
             'Outstanding',
             'Payment status',
             'CMR',
+            'Packing slip',
+            'Waybill / packing code',
             'Comment',
         ];
 
@@ -918,6 +927,16 @@ class Invoices extends Page implements HasForms
                 default => 'Not required',
             };
 
+            $packingSlip = match (true) {
+                $invoice->hasPackingSlipDocuments() => implode('; ', array_map(
+                    fn (array $file): string => $invoice->additionalDocumentLabel($file),
+                    $invoice->packingSlipDocuments(),
+                )),
+                $invoice->isMissingPackingSlipDocument() => 'Missing',
+                $invoice->requiresPackingSlipDocument() => 'Attached',
+                default => 'Not required',
+            };
+
             $country = trim((string) (
                 $invoice->contact?->company_country
                 ?: $invoice->order?->user?->company_country
@@ -940,6 +959,8 @@ class Invoices extends Page implements HasForms
                 number_format($invoice->outstandingAmount(), 2, '.', ''),
                 $paymentStatus,
                 $cmr,
+                $packingSlip,
+                (string) ($invoice->packingSlipCode() ?? ''),
                 (string) ($invoice->comment ?? ''),
             ];
         })->all();
@@ -1116,6 +1137,26 @@ class Invoices extends Page implements HasForms
                             ->placeholder('All')
                             ->native(false)
                             ->live()
+                            ->columnSpan(['default' => 6, 'md' => 3]),
+
+                        Select::make('packing_slip')
+                            ->label('Packing slip')
+                            ->options([
+                                'missing' => 'Missing (goods sales)',
+                                'attached' => 'Attached (goods sales)',
+                                'with' => 'Has packing slip',
+                                'without' => 'No packing slip',
+                                'not_required' => 'Not required',
+                            ])
+                            ->placeholder('All')
+                            ->native(false)
+                            ->live()
+                            ->columnSpan(['default' => 6, 'md' => 3]),
+
+                        TextInput::make('packing_slip_code')
+                            ->label('Waybill / packing code')
+                            ->placeholder('Search code…')
+                            ->live(debounce: 400)
                             ->columnSpan(['default' => 6, 'md' => 3]),
 
                         Select::make('comment')
@@ -1654,6 +1695,98 @@ class Invoices extends Page implements HasForms
             });
     }
 
+    public function uploadPackingSlipDocumentsAction(): Action
+    {
+        return Action::make('uploadPackingSlipDocuments')
+            ->modalHeading(function (array $arguments): string {
+                $invoice = $this->resolveInvoiceRecord($arguments['invoiceId'] ?? null);
+
+                return 'Packing slip — '.$invoice->displayNumber();
+            })
+            ->modalDescription('Upload packing slip (pakavimo lapas). Files are stored on SharePoint with this invoice.')
+            ->modalSubmitActionLabel('Save')
+            ->fillForm(function (array $arguments): array {
+                $invoice = $this->resolveInvoiceRecord($arguments['invoiceId'] ?? null);
+
+                return [
+                    'packing_slip_code' => $invoice->packingSlipCode(),
+                ];
+            })
+            ->schema([
+                TextInput::make('packing_slip_code')
+                    ->label('Važtaraščio/pakavimo lapo kodas')
+                    ->maxLength(120)
+                    ->helperText('Shown on the sales invoice PDF.')
+                    ->columnSpanFull(),
+
+                Placeholder::make('existing_packing_slip_documents')
+                    ->label('Current files')
+                    ->content(function (): HtmlString {
+                        $invoiceId = $this->mountedInvoiceId();
+                        if ($invoiceId === null) {
+                            return new HtmlString('<span class="text-sm text-gray-500">No packing slips yet.</span>');
+                        }
+
+                        return $this->packingSlipDocumentsListHtml($this->resolveInvoiceRecord($invoiceId));
+                    })
+                    ->columnSpanFull(),
+
+                FileUpload::make('packing_slip_documents')
+                    ->label('Packing slip file(s)')
+                    ->multiple()
+                    ->acceptedFileTypes(self::additionalDocumentMimeTypes())
+                    ->maxSize(UploadLimits::MAX_KILOBYTES)
+                    ->disk('public')
+                    ->directory('invoices/packing-slips')
+                    ->storeFileNamesIn('packing_slip_document_names')
+                    ->helperText(UploadLimits::withExistingNote('PDF or images. Stored on SharePoint. Existing files are kept. Optional if you only update the code.'))
+                    ->columnSpanFull(),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                $invoice = $this->resolveInvoiceRecord($arguments['invoiceId'] ?? null);
+                $code = filled($data['packing_slip_code'] ?? null)
+                    ? trim((string) $data['packing_slip_code'])
+                    : null;
+
+                if ((string) ($invoice->packing_slip_code ?? '') !== (string) ($code ?? '')) {
+                    $invoice->forceFill(['packing_slip_code' => $code])->save();
+                }
+
+                $count = 0;
+                try {
+                    $count = $this->storePackingSlipDocuments(
+                        $invoice,
+                        $data['packing_slip_documents'] ?? [],
+                        $data['packing_slip_document_names'] ?? [],
+                    );
+                } catch (Throwable $exception) {
+                    Notification::make()
+                        ->title('Packing slip was not uploaded')
+                        ->body($exception->getMessage())
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                if ($count < 1 && $code === null && ! $invoice->hasPackingSlipCode()) {
+                    Notification::make()
+                        ->title('Nothing to save')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title($count > 0
+                        ? $count.' packing slip(s) uploaded to SharePoint'
+                        : 'Packing code saved')
+                    ->success()
+                    ->send();
+            });
+    }
+
     public function invoiceDetailsAction(): Action
     {
         return Action::make('invoiceDetails')
@@ -1870,10 +2003,10 @@ class Invoices extends Page implements HasForms
                     ->columnSpanFull(),
 
                 Section::make('Documents')
-                    ->description('CMR and other attachments. Existing SharePoint files are kept.')
+                    ->description('CMR, packing slips, and other attachments. Existing SharePoint files are kept.')
                     ->schema([
                         Placeholder::make('existing_additional_documents')
-                            ->label('On file')
+                            ->label('CMR / additional')
                             ->content(function (): HtmlString {
                                 $invoiceId = $this->mountedInvoiceId();
                                 if ($invoiceId === null) {
@@ -1885,13 +2018,41 @@ class Invoices extends Page implements HasForms
                             ->columnSpanFull(),
 
                         FileUpload::make('additional_documents')
-                            ->label('Add files')
+                            ->label('Add CMR / additional files')
                             ->multiple()
                             ->acceptedFileTypes(self::additionalDocumentMimeTypes())
                             ->maxSize(UploadLimits::MAX_KILOBYTES)
                             ->disk('public')
                             ->directory('invoices/additional')
                             ->storeFileNamesIn('additional_document_names')
+                            ->columnSpanFull(),
+
+                        TextInput::make('packing_slip_code')
+                            ->label('Važtaraščio/pakavimo lapo kodas')
+                            ->maxLength(120)
+                            ->helperText('Shown on the sales invoice PDF.')
+                            ->columnSpanFull(),
+
+                        Placeholder::make('existing_packing_slip_documents')
+                            ->label('Packing slips')
+                            ->content(function (): HtmlString {
+                                $invoiceId = $this->mountedInvoiceId();
+                                if ($invoiceId === null) {
+                                    return new HtmlString('<span class="text-sm text-gray-500">No packing slips yet.</span>');
+                                }
+
+                                return $this->packingSlipDocumentsListHtml($this->resolveInvoiceRecord($invoiceId));
+                            })
+                            ->columnSpanFull(),
+
+                        FileUpload::make('packing_slip_documents')
+                            ->label('Add packing slip')
+                            ->multiple()
+                            ->acceptedFileTypes(self::additionalDocumentMimeTypes())
+                            ->maxSize(UploadLimits::MAX_KILOBYTES)
+                            ->disk('public')
+                            ->directory('invoices/packing-slips')
+                            ->storeFileNamesIn('packing_slip_document_names')
                             ->columnSpanFull(),
                     ])
                     ->collapsed()
@@ -2096,6 +2257,7 @@ class Invoices extends Page implements HasForms
                     'sum_inc_vat_eur' => $invoice->sum_inc_vat_eur !== null ? (float) $invoice->sum_inc_vat_eur : $invoice->amountInEur(),
                     'private_provider' => (bool) $invoice->private_provider,
                     'comment' => $invoice->comment,
+                    'packing_slip_code' => $invoice->packingSlipCode(),
                     'finance_type' => $invoice->financeTypeFilterValue(),
                     'lines' => $lines !== [] ? $lines : [
                         [
@@ -2159,6 +2321,9 @@ class Invoices extends Page implements HasForms
                             'currency' => Currency::normalize(isset($data['currency']) && is_string($data['currency']) ? $data['currency'] : null),
                             'private_provider' => (bool) ($data['private_provider'] ?? false),
                             'comment' => filled($data['comment'] ?? null) ? trim((string) $data['comment']) : null,
+                            'packing_slip_code' => filled($data['packing_slip_code'] ?? null)
+                                ? trim((string) $data['packing_slip_code'])
+                                : null,
                             'income_type_id' => $category['income_type_id'],
                             'expense_type_id' => $category['expense_type_id'],
                             'is_own_account' => $category['is_own_account'],
@@ -2216,7 +2381,28 @@ class Invoices extends Page implements HasForms
                         ->send();
                 }
 
-                $extraDocs = $uploadedCount > 0 ? ' '.$uploadedCount.' additional document(s) uploaded.' : '';
+                $packingSlipCount = 0;
+                try {
+                    $packingSlipCount = $this->storePackingSlipDocuments(
+                        $invoice,
+                        $data['packing_slip_documents'] ?? [],
+                        $data['packing_slip_document_names'] ?? [],
+                    );
+                } catch (Throwable $exception) {
+                    Notification::make()
+                        ->title('Invoice saved, but packing slips were not uploaded')
+                        ->body($exception->getMessage())
+                        ->warning()
+                        ->send();
+                }
+
+                $extraDocs = '';
+                if ($uploadedCount > 0) {
+                    $extraDocs .= ' '.$uploadedCount.' additional document(s) uploaded.';
+                }
+                if ($packingSlipCount > 0) {
+                    $extraDocs .= ' '.$packingSlipCount.' packing slip(s) uploaded.';
+                }
 
                 if (! $balanced) {
                     Notification::make()
@@ -2263,6 +2449,21 @@ class Invoices extends Page implements HasForms
 
         $invoice->forceFill([
             'comment' => $comment,
+        ])->save();
+    }
+
+    #[Renderless]
+    public function updatePackingSlipCode(int $invoiceId, ?string $value): void
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        $code = filled($value) ? trim((string) $value) : null;
+
+        if ((string) ($invoice->packing_slip_code ?? '') === (string) ($code ?? '')) {
+            return;
+        }
+
+        $invoice->forceFill([
+            'packing_slip_code' => $code,
         ])->save();
     }
 
@@ -2331,6 +2532,17 @@ class Invoices extends Page implements HasForms
             return false;
         }
 
+        // Sales / FTE rows must show the buyer — never our own company (would display as "—").
+        if ($invoice->shouldShowSalesCustomer() && $invoice->nameLooksLikeOwnCompany($name)) {
+            Notification::make()
+                ->title('Use the customer company, not Futura')
+                ->body('Outgoing invoices show the buyer. Enter the customer name (e.g. Vinilas, UAB), not Futura Textiles Europe.')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
         if ($invoice->shouldShowSalesCustomer()) {
             $order = $invoice->order;
             $customer = $order instanceof Order ? $order->user : null;
@@ -2339,20 +2551,30 @@ class Invoices extends Page implements HasForms
                     'company_name' => $name,
                 ])->save();
 
+                // Keep invoice contact aligned with the buyer when it was missing / own company.
+                if ($invoice->contact_id === null || $invoice->contactIsOwnCompany()) {
+                    $buyerContact = Contact::syncFromCustomer($customer);
+                    if ((int) $invoice->contact_id !== (int) $buyerContact->getKey()) {
+                        $invoice->forceFill(['contact_id' => $buyerContact->getKey()])->save();
+                    }
+                }
+
                 return [
-                    'label' => $invoice->fresh()?->counterpartLabel() ?? $name,
+                    'label' => $invoice->fresh()?->loadMissing(['contact', 'order.user'])->counterpartLabel() ?? $name,
                 ];
             }
         }
 
         $contact = $invoice->contact;
-        if ($contact === null) {
-            Notification::make()
-                ->title('No company linked to this invoice')
-                ->warning()
-                ->send();
 
-            return false;
+        // Missing contact, or sales row still pointing at our own company: link a (new) counterpart.
+        if ($contact === null || ($invoice->shouldShowSalesCustomer() && $invoice->contactIsOwnCompany())) {
+            $contact = Contact::syncFromCustomerDetails($name);
+            $invoice->forceFill(['contact_id' => $contact->getKey()])->save();
+
+            return [
+                'label' => $invoice->fresh()?->loadMissing('contact')->counterpartLabel() ?? $name,
+            ];
         }
 
         $contact->forceFill([
@@ -2800,9 +3022,29 @@ class Invoices extends Page implements HasForms
 
     private function additionalDocumentsListHtml(Invoice $invoice): HtmlString
     {
-        $files = $invoice->additionalDocuments();
+        return $this->invoiceAttachmentListHtml(
+            $invoice->additionalDocuments(),
+            $invoice,
+            'No additional documents yet.',
+        );
+    }
+
+    private function packingSlipDocumentsListHtml(Invoice $invoice): HtmlString
+    {
+        return $this->invoiceAttachmentListHtml(
+            $invoice->packingSlipDocuments(),
+            $invoice,
+            'No packing slips yet.',
+        );
+    }
+
+    /**
+     * @param  list<array{name: string, path: string, item_id: ?string, web_url: ?string, original_name?: string, uploaded_at?: string}>  $files
+     */
+    private function invoiceAttachmentListHtml(array $files, Invoice $invoice, string $emptyMessage): HtmlString
+    {
         if ($files === []) {
-            return new HtmlString('<span class="text-sm text-gray-500">No additional documents yet.</span>');
+            return new HtmlString('<span class="text-sm text-gray-500">'.e($emptyMessage).'</span>');
         }
 
         $items = [];
@@ -2996,6 +3238,24 @@ class Invoices extends Page implements HasForms
             });
         }
 
+        $packingSlipFilter = $filters['packing_slip'] ?? null;
+        if ($packingSlipFilter === 'with') {
+            $query->whereNotNull('packing_slip_documents')
+                ->whereJsonLength('packing_slip_documents', '>', 0);
+        } elseif ($packingSlipFilter === 'without') {
+            $query->where(function ($builder): void {
+                $builder
+                    ->whereNull('packing_slip_documents')
+                    ->orWhereJsonLength('packing_slip_documents', 0);
+            });
+        }
+        // missing / attached / not_required applied after hydrate (sales heuristics).
+
+        $packingSlipCodeSearch = trim((string) ($filters['packing_slip_code'] ?? ''));
+        if ($packingSlipCodeSearch !== '') {
+            $query->where('packing_slip_code', 'like', '%'.$packingSlipCodeSearch.'%');
+        }
+
         // Count before joins/limit so the UI can warn when the list is truncated.
         $this->filteredRowCount = (int) (clone $query)->toBase()->getCountForPagination();
 
@@ -3048,6 +3308,21 @@ class Invoices extends Page implements HasForms
                 ->values();
         }
 
+        $packingSlipFilter = $filters['packing_slip'] ?? null;
+        if ($packingSlipFilter === 'missing') {
+            $invoices = $invoices
+                ->filter(fn (Invoice $invoice): bool => $invoice->isMissingPackingSlipDocument())
+                ->values();
+        } elseif ($packingSlipFilter === 'attached') {
+            $invoices = $invoices
+                ->filter(fn (Invoice $invoice): bool => $invoice->requiresPackingSlipDocument() && $invoice->hasPackingSlipDocuments())
+                ->values();
+        } elseif ($packingSlipFilter === 'not_required') {
+            $invoices = $invoices
+                ->filter(fn (Invoice $invoice): bool => ! $invoice->requiresPackingSlipDocument())
+                ->values();
+        }
+
         return $invoices;
     }
 
@@ -3067,6 +3342,7 @@ class Invoices extends Page implements HasForms
         $this->sortDirection = in_array($column, [
             'invoice_date',
             'sum_without_vat',
+            'vat',
             'sum_inc_vat',
             'paid_amount',
             'upload_date',
@@ -3093,6 +3369,7 @@ class Invoices extends Page implements HasForms
             'invoice_number',
             'invoice_date',
             'sum_without_vat',
+            'vat',
             'sum_inc_vat',
             'paid_amount',
             'paid',
@@ -3134,6 +3411,9 @@ class Invoices extends Page implements HasForms
                 ->orderBy('invoices.id', 'desc'),
             'sum_without_vat' => $query
                 ->orderBy('invoices.sum_without_vat', $direction)
+                ->orderBy('invoices.id', 'desc'),
+            'vat' => $query
+                ->orderBy('invoices.vat', $direction)
                 ->orderBy('invoices.id', 'desc'),
             'sum_inc_vat' => $query
                 ->orderBy('invoices.sum_inc_vat', $direction)
@@ -3447,7 +3727,9 @@ class Invoices extends Page implements HasForms
             || filled($filters['private_provider'] ?? null)
             || filled($filters['payment_status'] ?? null)
             || filled($filters['comment'] ?? null)
-            || filled($filters['cmr'] ?? null);
+            || filled($filters['cmr'] ?? null)
+            || filled($filters['packing_slip'] ?? null)
+            || filled($filters['packing_slip_code'] ?? null);
     }
 
     /**

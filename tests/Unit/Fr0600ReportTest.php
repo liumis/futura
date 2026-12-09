@@ -46,7 +46,7 @@ class Fr0600ReportTest extends TestCase
     {
         $this->makeInvoice('sales', 'PVM1', 21, 100, 21, '2026-07-10');
         $this->makeInvoice('sales', 'PVM2', 12, 50, 6, '2026-07-12');
-        $this->makeInvoice('sales', 'PVM4', 0, 80, 0, '2026-07-14');
+        $this->makeInvoice('sales', 'PVM13', 0, 80, 0, '2026-07-14');
         $this->makeInvoice('purchases', 'PVM1', 21, 40, 8.40, '2026-07-20');
         $this->makeInvoice('sales', 'PVM1', 21, 10, 2.10, '2026-06-30');
 

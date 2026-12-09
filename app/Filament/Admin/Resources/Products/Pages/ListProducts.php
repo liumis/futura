@@ -7,12 +7,18 @@ use App\Filament\Admin\Resources\Products\ProductResource;
 use App\Models\Color;
 use App\Models\Collection;
 use App\Models\Product;
+use App\Services\ProductWeightExcelImporter;
+use App\Support\UploadLimits;
 use Filament\Actions;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ListProducts extends ListRecords
 {
@@ -23,6 +29,67 @@ class ListProducts extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('importWeights')
+                ->label('Import weights')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('gray')
+                ->modalHeading('Import product weights from Excel')
+                ->modalDescription('Updates Weight / Tūta / Dėžė / Maišas by matching KODAS to product, alternative, or DSV code (Svoriai.xlsx format).')
+                ->modalSubmitActionLabel('Import')
+                ->form([
+                    UploadLimits::apply(
+                        FileUpload::make('file')
+                            ->label('Excel file')
+                            ->acceptedFileTypes([
+                                '.xls',
+                                '.xlsx',
+                                'application/vnd.ms-excel',
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/octet-stream',
+                            ])
+                            ->disk('local')
+                            ->directory('product-weight-imports')
+                            ->visibility('private')
+                            ->required(),
+                        'Columns: KODAS, SVORIS, TŪTA, DĖŽĖ, MAIŠAS.',
+                    ),
+                ])
+                ->action(function (array $data): void {
+                    $relative = $data['file'] ?? null;
+                    if (! is_string($relative) || $relative === '') {
+                        Notification::make()->title('No file uploaded')->danger()->send();
+
+                        return;
+                    }
+
+                    $path = Storage::disk('local')->path($relative);
+                    try {
+                        $stats = app(ProductWeightExcelImporter::class)->import($path);
+                    } catch (Throwable $exception) {
+                        Notification::make()
+                            ->title('Weights were not imported')
+                            ->body($exception->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    $body = $stats['updated'].' updated, '.$stats['unchanged'].' unchanged';
+                    if ($stats['missing'] !== []) {
+                        $sample = implode(', ', array_slice($stats['missing'], 0, 8));
+                        $body .= '. Missing codes: '.$sample;
+                        if (count($stats['missing']) > 8) {
+                            $body .= ' (+'.(count($stats['missing']) - 8).' more)';
+                        }
+                    }
+
+                    Notification::make()
+                        ->title('Product weights imported')
+                        ->body($body)
+                        ->success()
+                        ->send();
+                }),
             Actions\CreateAction::make(),
         ];
     }

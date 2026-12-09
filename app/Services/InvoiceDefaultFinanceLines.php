@@ -254,14 +254,28 @@ class InvoiceDefaultFinanceLines
             $sumIncVat = round($goodsRevenue + $shipping + $vat, 2);
         }
 
-        $template = [
-            ['code' => self::CUSTOMERS, 'debit' => $sumIncVat, 'credit' => 0.0],
-            ['code' => self::SERVICE_REVENUE, 'debit' => 0.0, 'credit' => $shipping],
-            ['code' => self::VAT_OUTPUT, 'debit' => 0.0, 'credit' => $vat],
-            ['code' => self::INVENTORY, 'debit' => 0.0, 'credit' => $cogs],
-            ['code' => self::COGS, 'debit' => $cogs, 'credit' => 0.0],
-            ['code' => self::GOODS_REVENUE, 'debit' => 0.0, 'credit' => $goodsRevenue],
-        ];
+        // Pure service invoices (Paslaugos): all net → 5001, no COGS.
+        if ($invoice->isServiceSalesInvoice()) {
+            $serviceRevenue = round($sumWithoutVat, 2);
+            if ($sumIncVat >= 0.005) {
+                $serviceRevenue = round(max(0, $sumIncVat - $vat), 2);
+            }
+
+            $template = [
+                ['code' => self::CUSTOMERS, 'debit' => $sumIncVat, 'credit' => 0.0],
+                ['code' => self::SERVICE_REVENUE, 'debit' => 0.0, 'credit' => $serviceRevenue],
+                ['code' => self::VAT_OUTPUT, 'debit' => 0.0, 'credit' => $vat],
+            ];
+        } else {
+            $template = [
+                ['code' => self::CUSTOMERS, 'debit' => $sumIncVat, 'credit' => 0.0],
+                ['code' => self::SERVICE_REVENUE, 'debit' => 0.0, 'credit' => $shipping],
+                ['code' => self::VAT_OUTPUT, 'debit' => 0.0, 'credit' => $vat],
+                ['code' => self::INVENTORY, 'debit' => 0.0, 'credit' => $cogs],
+                ['code' => self::COGS, 'debit' => $cogs, 'credit' => 0.0],
+                ['code' => self::GOODS_REVENUE, 'debit' => 0.0, 'credit' => $goodsRevenue],
+            ];
+        }
 
         if ($sign < 0) {
             $template = array_map(static function (array $row): array {

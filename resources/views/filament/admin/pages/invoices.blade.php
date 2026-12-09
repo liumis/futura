@@ -379,6 +379,25 @@
                     <th class="inv-th inv-th--num">
                         <button
                             type="button"
+                            wire:click="sortBy('vat')"
+                            class="inline-flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400"
+                            title="Sort by PVM / VAT"
+                        >
+                            <span>PVM</span>
+                            @if ($this->isSortedBy('vat'))
+                                @if ($this->sortDirectionFor('vat') === 'asc')
+                                    <x-heroicon-m-chevron-up class="h-3.5 w-3.5" />
+                                @else
+                                    <x-heroicon-m-chevron-down class="h-3.5 w-3.5" />
+                                @endif
+                            @else
+                                <x-heroicon-m-chevron-up-down class="h-3.5 w-3.5 text-gray-400" />
+                            @endif
+                        </button>
+                    </th>
+                    <th class="inv-th inv-th--num">
+                        <button
+                            type="button"
                             wire:click="sortBy('sum_inc_vat')"
                             class="inline-flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400"
                             title="Sort by total"
@@ -438,6 +457,7 @@
                         </button>
                     </th>
                     <th class="inv-th">Comment</th>
+                    <th class="inv-th" title="Waybill / packing slip code and SharePoint files.">Packing</th>
                     <th class="inv-th" title="Mark History when CMR is not needed. Export sales otherwise need CMR.">CMR</th>
                     <th class="inv-th">Actions</th>
                 </tr>
@@ -445,7 +465,7 @@
             <tbody class="bg-white dark:bg-gray-900">
                 @if ($invoices->isEmpty())
                     <tr>
-                        <td colspan="14" class="px-4 py-8 text-center text-gray-600 dark:text-gray-300">
+                        <td colspan="16" class="px-4 py-8 text-center text-gray-600 dark:text-gray-300">
                             @php
                                 $monthLabel = $this->selectedMonthLabel();
                             @endphp
@@ -603,6 +623,11 @@
                                     Review
                                 </span>
                             @endif
+                            @php
+                                $invoicePdfUrl = $invoice->primarySharepointUrl()
+                                    ?? $invoice->languagePdfUrl('lt')
+                                    ?? $invoice->languagePdfUrl('en');
+                            @endphp
                             <div
                                 wire:key="inv-number-{{ $invoice->getKey() }}"
                                 class="bs-inline-edit"
@@ -641,16 +666,29 @@
                                     }
                                 }"
                             >
-                                <button
-                                    type="button"
-                                    x-show="! editing"
-                                    @dblclick.prevent="start()"
-                                    class="bs-inline-edit__trigger text-left"
-                                    title="Double-click to edit invoice number"
-                                >
-                                    <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp text-primary-600 dark:text-primary-400" :title="value || ''"></span>
-                                    <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
-                                </button>
+                                <div x-show="! editing" class="flex items-center gap-1 min-w-0">
+                                    @if ($invoicePdfUrl)
+                                        <a
+                                            href="{{ $invoicePdfUrl }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="inv-clamp text-primary-600 hover:underline dark:text-primary-400"
+                                            title="Open invoice PDF on SharePoint"
+                                            x-text="value || 'Open PDF'"
+                                            @dblclick.prevent.stop="start()"
+                                        ></a>
+                                    @else
+                                        <button
+                                            type="button"
+                                            @dblclick.prevent="start()"
+                                            class="bs-inline-edit__trigger text-left"
+                                            title="Double-click to edit invoice number"
+                                        >
+                                            <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp text-primary-600 dark:text-primary-400" :title="value || ''"></span>
+                                            <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
+                                        </button>
+                                    @endif
+                                </div>
                                 <div x-show="editing" x-cloak class="bs-inline-edit__editor">
                                     <input
                                         type="text"
@@ -880,6 +918,11 @@
                                 'expense' => '−'.\App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()),
                                 default => \App\Support\Money::format($invoice->sum_without_vat, 2, $invoice->currencyCode()),
                             };
+                            $vatDisplay = match ($amountKind) {
+                                'income' => '+'.\App\Support\Money::format($invoice->vat, 2, $invoice->currencyCode()),
+                                'expense' => '−'.\App\Support\Money::format($invoice->vat, 2, $invoice->currencyCode()),
+                                default => \App\Support\Money::format($invoice->vat, 2, $invoice->currencyCode()),
+                            };
                             $sumIncDisplay = match ($amountKind) {
                                 'income' => '+'.\App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()),
                                 'expense' => '−'.\App\Support\Money::format($invoice->sum_inc_vat, 2, $invoice->currencyCode()),
@@ -952,6 +995,15 @@
                                     </div>
                                 </div>
                             </div>
+                        </td>
+                        <td @class([
+                            'inv-td inv-td--num font-medium tabular-nums whitespace-nowrap',
+                            'text-success-700 dark:text-success-400' => $amountKind === 'income',
+                            'text-rose-700 dark:text-rose-400' => $amountKind === 'expense',
+                            'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
+                            'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
+                        ])>
+                            {{ $vatDisplay }}
                         </td>
                         <td @class([
                             'inv-td inv-td--num font-medium tabular-nums',
@@ -1295,6 +1347,126 @@
                         </td>
                         <td class="inv-td">
                             @php
+                                $packingSlips = $invoice->packingSlipDocuments();
+                                $requiresPackingSlip = $invoice->requiresPackingSlipDocument();
+                                $missingPackingSlip = $requiresPackingSlip && $packingSlips === [];
+                            @endphp
+                            <div class="flex flex-col items-start gap-1 min-w-0">
+                                <div
+                                    wire:key="inv-packing-code-{{ $invoice->getKey() }}"
+                                    class="bs-inline-edit w-full"
+                                    x-data="{
+                                        editing: false,
+                                        saving: false,
+                                        value: @js($invoice->packingSlipCode()),
+                                        draft: '',
+                                        start() {
+                                            this.draft = this.value ?? '';
+                                            this.editing = true;
+                                            this.$nextTick(() => this.$refs.input?.focus());
+                                        },
+                                        cancel() {
+                                            this.editing = false;
+                                            this.saving = false;
+                                        },
+                                        async save() {
+                                            const next = (this.draft ?? '').trim();
+                                            const current = (this.value ?? '').trim();
+                                            if (next === current) {
+                                                this.editing = false;
+                                                return;
+                                            }
+                                            this.saving = true;
+                                            try {
+                                                await $wire.updatePackingSlipCode({{ $invoice->getKey() }}, next === '' ? null : next);
+                                                this.value = next === '' ? null : next;
+                                                this.editing = false;
+                                            } finally {
+                                                this.saving = false;
+                                            }
+                                        }
+                                    }"
+                                >
+                                    <button
+                                        type="button"
+                                        x-show="! editing"
+                                        @dblclick.prevent="start()"
+                                        class="bs-inline-edit__trigger text-left"
+                                        title="Važtaraščio/pakavimo lapo kodas — double-click to edit"
+                                    >
+                                        <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp font-medium tabular-nums" :title="value || ''"></span>
+                                        <span x-show="! value" class="bs-inline-edit__placeholder">Code…</span>
+                                    </button>
+                                    <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                        <input
+                                            type="text"
+                                            x-ref="input"
+                                            x-model="draft"
+                                            maxlength="120"
+                                            class="bs-inline-edit__input w-36"
+                                            @keydown.enter.prevent="save()"
+                                            @keydown.escape.prevent="cancel()"
+                                        />
+                                        <div class="bs-inline-edit__actions">
+                                            <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                            <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if ($packingSlips === [])
+                                    @if ($missingPackingSlip)
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                            title="Outgoing goods invoice — packing slip missing"
+                                        >
+                                            <x-heroicon-o-exclamation-triangle class="h-3.5 w-3.5" />
+                                            Missing
+                                        </span>
+                                    @endif
+                                    <button
+                                        type="button"
+                                        wire:click="mountAction('uploadPackingSlipDocuments', { invoiceId: {{ $invoice->getKey() }} })"
+                                        title="{{ $requiresPackingSlip ? 'Upload packing slip to SharePoint' : 'Add packing slip' }}"
+                                        class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
+                                    >
+                                        {{ $requiresPackingSlip ? 'Add packing' : 'Add' }}
+                                    </button>
+                                @else
+                                    @if ($requiresPackingSlip)
+                                        <span class="inline-flex items-center gap-1 text-xs font-medium text-success-700 dark:text-success-400" title="Packing slip attached">
+                                            <x-heroicon-o-check-circle class="h-3.5 w-3.5" />
+                                            Packing
+                                        </span>
+                                    @endif
+                                    @foreach ($packingSlips as $file)
+                                        @php
+                                            $label = $invoice->additionalDocumentLabel($file);
+                                            $url = $invoice->additionalDocumentUrl($file);
+                                        @endphp
+                                        <div class="min-w-0">
+                                            @if ($url)
+                                                <a href="{{ $url }}" target="_blank" rel="noopener" class="inv-clamp block text-primary-600 hover:underline dark:text-primary-400" title="{{ $label }}">
+                                                    {{ $label }}
+                                                </a>
+                                            @else
+                                                <span class="inv-clamp block" title="{{ $label }}">{{ $label }}</span>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                    <button
+                                        type="button"
+                                        wire:click="mountAction('uploadPackingSlipDocuments', { invoiceId: {{ $invoice->getKey() }} })"
+                                        title="Add more packing slips / edit code"
+                                        class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
+                                    >
+                                        Add more
+                                    </button>
+                                @endif
+                            </div>
+                        </td>
+                        <td class="inv-td">
+                            @php
                                 $additionalDocuments = $invoice->additionalDocuments();
                                 $isHistory = $invoice->isHistoricalRecord();
                                 $requiresCmr = $invoice->requiresCmrDocument();
@@ -1372,43 +1544,53 @@
                         </td>
                         <td class="inv-td inv-td--actions">
                             <div class="flex flex-nowrap items-center gap-0.5">
-                                @if ($invoice->canOpenLanguagePdf())
-                                    @php
-                                        $ltUrl = $invoice->languagePdfUrl('lt');
-                                        $enUrl = $invoice->languagePdfUrl('en');
-                                    @endphp
+                                @php
+                                    $ltPdfUrl = $invoice->languagePdfUrl('lt');
+                                    $enPdfUrl = $invoice->languagePdfUrl('en');
+                                    $primaryPdfUrl = $invoice->primarySharepointUrl();
+                                @endphp
+                                @if ($ltPdfUrl && $enPdfUrl)
                                     <span class="inline-flex flex-nowrap items-center gap-0.5">
-                                        @if ($ltUrl && $enUrl)
-                                            <a
-                                                href="{{ $ltUrl }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                                title="Open Lithuanian invoice"
-                                                class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
-                                            >
-                                                LT
-                                            </a>
-                                            <span class="text-xs text-gray-400">/</span>
-                                            <a
-                                                href="{{ $enUrl }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                                title="Open English invoice"
-                                                class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
-                                            >
-                                                EN
-                                            </a>
-                                        @endif
+                                        <a
+                                            href="{{ $ltPdfUrl }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                            title="Open Lithuanian invoice on SharePoint"
+                                            class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
+                                        >
+                                            LT
+                                        </a>
+                                        <span class="text-xs text-gray-400">/</span>
+                                        <a
+                                            href="{{ $enPdfUrl }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                            title="Open English invoice on SharePoint"
+                                            class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
+                                        >
+                                            EN
+                                        </a>
                                     </span>
-                                @elseif ($invoice->primarySharepointUrl())
+                                @elseif ($ltPdfUrl || $enPdfUrl)
                                     <a
-                                        href="{{ $invoice->primarySharepointUrl() }}"
+                                        href="{{ $ltPdfUrl ?? $enPdfUrl }}"
                                         target="_blank"
                                         rel="noopener"
-                                        title="Open PDF"
-                                        class="inline-flex items-center rounded-md p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"
+                                        title="Open invoice PDF on SharePoint"
+                                        class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
+                                    >
+                                        {{ $ltPdfUrl ? 'LT' : 'EN' }}
+                                    </a>
+                                @elseif ($primaryPdfUrl)
+                                    <a
+                                        href="{{ $primaryPdfUrl }}"
+                                        target="_blank"
+                                        rel="noopener"
+                                        title="Open invoice PDF on SharePoint"
+                                        class="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
                                     >
                                         <x-heroicon-o-document-text class="h-4 w-4" />
+                                        PDF
                                     </a>
                                 @endif
 
@@ -1430,7 +1612,7 @@
                                     <x-heroicon-o-paper-airplane class="h-4 w-4" />
                                 </button>
 
-                                @if ($invoice->order_id)
+                                @if ($invoice->order_id || $invoice->hasManualSalesLines() || filled($invoice->invoice_series_id))
                                     <button
                                         type="button"
                                         wire:click="regeneratePdf({{ $invoice->getKey() }})"
@@ -1489,6 +1671,10 @@
             [
                 'label' => 'Sum (no VAT)',
                 'value' => \App\Support\Money::format($summary['sum_without_vat']),
+            ],
+            [
+                'label' => 'PVM',
+                'value' => \App\Support\Money::format($summary['vat']),
             ],
             [
                 'label' => 'Sum (total)',

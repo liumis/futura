@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\InvoiceLanguage;
+use App\Models\Invoice;
 use App\Models\VatRate;
 
 class InvoicePdfTranslator
@@ -19,6 +20,7 @@ class InvoicePdfTranslator
                 'invoice_date' => 'Sąskaitos data:',
                 'order_no' => 'Užsakymo Nr.:',
                 'tracking' => 'Sekimo Nr.:',
+                'packing_slip_code' => 'Važtaraščio/pakavimo lapo kodas:',
                 'from' => 'Tiekėjas',
                 'bill_to' => 'Pirkėjas',
                 'company_id' => 'Įmonės kodas:',
@@ -43,7 +45,7 @@ class InvoicePdfTranslator
                 'roll_unit' => 'rit.',
                 'netto' => 'Netto',
                 'brutto' => 'Brutto',
-                'packing' => 'pakavimas',
+                'packing' => 'Pakavimas',
                 'plastic' => 'plastikas',
                 'carton_i' => 'kartonas I',
                 'carton_ii' => 'kartonas II',
@@ -54,6 +56,7 @@ class InvoicePdfTranslator
                 'invoice_date' => 'Invoice date:',
                 'order_no' => 'Order no:',
                 'tracking' => 'Tracking:',
+                'packing_slip_code' => 'Waybill / packing slip code:',
                 'from' => 'From',
                 'bill_to' => 'Bill to',
                 'company_id' => 'Company ID:',
@@ -78,56 +81,69 @@ class InvoicePdfTranslator
                 'roll_unit' => 'roll.',
                 'netto' => 'Netto',
                 'brutto' => 'Brutto',
-                'packing' => 'packing',
+                'packing' => 'Packing',
                 'plastic' => 'plastic',
-                'carton_i' => 'carton I',
-                'carton_ii' => 'carton II',
+                'carton_i' => 'cardboard I',
+                'carton_ii' => 'cardboard II',
             ],
         };
     }
 
     /**
+     * Legal notices for the invoice PDF. Zero-rate / intra-EU export always gets
+     * both LT and EN lines (legacy Futura layout), attached automatically.
+     *
      * @return list<string>
      */
-    public static function legalLines(?VatRate $vatRate, InvoiceLanguage $language): array
+    public static function legalLines(?VatRate $vatRate, InvoiceLanguage $language, ?Invoice $invoice = null): array
     {
-        if ($vatRate === null) {
-            return [];
-        }
-
-        $classificator = (string) $vatRate->classificator;
+        $classificator = $vatRate !== null ? (string) $vatRate->classificator : '';
         $rate = VatRateResolver::numericRate($vatRate);
 
-        if (in_array($classificator, ['PVM4', 'PVM33', 'PVM16'], true) || $rate <= 0) {
-            if ($classificator === 'PVM16') {
-                return match ($language) {
-                    InvoiceLanguage::Lithuanian => [
-                        'PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).',
-                    ],
-                    InvoiceLanguage::English => [
-                        'Reverse charge — VAT to be accounted for by the recipient.',
-                    ],
-                };
-            }
-
-            if (in_array($classificator, ['PVM15', 'PVM34'], true) && filled($vatRate->description)) {
-                return [(string) $vatRate->description];
-            }
-
-            return match ($language) {
-                InvoiceLanguage::Lithuanian => [
-                    'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.',
-                ],
-                InvoiceLanguage::English => [
-                    'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',
-                ],
-            };
+        if ($classificator === 'PVM25') {
+            return [
+                'PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).',
+                'Reverse charge — VAT to be accounted for by the recipient.',
+            ];
         }
 
-        if (filled($vatRate->description)) {
+        if ($classificator === 'NEOBJ.' && filled($vatRate?->description)) {
+            return [(string) $vatRate->description];
+        }
+
+        if (self::shouldAttachZeroRateLegalLines($vatRate, $invoice)) {
+            return [
+                'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.',
+                'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',
+            ];
+        }
+
+        if ($vatRate !== null && filled($vatRate->description)) {
             return [(string) $vatRate->description];
         }
 
         return [];
+    }
+
+    private static function shouldAttachZeroRateLegalLines(?VatRate $vatRate, ?Invoice $invoice): bool
+    {
+        if ($vatRate !== null) {
+            $classificator = (string) $vatRate->classificator;
+            $rate = VatRateResolver::numericRate($vatRate);
+
+            if (in_array($classificator, ['PVM13', 'PVM12', 'PVM14', 'PVM15', 'PVM100', 'PVM48', 'PVM41', 'PVM4'], true) || $rate <= 0) {
+                return true;
+            }
+        }
+
+        if ($invoice === null) {
+            return false;
+        }
+
+        if (abs((float) ($invoice->vat ?? 0)) >= 0.005) {
+            return false;
+        }
+
+        return $invoice->looksLikeSalesInvoice() || $invoice->isExportSale();
     }
 }

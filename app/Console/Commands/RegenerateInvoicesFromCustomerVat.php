@@ -82,7 +82,7 @@ class RegenerateInvoicesFromCustomerVat extends Command
 
                     if ($dryRun) {
                         if ($vatRate === null && $customer === null) {
-                            // Preview will use contact fallback inside sync; show PVM4 default for unknown export contacts
+                            // Preview will use contact fallback inside sync; default for unknown export contacts
                             $vatRate = VatRateResolver::default();
                         }
                         $net = round((float) $invoice->sum_without_vat, 2);

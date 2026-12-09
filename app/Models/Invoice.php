@@ -55,6 +55,9 @@ class Invoice extends Model
         'sharepoint_path',
         'sharepoint_files',
         'additional_documents',
+        'packing_slip_documents',
+        'packing_slip_code',
+        'sales_lines',
     ];
 
     /**
@@ -78,6 +81,8 @@ class Invoice extends Model
             'is_draft' => 'boolean',
             'upload_date' => 'date',
             'additional_documents' => 'array',
+            'packing_slip_documents' => 'array',
+            'sales_lines' => 'array',
             'sharepoint_files' => 'array',
             'deleted_at' => 'datetime',
         ];
@@ -340,7 +345,7 @@ class Invoice extends Model
         return $this->nameLooksLikeOwnCompany((string) ($this->contact?->company_name ?? ''));
     }
 
-    private function nameLooksLikeOwnCompany(string $name): bool
+    public function nameLooksLikeOwnCompany(string $name): bool
     {
         $name = mb_strtolower(trim($name));
 
@@ -539,6 +544,64 @@ class Invoice extends Model
         $id = IncomeType::query()->where('name', 'Prekės')->value('id');
 
         return $id !== null ? (int) $id : null;
+    }
+
+    public static function servicesIncomeTypeId(): ?int
+    {
+        $id = IncomeType::query()->where('name', 'Paslaugos')->value('id');
+
+        return $id !== null ? (int) $id : null;
+    }
+
+    /**
+     * Manual / service invoice line items for generated sales PDFs.
+     *
+     * @return list<array{description: string, quantity: float, unit_price: float, line_total: float}>
+     */
+    public function salesLines(): array
+    {
+        if (! is_array($this->sales_lines)) {
+            return [];
+        }
+
+        $lines = [];
+        foreach ($this->sales_lines as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $description = trim((string) ($row['description'] ?? ''));
+            if ($description === '') {
+                continue;
+            }
+
+            $quantity = round((float) ($row['quantity'] ?? 0), 3);
+            $unitPrice = round((float) ($row['unit_price'] ?? 0), 2);
+            $lineTotal = array_key_exists('line_total', $row)
+                ? round((float) $row['line_total'], 2)
+                : round($quantity * $unitPrice, 2);
+
+            $lines[] = [
+                'description' => $description,
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'line_total' => $lineTotal,
+            ];
+        }
+
+        return $lines;
+    }
+
+    public function hasManualSalesLines(): bool
+    {
+        return $this->salesLines() !== [];
+    }
+
+    public function isServiceSalesInvoice(): bool
+    {
+        $servicesId = self::servicesIncomeTypeId();
+
+        return $servicesId !== null && (int) $this->income_type_id === $servicesId;
     }
 
     public static function goodsExpenseTypeId(): ?int
@@ -1504,6 +1567,61 @@ class Invoice extends Model
     public function hasAdditionalDocuments(): bool
     {
         return $this->additionalDocuments() !== [];
+    }
+
+    /**
+     * @return list<array{name: string, path: string, item_id: ?string, web_url: ?string, original_name?: string, uploaded_at?: string}>
+     */
+    public function packingSlipDocuments(): array
+    {
+        if (! is_array($this->packing_slip_documents)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $this->packing_slip_documents,
+            fn ($file): bool => is_array($file) && filled($file['path'] ?? $file['web_url'] ?? $file['name'] ?? null),
+        ));
+    }
+
+    public function hasPackingSlipDocuments(): bool
+    {
+        return $this->packingSlipDocuments() !== [];
+    }
+
+    public function packingSlipCode(): ?string
+    {
+        $code = trim((string) ($this->packing_slip_code ?? ''));
+
+        return $code !== '' ? $code : null;
+    }
+
+    public function hasPackingSlipCode(): bool
+    {
+        return $this->packingSlipCode() !== null;
+    }
+
+    /**
+     * Outgoing goods sales invoices (order / FTE / Prekės income) expect a packing slip.
+     */
+    public function requiresPackingSlipDocument(): bool
+    {
+        if ($this->is_own_account || $this->expense_type_id !== null) {
+            return false;
+        }
+
+        if ($this->looksLikeSalesInvoice()) {
+            return true;
+        }
+
+        $goodsId = self::goodsIncomeTypeId();
+
+        return $goodsId !== null && (int) $this->income_type_id === $goodsId;
+    }
+
+    public function isMissingPackingSlipDocument(): bool
+    {
+        return $this->requiresPackingSlipDocument() && ! $this->hasPackingSlipDocuments();
     }
 
     /**

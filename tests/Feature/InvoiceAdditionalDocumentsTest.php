@@ -57,6 +57,36 @@ class InvoiceAdditionalDocumentsTest extends TestCase
             ->assertDontSee('1-2026-08-01-additional-CMR.pdf');
     }
 
+    public function test_invoices_list_shows_sharepoint_pdf_link_for_sales_invoice(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Vinilas UAB',
+            'company_id' => '123456789',
+            'company_address' => 'Vilnius',
+        ]);
+
+        Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'FTE0203',
+            'invoice_date' => '2026-12-08',
+            'upload_date' => '2026-12-08',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 1161,
+            'vat' => 243.81,
+            'sum_inc_vat' => 1404.81,
+            'sharepoint_web_url' => 'https://sharepoint.example/invoices/FTE0203.pdf',
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->set('filters.month', 'any')
+            ->assertOk()
+            ->assertSee('FTE0203')
+            ->assertSee('https://sharepoint.example/invoices/FTE0203.pdf')
+            ->assertSee('PDF');
+    }
+
     public function test_invoices_list_shows_add_when_invoice_has_no_additional_documents(): void
     {
         $admin = $this->actingAsAdmin();

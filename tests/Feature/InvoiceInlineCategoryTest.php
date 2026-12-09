@@ -216,6 +216,94 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame('2026-11-09', optional($invoice->fresh()?->invoice_date)?->format('Y-m-d'));
     }
 
+    public function test_inline_counterpart_creates_contact_when_missing(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => null,
+            'invoice_number' => 'INV-NO-CONTACT',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceCounterpart', $invoice->getKey(), 'New Buyer UAB')
+            ->assertOk();
+
+        $invoice->refresh()->load('contact');
+        $this->assertNotNull($invoice->contact_id);
+        $this->assertSame('New Buyer UAB', $invoice->contact?->company_name);
+        $this->assertSame('New Buyer UAB', $invoice->counterpartLabel());
+    }
+
+    public function test_inline_counterpart_rejects_own_company_on_sales_invoice(): void
+    {
+        $admin = $this->actingAsAdmin();
+        IncomeType::query()->create(['name' => 'Prekės']);
+        $incomeId = IncomeType::query()->where('name', 'Prekės')->value('id');
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => null,
+            'invoice_number' => 'FTE0999',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+            'income_type_id' => $incomeId,
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceCounterpart', $invoice->getKey(), 'Futura textiles europe, UAB')
+            ->assertNotified('Use the customer company, not Futura');
+
+        $this->assertNull($invoice->fresh()->contact_id);
+        $this->assertSame('—', $invoice->fresh()->counterpartLabel());
+    }
+
+    public function test_inline_counterpart_on_sales_does_not_rename_own_company_contact(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $own = Contact::query()->create([
+            'company_name' => 'Futura Textiles Europe, UAB',
+            'company_id' => '306740042',
+            'company_address' => 'Vilnius',
+        ]);
+        $income = IncomeType::query()->create(['name' => 'Prekės']);
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => $own->getKey(),
+            'invoice_number' => 'FTE0888',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+            'income_type_id' => $income->getKey(),
+        ]);
+
+        $this->assertSame('—', $invoice->counterpartLabel());
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceCounterpart', $invoice->getKey(), 'Vinilas, UAB')
+            ->assertOk();
+
+        $invoice->refresh()->load('contact');
+        $this->assertSame('Futura Textiles Europe, UAB', $own->fresh()?->company_name);
+        $this->assertNotSame($own->getKey(), $invoice->contact_id);
+        $this->assertSame('Vinilas, UAB', $invoice->counterpartLabel());
+    }
+
     public function test_inline_sum_updates_recalculate_vat_and_warn_unusual_lt_rate(): void
     {
         $admin = $this->actingAsAdmin();

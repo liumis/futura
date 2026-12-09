@@ -764,9 +764,15 @@
 
 
 
-    @if (filled($packageTrackingLine ?? null) || filled($packageWeightsLine ?? null) || filled($vatLegalLines ?? []))
+    @if (filled($packageTrackingLine ?? null) || filled($packageWeightsLine ?? null) || filled($packingSlipCode ?? null) || filled($vatLegalLines ?? []))
 
         <div class="package-info">
+
+            @if (filled($packingSlipCode ?? null))
+
+                <p><strong>{{ $t['packing_slip_code'] ?? 'Waybill / packing slip code:' }}</strong> {{ $packingSlipCode }}</p>
+
+            @endif
 
             @if (filled($packageTrackingLine ?? null))
 
