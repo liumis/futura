@@ -3243,10 +3243,14 @@ class Invoices extends Page implements HasForms
                     $product = \App\Models\Product::query()
                         ->with(['color', 'productType'])
                         ->find($productId);
-                    if ($product?->isCatalog()) {
+                    if ($product === null) {
+                        $line['edit_color'] = (string) ($line['color'] ?? '');
+                    } elseif ($product->isCatalog()) {
                         $line['edit_color'] = (string) ($product->name ?? '');
+                    } elseif ($product->color !== null) {
+                        $line['edit_color'] = (string) $product->color->color_name;
                     } else {
-                        $line['edit_color'] = (string) ($product?->color?->color_name ?? '');
+                        $line['edit_color'] = '';
                     }
                 } else {
                     $line['edit_color'] = (string) ($line['color'] ?? '');
