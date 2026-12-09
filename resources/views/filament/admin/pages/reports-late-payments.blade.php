@@ -70,6 +70,7 @@
                             {{ \App\Services\LatePaymentsReportBuilder::formatDate($row['date']) }}
                         </td>
                         <td class="px-4 py-3 text-gray-700 dark:text-gray-200">
+                            @php($companyUrl = $this->companyUrl($row))
                             <div
                                 wire:key="lp-company-{{ $row['key'] }}"
                                 class="bs-inline-edit"
@@ -112,16 +113,25 @@
                                     }
                                 }"
                             >
-                                <button
-                                    type="button"
+                                <div
                                     x-show="! editing"
-                                    @dblclick.prevent="start()"
                                     class="bs-inline-edit__trigger w-full text-left"
-                                    title="Double-click to edit company"
+                                    title="Open company · double-click to rename"
+                                    @dblclick.prevent="start()"
                                 >
-                                    <span x-show="value" x-text="value" class="bs-inline-edit__text"></span>
+                                    @if (filled($companyUrl))
+                                        <a
+                                            href="{{ $companyUrl }}"
+                                            class="font-medium text-primary-600 hover:underline dark:text-primary-400"
+                                            x-show="value"
+                                            x-text="value"
+                                            @click.stop
+                                        ></a>
+                                    @else
+                                        <span x-show="value" x-text="value" class="bs-inline-edit__text"></span>
+                                    @endif
                                     <span x-show="! value" class="bs-inline-edit__placeholder">Add company</span>
-                                </button>
+                                </div>
                                 <div x-show="editing" x-cloak class="bs-inline-edit__editor">
                                     <input
                                         type="text"

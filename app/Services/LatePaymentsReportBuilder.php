@@ -38,6 +38,7 @@ final class LatePaymentsReportBuilder
      *         record_id: int,
      *         number: string,
      *         date: ?string,
+     *         contact_id: ?int,
      *         company: string,
      *         due_date: ?string,
      *         amount: float,
@@ -286,6 +287,7 @@ final class LatePaymentsReportBuilder
                 'record_id' => (int) $invoice->getKey(),
                 'number' => $invoice->displayNumber(),
                 'date' => $invoice->invoice_date?->toDateString(),
+                'contact_id' => filled($invoice->contact_id) ? (int) $invoice->contact_id : null,
                 'company' => $invoice->contact?->company_name ?: '—',
                 'due_date' => $due?->toDateString(),
                 'amount' => $amount,
@@ -338,6 +340,7 @@ final class LatePaymentsReportBuilder
                     'date' => $payment->isOneTime()
                         ? $payment->due_date?->toDateString()
                         : $payment->start_date?->toDateString(),
+                    'contact_id' => filled($payment->contact_id) ? (int) $payment->contact_id : null,
                     'company' => $payment->contact?->company_name ?: '—',
                     'due_date' => $due->toDateString(),
                     'amount' => $amount,

@@ -156,7 +156,16 @@
                         <td class="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-gray-200">
                             {{ \App\Services\InvoicesChartReportBuilder::formatDate($row['invoice_date'] ?? null) }}
                         </td>
-                        <td class="px-4 py-3 text-gray-700 dark:text-gray-200">{{ $row['company'] }}</td>
+                        <td class="px-4 py-3 text-gray-700 dark:text-gray-200">
+                            @php($companyUrl = $this->companyUrl($row))
+                            @if (filled($companyUrl) && $row['company'] !== '—')
+                                <a href="{{ $companyUrl }}" class="font-medium text-primary-600 hover:underline dark:text-primary-400">
+                                    {{ $row['company'] }}
+                                </a>
+                            @else
+                                {{ $row['company'] }}
+                            @endif
+                        </td>
                         <td class="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-gray-200">
                             {{ \App\Services\InvoicesChartReportBuilder::formatDate($row['due_date'] ?? null) }}
                         </td>

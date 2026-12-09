@@ -3,12 +3,13 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Support\ReportListLinks;
 use App\Models\Contact;
 use App\Models\Invoice;
 use App\Models\OriginCountry;
 use App\Services\ActivityLogger;
-use App\Services\InvoiceSepaExporter;
 use App\Services\InvoicesChartReportBuilder;
+use App\Services\InvoiceSepaExporter;
 use App\Support\ReportDateRange;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -471,6 +472,11 @@ class ReportsInvoicesChart extends Page implements HasActions, HasForms
      */
     public function rowUrl(array $row): ?string
     {
+        $id = (int) ($row['id'] ?? 0);
+        if ($id > 0) {
+            return ReportListLinks::invoiceUrl($id);
+        }
+
         $number = trim((string) ($row['number'] ?? ''));
         if ($number === '') {
             return Invoices::getUrl();
@@ -482,6 +488,16 @@ class ReportsInvoicesChart extends Page implements HasActions, HasForms
                 'invoice_number' => $number,
             ],
         ]);
+    }
+
+    /**
+     * @param  array{contact_id?: int|null}  $row
+     */
+    public function companyUrl(array $row): ?string
+    {
+        return ReportListLinks::contactUrl(
+            filled($row['contact_id'] ?? null) ? (int) $row['contact_id'] : null
+        );
     }
 
     private function pruneSelectionToReport(): void

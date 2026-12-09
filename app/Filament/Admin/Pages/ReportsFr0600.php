@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Filament\Admin\Support\ReportListLinks;
 use App\Models\Invoice;
 use App\Services\BankStatements\BankStatementDocumentMatcher;
 use App\Services\Fr0600ReportBuilder;
@@ -90,15 +91,19 @@ class ReportsFr0600 extends Page implements HasForms, HasTable
                     ->date()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('invoice_number')
-                    ->label('Invoice no')
-                    ->searchable()
-                    ->placeholder('—'),
+                ReportListLinks::linkInvoiceNumberColumn(
+                    Tables\Columns\TextColumn::make('invoice_number')
+                        ->label('Invoice no')
+                        ->searchable()
+                        ->placeholder('—')
+                ),
 
-                Tables\Columns\TextColumn::make('contact.company_name')
-                    ->label('Company')
-                    ->searchable()
-                    ->placeholder('—'),
+                ReportListLinks::linkCompanyColumn(
+                    Tables\Columns\TextColumn::make('contact.company_name')
+                        ->label('Company')
+                        ->searchable()
+                        ->placeholder('—')
+                ),
 
                 Tables\Columns\TextColumn::make('direction')
                     ->label('Type')

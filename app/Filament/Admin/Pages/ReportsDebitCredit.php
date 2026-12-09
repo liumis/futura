@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Pages;
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
 use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Filament\Admin\Support\ReportListLinks;
 use App\Models\Contact;
 use App\Models\InvoiceFinanceLine;
 use App\Services\DebitCreditReportDocumentGenerator;
@@ -95,13 +96,23 @@ class ReportsDebitCredit extends Page implements HasForms, HasTable
                     ->label('Invoice no')
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->url(fn (InvoiceFinanceLine $record): ?string => $record->invoice
+                        ? ReportListLinks::invoiceUrl($record->invoice)
+                        : null)
+                    ->color('primary')
+                    ->extraAttributes(['class' => 'fi-report-list-link']),
 
                 Tables\Columns\TextColumn::make('invoice.contact.company_name')
                     ->label('Supplier')
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->url(fn (InvoiceFinanceLine $record): ?string => ReportListLinks::contactUrl(
+                        filled($record->invoice?->contact_id) ? (int) $record->invoice->contact_id : null
+                    ))
+                    ->color('primary')
+                    ->extraAttributes(['class' => 'fi-report-list-link']),
 
                 Tables\Columns\TextColumn::make('invoiceCode.code')
                     ->label('Code')

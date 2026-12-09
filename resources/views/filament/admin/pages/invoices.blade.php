@@ -633,6 +633,9 @@
                                 $invoicePdfUrl = $invoice->displayFileUrl();
                                 $showBilingualPdfLinks = filled($invoiceLtPdfUrl) && filled($invoiceEnPdfUrl)
                                     && $invoice->canOpenLanguagePdf();
+                                $invoiceOrderEditUrl = filled($invoice->order_id)
+                                    ? \App\Filament\Admin\Resources\Orders\OrderResource::getUrl('edit', ['record' => $invoice->order_id])
+                                    : null;
                             @endphp
                             <div
                                 wire:key="inv-number-{{ $invoice->getKey() }}"
@@ -720,6 +723,18 @@
                                             <x-heroicon-o-pencil-square class="h-4 w-4" />
                                             <span class="sr-only">Edit invoice</span>
                                         </button>
+                                        @if (filled($invoiceOrderEditUrl))
+                                            <a
+                                                href="{{ $invoiceOrderEditUrl }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title="Edit order"
+                                                class="inline-flex items-center rounded-md p-0.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"
+                                            >
+                                                <x-heroicon-o-shopping-bag class="h-4 w-4" />
+                                                <span class="sr-only">Edit order</span>
+                                            </a>
+                                        @endif
                                     </div>
                                 </div>
                                 <div x-show="editing" x-cloak class="bs-inline-edit__editor">

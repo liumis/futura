@@ -165,6 +165,7 @@ class ReportsFr0564GenerateTest extends TestCase
             ->assertSee('IC-PT-1')
             ->assertSee('IC-DE-1')
             ->assertSeeHtml('/contacts/'.$pt->getKey().'/edit')
+            ->assertSeeHtml('edit_invoice='.$ptInvoice->getKey())
             ->callTableAction('quick_view', $ptInvoice)
             ->assertSee('Quick view')
             ->assertSee('PT Buyer');

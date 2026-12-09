@@ -3,8 +3,8 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
-use App\Filament\Admin\Resources\Contacts\ContactResource;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Filament\Admin\Support\ReportListLinks;
 use App\Models\Contact;
 use App\Models\Invoice;
 use App\Models\VatRate;
@@ -136,21 +136,19 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
                     ->date()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('invoice_number')
-                    ->label('Invoice no')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->action($this->invoiceQuickViewTableAction())
-                    ->color('primary'),
+                ReportListLinks::linkInvoiceNumberColumn(
+                    Tables\Columns\TextColumn::make('invoice_number')
+                        ->label('Invoice no')
+                        ->searchable()
+                        ->placeholder('—')
+                ),
 
-                Tables\Columns\TextColumn::make('contact.company_name')
-                    ->label('Company')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->url(fn (Invoice $record): ?string => filled($record->contact_id)
-                        ? ContactResource::getUrl('edit', ['record' => $record->contact_id])
-                        : null)
-                    ->color('primary'),
+                ReportListLinks::linkCompanyColumn(
+                    Tables\Columns\TextColumn::make('contact.company_name')
+                        ->label('Company')
+                        ->searchable()
+                        ->placeholder('—')
+                ),
 
                 Tables\Columns\TextColumn::make('country')
                     ->label('Country')
@@ -185,9 +183,7 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
                 Action::make('openInvoice')
                     ->label('Open in Invoices')
                     ->icon('heroicon-o-arrow-top-right-on-square')
-                    ->url(fn (Invoice $record): string => Invoices::getUrl([
-                        'edit_invoice' => $record->getKey(),
-                    ])),
+                    ->url(fn (Invoice $record): string => ReportListLinks::invoiceUrl($record)),
             ])
             ->groupingSettingsHidden()
             ->paginated([25, 50, 100]);

@@ -4671,3 +4671,9 @@ span.ss-cell-edit:hover {
     height: 2px;
     background: #111111;
 }
+
+/* Report tables: invoice no / company text columns as clear links */
+.fi-ta-text.fi-report-list-link a,
+.fi-report-list-link a {
+    @apply font-medium text-primary-600 underline-offset-2 hover:underline dark:text-primary-400;
+}

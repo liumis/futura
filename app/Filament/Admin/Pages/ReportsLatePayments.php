@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
+use App\Filament\Admin\Support\ReportListLinks;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\ActivityLogger;
@@ -128,7 +129,17 @@ class ReportsLatePayments extends Page implements HasForms
             return PaymentResource::getUrl('edit', ['record' => $row['record_id']]);
         }
 
-        return Invoices::getUrl();
+        return ReportListLinks::invoiceUrl((int) $row['record_id']);
+    }
+
+    /**
+     * @param  array{contact_id?: int|null}  $row
+     */
+    public function companyUrl(array $row): ?string
+    {
+        return ReportListLinks::contactUrl(
+            filled($row['contact_id'] ?? null) ? (int) $row['contact_id'] : null
+        );
     }
 
     /**

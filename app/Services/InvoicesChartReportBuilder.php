@@ -305,6 +305,7 @@ final class InvoicesChartReportBuilder
                     : 'Invoice #'.$invoice->getKey(),
                 'invoice_date' => $invoiceDate,
                 'due_date' => $dueDate,
+                'contact_id' => filled($invoice->contact_id) ? (int) $invoice->contact_id : null,
                 'company' => (string) ($invoice->contact?->company_name ?: '—'),
                 'status' => $settlement,
                 'status_label' => self::statusOptions()[$settlement] ?? $settlement,
