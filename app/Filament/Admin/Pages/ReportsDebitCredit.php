@@ -7,6 +7,7 @@ use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Support\ReportListLinks;
 use App\Models\Contact;
+use App\Models\Invoice;
 use App\Models\InvoiceFinanceLine;
 use App\Services\DebitCreditReportDocumentGenerator;
 use App\Support\Money;
@@ -97,9 +98,13 @@ class ReportsDebitCredit extends Page implements HasForms, HasTable
                     ->searchable()
                     ->sortable()
                     ->placeholder('—')
-                    ->url(fn (InvoiceFinanceLine $record): ?string => $record->invoice
-                        ? ReportListLinks::invoiceUrl($record->invoice)
-                        : null)
+                    ->url(function (InvoiceFinanceLine $record): ?string {
+                        $invoice = $record->invoice;
+
+                        return $invoice instanceof Invoice
+                            ? ReportListLinks::invoiceUrl($invoice)
+                            : null;
+                    })
                     ->color('primary')
                     ->extraAttributes(['class' => 'fi-report-list-link']),
 
@@ -108,9 +113,16 @@ class ReportsDebitCredit extends Page implements HasForms, HasTable
                     ->searchable()
                     ->sortable()
                     ->placeholder('—')
-                    ->url(fn (InvoiceFinanceLine $record): ?string => ReportListLinks::contactUrl(
-                        filled($record->invoice?->contact_id) ? (int) $record->invoice->contact_id : null
-                    ))
+                    ->url(function (InvoiceFinanceLine $record): ?string {
+                        $invoice = $record->invoice;
+                        if (! $invoice instanceof Invoice) {
+                            return null;
+                        }
+
+                        return ReportListLinks::contactUrl(
+                            filled($invoice->contact_id) ? (int) $invoice->contact_id : null
+                        );
+                    })
                     ->color('primary')
                     ->extraAttributes(['class' => 'fi-report-list-link']),
 
