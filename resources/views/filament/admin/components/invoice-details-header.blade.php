@@ -2,9 +2,24 @@
     use App\Support\Money;
 
     $currency = $currency ?? Money::currency();
+    $fileUrl = $fileUrl ?? null;
 @endphp
 
 <div class="invoice-edit-preview">
+    @if (filled($fileUrl))
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+            <a
+                href="{{ $fileUrl }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+            >
+                <x-heroicon-m-document-text class="h-3.5 w-3.5" />
+                Open file
+            </a>
+        </div>
+    @endif
+
     <div class="invoice-edit-preview__parties">
         <div class="invoice-edit-preview__party">
             <p class="invoice-edit-preview__eyebrow">Issuer</p>

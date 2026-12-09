@@ -1803,7 +1803,7 @@ class Invoices extends Page implements HasForms
             ->modalWidth('5xl')
             ->extraModalFooterActions(fn (array $arguments): array => [
                 Action::make('editFromQuickView')
-                    ->label('Edit')
+                    ->label('Full edit')
                     ->icon('heroicon-o-pencil-square')
                     ->color('primary')
                     ->cancelParentActions()
@@ -1851,8 +1851,23 @@ class Invoices extends Page implements HasForms
             })
             ->modalCancelActionLabel('Cancel')
             ->modalWidth('5xl')
-            ->extraModalFooterActions(fn (): array => [
-                Action::make('deleteInvoice')
+            ->extraModalFooterActions(function (): array {
+                $actions = [];
+                $invoiceId = $this->mountedInvoiceId();
+                $invoice = $invoiceId !== null ? $this->resolveInvoiceRecord($invoiceId) : null;
+                $fileUrl = $invoice?->primarySharepointUrl()
+                    ?? $invoice?->languagePdfUrl('lt')
+                    ?? $invoice?->languagePdfUrl('en');
+
+                if (filled($fileUrl)) {
+                    $actions[] = Action::make('openSharepointFile')
+                        ->label('Open file')
+                        ->icon('heroicon-o-document-text')
+                        ->url((string) $fileUrl)
+                        ->openUrlInNewTab();
+                }
+
+                $actions[] = Action::make('deleteInvoice')
                     ->label('Delete')
                     ->color('danger')
                     ->icon('heroicon-o-trash')
@@ -1873,8 +1888,10 @@ class Invoices extends Page implements HasForms
                         // re-resolve the soft-deleted invoice (findOrFail → 404).
                         $this->mountedActions = [];
                         $this->cachedMountedActions = null;
-                    }),
-            ])
+                    });
+
+                return $actions;
+            })
             ->schema([
                 View::make('filament.admin.components.invoice-details-header')
                     ->viewData(function (self $livewire): array {
@@ -1910,6 +1927,7 @@ class Invoices extends Page implements HasForms
                                 'sumIncVat' => 0,
                                 'hasOrderTotals' => false,
                                 'currency' => 'EUR',
+                                'fileUrl' => null,
                             ];
                         }
                     })
@@ -3075,6 +3093,9 @@ class Invoices extends Page implements HasForms
             'sumIncVat' => $data['sumIncVat'],
             'hasOrderTotals' => $invoice->order_id !== null,
             'currency' => $invoice->currencyCode(),
+            'fileUrl' => $invoice->primarySharepointUrl()
+                ?? $invoice->languagePdfUrl('lt')
+                ?? $invoice->languagePdfUrl('en'),
         ];
     }
 
