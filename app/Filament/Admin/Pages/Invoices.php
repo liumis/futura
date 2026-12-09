@@ -1787,6 +1787,52 @@ class Invoices extends Page implements HasForms
             });
     }
 
+    public function invoiceQuickViewAction(): Action
+    {
+        return Action::make('invoiceQuickView')
+            ->modalHeading(function (array $arguments): string {
+                $invoice = $this->resolveInvoiceRecord($arguments['invoiceId'] ?? null);
+
+                return 'Invoice'.(filled($invoice->invoice_number) ? ' '.$invoice->invoice_number : ' #'.$invoice->getKey());
+            })
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalWidth('5xl')
+            ->extraModalFooterActions(fn (array $arguments): array => [
+                Action::make('editFromQuickView')
+                    ->label('Edit')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('primary')
+                    ->cancelParentActions()
+                    ->action(function () use ($arguments): void {
+                        $invoiceId = (int) ($arguments['invoiceId'] ?? 0);
+                        if ($invoiceId <= 0) {
+                            return;
+                        }
+
+                        $this->mountAction('invoiceDetails', ['invoiceId' => $invoiceId]);
+                    }),
+            ])
+            ->modalContent(function (array $arguments): HtmlString {
+                $invoice = $this->resolveInvoiceRecord($arguments['invoiceId'] ?? null);
+                $invoice->loadMissing([
+                    'contact',
+                    'vatRate',
+                    'incomeType',
+                    'expenseType',
+                    'order.user',
+                    'order.orderItems.product.color.collection',
+                    'order.package',
+                ]);
+
+                return new HtmlString(
+                    view('filament.admin.components.invoice-quick-view', [
+                        'invoice' => $invoice,
+                    ])->render()
+                );
+            });
+    }
+
     public function invoiceDetailsAction(): Action
     {
         return Action::make('invoiceDetails')
@@ -2864,59 +2910,29 @@ class Invoices extends Page implements HasForms
     public function invoiceDetailsHeaderData(): array
     {
         $invoice = $this->resolveInvoiceRecord($this->mountedInvoiceId());
-        $invoice->loadMissing(['contact', 'order.user', 'order.orderItems.product.color.collection', 'order.package']);
+        $invoice->loadMissing([
+            'contact',
+            'vatRate',
+            'order.user',
+            'order.orderItems.product.color.collection',
+            'order.package',
+        ]);
 
-        if ($invoice->order !== null) {
-            $data = InvoicePdfGenerator::buildOrderInvoiceData($invoice->order, $invoice);
-
-            return [
-                'issuer' => $data['issuer'],
-                'customer' => $data['customer'],
-                'invoiceNumber' => $data['invoiceNumber'],
-                'invoiceDate' => $data['invoiceDate'],
-                'orderNumber' => $data['orderNumber'],
-                'lines' => $data['lines'],
-                'subtotal' => $data['subtotal'],
-                'shipping' => $data['shipping'],
-                'sumWithoutVat' => $data['sumWithoutVat'],
-                'vat' => $data['vat'],
-                'sumIncVat' => $data['sumIncVat'],
-                'hasOrderTotals' => true,
-                'currency' => $invoice->currencyCode(),
-            ];
-        }
-
-        $company = CompanySetting::instance();
-        $contact = $invoice->contact;
+        $data = InvoicePdfGenerator::buildInvoiceData($invoice);
 
         return [
-            'issuer' => [
-                'name' => $company->company_name,
-                'companyId' => $company->company_id,
-                'vat' => $company->company_vat,
-                'address' => $company->company_address,
-                'email' => $company->company_email,
-                'phone' => $company->company_phone,
-            ],
-            'customer' => [
-                'name' => $contact?->company_name ?: ($contact?->contact_name ?: '—'),
-                'companyName' => $contact?->company_name,
-                'companyId' => $contact?->company_id,
-                'vat' => $contact?->company_vat,
-                'address' => $contact?->company_address,
-                'email' => $contact?->company_email ?: $contact?->contact_email,
-                'phone' => $contact?->company_phone ?: $contact?->contact_phone,
-            ],
-            'invoiceNumber' => $invoice->invoice_number ?? ('#'.$invoice->getKey()),
-            'invoiceDate' => optional($invoice->invoice_date)->format('Y-m-d') ?? '—',
-            'orderNumber' => null,
-            'lines' => [],
-            'subtotal' => 0,
-            'shipping' => 0,
-            'sumWithoutVat' => (float) $invoice->sum_without_vat,
-            'vat' => (float) $invoice->vat,
-            'sumIncVat' => (float) $invoice->sum_inc_vat,
-            'hasOrderTotals' => false,
+            'issuer' => $data['issuer'],
+            'customer' => $data['customer'],
+            'invoiceNumber' => $data['invoiceNumber'],
+            'invoiceDate' => $data['invoiceDate'],
+            'orderNumber' => $data['orderNumber'],
+            'lines' => $data['lines'],
+            'subtotal' => $data['subtotal'],
+            'shipping' => $data['shipping'],
+            'sumWithoutVat' => $data['sumWithoutVat'],
+            'vat' => $data['vat'],
+            'sumIncVat' => $data['sumIncVat'],
+            'hasOrderTotals' => $invoice->order_id !== null,
             'currency' => $invoice->currencyCode(),
         ];
     }

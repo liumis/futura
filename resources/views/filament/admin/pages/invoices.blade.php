@@ -1596,6 +1596,15 @@
 
                                 <button
                                     type="button"
+                                    wire:click="mountAction('invoiceQuickView', { invoiceId: {{ $invoice->getKey() }} })"
+                                    title="Quick view"
+                                    class="inline-flex items-center rounded-md p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"
+                                >
+                                    <x-heroicon-o-eye class="h-4 w-4" />
+                                </button>
+
+                                <button
+                                    type="button"
                                     wire:click="mountAction('invoiceDetails', { invoiceId: {{ $invoice->getKey() }} })"
                                     title="Edit invoice"
                                     class="inline-flex items-center rounded-md p-1.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"

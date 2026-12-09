@@ -110,4 +110,47 @@ class ReportsGpm313GenerateTest extends TestCase
             ->callAction('generateReport')
             ->assertNotified('Could not generate report');
     }
+
+    public function test_table_can_filter_by_person(): void
+    {
+        $this->actingAs($this->admin);
+
+        $first = Employee::query()->create([
+            'name' => 'Jonas',
+            'surname' => 'Ankstyvas',
+            'working_time_percentage' => 100,
+            'npd_type' => EmployeeNpdType::Standard,
+        ]);
+        $second = Employee::query()->create([
+            'name' => 'Ona',
+            'surname' => 'Velyva',
+            'working_time_percentage' => 100,
+            'npd_type' => EmployeeNpdType::Standard,
+        ]);
+
+        EmployeeMonthlyPayment::query()->create([
+            'employee_id' => $first->getKey(),
+            'payment_date' => '2026-07-10',
+            'gross_amount' => 5000,
+            'gpm_amount' => 800,
+            'status' => 'open',
+        ]);
+        EmployeeMonthlyPayment::query()->create([
+            'employee_id' => $second->getKey(),
+            'payment_date' => '2026-07-31',
+            'gross_amount' => 4878.99,
+            'gpm_amount' => 1175.80,
+            'status' => 'payed',
+        ]);
+
+        $firstPayment = EmployeeMonthlyPayment::query()->where('employee_id', $first->getKey())->firstOrFail();
+        $secondPayment = EmployeeMonthlyPayment::query()->where('employee_id', $second->getKey())->firstOrFail();
+
+        Livewire::test(ReportsGpm313::class)
+            ->set('data.month', '2026-07')
+            ->assertCanSeeTableRecords([$firstPayment, $secondPayment])
+            ->set('data.employee_id', $first->getKey())
+            ->assertCanSeeTableRecords([$firstPayment])
+            ->assertCanNotSeeTableRecords([$secondPayment]);
+    }
 }

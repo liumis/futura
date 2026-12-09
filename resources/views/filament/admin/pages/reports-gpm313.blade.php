@@ -3,7 +3,7 @@
         <div class="fi-report-filters__header">
             <div class="fi-report-filters__heading min-w-0">
                 <h2 class="fi-report-filters__title">Filters</h2>
-                <p class="fi-report-filters__description">Mėnesinė pajamų mokesčio deklaracija (GPM313) — employment payroll and dividend GPM for the selected month.</p>
+                <p class="fi-report-filters__description">Mėnesinė pajamų mokesčio deklaracija (GPM313) — filter by month and person; employment payroll and dividend GPM.</p>
             </div>
         </div>
         <div class="fi-report-filters__body">

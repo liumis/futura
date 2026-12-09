@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
 use App\Services\BankStatements\BankStatementDocumentMatcher;
 use App\Services\Gpm313ReportBuilder;
@@ -59,6 +60,7 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
     {
         $this->form->fill([
             'month' => $this->defaultMonthKey(),
+            'employee_id' => null,
         ]);
     }
 
@@ -71,6 +73,16 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
                     ->label('Month')
                     ->options(fn (): array => WorkTimeTimesheetPdfGenerator::monthSelectOptions())
                     ->required()
+                    ->native(false)
+                    ->live()
+                    ->afterStateUpdated(fn ($set) => $set('employee_id', null)),
+
+                Select::make('employee_id')
+                    ->label('Person')
+                    ->options(fn (): array => $this->employeeFilterOptions())
+                    ->searchable()
+                    ->preload()
+                    ->placeholder('All people')
                     ->native(false)
                     ->live(),
             ])
@@ -264,15 +276,52 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
         return now()->format('Y-m');
     }
 
+    /**
+     * @return array<int, string>
+     */
+    private function employeeFilterOptions(): array
+    {
+        [$year, $month] = $this->selectedPeriod();
+        $period = Gpm313ReportBuilder::period($year, $month);
+
+        $employeeIds = EmployeeMonthlyPayment::query()
+            ->whereDate('payment_date', '>=', $period['from']->toDateString())
+            ->whereDate('payment_date', '<=', $period['until']->toDateString())
+            ->whereIn('status', ['open', 'payed'])
+            ->distinct()
+            ->pluck('employee_id')
+            ->filter()
+            ->all();
+
+        if ($employeeIds === []) {
+            return [];
+        }
+
+        return Employee::query()
+            ->whereIn('id', $employeeIds)
+            ->orderBy('surname')
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (Employee $employee): array => [
+                (int) $employee->getKey() => $employee->fullName() ?: ('Employee #'.$employee->getKey()),
+            ])
+            ->all();
+    }
+
     private function paymentsQuery(): Builder
     {
         [$year, $month] = $this->selectedPeriod();
         $period = Gpm313ReportBuilder::period($year, $month);
+        $employeeId = filled($this->data['employee_id'] ?? null) ? (int) $this->data['employee_id'] : null;
 
         return EmployeeMonthlyPayment::query()
             ->with('employee')
             ->whereDate('payment_date', '>=', $period['from']->toDateString())
             ->whereDate('payment_date', '<=', $period['until']->toDateString())
-            ->whereIn('status', ['open', 'payed']);
+            ->whereIn('status', ['open', 'payed'])
+            ->when(
+                $employeeId !== null,
+                fn (Builder $query): Builder => $query->where('employee_id', $employeeId),
+            );
     }
 }

@@ -108,4 +108,85 @@ class ReportsFr0564GenerateTest extends TestCase
             ->callAction('generateReport')
             ->assertNotified('Could not generate report');
     }
+
+    public function test_table_filters_and_links(): void
+    {
+        $this->actingAs($this->admin);
+
+        $pt = Contact::query()->create([
+            'company_name' => 'PT Buyer',
+            'company_country' => 'Portugal',
+            'company_id' => '222',
+            'company_vat' => 'PT509331858',
+            'company_address' => 'Lisbon',
+        ]);
+        $de = Contact::query()->create([
+            'company_name' => 'DE Buyer',
+            'company_country' => 'Germany',
+            'company_id' => '333',
+            'company_vat' => 'DE123456789',
+            'company_address' => 'Berlin',
+        ]);
+        $rate = VatRate::query()->create([
+            'classificator' => 'PVM13',
+            'rate' => 0,
+        ]);
+        $income = IncomeType::query()->create(['name' => 'Sales']);
+
+        $ptInvoice = Invoice::query()->create([
+            'contact_id' => $pt->getKey(),
+            'invoice_number' => 'IC-PT-1',
+            'invoice_date' => '2026-07-10',
+            'upload_date' => '2026-07-10',
+            'uploaded_by' => $this->admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 1000,
+            'vat' => 0,
+            'sum_inc_vat' => 1000,
+            'vat_rate_id' => $rate->getKey(),
+            'income_type_id' => $income->getKey(),
+        ]);
+        Invoice::query()->create([
+            'contact_id' => $de->getKey(),
+            'invoice_number' => 'IC-DE-1',
+            'invoice_date' => '2026-07-11',
+            'upload_date' => '2026-07-11',
+            'uploaded_by' => $this->admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 2000,
+            'vat' => 0,
+            'sum_inc_vat' => 2000,
+            'vat_rate_id' => $rate->getKey(),
+            'income_type_id' => $income->getKey(),
+        ]);
+
+        Livewire::test(ReportsFr0564::class)
+            ->set('data.month', '2026-07')
+            ->assertSee('IC-PT-1')
+            ->assertSee('IC-DE-1')
+            ->assertSeeHtml('/contacts/'.$pt->getKey().'/edit')
+            ->callTableAction('quick_view', $ptInvoice)
+            ->assertSee('Quick view')
+            ->assertSee('PT Buyer');
+
+        Livewire::test(ReportsFr0564::class)
+            ->set('data.month', '2026-07')
+            ->set('data.country', 'PT')
+            ->assertSee('IC-PT-1')
+            ->assertDontSee('IC-DE-1');
+
+        Livewire::test(ReportsFr0564::class)
+            ->set('data.month', '2026-07')
+            ->set('data.contact_id', $de->getKey())
+            ->assertSee('IC-DE-1')
+            ->assertDontSee('IC-PT-1');
+
+        Livewire::test(ReportsFr0564::class)
+            ->set('data.month', '2026-07')
+            ->set('data.vat_classificator', 'PVM13')
+            ->set('data.group_by', 'country')
+            ->assertSee('IC-PT-1')
+            ->assertSee('IC-DE-1')
+            ->assertOk();
+    }
 }

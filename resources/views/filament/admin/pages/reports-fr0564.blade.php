@@ -3,7 +3,7 @@
         <div class="fi-report-filters__header">
             <div class="fi-report-filters__heading min-w-0">
                 <h2 class="fi-report-filters__title">Filters</h2>
-                <p class="fi-report-filters__description">Prekių tiekimo ir paslaugų teikimo į kitas ES valstybes nares ataskaita (FR0564) — intra-community 0% sales for the selected month.</p>
+                <p class="fi-report-filters__description">Prekių tiekimo ir paslaugų teikimo į kitas ES valstybes nares ataskaita (FR0564) — filter by company / country / PVM, group rows, open invoice or contact.</p>
             </div>
         </div>
         <div class="fi-report-filters__body">
