@@ -14,6 +14,20 @@ class Invoice extends Model
 {
     use SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::saving(function (Invoice $invoice): void {
+            // Default deductible VAT = VAT; keep in sync when VAT changes unless deductible was edited in the same save.
+            if ($invoice->isDirty('vat') && ! $invoice->isDirty('deductible_vat')) {
+                $invoice->deductible_vat = round((float) ($invoice->vat ?? 0), 2);
+            }
+
+            if ($invoice->deductible_vat === null && $invoice->vat !== null) {
+                $invoice->deductible_vat = round((float) $invoice->vat, 2);
+            }
+        });
+    }
+
     /**
      * @var list<string>
      */
@@ -27,6 +41,7 @@ class Invoice extends Model
         'invoice_date',
         'sum_without_vat',
         'vat',
+        'deductible_vat',
         'sum_inc_vat',
         'currency',
         'currency_rate',
@@ -69,6 +84,7 @@ class Invoice extends Model
             'invoice_date' => 'date',
             'sum_without_vat' => 'decimal:2',
             'vat' => 'decimal:2',
+            'deductible_vat' => 'decimal:2',
             'sum_inc_vat' => 'decimal:2',
             'currency_rate' => 'decimal:6',
             'sum_inc_vat_eur' => 'decimal:2',
@@ -86,6 +102,18 @@ class Invoice extends Model
             'sharepoint_files' => 'array',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Deductible / atskaitomas PVM for FR0600 field 25. Defaults to invoice VAT.
+     */
+    public function deductibleVatAmount(): float
+    {
+        if ($this->deductible_vat !== null) {
+            return round((float) $this->deductible_vat, 2);
+        }
+
+        return round((float) ($this->vat ?? 0), 2);
     }
 
     public function currencyCode(): string

@@ -9,7 +9,9 @@ use App\Models\Document;
 use App\Models\IncomeType;
 use App\Models\Invoice;
 use App\Models\User;
+use App\Models\ExpenseType;
 use App\Models\VatRate;
+use App\Services\Fr0600ReportBuilder;
 use App\Services\Fr0600ReportDocumentGenerator;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +83,42 @@ class ReportsFr0600GenerateTest extends TestCase
             ->assertSee('FR0600 deklaracija — 2026 liepa')
             ->assertSee('Selected period')
             ->assertSee('Open in Documents');
+    }
+
+    public function test_deductible_vat_column_is_inline_editable(): void
+    {
+        $this->actingAs($this->admin);
+
+        $contact = Contact::query()->create([
+            'company_name' => 'Supplier UAB',
+            'company_id' => '333',
+            'company_address' => 'Vilnius',
+        ]);
+        $expense = ExpenseType::query()->create(['name' => 'Purchases']);
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'PUR-DED',
+            'invoice_date' => '2026-07-15',
+            'upload_date' => '2026-07-15',
+            'uploaded_by' => $this->admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'deductible_vat' => 21,
+            'sum_inc_vat' => 121,
+            'expense_type_id' => $expense->getKey(),
+        ]);
+
+        Livewire::test(ReportsFr0600::class)
+            ->set('data.month', '2026-07')
+            ->assertOk()
+            ->assertSee('Deductible VAT')
+            ->assertSee('PUR-DED')
+            ->call('updateTableColumnState', 'deductible_vat', (string) $invoice->getKey(), '10.50')
+            ->assertOk();
+
+        $this->assertSame(10.5, (float) $invoice->fresh()->deductible_vat);
+        $this->assertSame(10.5, Fr0600ReportBuilder::build(2026, 7)['fields']['25']);
     }
 
     public function test_summary_uses_month_invoices(): void

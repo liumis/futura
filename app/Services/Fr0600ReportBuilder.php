@@ -61,7 +61,7 @@ class Fr0600ReportBuilder
                 self::addSale($fields, $code, $rate, $base, $vat);
             } elseif ($direction === PvmReportBuilder::DIRECTION_PURCHASES) {
                 $purchaseCount++;
-                self::addPurchase($fields, $code, $vat);
+                self::addPurchase($fields, $code, $invoice->deductibleVatAmount());
             }
         }
 

@@ -996,6 +996,13 @@
                                 </div>
                             </div>
                         </td>
+                        @php
+                            $invoiceVatRate = $invoice->vatRate;
+                            $invoiceVatRateId = $invoice->vat_rate_id !== null ? (int) $invoice->vat_rate_id : null;
+                            $invoiceVatClassificator = $invoiceVatRate instanceof \App\Models\VatRate
+                                ? (string) $invoiceVatRate->classificator
+                                : '—';
+                        @endphp
                         <td @class([
                             'inv-td inv-td--num font-medium tabular-nums whitespace-nowrap',
                             'text-success-700 dark:text-success-400' => $amountKind === 'income',
@@ -1003,7 +1010,69 @@
                             'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
                             'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
                         ])>
-                            {{ $vatDisplay }}
+                            <div
+                                wire:key="inv-vat-rate-{{ $invoice->getKey() }}"
+                                class="bs-inline-edit inv-vat-rate-edit"
+                                x-data="{
+                                    editing: false,
+                                    saving: false,
+                                    draft: @js($invoiceVatRateId !== null ? (string) $invoiceVatRateId : ''),
+                                    options: @js($this->vatRateSelectOptions()),
+                                    start() {
+                                        this.draft = @js($invoiceVatRateId !== null ? (string) $invoiceVatRateId : '');
+                                        this.editing = true;
+                                        this.$nextTick(() => this.$refs.input?.focus());
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.saving = false;
+                                    },
+                                    async save() {
+                                        this.saving = true;
+                                        try {
+                                            const saved = await $wire.updateInvoiceVatRate(
+                                                {{ $invoice->getKey() }},
+                                                this.draft === '' ? null : this.draft
+                                            );
+                                            if (! saved) {
+                                                return;
+                                            }
+                                            this.editing = false;
+                                        } finally {
+                                            this.saving = false;
+                                        }
+                                    }
+                                }"
+                            >
+                                <button
+                                    type="button"
+                                    x-show="! editing"
+                                    @dblclick.prevent="start()"
+                                    class="bs-inline-edit__trigger text-right"
+                                    title="Double-click to change PVM classificator for this invoice"
+                                >
+                                    <span class="bs-inline-edit__text whitespace-nowrap block">{{ $vatDisplay }}</span>
+                                    <span class="block text-[11px] font-medium tracking-wide text-gray-500 dark:text-gray-400">{{ $invoiceVatClassificator }}</span>
+                                </button>
+                                <div x-show="editing" x-cloak class="bs-inline-edit__editor">
+                                    <select
+                                        x-ref="input"
+                                        x-model="draft"
+                                        class="bs-inline-edit__input w-40 text-left"
+                                        @keydown.enter.prevent="save()"
+                                        @keydown.escape.prevent="cancel()"
+                                    >
+                                        <option value="">—</option>
+                                        <template x-for="(label, id) in options" :key="id">
+                                            <option :value="id" x-text="label"></option>
+                                        </template>
+                                    </select>
+                                    <div class="bs-inline-edit__actions">
+                                        <button type="button" class="bs-inline-edit__save" @click="save()" :disabled="saving">Save</button>
+                                        <button type="button" class="bs-inline-edit__cancel" @click="cancel()" :disabled="saving">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
                         </td>
                         <td @class([
                             'inv-td inv-td--num font-medium tabular-nums',

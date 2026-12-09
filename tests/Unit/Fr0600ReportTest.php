@@ -68,6 +68,17 @@ class Fr0600ReportTest extends TestCase
         $this->assertSame('18,60', $report['labels']['36']);
     }
 
+    public function test_purchase_field_25_uses_deductible_vat_override(): void
+    {
+        $purchase = $this->makeInvoice('purchases', 'PVM1', 21, 100, 21, '2026-07-22');
+        $purchase->forceFill(['deductible_vat' => 10.5])->save();
+
+        $report = Fr0600ReportBuilder::build(2026, 7);
+
+        $this->assertSame(10.5, $report['fields']['25']);
+        $this->assertSame(10.5, $report['fields']['35']);
+    }
+
     public function test_pdf_builds_for_the_month(): void
     {
         $payload = Fr0600PdfGenerator::build(2026, 7);
@@ -118,28 +129,22 @@ class Fr0600ReportTest extends TestCase
         float $vat,
         string $date,
     ): Invoice {
-        static $user = null;
-        static $contact = null;
-        static $income = null;
-        static $expense = null;
-        static $rates = [];
-
-        $user ??= User::factory()->create();
-        $contact ??= Contact::query()->create([
+        $user = User::factory()->create();
+        $contact = Contact::query()->create([
             'company_name' => 'Partner UAB',
-            'company_id' => '111',
+            'company_id' => '111-'.uniqid(),
             'company_address' => 'Vilnius',
         ]);
-        $income ??= IncomeType::query()->create(['name' => 'Sales']);
-        $expense ??= ExpenseType::query()->create(['name' => 'Purchases']);
-        $rates[$classificator] ??= VatRate::query()->create([
-            'classificator' => $classificator,
-            'rate' => $rate,
-        ]);
+        $income = IncomeType::query()->firstOrCreate(['name' => 'Sales']);
+        $expense = ExpenseType::query()->firstOrCreate(['name' => 'Purchases']);
+        $vatRate = VatRate::query()->updateOrCreate(
+            ['classificator' => $classificator],
+            ['rate' => $rate],
+        );
 
         return Invoice::query()->create([
             'contact_id' => $contact->getKey(),
-            'invoice_number' => 'FR-'.$classificator.'-'.$date,
+            'invoice_number' => 'FR-'.$classificator.'-'.$date.'-'.uniqid(),
             'invoice_date' => $date,
             'upload_date' => $date,
             'uploaded_by' => $user->getKey(),
@@ -147,7 +152,7 @@ class Fr0600ReportTest extends TestCase
             'sum_without_vat' => $base,
             'vat' => $vat,
             'sum_inc_vat' => round($base + $vat, 2),
-            'vat_rate_id' => $rates[$classificator]->getKey(),
+            'vat_rate_id' => $vatRate->getKey(),
             'income_type_id' => $direction === 'sales' ? $income->getKey() : null,
             'expense_type_id' => $direction === 'purchases' ? $expense->getKey() : null,
         ]);

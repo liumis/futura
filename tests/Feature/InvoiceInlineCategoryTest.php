@@ -349,6 +349,47 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertFalse($invoice->fresh()->hasUnusualLithuaniaVatRate());
     }
 
+    public function test_inline_vat_rate_keeps_net_and_recalculates_amounts(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $pvm1 = \App\Models\VatRate::query()->create([
+            'classificator' => 'PVM1',
+            'rate' => 21,
+            'description' => 'Standard',
+        ]);
+        $pvm13 = \App\Models\VatRate::query()->create([
+            'classificator' => 'PVM13',
+            'rate' => 0,
+            'description' => 'Intra-EU',
+        ]);
+
+        $invoice = Invoice::query()->create([
+            'contact_id' => null,
+            'invoice_number' => 'INV-VAT-RATE',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-24',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'sum_inc_vat' => 121,
+            'vat_rate_id' => $pvm1->getKey(),
+            'income_type_id' => \App\Models\IncomeType::query()->create(['name' => 'Sales'])->getKey(),
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateInvoiceVatRate', $invoice->getKey(), $pvm13->getKey())
+            ->assertOk()
+            ->assertNotified('PVM classificator updated');
+
+        $invoice->refresh();
+        $this->assertSame((int) $pvm13->getKey(), (int) $invoice->vat_rate_id);
+        $this->assertSame(100.0, (float) $invoice->sum_without_vat);
+        $this->assertSame(0.0, (float) $invoice->vat);
+        $this->assertSame(100.0, (float) $invoice->sum_inc_vat);
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

@@ -10,6 +10,7 @@ use App\Models\IncomeType;
 use App\Models\Invoice;
 use App\Models\SharepointSetting;
 use App\Models\User;
+use App\Models\VatRate;
 use App\Services\ManualSalesInvoiceCreator;
 use App\Services\VatRateResolver;
 use Filament\Forms\Components\DatePicker;
@@ -102,6 +103,7 @@ class IssueInvoice extends Page implements HasForms
                             'invoice_language',
                             InvoiceLanguage::normalize($customer->invoice_language)->value,
                         );
+                        $set('vat_rate_id', VatRateResolver::forUser($customer)?->getKey());
                     })
                     ->columnSpanFull(),
 
@@ -117,6 +119,22 @@ class IssueInvoice extends Page implements HasForms
                     ->required()
                     ->native(false)
                     ->helperText('Use Paslaugos for services; Prekės only when issuing goods without an order.'),
+
+                Select::make('vat_rate_id')
+                    ->label('PVM / VAT classificator')
+                    ->helperText('Prefills from the customer; change only for this invoice.')
+                    ->options(fn (): array => VatRate::query()
+                        ->orderBy('classificator')
+                        ->get()
+                        ->mapWithKeys(fn (VatRate $rate): array => [
+                            (int) $rate->getKey() => VatRateResolver::optionLabel($rate),
+                        ])
+                        ->all())
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->live()
+                    ->native(false),
 
                 Select::make('invoice_language')
                     ->label('PDF language (primary)')
@@ -181,9 +199,10 @@ class IssueInvoice extends Page implements HasForms
                     ->disabled()
                     ->dehydrated(false)
                     ->formatStateUsing(function (Get $get): string {
-                        $customer = User::query()->find($get('user_id'));
-                        $vatRate = VatRateResolver::forUser($customer);
-                        [, $vat] = VatRateResolver::calculateFromNet($this->linesNet($get('lines') ?? []), $vatRate);
+                        [, $vat] = VatRateResolver::calculateFromNet(
+                            $this->linesNet($get('lines') ?? []),
+                            $this->selectedVatRate($get),
+                        );
 
                         return number_format((float) $vat, 2, '.', '');
                     })
@@ -194,9 +213,10 @@ class IssueInvoice extends Page implements HasForms
                     ->disabled()
                     ->dehydrated(false)
                     ->formatStateUsing(function (Get $get): string {
-                        $customer = User::query()->find($get('user_id'));
-                        $vatRate = VatRateResolver::forUser($customer);
-                        [, , $total] = VatRateResolver::calculateFromNet($this->linesNet($get('lines') ?? []), $vatRate);
+                        [, , $total] = VatRateResolver::calculateFromNet(
+                            $this->linesNet($get('lines') ?? []),
+                            $this->selectedVatRate($get),
+                        );
 
                         return number_format((float) $total, 2, '.', '');
                     })
@@ -205,7 +225,7 @@ class IssueInvoice extends Page implements HasForms
                 ...$this->invoicePaymentFormFields(
                     fn (Get $get): float => (float) (VatRateResolver::calculateFromNet(
                         $this->linesNet($get('lines') ?? []),
-                        VatRateResolver::forUser(User::query()->find($get('user_id'))),
+                        $this->selectedVatRate($get),
                     )[2] ?? 0),
                 ),
 
@@ -250,6 +270,7 @@ class IssueInvoice extends Page implements HasForms
                     'paid' => $data['paid'] ?? false,
                     'comment' => $data['comment'] ?? null,
                     'invoice_language' => $data['invoice_language'] ?? null,
+                    'vat_rate_id' => $data['vat_rate_id'] ?? null,
                 ],
             );
         } catch (Throwable $exception) {
@@ -291,6 +312,18 @@ class IssueInvoice extends Page implements HasForms
             ManualSalesInvoiceCreator::normalizeLines($lines),
             'line_total',
         )), 2);
+    }
+
+    private function selectedVatRate(Get $get): ?VatRate
+    {
+        if (filled($get('vat_rate_id'))) {
+            $rate = VatRate::query()->find((int) $get('vat_rate_id'));
+            if ($rate instanceof VatRate) {
+                return $rate;
+            }
+        }
+
+        return VatRateResolver::forUser(User::query()->find($get('user_id')));
     }
 
     public static function canAccess(): bool

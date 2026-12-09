@@ -24,7 +24,7 @@
         'stats' => [
             ['label' => '11 · Taxable sales', 'value' => $report['labels']['11'], 'hint' => 'Net of standard / reduced rates'],
             ['label' => '29 · Output VAT 21%', 'value' => $report['labels']['29'], 'hint' => 'Standard rate'],
-            ['label' => '25 · Input VAT', 'value' => $report['labels']['25'], 'hint' => 'Purchase invoices'],
+            ['label' => '25 · Input VAT', 'value' => $report['labels']['25'], 'hint' => 'Deductible VAT on purchases'],
             [
                 'label' => $report['is_payable'] ? '36 · VAT payable' : '36 · VAT refundable',
                 'value' => $report['labels']['36'],

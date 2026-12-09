@@ -122,6 +122,36 @@ class ReportsFr0600 extends Page implements HasForms, HasTable
                     ->money(Money::currency())
                     ->alignEnd()
                     ->sortable(),
+
+                Tables\Columns\TextInputColumn::make('deductible_vat')
+                    ->label('Deductible VAT')
+                    ->type('number')
+                    ->step(0.01)
+                    ->alignEnd()
+                    ->rules(['nullable', 'numeric', 'min:0'])
+                    ->getStateUsing(fn (Invoice $record): string => number_format($record->deductibleVatAmount(), 2, '.', ''))
+                    ->updateStateUsing(function (Invoice $record, mixed $state): void {
+                        if ($state === null || $state === '') {
+                            $record->forceFill([
+                                'deductible_vat' => round((float) ($record->vat ?? 0), 2),
+                            ])->save();
+
+                            return;
+                        }
+
+                        $raw = is_string($state)
+                            ? str_replace([' ', ','], ['', '.'], trim($state))
+                            : $state;
+
+                        $amount = is_numeric($raw) ? round((float) $raw, 2) : null;
+                        if ($amount === null || $amount < 0) {
+                            return;
+                        }
+
+                        $record->forceFill([
+                            'deductible_vat' => $amount,
+                        ])->save();
+                    }),
             ])
             ->defaultSort('invoice_date')
             ->paginated([25, 50, 100]);

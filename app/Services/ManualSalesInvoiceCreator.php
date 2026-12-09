@@ -9,6 +9,7 @@ use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\InvoiceSeries;
 use App\Models\User;
+use App\Models\VatRate;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -24,7 +25,8 @@ class ManualSalesInvoiceCreator
      *     paid_amount?: mixed,
      *     paid?: mixed,
      *     comment?: mixed,
-     *     invoice_language?: mixed
+     *     invoice_language?: mixed,
+     *     vat_rate_id?: mixed
      * }  $options
      */
     public static function create(User $customer, array $lines, array $options = []): Invoice
@@ -44,7 +46,11 @@ class ManualSalesInvoiceCreator
             throw new RuntimeException('Invoice total must be greater than zero.');
         }
 
-        $vatRate = VatRateResolver::forUser($customer);
+        $vatRate = null;
+        if (filled($options['vat_rate_id'] ?? null)) {
+            $vatRate = VatRate::query()->find((int) $options['vat_rate_id']);
+        }
+        $vatRate ??= VatRateResolver::forUser($customer);
         [$sumWithoutVat, $vat, $sumIncVat] = VatRateResolver::calculateFromNet($net, $vatRate);
 
         $incomeTypeId = filled($options['income_type_id'] ?? null)

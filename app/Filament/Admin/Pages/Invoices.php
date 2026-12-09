@@ -17,12 +17,14 @@ use App\Models\OriginCountry;
 use App\Models\Project;
 use App\Models\SharepointSetting;
 use App\Models\User;
+use App\Models\VatRate;
 use App\Services\ActivityLogger;
 use App\Services\BankStatements\BankStatementInvoiceMatcher;
 use App\Services\InvoiceDefaultFinanceLines;
 use App\Services\InvoiceMailer;
 use App\Services\InvoicePdfGenerator;
 use App\Services\InvoiceSepaExporter;
+use App\Services\VatRateResolver;
 use App\Support\Money;
 use App\Support\ReportDateRange;
 use App\Support\UploadLimits;
@@ -1976,15 +1978,64 @@ class Invoices extends Page implements HasForms
                             ->required()
                             ->native(false),
 
+                        Select::make('vat_rate_id')
+                            ->label('PVM / VAT classificator')
+                            ->helperText('Defaults from the customer; change here only for this invoice.')
+                            ->options(fn (): array => $this->vatRateSelectOptions())
+                            ->searchable()
+                            ->preload()
+                            ->native(false)
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                                $rate = filled($state) ? VatRate::query()->find((int) $state) : null;
+                                $net = round((float) ($get('sum_without_vat') ?? 0), 2);
+                                [, $vat, $total] = VatRateResolver::calculateFromNet($net, $rate);
+                                $set('vat', (float) $vat);
+                                $set('deductible_vat', (float) $vat);
+                                $set('sum_inc_vat', (float) $total);
+                                if (Invoice::amountsAreFullyPaid($get('paid_amount'), $total)) {
+                                    $set('paid', true);
+                                }
+                                $this->syncInvoiceEuroConversionFields($get, $set);
+                            })
+                            ->columnSpanFull(),
+
                         TextInput::make('sum_without_vat')
                             ->label('Sum without VAT')
                             ->numeric()
                             ->minValue(0)
                             ->step(0.01)
-                            ->required(),
+                            ->required()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                                $rate = filled($get('vat_rate_id'))
+                                    ? VatRate::query()->find((int) $get('vat_rate_id'))
+                                    : null;
+                                $net = round((float) ($state ?? 0), 2);
+                                [, $vat, $total] = VatRateResolver::calculateFromNet($net, $rate);
+                                $set('vat', (float) $vat);
+                                $set('deductible_vat', (float) $vat);
+                                $set('sum_inc_vat', (float) $total);
+                                if (Invoice::amountsAreFullyPaid($get('paid_amount'), $total)) {
+                                    $set('paid', true);
+                                }
+                                $this->syncInvoiceEuroConversionFields($get, $set);
+                            }),
 
                         TextInput::make('vat')
                             ->label('VAT')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->required()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (mixed $state, Set $set): void {
+                                $set('deductible_vat', round((float) ($state ?? 0), 2));
+                            }),
+
+                        TextInput::make('deductible_vat')
+                            ->label('Deductible VAT')
+                            ->helperText('Defaults to VAT; change for FR0600 atskaitomas PVM.')
                             ->numeric()
                             ->minValue(0)
                             ->step(0.01)
@@ -2293,8 +2344,10 @@ class Invoices extends Page implements HasForms
                     'project_id' => $invoice->project_id,
                     'invoice_number' => $invoice->invoice_number,
                     'invoice_date' => optional($invoice->invoice_date)?->toDateString(),
+                    'vat_rate_id' => $invoice->vat_rate_id,
                     'sum_without_vat' => (float) $invoice->sum_without_vat,
                     'vat' => (float) $invoice->vat,
+                    'deductible_vat' => $invoice->deductibleVatAmount(),
                     'sum_inc_vat' => (float) $invoice->sum_inc_vat,
                     'payment_term' => $invoice->payment_term,
                     'paid_amount' => (float) $invoice->paid_amount,
@@ -2359,8 +2412,10 @@ class Invoices extends Page implements HasForms
                             'project_id' => filled($data['project_id'] ?? null) ? (int) $data['project_id'] : null,
                             'invoice_number' => $invoiceNumber,
                             'invoice_date' => $data['invoice_date'] ?? $invoice->invoice_date,
+                            'vat_rate_id' => filled($data['vat_rate_id'] ?? null) ? (int) $data['vat_rate_id'] : null,
                             'sum_without_vat' => round((float) ($data['sum_without_vat'] ?? 0), 2),
                             'vat' => round((float) ($data['vat'] ?? 0), 2),
+                            'deductible_vat' => round((float) ($data['deductible_vat'] ?? $data['vat'] ?? 0), 2),
                             'sum_inc_vat' => round((float) ($data['sum_inc_vat'] ?? 0), 2),
                             'payment_term' => Invoice::resolvePaymentTerm($data['payment_term'] ?? null),
                             'paid_amount' => round((float) ($data['paid_amount'] ?? 0), 2),
@@ -2668,6 +2723,89 @@ class Invoices extends Page implements HasForms
     }
 
     /**
+     * Inline PVM classificator change for one invoice. Keeps net, recalculates VAT/total.
+     *
+     * @return array{
+     *     vat_rate_id: ?int,
+     *     vat_classificator: string,
+     *     sum_without_vat: float,
+     *     sum_inc_vat: float,
+     *     vat: float,
+     *     unusual_lt_vat: bool,
+     *     unusual_lt_vat_message: ?string
+     * }|false
+     */
+    public function updateInvoiceVatRate(int $invoiceId, mixed $value): array|false
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        $vatRateId = filled($value) ? (int) $value : null;
+        $vatRate = $vatRateId !== null ? VatRate::query()->find($vatRateId) : null;
+
+        if ($vatRateId !== null && $vatRate === null) {
+            Notification::make()
+                ->title('Unknown PVM classificator')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        $net = round((float) ($invoice->sum_without_vat ?? 0), 2);
+        [, $vat, $sumInc] = VatRateResolver::calculateFromNet($net, $vatRate);
+
+        $invoice->forceFill([
+            'vat_rate_id' => $vatRate?->getKey(),
+            'sum_without_vat' => $net,
+            'vat' => (float) $vat,
+            'deductible_vat' => (float) $vat,
+            'sum_inc_vat' => (float) $sumInc,
+            'paid' => Invoice::amountsAreFullyPaid($invoice->paid_amount, $sumInc),
+        ]);
+        $invoice->syncEuroConversion(refreshRate: false);
+        $invoice->save();
+
+        $invoice->refresh()->loadMissing(['contact', 'vatRate']);
+
+        Notification::make()
+            ->title('PVM classificator updated')
+            ->body($vatRate !== null
+                ? VatRateResolver::optionLabel($vatRate)
+                : 'Cleared for this invoice.')
+            ->success()
+            ->send();
+
+        $savedRate = $invoice->vatRate;
+
+        return [
+            'vat_rate_id' => $invoice->vat_rate_id !== null ? (int) $invoice->vat_rate_id : null,
+            'vat_classificator' => $savedRate instanceof VatRate
+                ? (string) $savedRate->classificator
+                : '—',
+            'sum_without_vat' => round((float) $invoice->sum_without_vat, 2),
+            'sum_inc_vat' => round((float) $invoice->sum_inc_vat, 2),
+            'vat' => round((float) $invoice->vat, 2),
+            'unusual_lt_vat' => $invoice->hasUnusualLithuaniaVatRate(),
+            'unusual_lt_vat_message' => $invoice->hasUnusualLithuaniaVatRate()
+                ? $invoice->unusualLithuaniaVatWarningMessage()
+                : null,
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function vatRateSelectOptions(): array
+    {
+        return VatRate::query()
+            ->orderBy('classificator')
+            ->get()
+            ->mapWithKeys(fn (VatRate $rate): array => [
+                (int) $rate->getKey() => VatRateResolver::optionLabel($rate),
+            ])
+            ->all();
+    }
+
+    /**
      * Inline edit for sum_without_vat or sum_inc_vat. Recalculates VAT and EUR conversion.
      *
      * @return array{
@@ -2734,6 +2872,7 @@ class Invoices extends Page implements HasForms
             'sum_without_vat' => $sumWithout,
             'sum_inc_vat' => $sumInc,
             'vat' => $vat,
+            // Model saving hook syncs deductible when vat is dirty and deductible is not.
             'paid' => Invoice::amountsAreFullyPaid($invoice->paid_amount, $sumInc),
         ]);
         $invoice->syncEuroConversion(refreshRate: false);
@@ -2849,6 +2988,7 @@ class Invoices extends Page implements HasForms
         $with = [
             'contact',
             'order.user',
+            'vatRate',
             'incomeType',
             'expenseType',
             'financeLines',
