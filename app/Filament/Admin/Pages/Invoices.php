@@ -1855,9 +1855,7 @@ class Invoices extends Page implements HasForms
                 $actions = [];
                 $invoiceId = $this->mountedInvoiceId();
                 $invoice = $invoiceId !== null ? $this->resolveInvoiceRecord($invoiceId) : null;
-                $fileUrl = $invoice?->primarySharepointUrl()
-                    ?? $invoice?->languagePdfUrl('lt')
-                    ?? $invoice?->languagePdfUrl('en');
+                $fileUrl = $invoice?->displayFileUrl();
 
                 if (filled($fileUrl)) {
                     $actions[] = Action::make('openSharepointFile')
@@ -3093,9 +3091,7 @@ class Invoices extends Page implements HasForms
             'sumIncVat' => $data['sumIncVat'],
             'hasOrderTotals' => $invoice->order_id !== null,
             'currency' => $invoice->currencyCode(),
-            'fileUrl' => $invoice->primarySharepointUrl()
-                ?? $invoice->languagePdfUrl('lt')
-                ?? $invoice->languagePdfUrl('en'),
+            'fileUrl' => $invoice->displayFileUrl(),
         ];
     }
 

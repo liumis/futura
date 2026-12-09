@@ -78,7 +78,8 @@ class InvoiceQuickViewTest extends TestCase
         $this->assertStringContainsString('Consulting hours', $html);
         $this->assertStringContainsString('Open in Invoices', $html);
         $this->assertStringContainsString('edit_invoice='.$invoice->getKey(), $html);
-        $this->assertStringNotContainsString('Open file', $html);
+        $this->assertStringContainsString('Open file', $html);
+        $this->assertStringContainsString('/invoices/'.$invoice->getKey().'/file', $html);
 
         $invoice->forceFill([
             'sharepoint_web_url' => 'https://example.sharepoint.com/sites/docs/FTE0777.pdf',

@@ -624,9 +624,7 @@
                                 </span>
                             @endif
                             @php
-                                $invoicePdfUrl = $invoice->primarySharepointUrl()
-                                    ?? $invoice->languagePdfUrl('lt')
-                                    ?? $invoice->languagePdfUrl('en');
+                                $invoicePdfUrl = $invoice->displayFileUrl();
                             @endphp
                             <div
                                 wire:key="inv-number-{{ $invoice->getKey() }}"
@@ -677,16 +675,16 @@
                                         <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
                                     </button>
                                     <div class="flex flex-nowrap items-center gap-0.5">
-                                        @if ($invoicePdfUrl)
+                                        @if (filled($invoicePdfUrl))
                                             <a
                                                 href="{{ $invoicePdfUrl }}"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                title="Open invoice PDF on SharePoint"
+                                                title="Open invoice PDF / SharePoint"
                                                 class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
                                             >
                                                 <x-heroicon-o-document-text class="h-4 w-4" />
-                                                <span class="sr-only">Open SharePoint PDF</span>
+                                                <span class="sr-only">Open PDF</span>
                                             </a>
                                         @endif
                                         <button

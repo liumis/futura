@@ -5,9 +5,7 @@
     /** @var \App\Models\Invoice $invoice */
     $data = \App\Services\InvoicePdfGenerator::buildInvoiceData($invoice);
     $currency = $invoice->currencyCode();
-    $fileUrl = $invoice->primarySharepointUrl()
-        ?? $invoice->languagePdfUrl('lt')
-        ?? $invoice->languagePdfUrl('en');
+    $fileUrl = $invoice->displayFileUrl();
     $editUrl = Invoices::getUrl([
         'edit_invoice' => $invoice->getKey(),
         'filters' => [

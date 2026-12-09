@@ -1024,6 +1024,41 @@ class Invoice extends Model
     }
 
     /**
+     * Best URL to open the invoice PDF: SharePoint web link when stored,
+     * otherwise the authenticated /invoices/{id}/file route (SharePoint download
+     * or on-the-fly generate for sales PDFs).
+     */
+    public function displayFileUrl(?string $lang = null): ?string
+    {
+        $lang = $lang !== null ? strtolower(trim($lang)) : null;
+
+        if ($lang !== null && $lang !== '') {
+            $langUrl = $this->languagePdfUrl($lang);
+            if ($langUrl !== null) {
+                return $langUrl;
+            }
+        }
+
+        $primary = $this->primarySharepointUrl();
+        if ($primary !== null) {
+            return $primary;
+        }
+
+        if ($this->canOpenLanguagePdf()) {
+            return route('invoices.file', [
+                'invoice' => $this->getKey(),
+                'lang' => $lang !== null && $lang !== '' ? $lang : 'en',
+            ]);
+        }
+
+        if ($this->hasSharepointLink()) {
+            return route('invoices.file', ['invoice' => $this->getKey()]);
+        }
+
+        return null;
+    }
+
+    /**
      * SharePoint web URL for a language PDF only (no local route fallback).
      */
     public function languagePdfUrl(string $lang): ?string
@@ -1571,10 +1606,7 @@ class Invoice extends Model
 
     public function fileUrl(): string
     {
-        return $this->primarySharepointUrl()
-            ?? $this->languagePdfUrl('lt')
-            ?? $this->languagePdfUrl('en')
-            ?? '#';
+        return $this->displayFileUrl() ?? '#';
     }
 
     /**
