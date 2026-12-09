@@ -51,7 +51,13 @@ class ListOrders extends ListRecords
                         ->get();
 
                     $invoiceIds = $orders
-                        ->flatMap(fn (Order $order) => $order->invoiceCollection())
+                        ->flatMap(function (Model $order) {
+                            if (! $order instanceof Order) {
+                                return [];
+                            }
+
+                            return $order->invoiceCollection();
+                        })
                         ->filter(fn (Invoice $invoice): bool => ! $invoice->isFullyPaid())
                         ->map(fn (Invoice $invoice): int => (int) $invoice->getKey())
                         ->unique()
@@ -177,8 +183,12 @@ class ListOrders extends ListRecords
         $productWeightedOrders = 0;
         $missingWeightRolls = 0;
 
-        foreach ($rows as $order) {
-            $stats = OrderPackageCalculator::calculate($order);
+        foreach ($rows as $row) {
+            if (! $row instanceof Order) {
+                continue;
+            }
+
+            $stats = OrderPackageCalculator::calculate($row);
             $netto += $stats['netto'];
             $brutto += $stats['brutto'];
             $missingWeightRolls += (int) ($stats['missing_weight_rolls'] ?? 0);
