@@ -624,11 +624,9 @@
                                 </span>
                             @endif
                             @php
-                                $invoiceLtPdfUrl = $invoice->languagePdfUrl('lt');
-                                $invoiceEnPdfUrl = $invoice->languagePdfUrl('en');
                                 $invoicePdfUrl = $invoice->primarySharepointUrl()
-                                    ?? $invoiceLtPdfUrl
-                                    ?? $invoiceEnPdfUrl;
+                                    ?? $invoice->languagePdfUrl('lt')
+                                    ?? $invoice->languagePdfUrl('en');
                             @endphp
                             <div
                                 wire:key="inv-number-{{ $invoice->getKey() }}"
@@ -668,55 +666,39 @@
                                     }
                                 }"
                             >
-                                <div x-show="! editing" class="flex items-center gap-1.5 min-w-0">
+                                <div x-show="! editing" class="flex min-w-0 flex-col items-start gap-1">
                                     <button
                                         type="button"
                                         @dblclick.prevent="start()"
-                                        class="bs-inline-edit__trigger min-w-0 text-left"
+                                        class="bs-inline-edit__trigger min-w-0 max-w-full text-left"
                                         title="Double-click to edit invoice number"
                                     >
                                         <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp font-medium text-gray-900 dark:text-gray-100" :title="value || ''"></span>
                                         <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
                                     </button>
-                                    @if ($invoiceLtPdfUrl && $invoiceEnPdfUrl)
-                                        <span class="inline-flex shrink-0 items-center gap-0.5">
+                                    <div class="flex flex-nowrap items-center gap-0.5">
+                                        @if ($invoicePdfUrl)
                                             <a
-                                                href="{{ $invoiceLtPdfUrl }}"
+                                                href="{{ $invoicePdfUrl }}"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                title="Open Lithuanian PDF on SharePoint"
-                                                class="inline-flex items-center rounded-md px-1 py-0.5 text-[11px] font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
-                                            >LT</a>
-                                            <span class="text-[11px] text-gray-300 dark:text-gray-600">/</span>
-                                            <a
-                                                href="{{ $invoiceEnPdfUrl }}"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                title="Open English PDF on SharePoint"
-                                                class="inline-flex items-center rounded-md px-1 py-0.5 text-[11px] font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
-                                            >EN</a>
-                                        </span>
-                                    @elseif ($invoicePdfUrl)
-                                        <a
-                                            href="{{ $invoicePdfUrl }}"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            title="Open invoice PDF on SharePoint"
-                                            class="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 py-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                                title="Open invoice PDF on SharePoint"
+                                                class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                            >
+                                                <x-heroicon-o-document-text class="h-4 w-4" />
+                                                <span class="sr-only">Open SharePoint PDF</span>
+                                            </a>
+                                        @endif
+                                        <button
+                                            type="button"
+                                            wire:click="mountAction('invoiceDetails', { invoiceId: {{ $invoice->getKey() }} })"
+                                            title="Edit invoice"
+                                            class="inline-flex items-center rounded-md p-0.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"
                                         >
-                                            <x-heroicon-o-document-text class="h-4 w-4" />
-                                            <span class="sr-only">Open PDF</span>
-                                        </a>
-                                    @endif
-                                    <button
-                                        type="button"
-                                        wire:click="mountAction('invoiceDetails', { invoiceId: {{ $invoice->getKey() }} })"
-                                        title="Edit invoice"
-                                        class="inline-flex shrink-0 items-center rounded-md p-0.5 text-gray-400 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-primary-400"
-                                    >
-                                        <x-heroicon-o-pencil-square class="h-4 w-4" />
-                                        <span class="sr-only">Edit invoice</span>
-                                    </button>
+                                            <x-heroicon-o-pencil-square class="h-4 w-4" />
+                                            <span class="sr-only">Edit invoice</span>
+                                        </button>
+                                    </div>
                                 </div>
                                 <div x-show="editing" x-cloak class="bs-inline-edit__editor">
                                     <input
