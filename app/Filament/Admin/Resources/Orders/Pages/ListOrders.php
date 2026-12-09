@@ -5,11 +5,15 @@ namespace App\Filament\Admin\Resources\Orders\Pages;
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Models\Contact;
+use App\Models\Invoice;
 use App\Models\Order;
+use App\Services\BankStatements\BankStatementInvoiceMatcher;
+use App\Services\OrderPackageCalculator;
 use App\Support\Money;
 use Filament\Actions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
@@ -30,6 +34,51 @@ class ListOrders extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('scanPayments')
+                ->label('Scan payments')
+                ->icon('heroicon-o-magnifying-glass-circle')
+                ->color('primary')
+                ->tooltip('Find bank-statement matches for unpaid order invoices and mark them paid')
+                ->requiresConfirmation()
+                ->modalHeading('Scan bank statements for unpaid order invoices?')
+                ->modalDescription('Links only confident one-to-one matches from bank statements and marks those invoices as paid. Ambiguous matches stay unpaid.')
+                ->modalSubmitActionLabel('Scan & mark paid')
+                ->action(function (): void {
+                    @set_time_limit(300);
+
+                    $orders = ($this->getFilteredTableQuery() ?? Order::query())
+                        ->with('invoices')
+                        ->get();
+
+                    $invoiceIds = $orders
+                        ->flatMap(fn (Order $order) => $order->invoiceCollection())
+                        ->filter(fn (Invoice $invoice): bool => ! $invoice->isFullyPaid())
+                        ->map(fn (Invoice $invoice): int => (int) $invoice->getKey())
+                        ->unique()
+                        ->values();
+
+                    $result = BankStatementInvoiceMatcher::autoLinkUnpaidInvoices($invoiceIds);
+
+                    if ($result['linked'] === 0) {
+                        Notification::make()
+                            ->title('No payments marked')
+                            ->body(
+                                $result['scanned'] === 0
+                                    ? 'No unpaid invoices on the filtered orders.'
+                                    : 'Scanned '.$result['scanned'].' unpaid invoice(s); no confident bank matches.'
+                            )
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Payments marked')
+                        ->body($result['linked'].' invoice(s) linked from bank statements and marked paid (of '.$result['scanned'].' unpaid scanned).')
+                        ->success()
+                        ->send();
+                }),
             Actions\CreateAction::make(),
         ];
     }
@@ -115,13 +164,35 @@ class ListOrders extends ListRecords
     public function periodSummary(): array
     {
         $query = $this->getFilteredTableQuery() ?? Order::query();
-        $rows = (clone $query)->with('orderItems')->get();
+        $rows = (clone $query)->with(['orderItems.product', 'package'])->get();
 
         $orders = $rows->count();
         $items = (int) $rows->sum(fn (Order $order): int => (int) $order->orderItems->sum('amount'));
         $shipping = (float) $rows->sum(fn (Order $order): float => (float) $order->shipping_cost);
         $total = (float) $rows->sum(fn (Order $order): float => (float) $order->amount);
         $avgOrder = $orders > 0 ? $total / $orders : 0.0;
+
+        $netto = 0.0;
+        $brutto = 0.0;
+        $productWeightedOrders = 0;
+        $missingWeightRolls = 0;
+
+        foreach ($rows as $order) {
+            $stats = OrderPackageCalculator::calculate($order);
+            $netto += $stats['netto'];
+            $brutto += $stats['brutto'];
+            $missingWeightRolls += (int) ($stats['missing_weight_rolls'] ?? 0);
+            if (($stats['weight_source'] ?? null) === 'product') {
+                $productWeightedOrders++;
+            }
+        }
+
+        $weightHint = $productWeightedOrders > 0
+            ? 'From product weights (Svoriai kg/m)'
+            : 'From package profile';
+        if ($missingWeightRolls > 0 && $productWeightedOrders > 0) {
+            $weightHint .= ' · '.$missingWeightRolls.' roll(s) without product weight';
+        }
 
         return [
             'description' => $this->periodSummaryDescription(),
@@ -136,6 +207,16 @@ class ListOrders extends ListRecords
                     'label' => 'Line items',
                     'value' => number_format($items),
                     'hint' => 'Total quantity',
+                ],
+                [
+                    'label' => 'Netto',
+                    'value' => OrderPackageCalculator::formatKgLabel($netto),
+                    'hint' => $weightHint,
+                ],
+                [
+                    'label' => 'Brutto',
+                    'value' => OrderPackageCalculator::formatKgLabel($brutto),
+                    'hint' => $weightHint,
                 ],
                 [
                     'label' => 'Shipping',

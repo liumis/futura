@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\MailTemplate;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\Product;
+use App\Models\ShippingSetting;
+use App\Models\User;
+use App\Services\FulfillmentOrderMailer;
 use App\Services\OrderPackageCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -105,7 +109,7 @@ class OrderPackageCalculatorTest extends TestCase
 
     public function test_fulfillment_body_includes_stack_on_pallets(): void
     {
-        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+        $body = FulfillmentOrderMailer::buildBody(
             1,
             [10 => 2],
             null,
@@ -131,7 +135,7 @@ class OrderPackageCalculatorTest extends TestCase
         $this->assertStringContainsString('Needs 3 pallets', $warn42);
         $this->assertStringContainsString('starting 3rd', $warn42);
 
-        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+        $body = FulfillmentOrderMailer::buildBody(
             1,
             [10 => 21],
             null,
@@ -143,7 +147,7 @@ class OrderPackageCalculatorTest extends TestCase
 
     public function test_fulfillment_customer_block_is_name_and_shipping_without_duplicates(): void
     {
-        $customer = \App\Models\User::factory()->create([
+        $customer = User::factory()->create([
             'company_name' => 'SVETMAR D.O.O.',
             'name' => 'SVETMAR D.O.O.',
             'surname' => null,
@@ -152,7 +156,7 @@ class OrderPackageCalculatorTest extends TestCase
             'phone' => '+385 1 234 5678',
         ]);
 
-        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+        $body = FulfillmentOrderMailer::buildBody(
             1,
             [10 => 2],
             $customer,
@@ -172,13 +176,13 @@ class OrderPackageCalculatorTest extends TestCase
 
     public function test_fulfillment_default_subject_appends_company_and_order_id(): void
     {
-        \App\Models\ShippingSetting::query()->delete();
-        $template = \App\Models\MailTemplate::query()->create([
+        ShippingSetting::query()->delete();
+        $template = MailTemplate::query()->create([
             'name' => 'Fulfillment subject test',
             'subject' => 'New FuturaTextiles order to customer',
             'text' => 'Hello',
         ]);
-        \App\Models\ShippingSetting::query()->create([
+        ShippingSetting::query()->create([
             'name' => 'Default',
             'is_default' => true,
             'items_on_euroaluse' => 1,
@@ -187,20 +191,20 @@ class OrderPackageCalculatorTest extends TestCase
             'fulfillment_mail_template_id' => $template->id,
         ]);
 
-        $customer = \App\Models\User::factory()->create([
+        $customer = User::factory()->create([
             'company_name' => 'SVETMAR D.O.O.',
             'name' => 'Other',
         ]);
 
         $this->assertSame(
             'New FuturaTextiles order to customer | SVETMAR D.O.O. | 42',
-            \App\Services\FulfillmentOrderMailer::defaultSubject(42, $customer),
+            FulfillmentOrderMailer::defaultSubject(42, $customer),
         );
     }
 
     public function test_fulfillment_body_includes_warehouse_comment(): void
     {
-        $body = \App\Services\FulfillmentOrderMailer::buildBody(
+        $body = FulfillmentOrderMailer::buildBody(
             1,
             [10 => 2],
             null,
@@ -210,6 +214,46 @@ class OrderPackageCalculatorTest extends TestCase
 
         $this->assertStringContainsString('Warehouse comment:', $body);
         $this->assertStringContainsString('Please stack on 2 pallets and mark fragile.', $body);
+    }
+
+    public function test_uses_imported_product_weights_when_available(): void
+    {
+        $package = Package::query()->create([
+            'name' => 'Standard',
+            'items_on_palette' => 20,
+            'total_weight' => 99,
+            'plastic_weight' => 1,
+            'cardboard_i_weight' => 1,
+            'cardboard_ii_weight' => 1,
+            'palette_weight' => 20,
+        ]);
+
+        $order = Order::factory()->create([
+            'package_id' => $package->id,
+            'pallet_count' => 1,
+        ]);
+        $product = Product::factory()->create([
+            'name' => '30',
+            'weight' => 1.0,
+            'tube_weight' => 0.1,
+            'box_weight' => 0.2,
+            'bag_weight' => 0.05,
+        ]);
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'amount' => 2,
+        ]);
+
+        $stats = OrderPackageCalculator::calculate($order->fresh(['orderItems.product', 'package']));
+
+        // fabric 1.0*30*2=60, tube 0.1*2=0.2 → netto 60.2 + wood 20 = 80.2
+        // brutto + box 0.4 + bag 0.1 = 80.7
+        $this->assertSame('product', $stats['weight_source']);
+        $this->assertSame(80.2, $stats['netto']);
+        $this->assertSame(80.7, $stats['brutto']);
+        $this->assertSame(0.05 * 2, $stats['plastic']);
+        $this->assertSame(0.2 * 2, $stats['cardboard_i']);
     }
 
     public function test_sales_invoice_package_lines_match_legacy_layout(): void

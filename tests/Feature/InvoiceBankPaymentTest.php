@@ -261,7 +261,7 @@ class InvoiceBankPaymentTest extends TestCase
 
         Livewire::test(Invoices::class)
             ->set('filters.month', 'any')
-            ->assertSee('Scan for payments')
+            ->assertSee('Scan for review')
             ->call('scanSuggestedPayments')
             ->assertSet('filters.payment_status', 'suggested')
             ->assertSet('includePaymentSuggestions', true)
@@ -269,6 +269,59 @@ class InvoiceBankPaymentTest extends TestCase
             ->assertSee('Customer UAB')
             ->call('confirmSuggestedBankPayment', $invoice->getKey())
             ->assertNotified('Bank payment linked');
+
+        $this->assertSame(
+            (int) $invoice->getKey(),
+            (int) $transaction->fresh()->invoice_id,
+        );
+        $this->assertTrue($invoice->fresh()->isFullyPaid());
+    }
+
+    public function test_scan_and_mark_paid_links_confident_bank_match(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Customer UAB',
+            'company_id' => '39009998877',
+            'company_address' => 'Vilnius',
+        ]);
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-MARK-1',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 150.50,
+            'vat' => 0,
+            'sum_inc_vat' => 150.50,
+            'paid' => false,
+            'paid_amount' => 0,
+        ]);
+
+        $import = BankStatementImport::query()->create([
+            'original_filename' => 'swedbank.xml',
+            'transaction_count' => 1,
+            'imported_count' => 1,
+            'skipped_count' => 0,
+        ]);
+        $transaction = BankStatementTransaction::query()->create([
+            'bank_statement_import_id' => $import->getKey(),
+            'fingerprint' => bin2hex(random_bytes(16)),
+            'month_key' => '2026-08',
+            'booking_date' => '2026-08-03',
+            'direction' => BankStatementDirection::Credit,
+            'amount' => 150.50,
+            'currency' => 'EUR',
+            'counterpart_name' => 'Customer UAB',
+            'description' => 'INV-MARK-1',
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->set('filters.month', 'any')
+            ->assertSee('Scan & mark paid')
+            ->call('scanAndMarkPaid')
+            ->assertNotified('Payments marked');
 
         $this->assertSame(
             (int) $invoice->getKey(),

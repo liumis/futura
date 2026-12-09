@@ -424,6 +424,79 @@ class BankStatementInvoiceMatcher
         return true;
     }
 
+    /**
+     * Link unpaid invoices to a single confident bank payment each (marks them paid).
+     *
+     * @param  iterable<int, int|string|Invoice>|null  $invoicesOrIds  Limit to these invoices. Null = every unpaid invoice.
+     * @return array{linked: int, scanned: int}
+     */
+    public static function autoLinkUnpaidInvoices(?iterable $invoicesOrIds = null): array
+    {
+        $query = Invoice::query()
+            ->where(function ($q): void {
+                $q->where('paid', false)
+                    ->orWhereNull('paid');
+            })
+            ->orderBy('invoice_date')
+            ->orderBy('id');
+
+        if ($invoicesOrIds !== null) {
+            $ids = collect($invoicesOrIds)
+                ->map(function (mixed $row): int {
+                    if ($row instanceof Invoice) {
+                        return (int) $row->getKey();
+                    }
+
+                    return (int) $row;
+                })
+                ->filter(fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values();
+
+            if ($ids->isEmpty()) {
+                return ['linked' => 0, 'scanned' => 0];
+            }
+
+            $query->whereIn('id', $ids->all());
+        }
+
+        $invoices = $query->get();
+        $linked = 0;
+        $usedTransactionIds = [];
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->isFullyPaid()) {
+                continue;
+            }
+
+            $matches = self::suggestTransactionsForInvoice($invoice, 2)
+                ->filter(fn (BankStatementTransaction $transaction): bool => ! isset($usedTransactionIds[(int) $transaction->getKey()]))
+                ->values();
+
+            if ($matches->count() !== 1) {
+                continue;
+            }
+
+            $transaction = $matches->first();
+            if (! $transaction instanceof BankStatementTransaction) {
+                continue;
+            }
+
+            try {
+                self::link($transaction, $invoice->fresh() ?? $invoice);
+                $usedTransactionIds[(int) $transaction->getKey()] = true;
+                $linked++;
+            } catch (RuntimeException) {
+                // Already linked or conflict — skip.
+            }
+        }
+
+        return [
+            'linked' => $linked,
+            'scanned' => $invoices->count(),
+        ];
+    }
+
     public static function link(BankStatementTransaction $transaction, Invoice $invoice): void
     {
         if ($transaction->invoice_id) {

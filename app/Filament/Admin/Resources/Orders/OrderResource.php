@@ -1560,6 +1560,8 @@ class OrderResource extends Resource
                 Action::make('quick_view')
                     ->label('Quick view')
                     ->icon('heroicon-o-eye')
+                    ->iconButton()
+                    ->tooltip('Quick view')
                     ->modalHeading(fn (Order $record): string => 'Order #'.$record->id.' items')
                     ->modalContent(fn (Order $record): Htmlable => new HtmlString(
                         view('filament.admin.components.order-items-quick-view', [
@@ -1569,7 +1571,47 @@ class OrderResource extends Resource
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
                     ->modalWidth('5xl'),
-                EditAction::make(),
+                Action::make('regenerateInvoice')
+                    ->label('Regenerate invoice')
+                    ->icon('heroicon-o-arrow-path')
+                    ->iconButton()
+                    ->tooltip('Regenerate invoice')
+                    ->color('gray')
+                    ->visible(fn (Order $record): bool => $record->invoiceCollection()->isNotEmpty())
+                    ->action(function (Order $record): void {
+                        try {
+                            $synced = OrderInvoiceCreator::syncExistingForOrder($record->load('invoices'));
+
+                            Notification::make()
+                                ->title('Invoice PDF regenerated on SharePoint')
+                                ->body(count($synced) === 1
+                                    ? 'Linked sales invoice was updated.'
+                                    : count($synced).' linked sales invoices were updated.')
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $exception) {
+                            Notification::make()
+                                ->title('Invoice PDF could not be regenerated')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('openInvoiceSharepoint')
+                    ->label('Open invoice')
+                    ->icon('heroicon-o-document-text')
+                    ->iconButton()
+                    ->tooltip('Open invoice on SharePoint')
+                    ->url(fn (Order $record): ?string => $record->invoiceCollection()
+                        ->map(fn (Invoice $invoice): ?string => $invoice->primarySharepointUrl() ?? $invoice->displayFileUrl())
+                        ->first(fn (?string $url): bool => filled($url)))
+                    ->openUrlInNewTab()
+                    ->visible(fn (Order $record): bool => $record->invoiceCollection()->contains(
+                        fn (Invoice $invoice): bool => filled($invoice->primarySharepointUrl() ?? $invoice->displayFileUrl()),
+                    )),
+                EditAction::make()
+                    ->iconButton()
+                    ->tooltip('Edit'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -111,6 +111,7 @@ class OrderPaymentStatusListTest extends TestCase
 
         Livewire::test(ListOrders::class)
             ->assertOk()
+            ->assertSee('Scan payments')
             ->assertSee('Payment status')
             ->assertSee('Not paid')
             ->assertSee('Partly paid')

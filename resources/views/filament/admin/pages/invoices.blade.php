@@ -239,12 +239,23 @@
                 <x-filament::button
                     type="button"
                     color="primary"
+                    icon="heroicon-o-check-badge"
+                    wire:click="scanAndMarkPaid"
+                    wire:confirm="Scan bank statements for unpaid invoices and mark confident matches as paid?"
+                    wire:loading.attr="disabled"
+                    title="Find confident bank matches and mark invoices paid"
+                >
+                    Scan &amp; mark paid
+                </x-filament::button>
+                <x-filament::button
+                    type="button"
+                    color="gray"
                     icon="heroicon-o-magnifying-glass-circle"
                     wire:click="scanSuggestedPayments"
                     wire:loading.attr="disabled"
-                    title="Find unlinked bank payments that match unpaid invoices"
+                    title="Find suggested bank matches for review (without marking yet)"
                 >
-                    Scan for payments
+                    Scan for review
                 </x-filament::button>
                 <x-filament::button
                     type="button"

@@ -22,34 +22,60 @@ class OrderPackageCalculator
      *     plastic: float,
      *     cardboard_i: float,
      *     cardboard_ii: float,
-     *     wood: float
+     *     wood: float,
+     *     weight_source: 'product'|'package'|'none',
+     *     missing_weight_rolls: int
      * }
      */
     public static function calculate(Order $order, ?Package $package = null): array
     {
-        $order->loadMissing('orderItems');
+        $order->loadMissing(['orderItems.product']);
         $items = (int) $order->orderItems->sum('amount');
 
         if ($package === null) {
             $package = self::resolvePackage($order);
         }
 
-        if ($package === null || $items <= 0) {
+        if ($items <= 0) {
             return self::emptyStats($items);
         }
 
         $packages = $items;
         $itemsOnPalette = self::resolveItemsOnPalette($package);
-        $autoPalletes = max(1, (int) ceil($packages / $itemsOnPalette));
+        $autoPalletes = max(1, (int) ceil($packages / max(1, $itemsOnPalette)));
         $override = $order->pallet_count;
         $palletes = (filled($override) && (int) $override > 0)
             ? (int) $override
-            : $autoPalletes;
+            : ($package !== null ? $autoPalletes : 0);
+
+        $wood = $package !== null
+            ? $palletes * (float) $package->palette_weight
+            : 0.0;
+
+        $productBased = self::productBasedWeights($order);
+        if ($productBased !== null) {
+            return [
+                'items' => $items,
+                'packages' => $packages,
+                'palletes' => $palletes,
+                'netto' => round($productBased['netto'] + $wood, 3),
+                'brutto' => round($productBased['brutto'] + $wood, 3),
+                'plastic' => round($productBased['plastic'], 3),
+                'cardboard_i' => round($productBased['cardboard_i'], 3),
+                'cardboard_ii' => round($productBased['cardboard_ii'], 3),
+                'wood' => round($wood, 3),
+                'weight_source' => 'product',
+                'missing_weight_rolls' => $productBased['missing_weight_rolls'],
+            ];
+        }
+
+        if ($package === null) {
+            return self::emptyStats($items);
+        }
 
         $plastic = $packages * (float) $package->plastic_weight;
         $cardboardI = $packages * (float) $package->cardboard_i_weight;
         $cardboardII = $packages * (float) $package->cardboard_ii_weight;
-        $wood = $palletes * (float) $package->palette_weight;
         $brutto = ($packages * (float) $package->total_weight) + $wood;
         $netto = $brutto - $plastic - $cardboardI - $cardboardII;
 
@@ -63,6 +89,71 @@ class OrderPackageCalculator
             'cardboard_i' => round($cardboardI, 3),
             'cardboard_ii' => round($cardboardII, 3),
             'wood' => round($wood, 3),
+            'weight_source' => 'package',
+            'missing_weight_rolls' => $items,
+        ];
+    }
+
+    /**
+     * Prefer imported product weights (Svoriai kg/m + tube/box/bag) when enough lines have them.
+     *
+     * @return array{
+     *     netto: float,
+     *     brutto: float,
+     *     plastic: float,
+     *     cardboard_i: float,
+     *     cardboard_ii: float,
+     *     missing_weight_rolls: int
+     * }|null
+     */
+    private static function productBasedWeights(Order $order): ?array
+    {
+        $fabric = 0.0;
+        $tube = 0.0;
+        $box = 0.0;
+        $bag = 0.0;
+        $weightedRolls = 0;
+        $missingRolls = 0;
+
+        foreach ($order->orderItems as $item) {
+            $rolls = max(0, (int) $item->amount);
+            if ($rolls <= 0) {
+                continue;
+            }
+
+            $product = $item->product;
+            $kgPerMeter = $product !== null ? (float) ($product->weight ?? 0) : 0.0;
+            $meters = $product?->sizeMeters();
+
+            if ($product === null || $kgPerMeter <= 0 || $meters === null || $meters <= 0) {
+                $missingRolls += $rolls;
+
+                continue;
+            }
+
+            $fabric += $kgPerMeter * $meters * $rolls;
+            $tube += (float) ($product->tube_weight ?? 0) * $rolls;
+            $box += (float) ($product->box_weight ?? 0) * $rolls;
+            $bag += (float) ($product->bag_weight ?? 0) * $rolls;
+            $weightedRolls += $rolls;
+        }
+
+        // Need product weights for the majority of rolls; otherwise keep package-profile math.
+        if ($weightedRolls <= 0 || $weightedRolls < $missingRolls) {
+            return null;
+        }
+
+        // Netto = fabric (+ tube as part of the roll). Brutto adds box/bag packing.
+        $netto = $fabric + $tube;
+        $brutto = $netto + $box + $bag;
+
+        return [
+            'netto' => $netto,
+            'brutto' => $brutto,
+            'plastic' => $bag,
+            'cardboard_i' => $box,
+            'cardboard_ii' => 0.0,
+            'missing_weight_rolls' => $missingRolls,
         ];
     }
 
@@ -357,7 +448,9 @@ class OrderPackageCalculator
      *     plastic: float,
      *     cardboard_i: float,
      *     cardboard_ii: float,
-     *     wood: float
+     *     wood: float,
+     *     weight_source: 'product'|'package'|'none',
+     *     missing_weight_rolls: int
      * }
      */
     private static function emptyStats(int $items = 0): array
@@ -372,7 +465,14 @@ class OrderPackageCalculator
             'cardboard_i' => 0.0,
             'cardboard_ii' => 0.0,
             'wood' => 0.0,
+            'weight_source' => 'none',
+            'missing_weight_rolls' => $items,
         ];
+    }
+
+    public static function formatKgLabel(float $value): string
+    {
+        return self::formatKg($value).' kg';
     }
 
     private static function formatKg(float $value): string

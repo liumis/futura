@@ -7,7 +7,6 @@ use App\Filament\Admin\Concerns\ManagesInvoiceUploads;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Jobs\ImportInvoiceUploadJob;
 use App\Models\BankStatementTransaction;
-use App\Models\CompanySetting;
 use App\Models\Contact;
 use App\Models\Currency;
 use App\Models\Invoice;
@@ -15,6 +14,7 @@ use App\Models\InvoiceCode;
 use App\Models\InvoiceFinanceLine;
 use App\Models\Order;
 use App\Models\OriginCountry;
+use App\Models\Product;
 use App\Models\Project;
 use App\Models\SharepointSetting;
 use App\Models\User;
@@ -30,7 +30,6 @@ use App\Services\VatRateResolver;
 use App\Support\Money;
 use App\Support\ReportDateRange;
 use App\Support\UploadLimits;
-use Illuminate\Support\Facades\Storage;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -56,10 +55,12 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema as DbSchema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Renderless;
@@ -344,11 +345,22 @@ class Invoices extends Page implements HasForms
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('scanSuggestedPayments')
-                ->label('Scan for payments')
-                ->icon('heroicon-o-magnifying-glass-circle')
+            Action::make('scanAndMarkPaid')
+                ->label('Scan & mark paid')
+                ->icon('heroicon-o-check-badge')
                 ->color('primary')
-                ->tooltip('Find unlinked bank payments that match unpaid invoices in the current month')
+                ->tooltip('Find confident bank-statement matches for unpaid invoices and mark them paid')
+                ->requiresConfirmation()
+                ->modalHeading('Scan bank statements and mark paid?')
+                ->modalDescription('Links only confident one-to-one bank matches for unpaid invoices in the current filters, then marks them paid. Ambiguous matches are left unpaid.')
+                ->modalSubmitActionLabel('Scan & mark paid')
+                ->action(fn () => $this->scanAndMarkPaid()),
+
+            Action::make('scanSuggestedPayments')
+                ->label('Scan for review')
+                ->icon('heroicon-o-magnifying-glass-circle')
+                ->color('gray')
+                ->tooltip('Find suggested bank matches without marking — review each row, then Confirm suggested')
                 ->action(fn () => $this->scanSuggestedPayments()),
 
             Action::make('confirmAllSuggestedPayments')
@@ -1447,6 +1459,47 @@ class Invoices extends Page implements HasForms
             ->send();
     }
 
+    public function scanAndMarkPaid(): void
+    {
+        @set_time_limit(300);
+
+        $this->forgetInvoicesListCache();
+
+        $scanFilters = $this->filters ?? [];
+        unset($scanFilters['payment_status']);
+        $this->filters = $scanFilters;
+        $this->includePaymentSuggestions = false;
+
+        $invoices = $this->getInvoices()
+            ->filter(fn ($invoice): bool => $invoice instanceof Invoice && ! $invoice->isFullyPaid())
+            ->values();
+
+        $result = BankStatementInvoiceMatcher::autoLinkUnpaidInvoices($invoices);
+
+        $this->forgetInvoicesListCache();
+        $this->includePaymentSuggestions = false;
+
+        if ($result['linked'] === 0) {
+            Notification::make()
+                ->title('No payments marked')
+                ->body(
+                    $result['scanned'] === 0
+                        ? 'No unpaid invoices in the current filters.'
+                        : 'Scanned '.$result['scanned'].' unpaid invoice(s); no confident bank matches.'
+                )
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title('Payments marked')
+            ->body($result['linked'].' invoice(s) linked from bank statements and marked paid (of '.$result['scanned'].' unpaid scanned).')
+            ->success()
+            ->send();
+    }
+
     public function scanSuggestedPayments(): void
     {
         $this->forgetInvoicesListCache();
@@ -1578,7 +1631,7 @@ class Invoices extends Page implements HasForms
 
         Notification::make()
             ->title('Marked as paid')
-            ->body($invoice->displayNumber().' · '.\App\Support\Money::format(
+            ->body($invoice->displayNumber().' · '.Money::format(
                 (float) $invoice->paid_amount,
                 2,
                 $invoice->currencyCode(),
@@ -1905,7 +1958,7 @@ class Invoices extends Page implements HasForms
                     ->viewData(function (self $livewire): array {
                         try {
                             return $livewire->invoiceDetailsHeaderData();
-                        } catch (\Throwable) {
+                        } catch (Throwable) {
                             return [
                                 'issuer' => [
                                     'name' => null,
@@ -2425,13 +2478,13 @@ class Invoices extends Page implements HasForms
                         ->whereKeyNot($invoice->getKey())
                         ->exists();
                     if ($duplicate) {
-                Notification::make()
+                        Notification::make()
                             ->title('Invoice number already exists')
                             ->body('Choose a different invoice number.')
                             ->danger()
-                    ->send();
+                            ->send();
 
-                return;
+                        return;
                     }
                 }
 
@@ -2811,7 +2864,7 @@ class Invoices extends Page implements HasForms
             return false;
         }
 
-        $product = \App\Models\Product::query()
+        $product = Product::query()
             ->with(['color.collection', 'productType'])
             ->find($productId);
 
@@ -3240,7 +3293,7 @@ class Invoices extends Page implements HasForms
                 $line['edit_product_code'] = (string) ($line['product_code'] ?? '');
 
                 if ($productId > 0) {
-                    $product = \App\Models\Product::query()
+                    $product = Product::query()
                         ->with(['color', 'productType'])
                         ->find($productId);
                     if ($product === null) {
@@ -3745,7 +3798,7 @@ class Invoices extends Page implements HasForms
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<Invoice>  $query
+     * @param  Builder<Invoice>  $query
      */
     private function applyInvoiceSorting($query): void
     {
@@ -4098,7 +4151,7 @@ class Invoices extends Page implements HasForms
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Invoice>  $query
+     * @param  Builder<Invoice>  $query
      */
     private function applyInvoiceCustomerMarketFilter($query, string $market): void
     {
