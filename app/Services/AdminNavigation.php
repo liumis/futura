@@ -412,9 +412,30 @@ final class AdminNavigation
             }
         }
 
-        // ACL-allowed items missing from prefs stay available via View all.
+        // New catalog items not yet saved in Customize Menu prefs: append into the
+        // matching default group (e.g. Finances → SAM report) so they are findable.
+        // Only fall back to View all when no matching named group exists.
         foreach ($catalog as $key => $entry) {
             if (isset($prefs[$key]) || in_array($key, $primaryKeys, true)) {
+                continue;
+            }
+
+            $defaultGroupName = $entry['group'] ?? null;
+            $matchedGroup = is_string($defaultGroupName) && $defaultGroupName !== ''
+                ? $groups->first(fn (NavigationGroupModel $group): bool => $group->name === $defaultGroupName)
+                : null;
+
+            if ($matchedGroup !== null) {
+                $bucketed['g:'.$matchedGroup->getKey()][] = self::makeItem($entry, null, $sort++);
+                $primaryKeys[] = $key;
+
+                continue;
+            }
+
+            if ($defaultGroupName === null || $defaultGroupName === '') {
+                $bucketed['__ungrouped'][] = self::makeItem($entry, null, $sort++);
+                $primaryKeys[] = $key;
+
                 continue;
             }
 
@@ -750,21 +771,30 @@ final class AdminNavigation
             $sort++;
         }
 
+        $groupNameToId = $groups->mapWithKeys(
+            fn (NavigationGroupModel $group): array => [(string) $group->name => (string) $group->getKey()],
+        );
+
         foreach ($catalog as $key => $entry) {
             if (isset($seen[$key])) {
                 continue;
             }
+
+            $defaultGroup = $entry['group'] ?? null;
+            $matchedGroupId = is_string($defaultGroup) && $defaultGroup !== ''
+                ? ($groupNameToId[$defaultGroup] ?? null)
+                : null;
 
             $itemPayload[] = [
                 'item_key' => $key,
                 'label' => $entry['label'],
                 'default_label' => $entry['label'],
                 'custom_label' => null,
-                'visible' => false,
+                'visible' => true,
                 'sort' => $sort++,
-                'group_temp_id' => null,
+                'group_temp_id' => $matchedGroupId,
                 'is_landing' => false,
-                'default_group' => $entry['group'] ?? null,
+                'default_group' => $defaultGroup,
                 'icon' => $entry['icon'] ?? null,
             ];
         }
@@ -792,18 +822,45 @@ final class AdminNavigation
 
         $overflow = [];
 
+        $groups = NavigationGroupModel::query()->get();
+
         foreach ($catalog as $key => $entry) {
             $pref = $prefs->get($key);
 
-            if ($pref === null || ! $pref->visible) {
+            // Explicitly hidden items stay in View all.
+            if ($pref !== null && ! $pref->visible) {
                 $overflow[] = [
                     'key' => $key,
-                    'label' => filled($pref?->custom_label) ? (string) $pref->custom_label : (string) $entry['label'],
+                    'label' => filled($pref->custom_label) ? (string) $pref->custom_label : (string) $entry['label'],
                     'group' => $entry['group'] ?? null,
                     'url' => $entry['url'] ?? null,
                     'icon' => $entry['icon'] ?? null,
                 ];
+
+                continue;
             }
+
+            if ($pref !== null) {
+                continue;
+            }
+
+            // Missing prefs are auto-pinned into the default group in the sidebar;
+            // only list them in View all when that group no longer exists.
+            $defaultGroupName = $entry['group'] ?? null;
+            $hasMatchingGroup = is_string($defaultGroupName) && $defaultGroupName !== ''
+                && $groups->contains(fn (NavigationGroupModel $group): bool => $group->name === $defaultGroupName);
+
+            if ($hasMatchingGroup || $defaultGroupName === null || $defaultGroupName === '') {
+                continue;
+            }
+
+            $overflow[] = [
+                'key' => $key,
+                'label' => (string) $entry['label'],
+                'group' => $defaultGroupName,
+                'url' => $entry['url'] ?? null,
+                'icon' => $entry['icon'] ?? null,
+            ];
         }
 
         usort($overflow, fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
