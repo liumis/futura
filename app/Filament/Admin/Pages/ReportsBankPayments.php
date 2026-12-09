@@ -39,7 +39,6 @@ class ReportsBankPayments extends Page implements HasForms
         $this->form->fill([
             ...$this->defaultReportMonthRangeFill(),
             'metric' => BankPaymentsChartReportBuilder::METRIC_SUM,
-            'direction' => BankPaymentsChartReportBuilder::DIRECTION_ALL,
         ]);
     }
 
@@ -59,33 +58,20 @@ class ReportsBankPayments extends Page implements HasForms
                     ->default(BankPaymentsChartReportBuilder::METRIC_SUM)
                     ->native(false)
                     ->live(),
-
-                Select::make('direction')
-                    ->label('Direction')
-                    ->options([
-                        BankPaymentsChartReportBuilder::DIRECTION_ALL => 'All',
-                        BankPaymentsChartReportBuilder::DIRECTION_INCOME => 'Income',
-                        BankPaymentsChartReportBuilder::DIRECTION_OUTCOME => 'Outcome',
-                    ])
-                    ->default(BankPaymentsChartReportBuilder::DIRECTION_ALL)
-                    ->native(false)
-                    ->live(),
             ])
-            ->columns(5);
+            ->columns(4);
     }
 
     /**
      * @return array{
      *     metric: string,
      *     metric_label: string,
-     *     direction: string,
-     *     direction_label: string,
      *     title: string,
      *     unit_label: string,
      *     period_label: string,
      *     from: ?string,
      *     until: ?string,
-     *     days: list<array{day: string, label: string, value: float}>,
+     *     days: list<array{day: string, label: string, income: float, outcome: float, value: float}>,
      *     transactions: int,
      *     income_total: float,
      *     outcome_total: float,
@@ -99,7 +85,6 @@ class ReportsBankPayments extends Page implements HasForms
             $this->data['from'] ?? null,
             $this->data['until'] ?? null,
             $this->data['metric'] ?? BankPaymentsChartReportBuilder::METRIC_SUM,
-            $this->data['direction'] ?? BankPaymentsChartReportBuilder::DIRECTION_ALL,
         );
     }
 

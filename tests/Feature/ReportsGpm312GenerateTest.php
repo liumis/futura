@@ -106,13 +106,17 @@ class ReportsGpm312GenerateTest extends TestCase
             'sum_inc_vat' => 320,
         ]);
 
+        $invoice = Invoice::query()->where('invoice_number', 'PP-GPM-1')->firstOrFail();
+
         Livewire::test(ReportsGpm312::class)
             ->fillForm(['year' => '2026'])
             ->assertOk()
             ->assertSee('Private provider invoices')
             ->assertSee('Private tailor')
             ->assertSee('PP-GPM-1')
-            ->assertSee('320,00');
+            ->assertSee('320,00')
+            ->assertSeeHtml('edit_invoice='.$invoice->getKey())
+            ->assertSeeHtml('/contacts/'.$contact->getKey().'/edit');
     }
 
     public function test_generate_without_sharepoint_notifies_failure(): void

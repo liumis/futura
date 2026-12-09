@@ -26,10 +26,11 @@ class ReportsBankPaymentsTest extends TestCase
             ->assertOk()
             ->assertSee('Bank payment report')
             ->assertSee('Sum')
-            ->assertSee('Count');
+            ->assertSee('Count')
+            ->assertDontSeeHtml('>Direction</');
     }
 
-    public function test_builder_groups_by_booking_day_for_sum_and_count(): void
+    public function test_builder_groups_by_booking_day_with_income_and_outcome_series(): void
     {
         $this->actingAsAdmin();
 
@@ -53,13 +54,15 @@ class ReportsBankPaymentsTest extends TestCase
             '2026-09-01',
             '2026-09-30',
             BankPaymentsChartReportBuilder::METRIC_SUM,
-            BankPaymentsChartReportBuilder::DIRECTION_ALL,
         );
 
         $this->assertSame('Sum', $sum['metric_label']);
         $this->assertCount(2, $sum['days']);
+        $this->assertSame(100.0, $sum['days'][0]['income']);
+        $this->assertSame(40.0, $sum['days'][0]['outcome']);
         $this->assertSame(140.0, $sum['days'][0]['value']);
-        $this->assertSame(25.0, $sum['days'][1]['value']);
+        $this->assertSame(25.0, $sum['days'][1]['income']);
+        $this->assertSame(0.0, $sum['days'][1]['outcome']);
         $this->assertSame(165.0, $sum['grand_total']);
         $this->assertSame(125.0, $sum['income_total']);
         $this->assertSame(40.0, $sum['outcome_total']);
@@ -68,54 +71,18 @@ class ReportsBankPaymentsTest extends TestCase
             '2026-09-01',
             '2026-09-30',
             BankPaymentsChartReportBuilder::METRIC_COUNT,
-            BankPaymentsChartReportBuilder::DIRECTION_ALL,
         );
 
         $this->assertSame('Count', $count['metric_label']);
+        $this->assertSame(1.0, $count['days'][0]['income']);
+        $this->assertSame(1.0, $count['days'][0]['outcome']);
         $this->assertSame(2.0, $count['days'][0]['value']);
-        $this->assertSame(1.0, $count['days'][1]['value']);
+        $this->assertSame(1.0, $count['days'][1]['income']);
+        $this->assertSame(0.0, $count['days'][1]['outcome']);
         $this->assertSame(3.0, $count['grand_total']);
     }
 
-    public function test_builder_filters_by_direction(): void
-    {
-        $this->actingAsAdmin();
-
-        $this->makeTransaction([
-            'booking_date' => '2026-09-05',
-            'direction' => BankStatementDirection::Credit,
-            'amount' => 80,
-        ]);
-        $this->makeTransaction([
-            'booking_date' => '2026-09-05',
-            'direction' => BankStatementDirection::Debit,
-            'amount' => 30,
-        ]);
-
-        $income = BankPaymentsChartReportBuilder::build(
-            '2026-09-01',
-            '2026-09-30',
-            BankPaymentsChartReportBuilder::METRIC_SUM,
-            BankPaymentsChartReportBuilder::DIRECTION_INCOME,
-        );
-
-        $this->assertSame(1, $income['transactions']);
-        $this->assertSame(80.0, $income['grand_total']);
-        $this->assertSame(80.0, $income['income_total']);
-        $this->assertSame(0.0, $income['outcome_total']);
-
-        $outcome = BankPaymentsChartReportBuilder::build(
-            '2026-09-01',
-            '2026-09-30',
-            BankPaymentsChartReportBuilder::METRIC_COUNT,
-            BankPaymentsChartReportBuilder::DIRECTION_OUTCOME,
-        );
-
-        $this->assertSame(1, $outcome['transactions']);
-        $this->assertSame(1.0, $outcome['grand_total']);
-    }
-
-    public function test_livewire_switches_metric_and_direction(): void
+    public function test_livewire_switches_metric(): void
     {
         $this->actingAsAdmin();
 
@@ -127,10 +94,10 @@ class ReportsBankPaymentsTest extends TestCase
 
         Livewire::test(ReportsBankPayments::class)
             ->assertSee('Bank payments by day (sum)')
+            ->assertSee('Income')
+            ->assertSee('Outcome')
             ->set('data.metric', BankPaymentsChartReportBuilder::METRIC_COUNT)
-            ->assertSee('Bank payments by day (count)')
-            ->set('data.direction', BankPaymentsChartReportBuilder::DIRECTION_INCOME)
-            ->assertSee('Income');
+            ->assertSee('Bank payments by day (count)');
     }
 
     private function actingAsAdmin(): User

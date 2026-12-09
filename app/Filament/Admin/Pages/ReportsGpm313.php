@@ -144,8 +144,9 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
                     ->badge()
                     ->formatStateUsing(fn ($state): string => $state?->label() ?? (string) $state),
             ])
-            ->defaultSort('payment_date')
-            ->paginated([25, 50, 100]);
+            ->defaultSort('payment_date', 'desc')
+            ->paginated([9, 25, 50])
+            ->defaultPaginationPageOption(9);
     }
 
     protected function getHeaderActions(): array

@@ -35,15 +35,26 @@
     </div>
 
     @php
-        $privateInvoices = $this->privateProviderInvoices();
+        $privateInvoices = $this->privateProviderInvoices()
+            ->sortByDesc(fn ($invoice): array => [
+                $invoice->invoice_date?->timestamp ?? 0,
+                (int) $invoice->getKey(),
+            ])
+            ->values();
+        $privateInvoiceCount = $privateInvoices->count();
     @endphp
 
     <section class="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
         <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700">
             <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Private provider invoices</h3>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">GPM312L class B, income code 53. Amounts are included in field 4; GPM is not withheld.</p>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                GPM312L class B, income code 53. Amounts are included in field 4; GPM is not withheld.
+                @if ($privateInvoiceCount > 9)
+                    Showing latest first · {{ $privateInvoiceCount }} total · scroll for older.
+                @endif
+            </p>
         </div>
-        <div class="overflow-x-auto">
+        <div class="fi-report-scroll-panel">
             <table class="min-w-full text-sm">
                 <thead class="bg-gray-50 dark:bg-gray-800">
                     <tr class="text-left text-gray-600 dark:text-gray-300">
@@ -55,9 +66,32 @@
                 </thead>
                 <tbody>
                     @forelse ($privateInvoices as $invoice)
+                        @php
+                            $providerName = $invoice->contact?->company_name ?: ($invoice->contact?->contact_name ?: '—');
+                            $invoiceUrl = \App\Filament\Admin\Support\ReportListLinks::invoiceUrl($invoice);
+                            $companyUrl = \App\Filament\Admin\Support\ReportListLinks::contactUrl(
+                                filled($invoice->contact_id) ? (int) $invoice->contact_id : null
+                            );
+                        @endphp
                         <tr class="border-t border-gray-100 dark:border-gray-700">
-                            <td class="px-4 py-2 text-gray-700 dark:text-gray-200">{{ $invoice->contact?->company_name ?: ($invoice->contact?->contact_name ?: '—') }}</td>
-                            <td class="px-4 py-2 text-gray-700 dark:text-gray-200">{{ $invoice->invoice_number ?: '—' }}</td>
+                            <td class="px-4 py-2 text-gray-700 dark:text-gray-200">
+                                @if (filled($companyUrl) && $providerName !== '—')
+                                    <a href="{{ $companyUrl }}" class="font-medium text-primary-600 hover:underline dark:text-primary-400">
+                                        {{ $providerName }}
+                                    </a>
+                                @else
+                                    {{ $providerName }}
+                                @endif
+                            </td>
+                            <td class="px-4 py-2 text-gray-700 dark:text-gray-200">
+                                @if (filled($invoice->invoice_number))
+                                    <a href="{{ $invoiceUrl }}" class="font-medium text-primary-600 hover:underline dark:text-primary-400">
+                                        {{ $invoice->invoice_number }}
+                                    </a>
+                                @else
+                                    —
+                                @endif
+                            </td>
                             <td class="px-4 py-2 text-gray-700 dark:text-gray-200">{{ optional($invoice->invoice_date)->format('Y-m-d') }}</td>
                             <td class="px-4 py-2 text-right text-gray-700 dark:text-gray-200">{{ \App\Support\Money::format($invoice->sum_inc_vat) }}</td>
                         </tr>

@@ -4677,3 +4677,20 @@ span.ss-cell-edit:hover {
 .fi-report-list-link a {
     @apply font-medium text-primary-600 underline-offset-2 hover:underline dark:text-primary-400;
 }
+
+/* Compact report lists: ~9 rows visible, rest via inner scroll */
+.fi-report-scroll-panel {
+    overflow: auto;
+    max-height: calc(2.75rem + (2.5rem * 9));
+}
+
+.fi-report-scroll-panel thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: rgb(249 250 251);
+}
+
+.dark .fi-report-scroll-panel thead th {
+    background-color: rgb(31 41 55);
+}

@@ -5,7 +5,7 @@
         <div class="fi-report-filters__header">
             <h2 class="fi-report-filters__title">Filters</h2>
             <p class="fi-report-filters__description">
-                Bank statement transactions by booking day. Switch between sum (€) and count, and filter by direction.
+                Bank statement transactions by booking day. Income and outcome are shown together; switch between sum (€) and count.
             </p>
         </div>
         <div class="fi-report-filters__body">
@@ -15,13 +15,31 @@
 
     @include('filament.admin.components.report-stat-summary', [
         'title' => $report['title'],
-        'description' => $report['period_label'].' · '.$report['metric_label'].' · '.$report['direction_label'],
+        'description' => $report['period_label'].' · '.$report['metric_label'],
         'footer' => $report['transactions'].' transaction(s) across '.count($report['days']).' day(s).',
         'stats' => $report['transactions'] === 0 ? [] : [
             ['label' => 'Days', 'value' => number_format(count($report['days']))],
             ['label' => 'Transactions', 'value' => number_format($report['transactions'])],
-            ['label' => 'Income', 'value' => \App\Services\BankPaymentsChartReportBuilder::formatValue($report['income_total'], \App\Services\BankPaymentsChartReportBuilder::METRIC_SUM)],
-            ['label' => 'Outcome', 'value' => \App\Services\BankPaymentsChartReportBuilder::formatValue($report['outcome_total'], \App\Services\BankPaymentsChartReportBuilder::METRIC_SUM)],
+            [
+                'label' => 'Income',
+                'value' => \App\Services\BankPaymentsChartReportBuilder::formatValue(
+                    $report['metric'] === \App\Services\BankPaymentsChartReportBuilder::METRIC_COUNT
+                        ? (float) collect($report['days'])->sum('income')
+                        : $report['income_total'],
+                    $report['metric']
+                ),
+                'tone' => 'income',
+            ],
+            [
+                'label' => 'Outcome',
+                'value' => \App\Services\BankPaymentsChartReportBuilder::formatValue(
+                    $report['metric'] === \App\Services\BankPaymentsChartReportBuilder::METRIC_COUNT
+                        ? (float) collect($report['days'])->sum('outcome')
+                        : $report['outcome_total'],
+                    $report['metric']
+                ),
+                'tone' => 'expense',
+            ],
             [
                 'label' => $report['metric'] === \App\Services\BankPaymentsChartReportBuilder::METRIC_COUNT ? 'Total count' : 'Total sum',
                 'value' => \App\Services\BankPaymentsChartReportBuilder::formatValue($report['grand_total'], $report['metric']),
@@ -45,7 +63,7 @@
                         {{ $report['title'] }}
                     </h3>
                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                        {{ $report['direction_label'] }} ·
+                        Income + Outcome ·
                         {{ \App\Services\BankPaymentsChartReportBuilder::formatValue($report['grand_total'], $report['metric']) }}
                     </p>
                 </div>
@@ -115,7 +133,8 @@
 
             const metric = report.metric === 'count' ? 'count' : 'sum';
             const labels = days.map((day) => day.label ?? day.day);
-            const values = days.map((day) => Number(day.value ?? 0));
+            const incomeValues = days.map((day) => Number(day.income ?? 0));
+            const outcomeValues = days.map((day) => Number(day.outcome ?? 0));
 
             if (bankPaymentsChart) {
                 try { bankPaymentsChart.destroy(); } catch (e) {}
@@ -126,25 +145,34 @@
                 type: 'bar',
                 data: {
                     labels,
-                    datasets: [{
-                        label: metric === 'count' ? 'Transactions' : 'Amount (€)',
-                        data: values,
-                        backgroundColor: metric === 'count'
-                            ? 'rgba(115, 115, 115, 0.85)'
-                            : 'rgba(17, 17, 17, 0.85)',
-                        borderColor: metric === 'count'
-                            ? 'rgba(82, 82, 82, 1)'
-                            : 'rgba(17, 17, 17, 1)',
-                        borderWidth: 1,
-                    }],
+                    datasets: [
+                        {
+                            label: metric === 'count' ? 'Income (txns)' : 'Income (€)',
+                            data: incomeValues,
+                            backgroundColor: 'rgba(21, 128, 61, 0.85)',
+                            borderColor: 'rgba(21, 128, 61, 1)',
+                            borderWidth: 1,
+                        },
+                        {
+                            label: metric === 'count' ? 'Outcome (txns)' : 'Outcome (€)',
+                            data: outcomeValues,
+                            backgroundColor: 'rgba(190, 18, 60, 0.85)',
+                            borderColor: 'rgba(190, 18, 60, 1)',
+                            borderWidth: 1,
+                        },
+                    ],
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     scales: {
-                        x: { title: { display: true, text: 'Days' } },
+                        x: {
+                            title: { display: true, text: 'Days' },
+                            stacked: false,
+                        },
                         y: {
                             beginAtZero: true,
+                            stacked: false,
                             title: {
                                 display: true,
                                 text: metric === 'count' ? 'Count' : 'Sum (€)',
@@ -155,7 +183,10 @@
                     plugins: {
                         tooltip: {
                             callbacks: {
-                                label: (context) => formatBankPaymentsValue(Number(context.parsed.y ?? 0), metric),
+                                label: (context) => {
+                                    const series = context.dataset?.label ?? '';
+                                    return series + ': ' + formatBankPaymentsValue(Number(context.parsed.y ?? 0), metric);
+                                },
                             },
                         },
                     },
