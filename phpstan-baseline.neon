@@ -7549,12 +7549,6 @@ parameters:
 			path: app/Services/Gpm313PdfGenerator.php
 
 		-
-			message: '#^Cannot access property \$day on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Services/Gpm313ReportBuilder.php
-
-		-
 			message: '#^Parameter \#1 \$rows of static method App\\Services\\Gpm313ReportBuilder\:\:sumAmount\(\) expects Illuminate\\Support\\Collection\<int, App\\Models\\Dividend\|App\\Models\\EmployeeMonthlyPayment\>, Illuminate\\Support\\Collection\<int, App\\Models\\Dividend\> given\.$#'
 			identifier: argument.type
 			count: 2
@@ -8555,12 +8549,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Services/SharepointDocumentUploader.php
-
-		-
-			message: '#^Anonymous function never returns null so it can be removed from the return type\.$#'
-			identifier: return.unusedType
-			count: 1
-			path: app/Services/SharepointInvoiceUploader.php
 
 		-
 			message: '#^Cannot call method format\(\) on string\.$#'

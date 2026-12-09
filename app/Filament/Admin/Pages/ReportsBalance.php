@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Contact;
 use App\Models\InvoiceCode;
@@ -32,6 +33,7 @@ class ReportsBalance extends Page implements HasForms, HasTable
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
 
@@ -300,5 +302,10 @@ class ReportsBalance extends Page implements HasForms, HasTable
             'balance' => $balance,
             'balanced' => abs($balance) < 0.005,
         ];
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return BalanceReportDocumentGenerator::DOCUMENT_TYPE_NAME;
     }
 }

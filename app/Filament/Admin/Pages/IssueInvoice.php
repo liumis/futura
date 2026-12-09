@@ -26,6 +26,9 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Throwable;
 
+/**
+ * @property-read Schema $form
+ */
 class IssueInvoice extends Page implements HasForms
 {
     use InteractsWithForms;

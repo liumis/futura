@@ -16,6 +16,7 @@ use App\Models\Order;
 use App\Models\OriginCountry;
 use App\Models\Project;
 use App\Models\SharepointSetting;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\BankStatements\BankStatementInvoiceMatcher;
 use App\Services\InvoiceDefaultFinanceLines;
@@ -2592,7 +2593,7 @@ class Invoices extends Page implements HasForms
         if ($invoice->shouldShowSalesCustomer()) {
             $order = $invoice->order;
             $customer = $order instanceof Order ? $order->user : null;
-            if ($customer !== null) {
+            if ($customer instanceof User) {
                 $customer->forceFill([
                     'company_name' => $name,
                 ])->save();

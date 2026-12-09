@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Models\Order;
@@ -35,6 +36,7 @@ class ReportsPacking extends Page implements HasForms, HasTable
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cube';
 
@@ -554,5 +556,10 @@ class ReportsPacking extends Page implements HasForms, HasTable
     public static function canAccess(): bool
     {
         return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return PackingReportDocumentGenerator::DOCUMENT_TYPE_NAME;
     }
 }

@@ -45,7 +45,7 @@ trait ManagesInvoiceUploads
     }
 
     /**
-     * @return list<\Filament\Forms\Components\Component>
+     * @return list<TextInput>
      */
     protected function invoiceEuroConversionFormFields(): array
     {

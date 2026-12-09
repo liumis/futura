@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\EmployeeMonthlyPaymentStatus;
 use App\Models\CompanySetting;
 use App\Models\EmployeeMonthlyPayment;
 use Illuminate\Support\Carbon;
@@ -15,32 +14,22 @@ class SamReportBuilder
      */
     public static function period(int $year, int $month): array
     {
-        $from = Carbon::create($year, $month, 1)->startOfDay();
+        return Gpm313ReportBuilder::period($year, $month);
+    }
 
-        return [
-            'from' => $from,
-            'until' => $from->copy()->endOfMonth()->endOfDay(),
-        ];
+    public static function salaryReportDate(EmployeeMonthlyPayment $payment): ?Carbon
+    {
+        return Gpm313ReportBuilder::salaryReportDate($payment);
     }
 
     /**
+     * Same payroll set as GPM313 (month-end accruals → next-month salary payday).
+     *
      * @return Collection<int, EmployeeMonthlyPayment>
      */
     public static function payments(int $year, int $month): Collection
     {
-        $period = self::period($year, $month);
-
-        return EmployeeMonthlyPayment::query()
-            ->with('employee')
-            ->whereDate('payment_date', '>=', $period['from']->toDateString())
-            ->whereDate('payment_date', '<=', $period['until']->toDateString())
-            ->whereIn('status', [
-                EmployeeMonthlyPaymentStatus::Open->value,
-                EmployeeMonthlyPaymentStatus::Payed->value,
-            ])
-            ->orderBy('payment_date')
-            ->orderBy('id')
-            ->get();
+        return Gpm313ReportBuilder::employmentPayments($year, $month);
     }
 
     /**
@@ -144,11 +133,7 @@ class SamReportBuilder
 
     public static function monthSodraTotal(int $year, int $month): float
     {
-        $period = self::period($year, $month);
-        $payments = EmployeeMonthlyPayment::query()
-            ->whereDate('payment_date', '>=', $period['from']->toDateString())
-            ->whereDate('payment_date', '<=', $period['until']->toDateString())
-            ->get(['sodra_employee_amount', 'sodra_employer_amount']);
+        $payments = self::payments($year, $month);
 
         return round(
             (float) $payments->sum('sodra_employee_amount') + (float) $payments->sum('sodra_employer_amount'),

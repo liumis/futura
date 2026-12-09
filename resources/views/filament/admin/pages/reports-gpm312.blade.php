@@ -11,6 +11,8 @@
         </div>
     </section>
 
+    @include('filament.admin.components.report-generated-files')
+
     @php
         $report = $this->report();
     @endphp

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
@@ -31,6 +32,7 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
@@ -106,9 +108,14 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
                     }),
 
                 Tables\Columns\TextColumn::make('payment_date')
-                    ->label('Payment date')
+                    ->label('Salary date')
+                    ->getStateUsing(function (EmployeeMonthlyPayment $record): ?string {
+                        return Gpm313ReportBuilder::salaryReportDate($record)?->toDateString();
+                    })
                     ->date()
-                    ->sortable(),
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query->orderBy('payment_date', $direction)->orderBy('id');
+                    }),
 
                 Tables\Columns\TextColumn::make('gross_amount')
                     ->label('Gross (field 5)')
@@ -127,7 +134,8 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('gpm_window')
                     ->label('GPM window')
                     ->getStateUsing(function (EmployeeMonthlyPayment $record): string {
-                        $day = (int) $record->payment_date?->day;
+                        $reportDate = Gpm313ReportBuilder::salaryReportDate($record);
+                        $day = $reportDate !== null ? (int) $reportDate->day : 0;
 
                         return $day <= 15 ? 'Until 15th (6)' : 'From 16th (7)';
                     }),
@@ -282,15 +290,11 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
     private function employeeFilterOptions(): array
     {
         [$year, $month] = $this->selectedPeriod();
-        $period = Gpm313ReportBuilder::period($year, $month);
 
-        $employeeIds = EmployeeMonthlyPayment::query()
-            ->whereDate('payment_date', '>=', $period['from']->toDateString())
-            ->whereDate('payment_date', '<=', $period['until']->toDateString())
-            ->whereIn('status', ['open', 'payed'])
-            ->distinct()
+        $employeeIds = Gpm313ReportBuilder::employmentPayments($year, $month)
             ->pluck('employee_id')
             ->filter()
+            ->unique()
             ->all();
 
         if ($employeeIds === []) {
@@ -311,17 +315,34 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
     private function paymentsQuery(): Builder
     {
         [$year, $month] = $this->selectedPeriod();
-        $period = Gpm313ReportBuilder::period($year, $month);
         $employeeId = filled($this->data['employee_id'] ?? null) ? (int) $this->data['employee_id'] : null;
+
+        $ids = Gpm313ReportBuilder::employmentPayments($year, $month)
+            ->when(
+                $employeeId !== null,
+                fn ($rows) => $rows->where('employee_id', $employeeId),
+            )
+            ->pluck('id')
+            ->all();
 
         return EmployeeMonthlyPayment::query()
             ->with('employee')
-            ->whereDate('payment_date', '>=', $period['from']->toDateString())
-            ->whereDate('payment_date', '<=', $period['until']->toDateString())
-            ->whereIn('status', ['open', 'payed'])
             ->when(
-                $employeeId !== null,
-                fn (Builder $query): Builder => $query->where('employee_id', $employeeId),
+                $ids === [],
+                fn (Builder $query): Builder => $query->whereRaw('0 = 1'),
+                fn (Builder $query): Builder => $query->whereIn($query->getModel()->getQualifiedKeyName(), $ids),
             );
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return Gpm313ReportDocumentGenerator::DOCUMENT_TYPE_NAME;
+    }
+
+    protected function generatedReportPeriodDate(): ?Carbon
+    {
+        [$year, $month] = $this->selectedPeriod();
+
+        return Carbon::create($year, $month, 1)->endOfMonth();
     }
 }

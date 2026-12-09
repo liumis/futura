@@ -15,6 +15,8 @@
         </div>
     </section>
 
+    @include('filament.admin.components.report-generated-files')
+
     <div class="mt-6">
         {{ $this->table }}
     </div>

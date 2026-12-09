@@ -90,15 +90,23 @@ class ReportsGpm313GenerateTest extends TestCase
             'status' => 'payed',
         ]);
 
+        // Mid-month stays in July; month-end accrual for Ona appears in August (salary payday 5th).
         Livewire::test(ReportsGpm313::class)
-            ->fillForm(['month' => '2026-07'])
+            ->set('data.month', '2026-07')
             ->assertOk()
             ->assertSee('Jonas Ankstyvas')
-            ->assertSee('Ona Velyva')
+            ->assertDontSee('Ona Velyva')
             ->assertSee('Until 15th (6)')
-            ->assertSee('From 16th (7)')
-            ->assertSee('9 878,99')
-            ->assertSee('800,00')
+            ->assertSee('5 000,00')
+            ->assertSee('800,00');
+
+        Livewire::test(ReportsGpm313::class)
+            ->set('data.month', '2026-08')
+            ->assertOk()
+            ->assertSee('Ona Velyva')
+            ->assertSee('2026-08-05')
+            ->assertSee('Until 15th (6)')
+            ->assertSee('4 878,99')
             ->assertSee('1 175,80');
     }
 
@@ -130,14 +138,14 @@ class ReportsGpm313GenerateTest extends TestCase
 
         EmployeeMonthlyPayment::query()->create([
             'employee_id' => $first->getKey(),
-            'payment_date' => '2026-07-10',
+            'payment_date' => '2026-08-05',
             'gross_amount' => 5000,
             'gpm_amount' => 800,
             'status' => 'open',
         ]);
         EmployeeMonthlyPayment::query()->create([
             'employee_id' => $second->getKey(),
-            'payment_date' => '2026-07-31',
+            'payment_date' => '2026-08-05',
             'gross_amount' => 4878.99,
             'gpm_amount' => 1175.80,
             'status' => 'payed',
@@ -147,7 +155,7 @@ class ReportsGpm313GenerateTest extends TestCase
         $secondPayment = EmployeeMonthlyPayment::query()->where('employee_id', $second->getKey())->firstOrFail();
 
         Livewire::test(ReportsGpm313::class)
-            ->set('data.month', '2026-07')
+            ->set('data.month', '2026-08')
             ->assertCanSeeTableRecords([$firstPayment, $secondPayment])
             ->set('data.employee_id', $first->getKey())
             ->assertCanSeeTableRecords([$firstPayment])

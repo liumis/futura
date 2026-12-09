@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Dividend;
 use App\Models\Invoice;
@@ -21,6 +22,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Throwable;
 use UnitEnum;
@@ -29,6 +31,7 @@ class ReportsGpm312 extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-chart-bar';
 
@@ -40,7 +43,7 @@ class ReportsGpm312 extends Page implements HasForms, HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Finances';
 
-    protected static ?int $navigationSort = 24;
+    protected static ?int $navigationSort = 25;
 
     protected string $view = 'filament.admin.pages.reports-gpm312';
 
@@ -250,5 +253,15 @@ class ReportsGpm312 extends Page implements HasForms, HasTable
             ->whereDate('date', '>=', $period['from']->toDateString())
             ->whereDate('date', '<=', $period['until']->toDateString())
             ->whereIn('status', ['open', 'payed']);
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return Gpm312ReportDocumentGenerator::DOCUMENT_TYPE_NAME;
+    }
+
+    protected function generatedReportPeriodDate(): ?Carbon
+    {
+        return Carbon::create($this->selectedYear(), 12, 31)->startOfDay();
     }
 }

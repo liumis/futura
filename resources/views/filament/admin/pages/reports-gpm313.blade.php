@@ -11,6 +11,8 @@
         </div>
     </section>
 
+    @include('filament.admin.components.report-generated-files')
+
     @php
         $report = $this->report();
     @endphp
@@ -18,11 +20,11 @@
     @include('filament.admin.components.report-stat-summary', [
         'title' => 'Class A employment',
         'description' => $report['period_label'].' · '.$report['company_name'].(filled($report['company_id']) ? ' · įm. k. '.$report['company_id'] : ''),
-        'footer' => $report['employment_count'].' payroll payment(s). Cancelled payments are excluded. GPM is split by payment date (until 15th / from 16th).',
+        'footer' => $report['employment_count'].' payroll payment(s). Cancelled payments are excluded. Month-end / DU accruals count on next month salary payday ('.$report['month_name'].' · day '.(\App\Services\Gpm313ReportBuilder::DEFAULT_SALARY_PAYDAY).'). GPM split uses salary date (until 15th / from 16th).',
         'stats' => [
             ['label' => '5 · Gross', 'value' => $report['field5_label'], 'hint' => 'Before NPD, GPM, VSD, PSD'],
-            ['label' => '6 · GPM until 15th', 'value' => $report['field6_label'], 'hint' => 'Payments on days 1–15'],
-            ['label' => '7 · GPM from 16th', 'value' => $report['field7_label'], 'hint' => 'Payments on days 16–end', 'emphasis' => true],
+            ['label' => '6 · GPM until 15th', 'value' => $report['field6_label'], 'hint' => 'Salary dates on days 1–15'],
+            ['label' => '7 · GPM from 16th', 'value' => $report['field7_label'], 'hint' => 'Salary dates on days 16–end', 'emphasis' => true],
         ],
         'class' => 'mt-6',
     ])

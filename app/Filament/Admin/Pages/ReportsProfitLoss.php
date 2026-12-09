@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Contact;
 use App\Models\InvoiceCode;
@@ -33,6 +34,7 @@ class ReportsProfitLoss extends Page implements HasForms, HasTable
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-presentation-chart-line';
 
@@ -289,5 +291,10 @@ class ReportsProfitLoss extends Page implements HasForms, HasTable
                 }
             });
         };
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return ProfitLossReportDocumentGenerator::DOCUMENT_TYPE_NAME;
     }
 }

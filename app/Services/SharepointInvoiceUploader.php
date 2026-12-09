@@ -178,7 +178,7 @@ class SharepointInvoiceUploader
             'invoice_number' => $invoice->invoice_number,
             'sharepoint_folder' => $folderPath,
             'file_names' => array_values(array_filter(array_map(
-                fn (array $row): ?string => isset($row['name']) ? (string) $row['name'] : null,
+                fn (array $row): string => (string) ($row['name'] ?? ''),
                 $meta,
             ))),
         ]);
@@ -262,7 +262,7 @@ class SharepointInvoiceUploader
             'invoice_number' => $invoice->invoice_number,
             'sharepoint_folder' => $folderPath,
             'file_names' => array_values(array_filter(array_map(
-                fn (array $row): ?string => isset($row['name']) ? (string) $row['name'] : null,
+                fn (array $row): string => (string) ($row['name'] ?? ''),
                 $meta,
             ))),
         ]);

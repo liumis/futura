@@ -11,6 +11,8 @@
         </div>
     </section>
 
+    @include('filament.admin.components.report-generated-files')
+
     @php
         $summary = $this->summary();
         $filters = $this->filterContext();

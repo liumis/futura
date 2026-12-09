@@ -98,7 +98,7 @@ class InvoicePdfGenerator
         $manualLines = $invoice->salesLines();
 
         if ($manualLines !== []) {
-            $lines = array_map(static function (array $line) use ($language): array {
+            $lines = array_map(static function (array $line): array {
                 return [
                     'collection' => $line['description'],
                     'color' => '—',
@@ -290,16 +290,18 @@ class InvoicePdfGenerator
         return self::generateBothLanguagesOnSharepoint($invoice);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private static function preferredLanguageFor(Invoice $invoice): InvoiceLanguage
     {
-        if ($invoice->order?->user !== null) {
-            return InvoiceLanguage::normalize($invoice->order->user->invoice_language);
+        $orderUser = $invoice->order?->user;
+        if ($orderUser instanceof User) {
+            return InvoiceLanguage::normalize($orderUser->invoice_language);
         }
 
-        $email = trim((string) ($invoice->contact?->company_email ?? $invoice->contact?->contact_email ?? ''));
+        $contact = $invoice->contact;
+        $email = '';
+        if ($contact instanceof Contact) {
+            $email = trim((string) ($contact->company_email ?: $contact->contact_email ?: ''));
+        }
         if ($email !== '') {
             $language = User::query()->where('email', $email)->value('invoice_language');
             if (filled($language)) {

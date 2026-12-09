@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Contact;
 use App\Models\InvoiceFinanceLine;
@@ -30,6 +31,7 @@ class ReportsDebitCredit extends Page implements HasForms, HasTable
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-scale';
 
@@ -282,5 +284,10 @@ class ReportsDebitCredit extends Page implements HasForms, HasTable
             'credit' => $credit,
             'balanced' => abs($debit - $credit) < 0.005,
         ];
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return DebitCreditReportDocumentGenerator::DOCUMENT_TYPE_NAME;
     }
 }

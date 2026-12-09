@@ -2,8 +2,10 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Contacts\ContactResource;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Models\Contact;
 use App\Models\Invoice;
 use App\Models\VatRate;
 use App\Services\Fr0564ReportBuilder;
@@ -36,6 +38,7 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-globe-alt';
 
@@ -47,7 +50,7 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Finances';
 
-    protected static ?int $navigationSort = 25;
+    protected static ?int $navigationSort = 26;
 
     protected string $view = 'filament.admin.pages.reports-fr0564';
 
@@ -338,7 +341,10 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
             ->titlePrefixedWithLabel(false)
             ->collapsible()
             ->getTitleFromRecordUsing(function (Invoice $record): string {
-                $name = trim((string) ($record->contact?->company_name ?? ''));
+                $contact = $record->contact;
+                $name = $contact instanceof Contact
+                    ? trim((string) $contact->company_name)
+                    : '';
 
                 return $name !== '' ? $name : '—';
             })
@@ -413,7 +419,10 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
                 }
 
                 if ($pvm !== null) {
-                    $code = strtoupper(trim((string) ($invoice->vatRate?->classificator ?? '')));
+                    $vatRate = $invoice->vatRate;
+                    $code = $vatRate instanceof VatRate
+                        ? strtoupper(trim((string) $vatRate->classificator))
+                        : '';
                     if ($code !== strtoupper($pvm)) {
                         return false;
                     }
@@ -430,10 +439,15 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
     private function companyFilterOptions(): array
     {
         return $this->periodInvoices()
-            ->filter(fn (Invoice $invoice): bool => $invoice->contact !== null)
-            ->mapWithKeys(fn (Invoice $invoice): array => [
-                (int) $invoice->contact_id => (string) ($invoice->contact?->company_name ?: 'Contact #'.$invoice->contact_id),
-            ])
+            ->filter(fn (Invoice $invoice): bool => $invoice->contact instanceof Contact)
+            ->mapWithKeys(function (Invoice $invoice): array {
+                $contact = $invoice->contact;
+                $label = $contact instanceof Contact && filled($contact->company_name)
+                    ? (string) $contact->company_name
+                    : 'Contact #'.$invoice->contact_id;
+
+                return [(int) $invoice->contact_id => $label];
+            })
             ->sort()
             ->all();
     }
@@ -458,7 +472,11 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
     private function pvmFilterOptions(): array
     {
         return $this->periodInvoices()
-            ->map(fn (Invoice $invoice): ?VatRate => $invoice->vatRate)
+            ->map(function (Invoice $invoice): ?VatRate {
+                $rate = $invoice->vatRate;
+
+                return $rate instanceof VatRate ? $rate : null;
+            })
             ->filter()
             ->unique(fn (VatRate $rate): string => (string) $rate->classificator)
             ->sortBy(fn (VatRate $rate): string => (string) $rate->classificator)
@@ -479,5 +497,17 @@ class ReportsFr0564 extends Page implements HasForms, HasTable
                 fn (Builder $query): Builder => $query->whereRaw('0 = 1'),
                 fn (Builder $query): Builder => $query->whereIn($query->getModel()->getQualifiedKeyName(), $ids),
             );
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return Fr0564ReportDocumentGenerator::DOCUMENT_TYPE_NAME;
+    }
+
+    protected function generatedReportPeriodDate(): ?Carbon
+    {
+        [$year, $month] = $this->selectedPeriod();
+
+        return Carbon::create($year, $month, 1)->endOfMonth();
     }
 }

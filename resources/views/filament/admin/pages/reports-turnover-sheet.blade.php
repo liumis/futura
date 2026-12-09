@@ -14,6 +14,8 @@
         </div>
     </section>
 
+    @include('filament.admin.components.report-generated-files')
+
     @php
         $coverage = $this->ledgerCoverage();
     @endphp

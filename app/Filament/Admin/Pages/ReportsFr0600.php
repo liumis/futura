@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Invoice;
 use App\Services\BankStatements\BankStatementDocumentMatcher;
@@ -31,6 +32,7 @@ class ReportsFr0600 extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-check';
 
@@ -241,5 +243,17 @@ class ReportsFr0600 extends Page implements HasForms, HasTable
             ->with(['contact', 'vatRate'])
             ->whereDate('invoice_date', '>=', $period['from']->toDateString())
             ->whereDate('invoice_date', '<=', $period['until']->toDateString());
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return Fr0600ReportDocumentGenerator::DOCUMENT_TYPE_NAME;
+    }
+
+    protected function generatedReportPeriodDate(): ?Carbon
+    {
+        [$year, $month] = $this->selectedPeriod();
+
+        return Carbon::create($year, $month, 1)->endOfMonth();
     }
 }

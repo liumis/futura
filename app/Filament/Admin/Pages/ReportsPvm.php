@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Contact;
 use App\Models\Invoice;
@@ -32,6 +33,7 @@ class ReportsPvm extends Page implements HasForms, HasTable
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-receipt-percent';
 
@@ -333,5 +335,10 @@ class ReportsPvm extends Page implements HasForms, HasTable
         }
 
         return $query;
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return PvmReportDocumentGenerator::DOCUMENT_TYPE_NAME;
     }
 }

@@ -12,6 +12,9 @@ use Illuminate\Support\Collection;
 
 class Gpm313ReportBuilder
 {
+    /** Usual company payday when DU journal uses month-end accrual dates. */
+    public const DEFAULT_SALARY_PAYDAY = 5;
+
     /**
      * @return array{from: Carbon, until: Carbon}
      */
@@ -26,23 +29,78 @@ class Gpm313ReportBuilder
     }
 
     /**
+     * Date that decides GPM313 month / fields 6–7.
+     *
+     * Accrual rows (DU journal / month-end payment_date) are paid on the next month's
+     * salary payday (default 5th) — e.g. 2026-07-31 → 2026-08-05 → August report.
+     */
+    public static function salaryReportDate(EmployeeMonthlyPayment $payment): ?Carbon
+    {
+        if ($payment->payment_date === null) {
+            return null;
+        }
+
+        $date = Carbon::parse($payment->payment_date)->startOfDay();
+
+        if (self::isMonthEndAccrual($payment)) {
+            return $date->addMonthNoOverflow()->day(self::DEFAULT_SALARY_PAYDAY)->startOfDay();
+        }
+
+        return $date;
+    }
+
+    public static function isMonthEndAccrual(EmployeeMonthlyPayment $payment): bool
+    {
+        if ($payment->payment_date === null) {
+            return false;
+        }
+
+        $comment = mb_strtolower((string) ($payment->comment ?? ''));
+        if (str_contains($comment, 'imported from du journal')) {
+            return true;
+        }
+
+        $date = Carbon::parse($payment->payment_date);
+
+        return (int) $date->day === (int) $date->daysInMonth;
+    }
+
+    /**
      * @return Collection<int, EmployeeMonthlyPayment>
      */
     public static function employmentPayments(int $year, int $month): Collection
     {
         $period = self::period($year, $month);
 
+        // Accrual month-end rows from the previous month land in this report month.
+        $from = $period['from']->copy()->subMonthNoOverflow()->startOfMonth();
+        $until = $period['until']->copy();
+
         return EmployeeMonthlyPayment::query()
             ->with('employee')
-            ->whereDate('payment_date', '>=', $period['from']->toDateString())
-            ->whereDate('payment_date', '<=', $period['until']->toDateString())
+            ->whereDate('payment_date', '>=', $from->toDateString())
+            ->whereDate('payment_date', '<=', $until->toDateString())
             ->whereIn('status', [
                 EmployeeMonthlyPaymentStatus::Open->value,
                 EmployeeMonthlyPaymentStatus::Payed->value,
             ])
             ->orderBy('payment_date')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->filter(function (EmployeeMonthlyPayment $payment) use ($period): bool {
+                $reportDate = self::salaryReportDate($payment);
+                if ($reportDate === null) {
+                    return false;
+                }
+
+                return $reportDate->betweenIncluded($period['from'], $period['until']);
+            })
+            ->sortBy(function (EmployeeMonthlyPayment $payment): string {
+                $reportDate = self::salaryReportDate($payment);
+
+                return ($reportDate !== null ? $reportDate->toDateString() : '').'|'.$payment->getKey();
+            })
+            ->values();
     }
 
     /**
@@ -103,12 +161,18 @@ class Gpm313ReportBuilder
         $employment = self::employmentPayments($year, $month);
         $dividends = self::dividends($year, $month);
 
-        $until15 = $employment->filter(
-            fn (EmployeeMonthlyPayment $payment): bool => (int) $payment->payment_date?->day <= 15,
-        );
-        $from16 = $employment->filter(
-            fn (EmployeeMonthlyPayment $payment): bool => (int) $payment->payment_date?->day >= 16,
-        );
+        $until15 = $employment->filter(function (EmployeeMonthlyPayment $payment): bool {
+            $reportDate = self::salaryReportDate($payment);
+            $day = $reportDate !== null ? (int) $reportDate->day : 0;
+
+            return $day >= 1 && $day <= 15;
+        });
+        $from16 = $employment->filter(function (EmployeeMonthlyPayment $payment): bool {
+            $reportDate = self::salaryReportDate($payment);
+            $day = $reportDate !== null ? (int) $reportDate->day : 0;
+
+            return $day >= 16;
+        });
 
         $field5 = self::sumAmount($employment, 'gross_amount');
         $field6 = self::sumAmount($until15, 'gpm_amount');

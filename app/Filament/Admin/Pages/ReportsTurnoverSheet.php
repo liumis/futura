@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Concerns\HasReportMonthQuickFilter;
+use App\Filament\Admin\Pages\Concerns\ShowsGeneratedReportFiles;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Contact;
 use App\Models\InvoiceCode;
@@ -34,6 +35,7 @@ class ReportsTurnoverSheet extends Page implements HasForms, HasTable
     use HasReportMonthQuickFilter;
     use InteractsWithForms;
     use InteractsWithTable;
+    use ShowsGeneratedReportFiles;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
 
@@ -442,5 +444,10 @@ class ReportsTurnoverSheet extends Page implements HasForms, HasTable
             'turnover_balanced' => abs($turnoverDebit - $turnoverCredit) < 0.005,
             'closing_balanced' => abs($closingDebit - $closingCredit) < 0.005,
         ];
+    }
+
+    protected function generatedReportDocumentTypeName(): string
+    {
+        return TurnoverSheetDocumentGenerator::DOCUMENT_TYPE_NAME;
     }
 }
