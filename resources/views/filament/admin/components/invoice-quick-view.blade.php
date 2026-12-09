@@ -1,12 +1,22 @@
 @php
+    use App\Filament\Admin\Pages\Invoices;
     use App\Support\Money;
 
     /** @var \App\Models\Invoice $invoice */
     $data = \App\Services\InvoicePdfGenerator::buildInvoiceData($invoice);
     $currency = $invoice->currencyCode();
-    $pdfUrl = $invoice->primarySharepointUrl()
+    $fileUrl = $invoice->primarySharepointUrl()
         ?? $invoice->languagePdfUrl('lt')
         ?? $invoice->languagePdfUrl('en');
+    $editUrl = Invoices::getUrl([
+        'edit_invoice' => $invoice->getKey(),
+        'filters' => [
+            'month' => 'any',
+            'invoice_number' => filled($invoice->invoice_number)
+                ? (string) $invoice->invoice_number
+                : (string) $invoice->getKey(),
+        ],
+    ]);
     $pvmLabel = \App\Services\PvmReportBuilder::rateLabel($invoice->vatRate);
 @endphp
 
@@ -20,17 +30,28 @@
                 <span class="rounded-md bg-amber-50 px-2 py-1 font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Draft / review</span>
             @endif
         </div>
-        @if (filled($pdfUrl))
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+            @if (filled($fileUrl))
+                <a
+                    href="{{ $fileUrl }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                >
+                    <x-heroicon-m-arrow-top-right-on-square class="h-3.5 w-3.5" />
+                    Open file
+                </a>
+            @endif
             <a
-                href="{{ $pdfUrl }}"
+                href="{{ $editUrl }}"
                 target="_blank"
-                rel="noopener"
-                class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             >
-                <x-heroicon-o-document-text class="h-4 w-4" />
-                Open PDF
+                <x-heroicon-m-folder-open class="h-3.5 w-3.5" />
+                Open in Invoices
             </a>
-        @endif
+        </div>
     </div>
 
     @include('filament.admin.components.invoice-details-header', [

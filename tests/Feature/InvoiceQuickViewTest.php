@@ -76,5 +76,28 @@ class InvoiceQuickViewTest extends TestCase
         $this->assertStringContainsString('FTE0777', $html);
         $this->assertStringContainsString('Quick View Buyer UAB', $html);
         $this->assertStringContainsString('Consulting hours', $html);
+        $this->assertStringContainsString('Open in Invoices', $html);
+        $this->assertStringContainsString('edit_invoice='.$invoice->getKey(), $html);
+        $this->assertStringNotContainsString('Open file', $html);
+
+        $invoice->forceFill([
+            'sharepoint_web_url' => 'https://example.sharepoint.com/sites/docs/FTE0777.pdf',
+        ])->save();
+
+        $htmlWithFile = view('filament.admin.components.invoice-quick-view', [
+            'invoice' => $invoice->fresh([
+                'contact',
+                'vatRate',
+                'incomeType',
+                'expenseType',
+                'order.user',
+                'order.orderItems.product.color.collection',
+                'order.package',
+            ]),
+        ])->render();
+
+        $this->assertStringContainsString('Open file', $htmlWithFile);
+        $this->assertStringContainsString('https://example.sharepoint.com/sites/docs/FTE0777.pdf', $htmlWithFile);
+        $this->assertStringContainsString('Open in Invoices', $htmlWithFile);
     }
 }
