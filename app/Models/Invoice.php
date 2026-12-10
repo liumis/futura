@@ -1080,16 +1080,17 @@ class Invoice extends Model
     }
 
     /**
-     * Invoice number · LT / EN (SharePoint when stored, otherwise app generate/download route).
+     * Invoice number · LT / EN — SharePoint web URLs when stored.
+     * Falls back to /invoices/{id}/file?lang=… only until SharePoint copies exist
+     * (that route uploads to SharePoint and redirects).
      */
     public function openDocumentLinksHtml(
         string $linkClass = 'text-primary-600 hover:underline dark:text-primary-400',
     ): string {
         $number = e($this->displayNumber());
-        $sharepointUrl = $this->primarySharepointUrl();
-        $ltUrl = $this->displayFileUrl('lt');
-        $enUrl = $this->displayFileUrl('en');
-        $primaryOpen = $sharepointUrl ?? $ltUrl ?? $enUrl;
+        $ltUrl = $this->languagePdfUrl('lt') ?? $this->displayFileUrl('lt');
+        $enUrl = $this->languagePdfUrl('en') ?? $this->displayFileUrl('en');
+        $primaryOpen = $this->primarySharepointUrl() ?? $ltUrl ?? $enUrl;
 
         $parts = [
             $primaryOpen !== null

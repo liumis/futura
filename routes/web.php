@@ -179,6 +179,25 @@ Route::get('/invoices/{invoice}/file', function (Invoice $invoice, Request $requ
         $stored = $invoice->sharepointFileForLanguage($lang->value);
         $fileName = ($invoice->invoice_number ?? 'invoice-'.$invoice->id).'-'.strtoupper($lang->value).'.pdf';
 
+        // Always open the SharePoint document when we have a web URL.
+        if (is_array($stored) && filled($stored['web_url'] ?? null)) {
+            ActivityLogger::logFileOpened(
+                'Invoice PDF '.$invoice->displayNumber(),
+                'pdf',
+                $invoice,
+                [
+                    'file_name' => $stored['name'] ?? $fileName,
+                    'language' => $lang->value,
+                    'invoice_id' => $invoice->getKey(),
+                    'invoice_number' => $invoice->invoice_number,
+                    'sharepoint_web_url' => $stored['web_url'],
+                    'source' => 'sharepoint-redirect',
+                ],
+            );
+
+            return redirect((string) $stored['web_url']);
+        }
+
         if (is_array($stored) && filled($stored['item_id'] ?? null)) {
             try {
                 $binary = SharepointGraphClient::make()->downloadItemContent((string) $stored['item_id']);
@@ -198,13 +217,36 @@ Route::get('/invoices/{invoice}/file', function (Invoice $invoice, Request $requ
                     'Cache-Control' => 'private, no-store',
                 ]);
             } catch (Throwable) {
-                if (filled($stored['web_url'] ?? null)) {
-                    return redirect((string) $stored['web_url']);
-                }
+                // continue to regenerate onto SharePoint below
             }
         }
 
-        // Fallback: generate on the fly if SharePoint copy is missing.
+        // Missing on SharePoint: generate LT+EN, store, then open SharePoint.
+        try {
+            $invoice = InvoicePdfGenerator::generateBothLanguagesOnSharepoint($invoice->fresh() ?? $invoice);
+            $sharepointUrl = $invoice->languagePdfUrl($lang->value);
+
+            if (filled($sharepointUrl)) {
+                ActivityLogger::logFileOpened(
+                    'Invoice PDF '.$invoice->displayNumber(),
+                    'pdf',
+                    $invoice,
+                    [
+                        'file_name' => $fileName,
+                        'language' => $lang->value,
+                        'invoice_id' => $invoice->getKey(),
+                        'invoice_number' => $invoice->invoice_number,
+                        'sharepoint_web_url' => $sharepointUrl,
+                        'source' => 'generated-sharepoint-redirect',
+                    ],
+                );
+
+                return redirect($sharepointUrl);
+            }
+        } catch (Throwable) {
+            // last resort: stream a generated PDF without SharePoint
+        }
+
         $pdf = InvoicePdfGenerator::generateForInvoice($invoice, $lang);
 
         ActivityLogger::logReportDownloaded('Invoice PDF '.$invoice->displayNumber(), 'pdf', $invoice, [

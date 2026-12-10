@@ -15,16 +15,18 @@ class InvoicePdfTranslator
     {
         return match ($language) {
             InvoiceLanguage::Lithuanian => [
-                'invoice_title' => 'SĄSKAITA FAKTŪRA',
+                'invoice_title' => 'PVM SĄSKAITA FAKTŪRA',
                 'invoice_no' => 'Sąskaitos Nr.:',
                 'invoice_date' => 'Sąskaitos data:',
                 'order_no' => 'Užsakymo Nr.:',
                 'tracking' => 'Sekimo Nr.:',
                 'packing_slip_code' => 'Važtaraščio/pakavimo lapo kodas:',
-                'from' => 'Tiekėjas',
+                'from' => 'Pardavėjas',
                 'bill_to' => 'Pirkėjas',
                 'company_id' => 'Įmonės kodas:',
                 'vat' => 'PVM kodas:',
+                'iban' => 'IBAN:',
+                'bic' => 'BIC:',
                 'collection' => 'Kolekcija',
                 'color' => 'Spalva',
                 'product_code' => 'Prekės kodas',
@@ -33,7 +35,7 @@ class InvoicePdfTranslator
                 'unit_price' => 'Vieneto kaina',
                 'line_total' => 'Suma',
                 'no_line_items' => 'Nėra eilučių',
-                'pvm_vat' => 'PVM/VAT',
+                'pvm_vat' => 'PVM',
                 'vat_rate_applied' => 'Taikomas PVM tarifas:',
                 'thank_you' => 'Dėkojame už bendradarbiavimą.',
                 'subtotal' => 'Tarpinė suma',
@@ -51,16 +53,18 @@ class InvoicePdfTranslator
                 'carton_ii' => 'kartonas II',
             ],
             InvoiceLanguage::English => [
-                'invoice_title' => 'INVOICE',
+                'invoice_title' => 'VAT INVOICE',
                 'invoice_no' => 'Invoice no:',
                 'invoice_date' => 'Invoice date:',
                 'order_no' => 'Order no:',
                 'tracking' => 'Tracking:',
                 'packing_slip_code' => 'Waybill / packing slip code:',
-                'from' => 'From',
-                'bill_to' => 'Bill to',
+                'from' => 'Seller',
+                'bill_to' => 'Buyer',
                 'company_id' => 'Company ID:',
                 'vat' => 'VAT:',
+                'iban' => 'IBAN:',
+                'bic' => 'BIC:',
                 'collection' => 'Collection',
                 'color' => 'Color',
                 'product_code' => 'Product code',
@@ -69,7 +73,7 @@ class InvoicePdfTranslator
                 'unit_price' => 'Unit price',
                 'line_total' => 'Line total',
                 'no_line_items' => 'No line items',
-                'pvm_vat' => 'PVM/VAT',
+                'pvm_vat' => 'VAT',
                 'vat_rate_applied' => 'VAT rate applied:',
                 'thank_you' => 'Thank you for your business.',
                 'subtotal' => 'Subtotal',
@@ -91,6 +95,7 @@ class InvoicePdfTranslator
 
     /**
      * Legal notices for the invoice PDF — language-specific (LT PDF → LT text, EN → EN).
+     * 0% / reverse-charge lines only; standard 21% (PVM1) gets no legal sentence.
      *
      * @return list<string>
      */
@@ -118,28 +123,30 @@ class InvoicePdfTranslator
             ];
         }
 
-        if ($vatRate !== null && filled($vatRate->description)) {
-            return [(string) $vatRate->description];
-        }
-
         return [];
     }
 
     private static function shouldAttachZeroRateLegalLines(?VatRate $vatRate, ?Invoice $invoice): bool
     {
         if ($vatRate !== null) {
-            $classificator = (string) $vatRate->classificator;
             $rate = VatRateResolver::numericRate($vatRate);
 
-            if (in_array($classificator, ['PVM13', 'PVM12', 'PVM14', 'PVM15', 'PVM100', 'PVM48', 'PVM41', 'PVM4'], true) || $rate <= 0) {
-                return true;
+            // Standard / positive VAT (e.g. PVM1 21%) — never attach 0% legal notice.
+            if ($rate > 0) {
+                return false;
             }
+
+            $classificator = (string) $vatRate->classificator;
+
+            return in_array($classificator, ['PVM13', 'PVM12', 'PVM14', 'PVM15', 'PVM100', 'PVM48', 'PVM41', 'PVM4'], true)
+                || $rate <= 0.0;
         }
 
         if ($invoice === null) {
             return false;
         }
 
+        // No vat_rate row: only when invoice VAT amount is actually ~0.
         if (abs((float) ($invoice->vat ?? 0)) >= 0.005) {
             return false;
         }

@@ -59,23 +59,48 @@ class InvoicePdfLegalLinesTest extends TestCase
         $this->assertStringContainsString('Directive 2006/112/EC', $en[0]);
     }
 
-    public function test_standard_pvm1_does_not_get_zero_rate_legal_lines(): void
+    public function test_standard_pvm1_gets_no_legal_lines(): void
     {
         $vatRate = VatRate::query()->create([
             'classificator' => 'PVM1',
             'rate' => 21,
-            'description' => 'Standard',
+            'description' => 'Pridėtinės vertės mok. 21%',
         ]);
 
         $invoice = new Invoice([
             'invoice_number' => 'LOCAL-1',
-            'vat' => 21,
-            'sum_without_vat' => 100,
-            'sum_inc_vat' => 121,
+            'vat' => 239.61,
+            'sum_without_vat' => 1141,
+            'sum_inc_vat' => 1380.61,
         ]);
 
         $this->assertSame(
-            ['Standard'],
+            [],
+            InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::Lithuanian, $invoice),
+        );
+        $this->assertSame(
+            [],
+            InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::English, $invoice),
+        );
+    }
+
+    public function test_positive_rate_never_gets_zero_percent_legal_lines_even_if_invoice_vat_is_zero(): void
+    {
+        $vatRate = VatRate::query()->create([
+            'classificator' => 'PVM1',
+            'rate' => 21,
+            'description' => 'Pridėtinės vertės mok. 21%',
+        ]);
+
+        $invoice = new Invoice([
+            'invoice_number' => 'FTE-BAD',
+            'vat' => 0,
+            'sum_without_vat' => 100,
+            'sum_inc_vat' => 100,
+        ]);
+
+        $this->assertSame(
+            [],
             InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::English, $invoice),
         );
     }

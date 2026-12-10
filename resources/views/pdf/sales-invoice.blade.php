@@ -570,6 +570,18 @@
 
                     @endif
 
+                    @if (filled($issuer['iban']))
+
+                        <p class="party-line">{{ $t['iban'] ?? 'IBAN:' }} {{ $issuer['iban'] }}</p>
+
+                    @endif
+
+                    @if (filled($issuer['bic']))
+
+                        <p class="party-line">{{ $t['bic'] ?? 'BIC:' }} {{ $issuer['bic'] }}</p>
+
+                    @endif
+
                 </div>
 
             </td>
@@ -698,7 +710,7 @@
 
                 @if (filled($vatClassificator ?? null))
 
-                    <div><strong>{{ $t['pvm_vat'] ?? 'PVM/VAT' }}:</strong> {{ $vatClassificator }}</div>
+                    <div><strong>{{ $t['pvm_vat'] ?? 'PVM' }}:</strong> {{ $vatClassificator }}</div>
 
                 @elseif ($vatRate > 0)
 

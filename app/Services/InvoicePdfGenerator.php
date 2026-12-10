@@ -322,6 +322,8 @@ class InvoicePdfGenerator
             'address' => $company->company_address,
             'email' => $company->company_email,
             'phone' => $company->company_phone,
+            'iban' => $company->company_iban,
+            'bic' => $company->company_bic,
             'contactName' => $company->contact_name,
             'contactEmail' => $company->contact_email,
             'contactPhone' => $company->contact_phone,

@@ -68,4 +68,44 @@ class InvoiceDisplayFileUrlTest extends TestCase
         $this->assertStringContainsString('lang=lt', $html);
         $this->assertStringContainsString('lang=en', $html);
     }
+
+    public function test_open_document_links_html_prefers_sharepoint_language_urls(): void
+    {
+        $admin = User::factory()->create();
+        $order = Order::factory()->create();
+        $invoice = Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-LANG-3',
+            'invoice_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'uploaded_by' => $admin->id,
+            'pdf_path' => '',
+            'sum_without_vat' => 50,
+            'vat' => 0,
+            'sum_inc_vat' => 50,
+            'sharepoint_web_url' => 'https://sharepoint.example/FTE-LANG-3-LT.pdf',
+            'sharepoint_files' => [
+                [
+                    'lang' => 'lt',
+                    'name' => 'FTE-LANG-3-LT.pdf',
+                    'web_url' => 'https://sharepoint.example/FTE-LANG-3-LT.pdf',
+                    'item_id' => 'lt-item',
+                ],
+                [
+                    'lang' => 'en',
+                    'name' => 'FTE-LANG-3-EN.pdf',
+                    'web_url' => 'https://sharepoint.example/FTE-LANG-3-EN.pdf',
+                    'item_id' => 'en-item',
+                ],
+            ],
+        ]);
+
+        $html = $invoice->openDocumentLinksHtml();
+
+        $this->assertStringContainsString('https://sharepoint.example/FTE-LANG-3-LT.pdf', $html);
+        $this->assertStringContainsString('https://sharepoint.example/FTE-LANG-3-EN.pdf', $html);
+        $this->assertStringNotContainsString('/invoices/', $html);
+        $this->assertStringNotContainsString('lang=lt', $html);
+        $this->assertStringNotContainsString('lang=en', $html);
+    }
 }

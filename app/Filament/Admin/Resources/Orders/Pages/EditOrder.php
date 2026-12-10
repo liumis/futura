@@ -610,7 +610,7 @@ class EditOrder extends EditRecord
     }
 
     /**
-     * LT / EN PDF links for the first linked sales invoice (SharePoint or generate route).
+     * LT / EN PDF links for the first linked sales invoice (SharePoint web URLs).
      *
      * @return list<Action>
      */
@@ -626,8 +626,8 @@ class EditOrder extends EditRecord
             return [];
         }
 
-        $ltUrl = $invoice->displayFileUrl('lt');
-        $enUrl = $invoice->displayFileUrl('en');
+        $ltUrl = $invoice->languagePdfUrl('lt') ?? $invoice->displayFileUrl('lt');
+        $enUrl = $invoice->languagePdfUrl('en') ?? $invoice->displayFileUrl('en');
         $actions = [];
 
         if (filled($ltUrl)) {

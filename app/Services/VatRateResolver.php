@@ -165,15 +165,16 @@ class VatRateResolver
             return [(string) $vatRate->description];
         }
 
+        // 0% legal notice only when the rate is actually zero — never for PVM1 21%.
+        if ($rate > 0) {
+            return [];
+        }
+
         if (in_array($classificator, ['PVM13', 'PVM12', 'PVM14', 'PVM15', 'PVM100', 'PVM48', 'PVM41', 'PVM4'], true) || $rate <= 0) {
             return [
                 'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.',
                 'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',
             ];
-        }
-
-        if (filled($vatRate->description)) {
-            return [(string) $vatRate->description];
         }
 
         return [];

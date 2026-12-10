@@ -127,7 +127,7 @@ class CargoResource extends Resource
 
                 Forms\Components\TextInput::make('tracking')
                     ->maxLength(255)
-                    ->label('Tracking'),
+                    ->label('Order / Invoice no'),
 
                 Forms\Components\DatePicker::make('date_shipped')
                     ->native(false)
@@ -972,7 +972,7 @@ class CargoResource extends Resource
                     ->placeholder('—'),
 
                 Tables\Columns\TextInputColumn::make('tracking')
-                    ->label('Tracking')
+                    ->label('Order / Invoice no')
                     ->placeholder('—')
                     ->searchable()
                     ->rules(['nullable', 'string', 'max:255'])

@@ -59,7 +59,7 @@ class CustomsContactMailerTest extends TestCase
         $this->assertStringContainsString('Hello Baltic Customs', $body);
         $this->assertStringContainsString('Order #'.$cargo->id, $body);
         $this->assertStringContainsString('Supplier: Acme Leather', $body);
-        $this->assertStringContainsString('Tracking: TRK-123', $body);
+        $this->assertStringContainsString('Order / Invoice no: TRK-123', $body);
 
         $subject = CustomsContactMailer::resolveSubject($contact, $cargo);
         $this->assertSame('WO #'.$cargo->id.' for Baltic Customs', $subject);
