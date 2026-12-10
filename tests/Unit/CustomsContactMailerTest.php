@@ -33,7 +33,7 @@ class CustomsContactMailerTest extends TestCase
             'name' => 'Customs default',
             'subject' => 'WO #{order_id} for {company_name}',
             'from_name' => 'Futura Customs',
-            'text' => "Hello {company_name},\nOrder #{order_id}\nSupplier: {supplier}\nTracking: {tracking}",
+            'text' => "Hello {company_name},\nOrder #{order_id}\nSupplier: {supplier}\nOrder / Invoice no: {tracking}",
         ]);
 
         $supplier = Supplier::query()->create([
