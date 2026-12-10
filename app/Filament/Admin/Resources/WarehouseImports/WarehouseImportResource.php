@@ -310,7 +310,6 @@ class WarehouseImportResource extends Resource
                     ->label('Warehouse order')
                     ->titlePrefixedWithLabel(false)
                     ->collapsible()
-                    ->collapsed()
                     ->getTitleFromRecordUsing(function (WarehouseImport $record): string {
                         $cargo = $record->cargo;
 
@@ -338,6 +337,7 @@ class WarehouseImportResource extends Resource
                         return implode(' · ', $parts);
                     }),
             )
+            ->collapsedGroupsByDefault()
             ->groupingSettingsHidden()
             ->filters([
                 SelectFilter::make('cargo_link')

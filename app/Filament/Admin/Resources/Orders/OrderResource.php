@@ -1363,7 +1363,10 @@ class OrderResource extends Resource
                         'user',
                         'company_name',
                         modifyQueryUsing: fn (Builder $query): Builder => $query
-                            ->role(User::ROLE_CUSTOMER)
+                            ->whereHas(
+                                'roles',
+                                fn (Builder $roles): Builder => $roles->where('name', User::ROLE_CUSTOMER),
+                            )
                             ->orderBy('company_name'),
                     )
                     ->getOptionLabelFromRecordUsing(
