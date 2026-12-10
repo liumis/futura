@@ -4,6 +4,8 @@ namespace App\Filament\Admin\Resources\Cargos\Concerns;
 
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
+use App\Filament\Admin\Resources\Cargos\Pages\CreateCargo;
+use App\Filament\Admin\Resources\Cargos\Pages\EditCargo;
 use App\Models\CargoItem;
 use App\Models\Collection;
 use App\Models\Color;
@@ -254,7 +256,9 @@ trait HandlesCargoQuickOrder
             ->icon('heroicon-o-sparkles')
             ->color('primary')
             ->tooltip('Prefill must-order lines (stock + on order below limit), qty toward order-up-to, with factory notes')
-            ->action(fn (): mixed => $this->applyAutoOrder());
+            ->action(function (): void {
+                $this->applyAutoOrder();
+            });
     }
 
     public function expandOrderCartAction(): Action
@@ -286,8 +290,7 @@ trait HandlesCargoQuickOrder
      */
     public function saveOrderFromCartAction(): Action
     {
-        $isCreate = method_exists($this, 'create')
-            && (! property_exists($this, 'record') || blank($this->record?->getKey()));
+        $isCreate = $this instanceof CreateCargo;
 
         return Action::make('saveOrderFromCart')
             ->label($isCreate ? 'Create' : 'Save')
@@ -295,7 +298,9 @@ trait HandlesCargoQuickOrder
             ->color('primary')
             ->disabled(fn (): bool => $this->orderCartCount() < 1)
             ->cancelParentActions()
-            ->action(fn (): mixed => $this->submitWarehouseOrderFromCart());
+            ->action(function (): void {
+                $this->submitWarehouseOrderFromCart();
+            });
     }
 
     /**
@@ -317,23 +322,17 @@ trait HandlesCargoQuickOrder
             return;
         }
 
-        if (property_exists($this, 'sendEmailAfterCreate')) {
+        if ($this instanceof CreateCargo) {
             $this->sendEmailAfterCreate = false;
-        }
-        if (property_exists($this, 'sendEmailAfterSave')) {
-            $this->sendEmailAfterSave = false;
-        }
-        if (property_exists($this, 'pendingEmailBody')) {
             $this->pendingEmailBody = null;
-        }
-
-        if (method_exists($this, 'create') && (! property_exists($this, 'record') || blank($this->record?->getKey()))) {
             $this->create();
 
             return;
         }
 
-        if (method_exists($this, 'save')) {
+        if ($this instanceof EditCargo) {
+            $this->sendEmailAfterSave = false;
+            $this->pendingEmailBody = null;
             $this->save();
         }
     }
