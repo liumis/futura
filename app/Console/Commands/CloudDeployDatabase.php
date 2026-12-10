@@ -56,7 +56,13 @@ class CloudDeployDatabase extends Command
 
         // CP437/OEM mojibake in contact names (┼áiauli┼│ → Šiaulių); safe to re-run every deploy.
         $utf = $this->call('contacts:repair-utf');
+        if ($utf !== self::SUCCESS) {
+            return $utf;
+        }
 
-        return $bootstrap !== self::SUCCESS ? $bootstrap : $utf;
+        // ALL-CAPS product/color/customer display names → title case (codes untouched).
+        $case = $this->call('app:fix-uppercase-names');
+
+        return $bootstrap !== self::SUCCESS ? $bootstrap : $case;
     }
 }

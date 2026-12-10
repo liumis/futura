@@ -179,9 +179,16 @@ class CreateCargo extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $this->pendingCargoAmounts = $data['cargo_amounts'] ?? [];
-        $this->pendingCargoCosts = $data['cargo_costs'] ?? [];
-        $this->pendingCargoNotes = $data['cargo_notes'] ?? [];
+        // Prefer Livewire state (plain HTML inputs sync here) over dehydrated field bags.
+        $this->pendingCargoAmounts = is_array($this->data['cargo_amounts'] ?? null)
+            ? $this->data['cargo_amounts']
+            : (is_array($data['cargo_amounts'] ?? null) ? $data['cargo_amounts'] : []);
+        $this->pendingCargoCosts = is_array($this->data['cargo_costs'] ?? null)
+            ? $this->data['cargo_costs']
+            : (is_array($data['cargo_costs'] ?? null) ? $data['cargo_costs'] : []);
+        $this->pendingCargoNotes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
+            : (is_array($data['cargo_notes'] ?? null) ? $data['cargo_notes'] : []);
 
         unset($data['cargo_amounts'], $data['cargo_costs'], $data['cargo_notes'], $data['cargo_line_filters']);
 

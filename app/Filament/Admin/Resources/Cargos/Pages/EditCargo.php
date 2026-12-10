@@ -382,8 +382,12 @@ class EditCargo extends EditRecord
         }
 
         $data = $this->form->getState();
-        $amounts = is_array($data['cargo_amounts'] ?? null) ? $data['cargo_amounts'] : [];
-        $costs = is_array($data['cargo_costs'] ?? null) ? $data['cargo_costs'] : [];
+        $amounts = is_array($this->data['cargo_amounts'] ?? null)
+            ? $this->data['cargo_amounts']
+            : (is_array($data['cargo_amounts'] ?? null) ? $data['cargo_amounts'] : []);
+        $costs = is_array($this->data['cargo_costs'] ?? null)
+            ? $this->data['cargo_costs']
+            : (is_array($data['cargo_costs'] ?? null) ? $data['cargo_costs'] : []);
         $attributes = CargoResource::stripVirtualCargoFormFields($data);
 
         try {
@@ -410,9 +414,15 @@ class EditCargo extends EditRecord
     protected function afterSave(): void
     {
         $state = $this->form->getState();
-        $amounts = $state['cargo_amounts'] ?? [];
-        $costs = $state['cargo_costs'] ?? [];
-        $notes = $state['cargo_notes'] ?? [];
+        $amounts = is_array($this->data['cargo_amounts'] ?? null)
+            ? $this->data['cargo_amounts']
+            : ($state['cargo_amounts'] ?? []);
+        $costs = is_array($this->data['cargo_costs'] ?? null)
+            ? $this->data['cargo_costs']
+            : ($state['cargo_costs'] ?? []);
+        $notes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
+            : ($state['cargo_notes'] ?? []);
         CargoResource::syncCargoItemsFromAmounts(
             $this->record,
             is_array($amounts) ? $amounts : [],

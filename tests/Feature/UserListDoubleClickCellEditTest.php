@@ -30,11 +30,12 @@ class UserListDoubleClickCellEditTest extends TestCase
 
         $html = Livewire::test(ListCustomers::class)->html();
 
-        $this->assertStringContainsString('data-ss-cell-field="full_name"', $html);
+        // Name is toggleable-hidden by default on Customers; company stays visible.
         $this->assertStringContainsString('data-ss-cell-field="company_name"', $html);
         $this->assertStringContainsString('data-ss-cell-field="email"', $html);
         $this->assertStringContainsString('data-ss-record-key="'.$customer->id.'"', $html);
         $this->assertStringContainsString('Double-click to edit', $html);
+        $this->assertStringContainsString('Lauritzon AB', $html);
     }
 
     public function test_double_click_edit_updates_customer_fields(): void

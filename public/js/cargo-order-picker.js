@@ -463,6 +463,43 @@
                     }
                 }
 
+                if (event.target.matches('[data-cargo-product-amount]')) {
+                    const productId = parseInt(event.target.getAttribute('data-cargo-product-amount') || '0', 10);
+                    let v = parseInt(event.target.value || '0', 10);
+                    if (! Number.isFinite(v) || v < 0) {
+                        v = 0;
+                    }
+                    const wire = findLivewireComponent(chrome);
+                    if (productId > 0 && wire && typeof wire.onCargoAmountInputUpdated === 'function') {
+                        clearTimeout(event.target.__fiCargoAmountSyncTimer);
+                        event.target.__fiCargoAmountSyncTimer = setTimeout(() => {
+                            wire.onCargoAmountInputUpdated(productId, v);
+                        }, 300);
+                    }
+                }
+
+                if (event.target.matches('[data-cargo-product-note]')) {
+                    const productId = parseInt(event.target.getAttribute('data-cargo-product-note') || '0', 10);
+                    const wire = findLivewireComponent(chrome);
+                    if (productId > 0 && wire && typeof wire.onCargoNoteInputUpdated === 'function') {
+                        clearTimeout(event.target.__fiCargoNoteSyncTimer);
+                        event.target.__fiCargoNoteSyncTimer = setTimeout(() => {
+                            wire.onCargoNoteInputUpdated(productId, String(event.target.value || ''));
+                        }, 300);
+                    }
+                }
+
+                if (event.target.matches('[data-cargo-product-cost]')) {
+                    const productId = parseInt(event.target.getAttribute('data-cargo-product-cost') || '0', 10);
+                    const wire = findLivewireComponent(chrome);
+                    if (productId > 0 && wire && typeof wire.onCargoCostInputUpdated === 'function') {
+                        clearTimeout(event.target.__fiCargoCostSyncTimer);
+                        event.target.__fiCargoCostSyncTimer = setTimeout(() => {
+                            wire.onCargoCostInputUpdated(productId, event.target.value);
+                        }, 300);
+                    }
+                }
+
                 if (event.target.matches('[data-cargo-product-amount], [data-order-amount-input]')) {
                     const row = event.target.closest('.fi-cargo-order-row');
                     if (row) {
@@ -476,6 +513,44 @@
             });
 
             wrap.addEventListener('change', (event) => {
+                if (event.target.matches('[data-cargo-product-amount]')) {
+                    applyFilters(chrome);
+                    const productId = parseInt(event.target.getAttribute('data-cargo-product-amount') || '0', 10);
+                    let amount = parseInt(event.target.value || '0', 10);
+                    if (! Number.isFinite(amount) || amount < 0) {
+                        amount = 0;
+                    }
+                    clearTimeout(event.target.__fiCargoAmountSyncTimer);
+                    const wire = findLivewireComponent(chrome);
+                    if (productId > 0 && wire && typeof wire.onCargoAmountInputUpdated === 'function') {
+                        wire.onCargoAmountInputUpdated(productId, amount);
+                    }
+
+                    return;
+                }
+
+                if (event.target.matches('[data-cargo-product-note]')) {
+                    const productId = parseInt(event.target.getAttribute('data-cargo-product-note') || '0', 10);
+                    clearTimeout(event.target.__fiCargoNoteSyncTimer);
+                    const wire = findLivewireComponent(chrome);
+                    if (productId > 0 && wire && typeof wire.onCargoNoteInputUpdated === 'function') {
+                        wire.onCargoNoteInputUpdated(productId, String(event.target.value || ''));
+                    }
+
+                    return;
+                }
+
+                if (event.target.matches('[data-cargo-product-cost]')) {
+                    const productId = parseInt(event.target.getAttribute('data-cargo-product-cost') || '0', 10);
+                    clearTimeout(event.target.__fiCargoCostSyncTimer);
+                    const wire = findLivewireComponent(chrome);
+                    if (productId > 0 && wire && typeof wire.onCargoCostInputUpdated === 'function') {
+                        wire.onCargoCostInputUpdated(productId, event.target.value);
+                    }
+
+                    return;
+                }
+
                 if (event.target.matches('[data-order-amount-input]')) {
                     applyFilters(chrome);
 

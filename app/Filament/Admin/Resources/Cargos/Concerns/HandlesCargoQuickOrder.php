@@ -544,6 +544,27 @@ trait HandlesCargoQuickOrder
         $this->dispatch('cargo-cost-recalculate');
     }
 
+    #[Renderless]
+    public function onCargoNoteInputUpdated(int $productId, string $note): void
+    {
+        $notes = is_array($this->data['cargo_notes'] ?? null)
+            ? $this->data['cargo_notes']
+            : [];
+        $notes[(string) $productId] = $note;
+        $this->data['cargo_notes'] = $notes;
+    }
+
+    #[Renderless]
+    public function onCargoCostInputUpdated(int $productId, mixed $cost): void
+    {
+        $costs = is_array($this->data['cargo_costs'] ?? null)
+            ? $this->data['cargo_costs']
+            : [];
+        $costs[(string) $productId] = is_numeric($cost) ? (float) $cost : null;
+        $this->data['cargo_costs'] = $costs;
+        $this->dispatch('cargo-cost-recalculate');
+    }
+
     public function updateColorRecommendedStock(int $colorId, mixed $value = null): void
     {
         if ($colorId <= 0) {

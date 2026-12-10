@@ -4,8 +4,6 @@ namespace App\Filament\Admin\Resources\Cargos;
 
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\ImportTaxPayments\ImportTaxPaymentResource;
-use App\Filament\Admin\Support\ProductCatalogPicker;
-use App\Filament\Admin\Support\ProductLineItemCard;
 use App\Models\Cargo;
 use App\Models\Collection as CollectionModel;
 use App\Models\Color;
@@ -357,42 +355,12 @@ class CargoResource extends Resource
      */
     private static function cargoLineItemSections(): array
     {
-        $groups = [];
-
-        foreach (
-            CollectionModel::query()
-            ->orderBy('name')
-                ->with(['products' => fn ($query) => $query
-                    ->artificialLeather()
-                    ->with(['productType', 'color.collection'])
-                    ->orderBy('color_id')])
-                ->get() as $collection
-        ) {
-            $products = $collection->products
-                ->sortBy(fn (Product $product): string => $product->color?->color_code ?? '')
-                ->values();
-
-            if ($products->isEmpty()) {
-                continue;
-            }
-
-            $groups[] = self::makeCargoOrderCollectionGroup(
-                sectionKey: 'collection-'.$collection->id,
-                heading: (string) $collection->name,
-                products: $products->all(),
-                visible: function (Get $get) use ($collection): bool {
-                    $supplierId = $get('supplier_id');
-
-                    if (blank($supplierId) || blank($collection->supplier_id)) {
-                        return false;
-                    }
-
-                    return (int) $supplierId === (int) $collection->supplier_id;
-                },
-            );
-        }
-
         return [
+            // Keep array state dehydratable without one Filament field per product (OOM on Cloud).
+            Forms\Components\Hidden::make('cargo_amounts')->default([])->dehydrated(),
+            Forms\Components\Hidden::make('cargo_costs')->default([])->dehydrated(),
+            Forms\Components\Hidden::make('cargo_notes')->default([])->dehydrated(),
+
             Section::make('Products')
                 ->description('Artificial leather for this supplier. Collections start collapsed — search or Expand all, then enter amounts.')
                 ->columnSpanFull()
@@ -406,207 +374,69 @@ class CargoResource extends Resource
                     'wire:key' => 'cargo-order-products-'.(string) ($get('supplier_id') ?: '0'),
                 ])
                 ->schema([
-                    View::make('filament.admin.components.cargo-order-table-chrome')
-                        ->viewData([
-                            'headings' => ['', 'Color / product', 'Code', 'Stock', 'Amount / cost', 'Notes'],
-                        ])
-                        ->columnSpanFull(),
-                    ...$groups,
+                    View::make('filament.admin.components.cargo-order-products')
+                        ->columnSpanFull()
+                        ->viewData(function (Get $get): array {
+                            $supplierId = filled($get('supplier_id')) ? (int) $get('supplier_id') : 0;
+
+                            return [
+                                'collections' => self::cargoOrderCollectionsForSupplier($supplierId),
+                                'amounts' => is_array($get('cargo_amounts')) ? $get('cargo_amounts') : [],
+                                'costs' => is_array($get('cargo_costs')) ? $get('cargo_costs') : [],
+                                'notes' => is_array($get('cargo_notes')) ? $get('cargo_notes') : [],
+                                'isEdit' => self::$costContextCargo instanceof Cargo,
+                            ];
+                        }),
                 ]),
         ];
     }
 
     /**
-     * @param  list<Product>  $products
+     * Lightweight catalog rows for one supplier (plain HTML — not Filament fields).
+     *
+     * @return list<array{key: string, heading: string, products: list<Product>, color_stock: array<int, float>}>
      */
-    private static function makeCargoOrderCollectionGroup(
-        string $sectionKey,
-        string $heading,
-        array $products,
-        callable $visible,
-    ): Group {
-        $productIds = array_map(
-            fn (Product $product): int => (int) $product->id,
-            $products,
-        );
-
-        $colorStockMetersById = Color::stockMetersByIds(
-            array_values(array_filter(array_map(
-                fn (Product $product): int => (int) ($product->color_id ?? 0),
-                $products,
-            ))),
-        );
-
-        $rows = array_map(
-            fn (Product $product): Group => self::cargoOrderProductRow($product, $heading, $colorStockMetersById),
-            $products,
-        );
-
-        return Group::make([
-            Forms\Components\Placeholder::make('cargo_order_heading_'.$sectionKey)
-                ->hiddenLabel()
-                ->dehydrated(false)
-                ->columnSpanFull()
-                ->content(ProductCatalogPicker::collectionHeadingHtml($heading)),
-            ...$rows,
-        ])
-            ->key('cargo-line-section-'.$sectionKey)
-            ->columns(['default' => 5])
-            ->columnSpanFull()
-            ->visible($visible)
-            ->extraAttributes([
-                'class' => 'fi-cargo-order-collection',
-                'data-collection-key' => $sectionKey,
-                'data-fi-order-section' => '1',
-                'data-fi-order-product-ids' => json_encode(array_values($productIds)),
-            ]);
-    }
-
-    /**
-     * @param  array<int, float>  $colorStockMetersById
-     */
-    private static function cargoOrderProductRow(Product $product, string $collectionName, array $colorStockMetersById = []): Group
+    public static function cargoOrderCollectionsForSupplier(int $supplierId): array
     {
-        $search = strtolower(trim(implode(' ', array_filter([
-            $collectionName,
-            $product->color?->color_name,
-            $product->color?->color_code,
-            $product->product_code,
-            $product->alternative_code,
-            $product->name,
-        ], fn ($value): bool => filled($value)))));
-
-        $nameHtml = '<div class="fi-cargo-order-name">'.e($product->color?->color_name ?? '—').'</div>';
-        $colorId = (int) ($product->color_id ?? 0);
-        $recommended = (int) ($product->color?->recommended_stock ?? 200);
-        $stockMeters = $product->stockMeters();
-        $sizeMeters = $product->sizeMeters();
-        $rolls = (int) $product->current_amount;
-        $colorStockMeters = $colorId > 0
-            ? (float) ($colorStockMetersById[$colorId] ?? $product->color?->stockMeters() ?? $stockMeters)
-            : $stockMeters;
-        $isLowStock = $colorId > 0 && $recommended > 0 && $colorStockMeters < $recommended;
-
-        $formatMeters = static function (float $meters): string {
-            return rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.').'m';
-        };
-
-        $formulaHtml = $sizeMeters !== null
-            ? e($formatMeters($sizeMeters)).' × '.e((string) $rolls).' = '
-                .'<strong class="fi-cargo-order-meta-total">'.e($formatMeters($stockMeters)).'</strong>'
-            : e((string) $rolls).' pcs';
-
-        $recommendedControl = $colorId > 0
-            ? '<button type="button"'
-                .' class="fi-cargo-order-rec-btn"'
-                .' data-recommended-stock="1"'
-                .' data-color-id="'.$colorId.'"'
-                .' data-recommended-value="'.$recommended.'"'
-                .' title="Edit recommended stock">'
-                .'<span data-rec-label>'.$recommended.'</span> m'
-                .'</button>'
-            : '<span class="fi-cargo-order-rec-btn is-disabled">'.$recommended.' m</span>';
-
-        $amountInputAttributes = [
-            'data-cargo-product-amount' => (string) $product->id,
-            'inputmode' => 'numeric',
-        ];
-
-        $costInputAttributes = [
-            'data-cargo-product-cost' => (string) $product->id,
-        ];
-
-        $rowClass = 'fi-cargo-order-row';
-        if ($isLowStock) {
-            $rowClass .= ' fi-cargo-order-row--low-stock';
+        if ($supplierId <= 0) {
+            return [];
         }
 
-        return Group::make([
-            Forms\Components\Placeholder::make('cargo_swatch_'.$product->id)
-                ->hiddenLabel()
-                ->dehydrated(false)
-                ->content(new HtmlString(ProductLineItemCard::thumbHtml($product))),
-            Forms\Components\Placeholder::make('cargo_name_'.$product->id)
-                ->hiddenLabel()
-                ->dehydrated(false)
-                ->content(new HtmlString($nameHtml)),
-            Forms\Components\Placeholder::make('cargo_code_'.$product->id)
-                ->hiddenLabel()
-                ->dehydrated(false)
-                ->content(new HtmlString('<div class="fi-cargo-order-code">'.e($product->product_code ?? '—').'</div>')),
-            Forms\Components\Placeholder::make('cargo_meta_'.$product->id)
-                ->hiddenLabel()
-                ->dehydrated(false)
-                ->content(new HtmlString(
-                    '<div class="fi-cargo-order-meta" title="'.e($formatMeters($stockMeters).' in stock').'">'
-                    .'<span class="fi-cargo-order-meta-formula">'.$formulaHtml.'</span>'
-                    .'<span class="fi-cargo-order-meta-rec">('.$recommendedControl.')</span>'
-                    .'</div>'
-                )),
-            Group::make([
-                Forms\Components\TextInput::make('cargo_amounts.'.$product->id)
-                    ->hiddenLabel()
-                    ->numeric()
-                    ->integer()
-                    ->minValue(0)
-                    ->default(0)
-                    ->step(1)
-                    ->afterStateHydrated(function (Forms\Components\TextInput $component, $state): void {
-                        if ($state === null || $state === '') {
-                            $component->state(0);
-                        }
-                    })
-                    ->afterStateUpdated(function ($state, $livewire) use ($product): void {
-                        if (method_exists($livewire, 'onCargoAmountInputUpdated')) {
-                            $livewire->onCargoAmountInputUpdated((int) $product->id, (int) $state);
-                        }
-                    })
-                    ->live(onBlur: true)
-                    ->extraInputAttributes($amountInputAttributes)
-                    ->extraFieldWrapperAttributes(['class' => 'fi-cargo-order-amount']),
-                Group::make([
-                    Forms\Components\Placeholder::make('cargo_cost_display_'.$product->id)
-                        ->hiddenLabel()
-                        ->dehydrated(false)
-                        ->content(Money::format($product->collectionUnitCost()))
-                        ->visibleOn('create'),
-                    Forms\Components\TextInput::make('cargo_costs.'.$product->id)
-                        ->hiddenLabel()
-                        ->numeric()
-                        ->minValue(0)
-                        ->default($product->collectionUnitCost())
-                        ->afterStateHydrated(function (Forms\Components\TextInput $component, $state) use ($product): void {
-                            if ($state === null || $state === '') {
-                                $component->state($product->collectionUnitCost());
-                            }
-                        })
-                        ->step(0.01)
-                        ->prefix(Money::prefix())
-                        ->visibleOn('edit')
-                        ->extraInputAttributes($costInputAttributes),
-                ])
-                    ->columns(1)
-                    ->extraAttributes(['class' => 'fi-cargo-order-cost']),
-            ])
-                ->extraAttributes(['class' => 'fi-cargo-order-order-line']),
-            Forms\Components\TextInput::make('cargo_notes.'.$product->id)
-                ->hiddenLabel()
-                ->maxLength(2000)
-                ->default('')
-                ->placeholder('Notes')
-                ->extraInputAttributes([
-                    'data-cargo-product-note' => (string) $product->id,
-                ])
-                ->extraFieldWrapperAttributes(['class' => 'fi-cargo-order-notes']),
-        ])
-            ->columns(['default' => 6])
-            ->extraAttributes([
-                'class' => $rowClass,
-                'data-search' => e($search),
-                'data-stock-meters' => (string) $colorStockMeters,
-                'data-recommended-meters' => (string) $recommended,
-                'data-color-id' => (string) $colorId,
-            ]);
+        $out = [];
+
+        $collections = CollectionModel::query()
+            ->where('supplier_id', $supplierId)
+            ->orderBy('name')
+            ->with(['products' => fn ($query) => $query
+                ->artificialLeather()
+                ->with(['productType', 'color.collection'])
+                ->orderBy('color_id')])
+            ->get();
+
+        foreach ($collections as $collection) {
+            $products = $collection->products
+                ->sortBy(fn (Product $product): string => $product->color?->color_code ?? '')
+                ->values()
+                ->all();
+
+            if ($products === []) {
+                continue;
+            }
+
+            $out[] = [
+                'key' => 'collection-'.$collection->id,
+                'heading' => (string) $collection->name,
+                'products' => $products,
+                'color_stock' => Color::stockMetersByIds(
+                    array_values(array_filter(array_map(
+                        fn (Product $product): int => (int) ($product->color_id ?? 0),
+                        $products,
+                    ))),
+                ),
+            ];
+        }
+
+        return $out;
     }
 
     /**

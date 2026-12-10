@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Filament\Admin\Support\ReportListLinks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -1080,9 +1081,9 @@ class Invoice extends Model
     }
 
     /**
-     * Invoice number · LT / EN — SharePoint web URLs when stored.
-     * Falls back to /invoices/{id}/file?lang=… only until SharePoint copies exist
-     * (that route uploads to SharePoint and redirects).
+     * Invoice number · LT / EN · edit — PDF links for languages; pencil opens Invoices edit
+     * (not the order). Number itself is plain text so LT/EN stay the PDF entry points.
+     * Falls back to /invoices/{id}/file?lang=… only until SharePoint copies exist.
      */
     public function openDocumentLinksHtml(
         string $linkClass = 'text-primary-600 hover:underline dark:text-primary-400',
@@ -1090,13 +1091,9 @@ class Invoice extends Model
         $number = e($this->displayNumber());
         $ltUrl = $this->languagePdfUrl('lt') ?? $this->displayFileUrl('lt');
         $enUrl = $this->languagePdfUrl('en') ?? $this->displayFileUrl('en');
-        $primaryOpen = $this->primarySharepointUrl() ?? $ltUrl ?? $enUrl;
+        $editUrl = ReportListLinks::invoiceUrl($this);
 
-        $parts = [
-            $primaryOpen !== null
-                ? '<a href="'.e($primaryOpen).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Open invoice">'.$number.'</a>'
-                : $number,
-        ];
+        $parts = [$number];
 
         if ($ltUrl !== null || $enUrl !== null) {
             $langParts = [];
@@ -1109,7 +1106,10 @@ class Invoice extends Model
             $parts[] = implode(' / ', $langParts);
         }
 
-        return '<span class="whitespace-nowrap">'.implode(' · ', $parts).'</span>';
+        $pencil = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block h-3.5 w-3.5 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>';
+        $parts[] = '<a href="'.e($editUrl).'" class="'.$linkClass.' inline-flex items-center" title="Edit invoice" aria-label="Edit invoice">'.$pencil.'</a>';
+
+        return '<span class="inline-flex items-center gap-1 whitespace-nowrap">'.implode(' · ', $parts).'</span>';
     }
 
     /**
