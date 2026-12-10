@@ -9,6 +9,7 @@ use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Models\Color;
 use App\Models\Collection;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -56,6 +57,7 @@ class EditOrder extends EditRecord
         return [
             $this->quickOrderAction(),
             $this->expandOrderCartAction(),
+            ...$this->invoiceLanguageHeaderActions(),
             Action::make('summary')
                 ->label(fn (): string => 'Summary ('.$this->summaryRollCount().')')
                 ->icon('heroicon-o-table-cells')
@@ -605,6 +607,50 @@ class EditOrder extends EditRecord
             .'<div style="font-size:13px;line-height:1.45;">'.$body.'</div>'
             .'</div>'
         );
+    }
+
+    /**
+     * LT / EN PDF links for the first linked sales invoice (SharePoint or generate route).
+     *
+     * @return list<Action>
+     */
+    protected function invoiceLanguageHeaderActions(): array
+    {
+        /** @var Order $order */
+        $order = $this->record;
+        $invoice = $order->invoiceCollection()->first(
+            fn (Invoice $row): bool => $row->canOpenLanguagePdf(),
+        );
+
+        if (! $invoice instanceof Invoice) {
+            return [];
+        }
+
+        $ltUrl = $invoice->displayFileUrl('lt');
+        $enUrl = $invoice->displayFileUrl('en');
+        $actions = [];
+
+        if (filled($ltUrl)) {
+            $actions[] = Action::make('openInvoiceLt')
+                ->label('LT')
+                ->icon('heroicon-o-document-text')
+                ->color('primary')
+                ->url((string) $ltUrl)
+                ->openUrlInNewTab()
+                ->tooltip('Lithuanian invoice PDF · '.$invoice->displayNumber());
+        }
+
+        if (filled($enUrl)) {
+            $actions[] = Action::make('openInvoiceEn')
+                ->label('EN')
+                ->icon('heroicon-o-document-text')
+                ->color('primary')
+                ->url((string) $enUrl)
+                ->openUrlInNewTab()
+                ->tooltip('English invoice PDF · '.$invoice->displayNumber());
+        }
+
+        return $actions;
     }
 
     protected function resolveFormCustomer(): ?User

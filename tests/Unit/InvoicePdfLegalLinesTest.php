@@ -13,7 +13,7 @@ class InvoicePdfLegalLinesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_zero_rate_pvm13_attaches_both_lt_and_en_legal_lines(): void
+    public function test_zero_rate_pvm13_uses_english_legal_line_on_en_pdf(): void
     {
         $vatRate = VatRate::query()->create([
             'classificator' => 'PVM13',
@@ -21,15 +21,27 @@ class InvoicePdfLegalLinesTest extends TestCase
             'description' => 'Į ES teikiamos prekės 0%',
         ]);
 
-        $lines = InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::English);
-
-        $this->assertSame([
-            'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.',
-            'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',
-        ], $lines);
+        $this->assertSame(
+            ['Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)'],
+            InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::English),
+        );
     }
 
-    public function test_sales_invoice_with_zero_vat_and_no_rate_still_gets_legal_lines(): void
+    public function test_zero_rate_pvm13_uses_lithuanian_legal_line_on_lt_pdf(): void
+    {
+        $vatRate = VatRate::query()->create([
+            'classificator' => 'PVM13',
+            'rate' => 0,
+            'description' => 'Į ES teikiamos prekės 0%',
+        ]);
+
+        $this->assertSame(
+            ['PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.'],
+            InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::Lithuanian),
+        );
+    }
+
+    public function test_sales_invoice_with_zero_vat_and_no_rate_still_gets_language_legal_line(): void
     {
         $invoice = new Invoice([
             'invoice_number' => 'FTE0999',
@@ -38,11 +50,13 @@ class InvoicePdfLegalLinesTest extends TestCase
             'sum_inc_vat' => 100,
         ]);
 
-        $lines = InvoicePdfTranslator::legalLines(null, InvoiceLanguage::Lithuanian, $invoice);
+        $lt = InvoicePdfTranslator::legalLines(null, InvoiceLanguage::Lithuanian, $invoice);
+        $en = InvoicePdfTranslator::legalLines(null, InvoiceLanguage::English, $invoice);
 
-        $this->assertCount(2, $lines);
-        $this->assertStringContainsString('49 str.', $lines[0]);
-        $this->assertStringContainsString('Directive 2006/112/EC', $lines[1]);
+        $this->assertCount(1, $lt);
+        $this->assertCount(1, $en);
+        $this->assertStringContainsString('49 str.', $lt[0]);
+        $this->assertStringContainsString('Directive 2006/112/EC', $en[0]);
     }
 
     public function test_standard_pvm1_does_not_get_zero_rate_legal_lines(): void
@@ -63,6 +77,24 @@ class InvoicePdfLegalLinesTest extends TestCase
         $this->assertSame(
             ['Standard'],
             InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::English, $invoice),
+        );
+    }
+
+    public function test_pvm25_reverse_charge_is_language_specific(): void
+    {
+        $vatRate = VatRate::query()->create([
+            'classificator' => 'PVM25',
+            'rate' => 0,
+            'description' => 'Reverse charge',
+        ]);
+
+        $this->assertSame(
+            ['Reverse charge — VAT to be accounted for by the recipient.'],
+            InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::English),
+        );
+        $this->assertSame(
+            ['PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).'],
+            InvoicePdfTranslator::legalLines($vatRate, InvoiceLanguage::Lithuanian),
         );
     }
 }

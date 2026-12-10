@@ -1389,6 +1389,8 @@ html.fi,
 td.ss-cell-edit,
 span.ss-cell-edit {
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* Keep Filament record-url <a.fi-ta-col> from stealing clicks on editable cells. */

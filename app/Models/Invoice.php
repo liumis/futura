@@ -1027,16 +1027,29 @@ class Invoice extends Model
      * Best URL to open the invoice PDF: SharePoint web link when stored,
      * otherwise the authenticated /invoices/{id}/file route (SharePoint download
      * or on-the-fly generate for sales PDFs).
+     *
+     * When $lang is set (lt/en), never fall back to the other language’s SharePoint
+     * file — use the language-specific SharePoint URL or the generate/download route.
      */
     public function displayFileUrl(?string $lang = null): ?string
     {
         $lang = $lang !== null ? strtolower(trim($lang)) : null;
+        $wantsLanguage = $lang !== null && $lang !== '';
 
-        if ($lang !== null && $lang !== '') {
+        if ($wantsLanguage) {
             $langUrl = $this->languagePdfUrl($lang);
             if ($langUrl !== null) {
                 return $langUrl;
             }
+
+            if ($this->canOpenLanguagePdf()) {
+                return route('invoices.file', [
+                    'invoice' => $this->getKey(),
+                    'lang' => $lang,
+                ]);
+            }
+
+            return null;
         }
 
         $primary = $this->primarySharepointUrl();
@@ -1047,7 +1060,7 @@ class Invoice extends Model
         if ($this->canOpenLanguagePdf()) {
             return route('invoices.file', [
                 'invoice' => $this->getKey(),
-                'lang' => $lang !== null && $lang !== '' ? $lang : 'en',
+                'lang' => 'en',
             ]);
         }
 
@@ -1067,28 +1080,32 @@ class Invoice extends Model
     }
 
     /**
-     * Invoice number · LT / EN — SharePoint web URLs only.
+     * Invoice number · LT / EN (SharePoint when stored, otherwise app generate/download route).
      */
     public function openDocumentLinksHtml(
         string $linkClass = 'text-primary-600 hover:underline dark:text-primary-400',
     ): string {
         $number = e($this->displayNumber());
         $sharepointUrl = $this->primarySharepointUrl();
-        $ltUrl = $this->languagePdfUrl('lt');
-        $enUrl = $this->languagePdfUrl('en');
+        $ltUrl = $this->displayFileUrl('lt');
+        $enUrl = $this->displayFileUrl('en');
+        $primaryOpen = $sharepointUrl ?? $ltUrl ?? $enUrl;
 
         $parts = [
-            $sharepointUrl !== null
-                ? '<a href="'.e($sharepointUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Open on SharePoint">'.$number.'</a>'
-                : ($ltUrl !== null
-                    ? '<a href="'.e($ltUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Open on SharePoint">'.$number.'</a>'
-                    : $number),
+            $primaryOpen !== null
+                ? '<a href="'.e($primaryOpen).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Open invoice">'.$number.'</a>'
+                : $number,
         ];
 
-        if ($ltUrl !== null && $enUrl !== null) {
-            $parts[] = '<a href="'.e($ltUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'">LT</a>'
-                .' / '
-                .'<a href="'.e($enUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'">EN</a>';
+        if ($ltUrl !== null || $enUrl !== null) {
+            $langParts = [];
+            if ($ltUrl !== null) {
+                $langParts[] = '<a href="'.e($ltUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Lithuanian invoice PDF">LT</a>';
+            }
+            if ($enUrl !== null) {
+                $langParts[] = '<a href="'.e($enUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="English invoice PDF">EN</a>';
+            }
+            $parts[] = implode(' / ', $langParts);
         }
 
         return '<span class="whitespace-nowrap">'.implode(' · ', $parts).'</span>';

@@ -90,20 +90,19 @@ class InvoicePdfTranslator
     }
 
     /**
-     * Legal notices for the invoice PDF. Zero-rate / intra-EU export always gets
-     * both LT and EN lines (legacy Futura layout), attached automatically.
+     * Legal notices for the invoice PDF — language-specific (LT PDF → LT text, EN → EN).
      *
      * @return list<string>
      */
     public static function legalLines(?VatRate $vatRate, InvoiceLanguage $language, ?Invoice $invoice = null): array
     {
         $classificator = $vatRate !== null ? (string) $vatRate->classificator : '';
-        $rate = VatRateResolver::numericRate($vatRate);
 
         if ($classificator === 'PVM25') {
             return [
-                'PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).',
-                'Reverse charge — VAT to be accounted for by the recipient.',
+                $language === InvoiceLanguage::Lithuanian
+                    ? 'PVM įstatymo 96 str. 7 d. (atvirkštinis apmokestinimas).'
+                    : 'Reverse charge — VAT to be accounted for by the recipient.',
             ];
         }
 
@@ -113,8 +112,9 @@ class InvoicePdfTranslator
 
         if (self::shouldAttachZeroRateLegalLines($vatRate, $invoice)) {
             return [
-                'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.',
-                'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',
+                $language === InvoiceLanguage::Lithuanian
+                    ? 'PVM įstatymo 49 str. 1 dalį arba ES Direktyvos 2006/112/EB 138 (1) straipsnis 0% tarifas.'
+                    : 'Directive 2006/112/EC Article 138 (1) VAT 0% (reverse charge)',
             ];
         }
 

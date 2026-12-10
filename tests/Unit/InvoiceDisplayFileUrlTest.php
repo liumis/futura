@@ -1,0 +1,71 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\Invoice;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class InvoiceDisplayFileUrlTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_language_url_does_not_fall_back_to_other_language_sharepoint_file(): void
+    {
+        $admin = User::factory()->create();
+        $order = Order::factory()->create();
+        $invoice = Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-LANG-1',
+            'invoice_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'uploaded_by' => $admin->id,
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 0,
+            'sum_inc_vat' => 100,
+            'sharepoint_web_url' => 'https://sharepoint.example/en-only.pdf',
+            'sharepoint_files' => [
+                [
+                    'lang' => 'en',
+                    'name' => 'FTE-LANG-1-EN.pdf',
+                    'web_url' => 'https://sharepoint.example/en.pdf',
+                    'item_id' => 'en-item',
+                ],
+            ],
+        ]);
+
+        $this->assertSame('https://sharepoint.example/en.pdf', $invoice->displayFileUrl('en'));
+        $this->assertSame(
+            route('invoices.file', ['invoice' => $invoice->getKey(), 'lang' => 'lt']),
+            $invoice->displayFileUrl('lt'),
+        );
+        $this->assertStringNotContainsString('en.pdf', (string) $invoice->displayFileUrl('lt'));
+    }
+
+    public function test_open_document_links_html_includes_lt_and_en(): void
+    {
+        $admin = User::factory()->create();
+        $order = Order::factory()->create();
+        $invoice = Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-LANG-2',
+            'invoice_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'uploaded_by' => $admin->id,
+            'pdf_path' => '',
+            'sum_without_vat' => 50,
+            'vat' => 0,
+            'sum_inc_vat' => 50,
+        ]);
+
+        $html = $invoice->openDocumentLinksHtml();
+
+        $this->assertStringContainsString('>LT</a>', $html);
+        $this->assertStringContainsString('>EN</a>', $html);
+        $this->assertStringContainsString('lang=lt', $html);
+        $this->assertStringContainsString('lang=en', $html);
+    }
+}

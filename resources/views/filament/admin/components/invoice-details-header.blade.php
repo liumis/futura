@@ -14,19 +14,25 @@
 <div class="invoice-edit-preview">
     @if (filled($ltFileUrl) || filled($enFileUrl) || filled($fileUrl) || filled($orderEditUrl))
         <div class="mb-3 flex flex-wrap items-center gap-2">
-            @if (filled($ltFileUrl) && filled($enFileUrl))
-                <a
-                    href="{{ $ltFileUrl }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-                >LT</a>
-                <a
-                    href="{{ $enFileUrl }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-                >EN</a>
+            @if (filled($ltFileUrl) || filled($enFileUrl))
+                @if (filled($ltFileUrl))
+                    <a
+                        href="{{ $ltFileUrl }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Lithuanian invoice PDF"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                    >LT</a>
+                @endif
+                @if (filled($enFileUrl))
+                    <a
+                        href="{{ $enFileUrl }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="English invoice PDF"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
+                    >EN</a>
+                @endif
             @elseif (filled($fileUrl))
                 <a
                     href="{{ $fileUrl }}"

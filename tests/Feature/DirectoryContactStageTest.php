@@ -590,8 +590,42 @@ class DirectoryContactStageTest extends TestCase
         $page->callAction('exportFilteredExcel')
             ->assertFileDownloaded();
 
+        $page->callAction('exportFilteredExcelFull')
+            ->assertFileDownloaded();
+
         $page->callAction('copyFilteredEmails')
             ->assertNotified();
+    }
+
+    public function test_full_excel_export_action_downloads_with_comments(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $contact = DirectoryContact::query()->create([
+            'company_name' => 'Full Export Co',
+            'email' => 'full@export.test',
+            'comment' => 'Card-level note',
+            'last_contact' => now()->subDays(3)->toDateString(),
+            'next_contact' => now()->addDays(5)->toDateString(),
+        ]);
+        $contact->contactPersons()->create([
+            'name' => 'Jonas',
+            'surname' => 'Buyer',
+            'email' => 'jonas@export.test',
+            'phone' => '+37060000000',
+            'comment' => 'Prefers email',
+        ]);
+        $contact->comments()->create([
+            'user_id' => $admin->id,
+            'commented_at' => now()->subDay(),
+            'comment' => 'Called about samples',
+        ]);
+
+        Livewire::test(ContactsBoard::class)
+            ->assertSee('Full excel data export')
+            ->assertActionVisible('exportFilteredExcelFull')
+            ->callAction('exportFilteredExcelFull')
+            ->assertFileDownloaded();
     }
 
     private function actingAsAdmin(): User

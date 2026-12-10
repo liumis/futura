@@ -327,7 +327,13 @@ class ContactsBoard extends Page implements HasForms
                 ->label(fn (): string => 'Export Excel ('.$this->filteredContactCount().')')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
-                ->action(fn (): ?StreamedResponse => $this->exportFilteredExcel()),
+                ->action(fn (): ?StreamedResponse => $this->exportFilteredExcel(full: false)),
+            Action::make('exportFilteredExcelFull')
+                ->label(fn (): string => 'Full excel data export ('.$this->filteredContactCount().')')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('gray')
+                ->tooltip('Includes card comment, comment history, contact dates, and person details')
+                ->action(fn (): ?StreamedResponse => $this->exportFilteredExcel(full: true)),
             Action::make('copyFilteredEmails')
                 ->label(fn (): string => 'Copy emails ('.$this->filteredEmailCount().')')
                 ->icon('heroicon-o-clipboard-document')
@@ -463,10 +469,15 @@ class ContactsBoard extends Page implements HasForms
         return array_values($emails);
     }
 
-    public function exportFilteredExcel(): ?StreamedResponse
+    public function exportFilteredExcel(bool $full = false): ?StreamedResponse
     {
+        $with = ['stage', 'contactPersons'];
+        if ($full) {
+            $with[] = 'comments.user';
+        }
+
         $contacts = $this->filteredContactsQuery()
-            ->with(['stage', 'contactPersons'])
+            ->with($with)
             ->orderBy('company_name')
             ->get();
 
@@ -479,13 +490,19 @@ class ContactsBoard extends Page implements HasForms
             return null;
         }
 
-        $fileName = 'contacts-board-'.now()->format('Ymd-His').'.xls';
+        $fileName = ($full ? 'contacts-board-full-' : 'contacts-board-')
+            .now()->format('Ymd-His').'.xls';
 
-        ActivityLogger::logReportDownloaded('Contacts board Excel export', 'xls', properties: [
-            'file_name' => $fileName,
-            'count' => $contacts->count(),
-            'summary_filter' => $this->summaryFilter,
-        ]);
+        ActivityLogger::logReportDownloaded(
+            $full ? 'Contacts board full Excel export' : 'Contacts board Excel export',
+            'xls',
+            properties: [
+                'file_name' => $fileName,
+                'count' => $contacts->count(),
+                'summary_filter' => $this->summaryFilter,
+                'full' => $full,
+            ],
+        );
 
         $headers = [
             'Company',
@@ -503,6 +520,18 @@ class ContactsBoard extends Page implements HasForms
             'Person emails',
         ];
 
+        if ($full) {
+            $headers = [
+                ...$headers,
+                'Person phones',
+                'Person notes',
+                'Card comment',
+                'Comments history',
+                'Created at',
+                'Updated at',
+            ];
+        }
+
         $rows = [];
         foreach ($contacts as $contact) {
             if (! $contact instanceof DirectoryContact) {
@@ -511,6 +540,8 @@ class ContactsBoard extends Page implements HasForms
 
             $personNames = [];
             $personEmails = [];
+            $personPhones = [];
+            $personNotes = [];
             foreach ($contact->contactPersons as $person) {
                 if (! $person instanceof DirectoryContactPerson) {
                     continue;
@@ -525,6 +556,18 @@ class ContactsBoard extends Page implements HasForms
                 if ($email !== '') {
                     $personEmails[] = $email;
                 }
+
+                if ($full) {
+                    $phone = trim((string) ($person->phone ?? ''));
+                    if ($phone !== '') {
+                        $personPhones[] = $phone;
+                    }
+
+                    $note = trim((string) ($person->comment ?? ''));
+                    if ($note !== '') {
+                        $personNotes[] = ($name !== '' ? $name.': ' : '').$note;
+                    }
+                }
             }
 
             $priority = $contact->priority;
@@ -537,7 +580,7 @@ class ContactsBoard extends Page implements HasForms
                 ? (string) $stage->name
                 : '';
 
-            $rows[] = [
+            $row = [
                 (string) ($contact->company_name ?? ''),
                 (string) ($contact->type ?? ''),
                 (string) ($contact->country ?? ''),
@@ -552,6 +595,43 @@ class ContactsBoard extends Page implements HasForms
                 implode('; ', $personNames),
                 implode('; ', $personEmails),
             ];
+
+            if ($full) {
+                $commentHistory = [];
+                foreach ($contact->comments->sortBy('commented_at') as $comment) {
+                    if (! $comment instanceof DirectoryContactComment) {
+                        continue;
+                    }
+
+                    $text = trim((string) ($comment->comment ?? ''));
+                    if ($text === '') {
+                        continue;
+                    }
+
+                    $when = $comment->commented_at instanceof CarbonInterface
+                        ? $comment->commented_at->format('Y-m-d H:i')
+                        : '';
+                    $author = trim((string) ($comment->user?->name ?? ''));
+                    $prefix = trim(($when !== '' ? $when : '').($author !== '' ? ' '.$author : ''));
+                    $commentHistory[] = ($prefix !== '' ? $prefix.': ' : '').$text;
+                }
+
+                $row = [
+                    ...$row,
+                    implode('; ', $personPhones),
+                    implode(' | ', $personNotes),
+                    trim((string) ($contact->comment ?? '')),
+                    implode(' | ', $commentHistory),
+                    $contact->created_at instanceof CarbonInterface
+                        ? $contact->created_at->format('Y-m-d H:i')
+                        : '',
+                    $contact->updated_at instanceof CarbonInterface
+                        ? $contact->updated_at->format('Y-m-d H:i')
+                        : '',
+                ];
+            }
+
+            $rows[] = $row;
         }
 
         return response()->streamDownload(function () use ($headers, $rows): void {
