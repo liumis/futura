@@ -351,7 +351,7 @@ class CargoResource extends Resource
     }
 
     /**
-     * @return array<int, Section>
+     * @return list<\Filament\Forms\Components\Hidden|Section>
      */
     private static function cargoLineItemSections(): array
     {
@@ -402,6 +402,7 @@ class CargoResource extends Resource
             return [];
         }
 
+        /** @var list<array{key: string, heading: string, products: list<Product>, color_stock: array<int, float>}> $out */
         $out = [];
 
         $collections = CollectionModel::query()
@@ -414,7 +415,9 @@ class CargoResource extends Resource
             ->get();
 
         foreach ($collections as $collection) {
+            /** @var list<Product> $products */
             $products = $collection->products
+                ->filter(fn ($product): bool => $product instanceof Product)
                 ->sortBy(fn (Product $product): string => $product->color?->color_code ?? '')
                 ->values()
                 ->all();
@@ -423,16 +426,19 @@ class CargoResource extends Resource
                 continue;
             }
 
+            $colorIds = [];
+            foreach ($products as $product) {
+                $colorId = (int) ($product->color_id ?? 0);
+                if ($colorId > 0) {
+                    $colorIds[] = $colorId;
+                }
+            }
+
             $out[] = [
                 'key' => 'collection-'.$collection->id,
                 'heading' => (string) $collection->name,
                 'products' => $products,
-                'color_stock' => Color::stockMetersByIds(
-                    array_values(array_filter(array_map(
-                        fn (Product $product): int => (int) ($product->color_id ?? 0),
-                        $products,
-                    ))),
-                ),
+                'color_stock' => Color::stockMetersByIds($colorIds),
             ];
         }
 
