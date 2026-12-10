@@ -100,13 +100,15 @@
 
             margin: 0 0 6px;
 
-            font-size: 26px;
+            font-size: 18px;
 
             font-weight: 700;
 
             color: {{ $brandColor }};
 
-            letter-spacing: 0.5px;
+            letter-spacing: 0.3px;
+
+            white-space: nowrap;
 
         }
 
@@ -247,6 +249,8 @@
         .items-table thead th.num {
 
             text-align: right;
+
+            white-space: nowrap;
 
         }
 
@@ -652,13 +656,13 @@
 
                 <th style="width: 14%;">{{ $t['product_code'] ?? 'Product code' }}</th>
 
-                <th class="num" style="width: 8%;">{{ $t['size_m'] ?? 'Size (m)' }}</th>
+                <th class="num" style="width: 11%;">{{ $t['size_m'] ?? 'Size (m)' }}</th>
 
-                <th class="num" style="width: 8%;">{{ $t['qty'] ?? 'Qty' }}</th>
+                <th class="num" style="width: 7%;">{{ $t['qty'] ?? 'Qty' }}</th>
 
-                <th class="num" style="width: 14%;">{{ $t['unit_price'] ?? 'Unit price' }}</th>
+                <th class="num" style="width: 13%;">{{ $t['unit_price'] ?? 'Unit price' }}</th>
 
-                <th class="num" style="width: 14%;">{{ $t['line_total'] ?? 'Line total' }}</th>
+                <th class="num" style="width: 13%;">{{ $t['line_total'] ?? 'Line total' }}</th>
 
             </tr>
 
@@ -820,7 +824,7 @@
 
     <div class="footer">
 
-        {{ $issuer['name'] ?? 'Futura Textiles' }} · {{ $t['invoice_title'] ?? 'Invoice' }} {{ $invoiceNumber }} · {{ $t['footer_generated'] ?? 'Generated' }} {{ now()->format('Y-m-d H:i:s') }}
+        {{ $issuer['name'] ?? 'Futura Textiles' }} · {{ $t['invoice_title'] ?? 'Invoice' }} {{ $invoiceNumber }}
 
     </div>
 
