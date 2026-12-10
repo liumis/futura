@@ -6,15 +6,20 @@
     window.__ssDoubleClickCellEditBound = true;
 
     const EDITABLE_CELL = '[data-ss-cell-edit="1"]';
-    // Ignore real form controls; Filament record-link <a.fi-ta-col> stays clickable for our detector.
+    // Ignore real form controls; record-link <a> is blocked via CSS + preventDefault.
     const INTERACTIVE = 'input, textarea, select, button, [contenteditable="true"]';
-    // Mac trackpads / System Settings “double-click speed” need a generous window.
-    const DOUBLE_MS = 550;
-    const MOVE_PX = 12;
+    // Generous window: Mac trackpads / Windows “double-click speed” / slow clicks.
+    const DOUBLE_MS = 800;
+    const MOVE_PX = 28;
+    const OPEN_DEDUP_MS = 900;
 
-    /** @type {{ key: string, time: number, x: number, y: number } | null} */
-    let lastClick = null;
+    /** @type {{ key: string, time: number, x: number, y: number, cell: Element } | null} */
+    let lastPointer = null;
     let openedAt = 0;
+    /** @type {Element | null} */
+    let armedCell = null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let armTimer = null;
 
     const eventElement = (event) => {
         let target = event.target;
@@ -72,6 +77,77 @@
         }
     };
 
+    const clearArmed = () => {
+        if (armTimer !== null) {
+            clearTimeout(armTimer);
+            armTimer = null;
+        }
+
+        if (armedCell) {
+            armedCell.classList.remove('ss-cell-edit--armed');
+            armedCell = null;
+        }
+    };
+
+    const setArmed = (cell) => {
+        if (armedCell && armedCell !== cell) {
+            armedCell.classList.remove('ss-cell-edit--armed');
+        }
+
+        if (armTimer !== null) {
+            clearTimeout(armTimer);
+        }
+
+        armedCell = cell;
+        cell.classList.add('ss-cell-edit--armed');
+        armTimer = setTimeout(() => {
+            if (armedCell === cell) {
+                clearArmed();
+            }
+            if (lastPointer?.cell === cell) {
+                lastPointer = null;
+            }
+        }, DOUBLE_MS + 50);
+    };
+
+    const callOpenEdit = (wire, recordKey, field) => {
+        if (! wire) {
+            return false;
+        }
+
+        try {
+            if (typeof wire.call === 'function') {
+                wire.call('openDoubleClickCellEdit', recordKey, field);
+
+                return true;
+            }
+        } catch (error) {
+            // fall through
+        }
+
+        try {
+            if (typeof wire.openDoubleClickCellEdit === 'function') {
+                wire.openDoubleClickCellEdit(recordKey, field);
+
+                return true;
+            }
+        } catch (error) {
+            // fall through
+        }
+
+        try {
+            if (typeof wire.$call === 'function') {
+                wire.$call('openDoubleClickCellEdit', recordKey, field);
+
+                return true;
+            }
+        } catch (error) {
+            // fall through
+        }
+
+        return false;
+    };
+
     const openEdit = (cell) => {
         const recordKey = cell.getAttribute('data-ss-record-key') || '';
         const field = cell.getAttribute('data-ss-cell-field') || '';
@@ -79,43 +155,50 @@
             return;
         }
 
+        // Dedup synthetic + native dblclick + pointerup paths.
+        if ((Date.now() - openedAt) < OPEN_DEDUP_MS) {
+            return;
+        }
+
         const wire = findLivewire(cell);
-        if (! wire || typeof wire.openDoubleClickCellEdit !== 'function') {
+        if (! callOpenEdit(wire, recordKey, field)) {
             return;
         }
 
         openedAt = Date.now();
+        lastPointer = null;
+        clearArmed();
         clearSelection();
-        wire.openDoubleClickCellEdit(recordKey, field);
     };
 
-    const blockRecordNavigation = (event) => {
+    const blockNavigation = (event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === 'function') {
+            event.stopImmediatePropagation();
+        }
     };
 
-    // Synthetic double-click: native dblclick is unreliable on Safari/macOS when the
-    // first click preventDefault/stopPropagation (needed to block Filament record links).
-    document.addEventListener('click', (event) => {
-        // Only primary button / trackpad tap.
+    const isPrimaryPointer = (event) => {
         if (typeof event.button === 'number' && event.button !== 0) {
-            return;
+            return false;
         }
 
-        const cell = editableCellFromEvent(event);
-        if (! cell) {
-            lastClick = null;
-
-            return;
+        // Ignore multi-touch / pen eraser noise.
+        if (typeof event.isPrimary === 'boolean' && ! event.isPrimary) {
+            return false;
         }
 
-        blockRecordNavigation(event);
+        return true;
+    };
 
+    const registerDouble = (event, cell) => {
         const key = cellKey(cell);
         if (! key) {
-            lastClick = null;
+            lastPointer = null;
+            clearArmed();
 
-            return;
+            return false;
         }
 
         const now = Date.now();
@@ -123,19 +206,77 @@
         const y = event.clientY ?? 0;
 
         if (
-            lastClick
-            && lastClick.key === key
-            && (now - lastClick.time) <= DOUBLE_MS
-            && Math.abs(x - lastClick.x) <= MOVE_PX
-            && Math.abs(y - lastClick.y) <= MOVE_PX
+            lastPointer
+            && lastPointer.key === key
+            && (now - lastPointer.time) <= DOUBLE_MS
+            && Math.abs(x - lastPointer.x) <= MOVE_PX
+            && Math.abs(y - lastPointer.y) <= MOVE_PX
         ) {
-            lastClick = null;
+            lastPointer = null;
             openEdit(cell);
+
+            return true;
+        }
+
+        lastPointer = { key, time: now, x, y, cell };
+        setArmed(cell);
+
+        return false;
+    };
+
+    // pointerdown fires earliest (before click / text-select / link navigation).
+    document.addEventListener('pointerdown', (event) => {
+        if (! isPrimaryPointer(event)) {
+            return;
+        }
+
+        const cell = editableCellFromEvent(event);
+        if (! cell) {
+            lastPointer = null;
+            clearArmed();
 
             return;
         }
 
-        lastClick = { key, time: now, x, y };
+        blockNavigation(event);
+        registerDouble(event, cell);
+    }, true);
+
+    // Block Filament record-url navigation; detection already ran on pointerdown.
+    // Do not registerDouble here — the same tap would count as a second click.
+    document.addEventListener('click', (event) => {
+        if (! isPrimaryPointer(event)) {
+            return;
+        }
+
+        const cell = editableCellFromEvent(event);
+        if (! cell) {
+            return;
+        }
+
+        blockNavigation(event);
+    }, true);
+
+    // Environments without reliable pointer events (some remote desktops / old browsers).
+    document.addEventListener('mousedown', (event) => {
+        if (window.PointerEvent) {
+            return;
+        }
+
+        if (! isPrimaryPointer(event)) {
+            return;
+        }
+
+        const cell = editableCellFromEvent(event);
+        if (! cell) {
+            lastPointer = null;
+            clearArmed();
+
+            return;
+        }
+
+        blockNavigation(event);
+        registerDouble(event, cell);
     }, true);
 
     document.addEventListener('auxclick', (event) => {
@@ -144,24 +285,24 @@
             return;
         }
 
-        blockRecordNavigation(event);
+        blockNavigation(event);
     }, true);
 
-    // Native dblclick backup (helps when OS timing differs from our window).
+    // Native dblclick backup (OS timing outside our window).
     document.addEventListener('dblclick', (event) => {
         const cell = editableCellFromEvent(event);
         if (! cell) {
             return;
         }
 
-        blockRecordNavigation(event);
-
-        // Synthetic 2nd-click already opened — avoid mounting the action twice.
-        if ((Date.now() - openedAt) < 600) {
-            return;
-        }
-
-        lastClick = null;
+        blockNavigation(event);
+        lastPointer = null;
         openEdit(cell);
     }, true);
+
+    // Clear armed state when Livewire remorphs the table away.
+    document.addEventListener('livewire:navigated', () => {
+        lastPointer = null;
+        clearArmed();
+    });
 })();

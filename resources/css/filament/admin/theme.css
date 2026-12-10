@@ -1391,9 +1391,13 @@ span.ss-cell-edit {
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
-/* Keep Filament record-url <a.fi-ta-col> from stealing clicks on editable cells. */
+/* Keep Filament record-url links from stealing clicks on editable cells. */
+.fi-ta-cell.ss-cell-edit a,
+td.ss-cell-edit a,
 .fi-ta-cell.ss-cell-edit > a.fi-ta-col,
 td.ss-cell-edit > a.fi-ta-col {
     pointer-events: none;
@@ -1403,6 +1407,13 @@ td.ss-cell-edit > a.fi-ta-col {
 td.ss-cell-edit:hover,
 span.ss-cell-edit:hover {
     @apply bg-primary-50/80 dark:bg-primary-950/40;
+}
+
+/* First click “armed” — second click within ~800ms opens the edit modal. */
+.fi-ta-cell.ss-cell-edit.ss-cell-edit--armed,
+td.ss-cell-edit.ss-cell-edit--armed,
+span.ss-cell-edit.ss-cell-edit--armed {
+    @apply bg-primary-100 ring-2 ring-inset ring-primary-400/70 dark:bg-primary-900/50 dark:ring-primary-500/60;
 }
 
 .fi-cargo-order-meta {
