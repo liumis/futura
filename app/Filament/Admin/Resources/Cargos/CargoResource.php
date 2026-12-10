@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\ImportTaxPayments\ImportTaxPaymentResource;
 use App\Filament\Admin\Resources\Suppliers\SupplierResource;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Cargo;
+use App\Models\CargoItem;
 use App\Models\Collection as CollectionModel;
 use App\Models\Color;
 use App\Models\CustomsContact;
@@ -424,7 +425,9 @@ class CargoResource extends Resource
             /** @var list<Product> $products */
             $products = $collection->products
                 ->filter(fn ($product): bool => $product instanceof Product)
-                ->sortBy(fn (Product $product): string => $product->color?->color_code ?? '')
+                ->sortBy(fn (Product $product): string => $product->color instanceof Color
+                    ? (string) $product->color->color_code
+                    : '')
                 ->values()
                 ->all();
 
@@ -820,25 +823,45 @@ class CargoResource extends Resource
         $cargo->loadMissing(['cargoItems.product.productType', 'cargoItems.product.color.collection', 'supplier']);
 
         return $cargo->cargoItems
-            ->filter(fn ($item): bool => (int) $item->amount > 0)
-            ->sortBy(fn ($item): array => [
-                $item->product?->color?->collection?->name ?? '',
-                $item->product?->color?->color_code ?? '',
-                $item->product?->product_code ?? '',
-            ])
-            ->values()
-            ->map(function ($item): array {
+            ->filter(fn (CargoItem $item): bool => (int) $item->amount > 0)
+            ->sortBy(function (CargoItem $item): array {
                 $product = $item->product;
-                $color = $product?->color;
+                $color = $product instanceof Product ? $product->color : null;
+                $collection = $color instanceof Color ? $color->collection : null;
 
                 return [
-                    'collection' => $color?->collection?->name
-                        ?? ($product?->productType?->name ?? '—'),
-                    'color' => $color
-                        ? sprintf('%s (%s)', $color->color_name, $color->color_code)
-                        : ($product?->name ?? '—'),
-                    'product_code' => $product?->alternative_code ?: ($product?->product_code ?? '—'),
-                    'size' => $product?->name ?? '—',
+                    $collection instanceof CollectionModel ? (string) $collection->name : '',
+                    $color instanceof Color ? (string) $color->color_code : '',
+                    $product instanceof Product ? (string) $product->product_code : '',
+                ];
+            })
+            ->values()
+            ->map(function (CargoItem $item): array {
+                $product = $item->product;
+                $color = $product instanceof Product ? $product->color : null;
+                $collection = $color instanceof Color ? $color->collection : null;
+                $productType = $product instanceof Product ? $product->productType : null;
+
+                $collectionLabel = $collection instanceof CollectionModel
+                    ? (string) $collection->name
+                    : ($productType !== null ? (string) $productType->name : '—');
+
+                $colorLabel = $color instanceof Color
+                    ? sprintf('%s (%s)', $color->color_name, $color->color_code)
+                    : ($product instanceof Product ? (string) ($product->name ?: '—') : '—');
+
+                $productCode = '—';
+                if ($product instanceof Product) {
+                    $productCode = filled($product->alternative_code)
+                        ? (string) $product->alternative_code
+                        : (string) ($product->product_code ?: '—');
+                }
+
+                return [
+                    'collection' => $collectionLabel !== '' ? $collectionLabel : '—',
+                    'color' => $colorLabel,
+                    'product_code' => $productCode,
+                    'size' => $product instanceof Product ? (string) ($product->name ?: '—') : '—',
                     'amount' => (int) $item->amount,
                     'unit_cost' => $item->unitBaseCost(),
                     'line_total' => $item->goodsValue(),

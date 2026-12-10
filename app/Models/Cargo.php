@@ -73,6 +73,9 @@ class Cargo extends Model
         return $this->belongsTo(CustomsContact::class);
     }
 
+    /**
+     * @return HasMany<CargoItem, $this>
+     */
     public function cargoItems(): HasMany
     {
         return $this->hasMany(CargoItem::class);
