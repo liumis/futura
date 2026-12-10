@@ -1271,7 +1271,9 @@ html.fi,
 
 .fi-cargo-order-head,
 .fi-cargo-order-row > .fi-sc,
-.fi-cargo-order-row.fi-sc {
+.fi-cargo-order-row.fi-sc,
+/* Plain HTML rows (warehouse create/edit) — list view only, no nested .fi-sc. */
+.fi-cargo-order-wrap:not(.fi-cargo-order-wrap--grid):not(.fi-cargo-order-wrap--sales) .fi-cargo-order-row {
     display: grid;
     /* swatch | name | code | stock | amount/cost | notes */
     grid-template-columns: 2.25rem minmax(7rem, 1.4fr) minmax(5.5rem, 1fr) minmax(12rem, 1.6fr) minmax(9rem, 1fr) minmax(7rem, 0.9fr);
@@ -1478,12 +1480,23 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-cargo-order-order-line > .fi-sc,
-.fi-cargo-order-order-line.fi-sc {
+.fi-cargo-order-order-line.fi-sc,
+.fi-cargo-order-order-line {
     display: grid !important;
     grid-template-columns: minmax(4.5rem, 1fr) auto;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
+}
+
+.fi-cargo-order-row .fi-cargo-order-amount input,
+.fi-cargo-order-row .fi-cargo-order-notes input,
+.fi-cargo-order-row .fi-cargo-order-cost input {
+    @apply w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-950 shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white;
+}
+
+.fi-cargo-order-row .fi-cargo-order-amount input {
+    @apply max-w-[5.5rem] text-center text-base font-semibold tabular-nums;
 }
 
 .fi-cargo-order-amount .fi-input-wrp {

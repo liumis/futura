@@ -277,7 +277,65 @@ trait HandlesCargoQuickOrder
             ))
             ->extraModalFooterActions(fn (): array => [
                 $this->addOrderCartLineAction(),
+                $this->saveOrderFromCartAction(),
             ]);
+    }
+
+    /**
+     * Create (new order) or Save (edit) from the expanded cart modal.
+     */
+    public function saveOrderFromCartAction(): Action
+    {
+        $isCreate = method_exists($this, 'create')
+            && (! property_exists($this, 'record') || blank($this->record?->getKey()));
+
+        return Action::make('saveOrderFromCart')
+            ->label($isCreate ? 'Create' : 'Save')
+            ->icon('heroicon-o-check')
+            ->color('primary')
+            ->disabled(fn (): bool => $this->orderCartCount() < 1)
+            ->cancelParentActions()
+            ->action(fn (): mixed => $this->submitWarehouseOrderFromCart());
+    }
+
+    /**
+     * Same path as the page Create / Save button (incl. ordered-status email confirm).
+     */
+    protected function submitWarehouseOrderFromCart(): void
+    {
+        $this->form->validate();
+
+        if (method_exists($this, 'isOrderedStatus') && $this->isOrderedStatus()) {
+            $this->replaceMountedAction('confirmWarehouseOrder');
+
+            return;
+        }
+
+        if (method_exists($this, 'isTransitioningToOrdered') && $this->isTransitioningToOrdered()) {
+            $this->replaceMountedAction('confirmWarehouseOrder');
+
+            return;
+        }
+
+        if (property_exists($this, 'sendEmailAfterCreate')) {
+            $this->sendEmailAfterCreate = false;
+        }
+        if (property_exists($this, 'sendEmailAfterSave')) {
+            $this->sendEmailAfterSave = false;
+        }
+        if (property_exists($this, 'pendingEmailBody')) {
+            $this->pendingEmailBody = null;
+        }
+
+        if (method_exists($this, 'create') && (! property_exists($this, 'record') || blank($this->record?->getKey()))) {
+            $this->create();
+
+            return;
+        }
+
+        if (method_exists($this, 'save')) {
+            $this->save();
+        }
     }
 
     public function addOrderCartLineAction(): Action

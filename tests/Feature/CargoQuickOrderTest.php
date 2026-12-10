@@ -264,7 +264,9 @@ class CargoQuickOrderTest extends TestCase
             ->assertOk()
             ->assertSet('orderCartOpen', true)
             ->assertActionMounted('expandOrderCart')
-            ->assertSet('data.cargo_amounts.'.((string) $product->id), fn ($qty): bool => (int) $qty > 0);
+            ->assertSet('data.cargo_amounts.'.((string) $product->id), fn ($qty): bool => (int) $qty > 0)
+            ->assertActionExists('saveOrderFromCart')
+            ->assertActionEnabled('saveOrderFromCart');
     }
 
     public function test_expanded_cart_can_add_a_new_product_line(): void
