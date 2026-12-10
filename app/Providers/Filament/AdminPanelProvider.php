@@ -115,7 +115,8 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('15rem')
             ->sidebarFullyCollapsibleOnDesktop()
             // Static theme file (not Vite) so Laravel Cloud's npm build cannot replace it with a broken default bundle.
-            ->theme(asset('css/filament-admin-theme.css'))
+            // filemtime busts CDN/browser cache when public/css/filament-admin-theme.css changes.
+            ->theme(asset('css/filament-admin-theme.css').'?v='.((string) @filemtime(public_path('css/filament-admin-theme.css')) ?: '1'))
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.darbai-fonts')->render(),

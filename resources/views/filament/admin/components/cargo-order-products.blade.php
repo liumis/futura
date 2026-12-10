@@ -15,6 +15,33 @@
     };
 @endphp
 
+{{-- List-grid for plain HTML rows: ships with HTML so stale theme.css cannot leave rows stacked. --}}
+@once
+    <style>
+        .fi-cargo-order-row:not(.fi-sc) {
+            display: grid !important;
+            grid-template-columns: 2.25rem minmax(7rem, 1.4fr) minmax(5.5rem, 1fr) minmax(12rem, 1.6fr) minmax(9rem, 1fr) minmax(7rem, 0.9fr);
+            align-items: center;
+            gap: 0.35rem 0.65rem;
+            min-width: 52rem;
+        }
+        .fi-cargo-order-wrap--grid .fi-cargo-order-row:not(.fi-sc) {
+            display: flex !important;
+            flex-direction: column;
+            grid-template-columns: none;
+            min-width: 0;
+            gap: 0.25rem;
+        }
+        .fi-cargo-order-row:not(.fi-sc) .fi-cargo-order-order-line {
+            display: grid !important;
+            grid-template-columns: minmax(4.5rem, 1fr) auto;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 0;
+        }
+    </style>
+@endonce
+
 @include('filament.admin.components.cargo-order-table-chrome', [
     'headings' => ['', 'Color / product', 'Code', 'Stock', 'Amount / cost', 'Notes'],
 ])

@@ -85,7 +85,7 @@ class CustomerPanelProvider extends PanelProvider
             ])
             ->darkMode(false)
             ->maxContentWidth(Width::Full)
-            ->theme(asset('css/filament-admin-theme.css'))
+            ->theme(asset('css/filament-admin-theme.css').'?v='.((string) @filemtime(public_path('css/filament-admin-theme.css')) ?: '1'))
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.darbai-fonts')->render()
