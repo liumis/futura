@@ -1,0 +1,495 @@
+{
+    "source": "Mayur commercial invoices 9611000186 (BL 186) + 9611000208 \u2014 Klaipeda sea, in transit / plaukia, not received",
+    "generated_at": "2026-12-10T14:15:13+01:00",
+    "cargos": [
+        {
+            "tracking": "9611000186",
+            "invoice_no": "9611000186",
+            "invoice_date": "2026-10-22",
+            "actual_date": null,
+            "status": "shipped",
+            "destination": "KLAIPEDA",
+            "shipping_cost": 1500,
+            "additional_cost": 0,
+            "goods_value_eur": 27206.25,
+            "customs": null,
+            "notes": {
+                "container": "TCLU780104-1/40'",
+                "rolls_total": 241,
+                "bl": "186_futura_bl.pdf"
+            },
+            "lines": [
+                {
+                    "collection": "AGNONA",
+                    "color_code": "101",
+                    "color_name": "WHITE",
+                    "size": "30",
+                    "meters": 150,
+                    "rolls": 5,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "103",
+                    "color_name": "BLANC",
+                    "size": "25",
+                    "meters": 250,
+                    "rolls": 10,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "104",
+                    "color_name": "OATMEAL",
+                    "size": "25",
+                    "meters": 125,
+                    "rolls": 5,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "110",
+                    "color_name": "BUFF",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "111",
+                    "color_name": "COBBLESTONE",
+                    "size": "30",
+                    "meters": 210,
+                    "rolls": 7,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "116",
+                    "color_name": "ADOBE",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "117",
+                    "color_name": "CHESTNUT",
+                    "size": "25",
+                    "meters": 375,
+                    "rolls": 15,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "119",
+                    "color_name": "MOCCA",
+                    "size": "25",
+                    "meters": 375,
+                    "rolls": 15,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "125",
+                    "color_name": "MONUMENT",
+                    "size": "25",
+                    "meters": 300,
+                    "rolls": 12,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "ARGANO",
+                    "color_code": "104",
+                    "color_name": "GRAVEL",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.75
+                },
+                {
+                    "collection": "ARGANO",
+                    "color_code": "135",
+                    "color_name": "DRAGONFLY",
+                    "size": "25",
+                    "meters": 300,
+                    "rolls": 12,
+                    "unit_price_eur": 4.75
+                },
+                {
+                    "collection": "ARGANO",
+                    "color_code": "162",
+                    "color_name": "AUTUMN",
+                    "size": "25",
+                    "meters": 575,
+                    "rolls": 23,
+                    "unit_price_eur": 4.75
+                },
+                {
+                    "collection": "ARGANO",
+                    "color_code": "181",
+                    "color_name": "ACAI",
+                    "size": "25",
+                    "meters": 275,
+                    "rolls": 11,
+                    "unit_price_eur": 4.75
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "114",
+                    "color_name": "NUTMEG",
+                    "size": "25",
+                    "meters": 250,
+                    "rolls": 10,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "131",
+                    "color_name": "SURF",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "PALOMA",
+                    "color_code": "103",
+                    "color_name": "PEARL",
+                    "size": "30",
+                    "meters": 180,
+                    "rolls": 6,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "PALOMA",
+                    "color_code": "131",
+                    "color_name": "CORAL",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "102",
+                    "color_name": "CREAM",
+                    "size": "25",
+                    "meters": 175,
+                    "rolls": 7,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "103",
+                    "color_name": "BONE",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "111",
+                    "color_name": "GREIGE",
+                    "size": "25",
+                    "meters": 200,
+                    "rolls": 8,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "113",
+                    "color_name": "BISON",
+                    "size": "25",
+                    "meters": 25,
+                    "rolls": 1,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "113",
+                    "color_name": "BISON",
+                    "size": "30",
+                    "meters": 90,
+                    "rolls": 3,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "114",
+                    "color_name": "COFFEE",
+                    "size": "25",
+                    "meters": 300,
+                    "rolls": 12,
+                    "unit_price_eur": 4.5
+                }
+            ]
+        },
+        {
+            "tracking": "9611000208",
+            "invoice_no": "9611000208",
+            "invoice_date": "2026-11-17",
+            "actual_date": null,
+            "status": "shipped",
+            "destination": "KLAIPEDA",
+            "shipping_cost": 2115,
+            "additional_cost": 0,
+            "goods_value_eur": 36235,
+            "customs": null,
+            "notes": {
+                "container": "CSLU626290-5/40'",
+                "rolls_total": 340,
+                "bl": null
+            },
+            "lines": [
+                {
+                    "collection": "AGNONA",
+                    "color_code": "103",
+                    "color_name": "BLANC",
+                    "size": "25",
+                    "meters": 125,
+                    "rolls": 5,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "104",
+                    "color_name": "OATMEAL",
+                    "size": "25",
+                    "meters": 275,
+                    "rolls": 11,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "106",
+                    "color_name": "BONE",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "108",
+                    "color_name": "SAFARI",
+                    "size": "25",
+                    "meters": 250,
+                    "rolls": 10,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "112",
+                    "color_name": "TAUPE",
+                    "size": "25",
+                    "meters": 375,
+                    "rolls": 15,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "114",
+                    "color_name": "COCOA",
+                    "size": "25",
+                    "meters": 400,
+                    "rolls": 16,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "115",
+                    "color_name": "FOXTROT",
+                    "size": "25",
+                    "meters": 275,
+                    "rolls": 11,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "123",
+                    "color_name": "OWL",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "124",
+                    "color_name": "SAGE",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "126",
+                    "color_name": "SHARK",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "133",
+                    "color_name": "NAUTIC",
+                    "size": "25",
+                    "meters": 250,
+                    "rolls": 10,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "134",
+                    "color_name": "SPACE",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "147",
+                    "color_name": "LENTIL",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "161",
+                    "color_name": "ORANGE",
+                    "size": "25",
+                    "meters": 250,
+                    "rolls": 10,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "162",
+                    "color_name": "RUST",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "AGNONA",
+                    "color_code": "172",
+                    "color_name": "AURORA",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "106",
+                    "color_name": "PEBBLE",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "114",
+                    "color_name": "NUTMEG",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "122",
+                    "color_name": "COAL",
+                    "size": "25",
+                    "meters": 300,
+                    "rolls": 12,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "124",
+                    "color_name": "DRIZZLE",
+                    "size": "25",
+                    "meters": 250,
+                    "rolls": 10,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "BORGA",
+                    "color_code": "173",
+                    "color_name": "ROSE",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 3.2
+                },
+                {
+                    "collection": "PALOMA",
+                    "color_code": "103",
+                    "color_name": "PEARL",
+                    "size": "25",
+                    "meters": 425,
+                    "rolls": 17,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "102",
+                    "color_name": "CREAM",
+                    "size": "25",
+                    "meters": 300,
+                    "rolls": 12,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "111",
+                    "color_name": "GREIGE",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "112",
+                    "color_name": "RUSTIC",
+                    "size": "25",
+                    "meters": 350,
+                    "rolls": 14,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "114",
+                    "color_name": "COFFEE",
+                    "size": "25",
+                    "meters": 300,
+                    "rolls": 12,
+                    "unit_price_eur": 4.5
+                },
+                {
+                    "collection": "SARAMO",
+                    "color_code": "141",
+                    "color_name": "FOREST",
+                    "size": "25",
+                    "meters": 325,
+                    "rolls": 13,
+                    "unit_price_eur": 4.5
+                }
+            ]
+        }
+    ],
+    "expense_invoices": []
+}
