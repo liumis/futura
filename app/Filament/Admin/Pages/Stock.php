@@ -69,7 +69,7 @@ class Stock extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Enter write-off amounts, then click Write off to confirm (optional comment). Increases come from Import to stock / Excel. Document batches later under Manual write-off.';
+        return 'Double-click Write off to set amounts, then confirm with Write off (optional comment). Increases come from Import to stock / Excel. Document batches later under Manual write-off.';
     }
 
     public function table(Table $table): Table
@@ -169,46 +169,24 @@ class Stock extends Page implements HasTable
                     })
                     ->summarize(QuantityTableSummaries::stockMetersSqlTotal()),
 
-                Tables\Columns\TextInputColumn::make('write_off')
-                    ->label('Write off')
-                    ->type('number')
-                    ->inputMode('numeric')
-                    ->rules(['nullable', 'integer', 'min:1'])
-                    ->width('6rem')
-                    ->grow(false)
-                    ->alignEnd()
-                    ->disabled(fn (Product $record): bool => (int) $record->current_amount < 1)
-                    ->tooltip(fn (Product $record): string => (int) $record->current_amount < 1
-                        ? 'No stock to write off'
-                        : 'Enter amount, then confirm with Write off (max '.(int) $record->current_amount.')')
-                    ->getStateUsing(function (Product $record): string {
-                        $key = (string) $record->getKey();
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('write_off')
+                        ->label('Write off')
+                        ->getStateUsing(function (Product $record): string {
+                            $key = (string) $record->getKey();
 
-                        return isset($this->writeOffAmounts[$key])
-                            ? (string) $this->writeOffAmounts[$key]
-                            : '';
-                    })
-                    ->updateStateUsing(function (Product $record, mixed $state): string {
-                        $key = (string) $record->getKey();
-
-                        if ($state === null || $state === '') {
-                            unset($this->writeOffAmounts[$key]);
-
-                            return '';
-                        }
-
-                        $amount = (int) $state;
-
-                        if ($amount < 1) {
-                            unset($this->writeOffAmounts[$key]);
-
-                            return '';
-                        }
-
-                        $this->writeOffAmounts[$key] = $amount;
-
-                        return (string) $amount;
-                    }),
+                            return isset($this->writeOffAmounts[$key])
+                                ? (string) $this->writeOffAmounts[$key]
+                                : '';
+                        })
+                        ->placeholder('—')
+                        ->alignEnd()
+                        ->tooltip(fn (Product $record): string => (int) $record->current_amount < 1
+                            ? 'No stock to write off'
+                            : 'Double-click to set amount, then confirm with Write off (max '.(int) $record->current_amount.')'),
+                    'write_off',
+                    fn (Product $record): bool => (int) $record->current_amount >= 1,
+                ),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('product_type_id')
@@ -400,6 +378,43 @@ class Stock extends Page implements HasTable
                 'save' => function (Product $record, mixed $value): void {
                     $code = (string) $this->doubleClickValidate($value, ['required', 'string', 'max:255']);
                     $record->update(['product_code' => $code]);
+                },
+            ],
+            'write_off' => [
+                'label' => 'Write off',
+                'description' => fn (Product $record): string => 'Pending amount for the Write off button (max '.(int) $record->current_amount.'). Leave empty to clear.',
+                'can' => fn (Product $record): bool => (int) $record->current_amount >= 1,
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Write off amount')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(1)
+                    ->autofocus(),
+                'fill' => function (Product $record): ?int {
+                    $key = (string) $record->getKey();
+
+                    return isset($this->writeOffAmounts[$key])
+                        ? (int) $this->writeOffAmounts[$key]
+                        : null;
+                },
+                'save' => function (Product $record, mixed $value): void {
+                    $key = (string) $record->getKey();
+                    $max = (int) $record->current_amount;
+
+                    if ($value === null || $value === '') {
+                        unset($this->writeOffAmounts[$key]);
+
+                        return;
+                    }
+
+                    $amount = (int) $this->doubleClickValidate($value, [
+                        'required',
+                        'integer',
+                        'min:1',
+                        'max:'.$max,
+                    ], ['value' => 'write off amount']);
+
+                    $this->writeOffAmounts[$key] = $amount;
                 },
             ],
         ];

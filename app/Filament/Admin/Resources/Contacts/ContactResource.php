@@ -7,9 +7,9 @@ use App\Filament\Admin\Resources\Contacts\Pages\CreateContact;
 use App\Filament\Admin\Resources\Contacts\Pages\EditContact;
 use App\Filament\Admin\Resources\Contacts\Pages\ListContacts;
 use App\Filament\Admin\Support\CompanyProfileSchema;
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Contact;
 use App\Models\Invoice;
-use App\Models\OriginCountry;
 use App\Services\ContactMerger;
 use BackedEnum;
 use Filament\Actions\BulkAction;
@@ -52,69 +52,85 @@ class ContactResource extends Resource
         return $table
             ->defaultSort('company_name', 'asc')
             ->columns([
-                Tables\Columns\TextInputColumn::make('company_name')
-                    ->label('Company')
-                    ->searchable()
-                    ->sortable()
-                    ->rules(['required', 'string', 'max:255']),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('company_name')
+                        ->label('Company')
+                        ->searchable()
+                        ->sortable(),
+                    'company_name',
+                ),
 
-                Tables\Columns\TextInputColumn::make('company_id')
-                    ->label('Company id')
-                    ->searchable()
-                    ->sortable()
-                    ->rules(['required', 'string', 'max:255']),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('company_id')
+                        ->label('Company id')
+                        ->searchable()
+                        ->sortable(),
+                    'company_id',
+                ),
 
-                Tables\Columns\TextInputColumn::make('company_vat')
-                    ->label('VAT code')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->rules(['nullable', 'string', 'max:255']),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('company_vat')
+                        ->label('VAT code')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—'),
+                    'company_vat',
+                ),
 
-                Tables\Columns\TextInputColumn::make('bank_account')
-                    ->label('IBAN')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->rules(['nullable', 'string', 'max:34'])
-                    ->toggleable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('bank_account')
+                        ->label('IBAN')
+                        ->searchable()
+                        ->placeholder('—')
+                        ->toggleable(),
+                    'bank_account',
+                ),
 
-                Tables\Columns\TextInputColumn::make('bank_bic')
-                    ->label('BIC')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->rules(['nullable', 'string', 'max:11'])
-                    ->toggleable(isToggledHiddenByDefault: true),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('bank_bic')
+                        ->label('BIC')
+                        ->searchable()
+                        ->placeholder('—')
+                        ->toggleable(isToggledHiddenByDefault: true),
+                    'bank_bic',
+                ),
 
-                Tables\Columns\SelectColumn::make('company_country')
-                    ->label('Country')
-                    ->options(fn (): array => OriginCountry::options())
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->selectablePlaceholder(true)
-                    ->rules(['nullable', 'string', 'max:255']),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('company_country')
+                        ->label('Country')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—'),
+                    'company_country',
+                ),
 
-                Tables\Columns\TextInputColumn::make('company_email')
-                    ->label('Company email')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->rules(['nullable', 'email', 'max:255'])
-                    ->toggleable(isToggledHiddenByDefault: true),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('company_email')
+                        ->label('Company email')
+                        ->searchable()
+                        ->placeholder('—')
+                        ->toggleable(isToggledHiddenByDefault: true),
+                    'company_email',
+                ),
 
-                Tables\Columns\TextInputColumn::make('contact_name')
-                    ->label('Contact')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->rules(['nullable', 'string', 'max:255'])
-                    ->toggleable(isToggledHiddenByDefault: true),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('contact_name')
+                        ->label('Contact')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—')
+                        ->toggleable(isToggledHiddenByDefault: true),
+                    'contact_name',
+                ),
 
-                Tables\Columns\TextInputColumn::make('contact_email')
-                    ->label('Contact email')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->rules(['nullable', 'email', 'max:255'])
-                    ->toggleable(isToggledHiddenByDefault: true),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('contact_email')
+                        ->label('Contact email')
+                        ->searchable()
+                        ->placeholder('—')
+                        ->toggleable(isToggledHiddenByDefault: true),
+                    'contact_email',
+                ),
 
                 Tables\Columns\ToggleColumn::make('private_provider')
                     ->label('Private')
@@ -128,20 +144,18 @@ class ContactResource extends Resource
                     ->selectablePlaceholder(true)
                     ->toggleable(),
 
-                Tables\Columns\TextInputColumn::make('payment_term')
-                    ->label('Payment term')
-                    ->type('number')
-                    ->rules(['nullable', 'integer', 'min:0'])
-                    ->placeholder((string) Invoice::DEFAULT_PAYMENT_TERM_DAYS)
-                    ->width('6rem')
-                    ->grow(false)
-                    ->extraAttributes([
-                        'min' => '0',
-                        'step' => '1',
-                        'title' => 'Days until payment is due (default '.Invoice::DEFAULT_PAYMENT_TERM_DAYS.')',
-                    ])
-                    ->alignEnd()
-                    ->toggleable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('payment_term')
+                        ->label('Payment term')
+                        ->formatStateUsing(fn (mixed $state): string => filled($state)
+                            ? ((int) $state).' days'
+                            : '—')
+                        ->placeholder((string) Invoice::DEFAULT_PAYMENT_TERM_DAYS.' days')
+                        ->alignEnd()
+                        ->sortable()
+                        ->toggleable(),
+                    'payment_term',
+                ),
 
                 Tables\Columns\TextColumn::make('invoices_count')
                     ->counts('invoices')

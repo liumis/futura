@@ -46,6 +46,29 @@ class ListDocumentTypes extends ListRecords
                     $record->update(['name' => $name]);
                 },
             ],
+            'periodical_signature_months' => [
+                'label' => 'Revalidate in (months)',
+                'description' => 'Leave empty for no periodical revalidation.',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Months')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->autofocus(),
+                'fill' => fn (DocumentType $record): ?int => $record->periodical_signature_months !== null
+                    ? (int) $record->periodical_signature_months
+                    : null,
+                'save' => function (DocumentType $record, mixed $value): void {
+                    if ($value === null || $value === '') {
+                        $record->update(['periodical_signature_months' => null]);
+
+                        return;
+                    }
+
+                    $months = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
+                    $record->update(['periodical_signature_months' => $months]);
+                },
+            ],
         ];
     }
 }

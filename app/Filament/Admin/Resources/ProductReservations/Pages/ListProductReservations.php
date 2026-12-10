@@ -118,6 +118,21 @@ class ListProductReservations extends ListRecords
                     $color->update(['color_code' => $code]);
                 },
             ],
+            'quantity' => [
+                'label' => 'Quantity',
+                'form' => fn (): TextInput => TextInput::make('value')
+                    ->label('Quantity')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->required()
+                    ->autofocus(),
+                'fill' => fn (ProductReservation $record): int => (int) $record->quantity,
+                'save' => function (ProductReservation $record, mixed $value): void {
+                    $quantity = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
+                    $record->update(['quantity' => $quantity]);
+                },
+            ],
         ];
     }
 }

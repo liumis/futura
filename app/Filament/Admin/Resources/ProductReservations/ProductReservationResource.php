@@ -125,21 +125,15 @@ class ProductReservationResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                Tables\Columns\TextInputColumn::make('quantity')
-                    ->label('Quantity')
-                    ->type('number')
-                    ->inputMode('numeric')
-                    ->rules(['required', 'integer', 'min:0'])
-                    ->width('6rem')
-                    ->grow(false)
-                    ->alignEnd()
-                    ->sortable()
-                    ->afterStateUpdated(function (mixed $livewire): void {
-                        if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
-                            $livewire->resetTable();
-                        }
-                    })
-                    ->summarize(QuantityTableSummaries::integerTotal()),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('quantity')
+                        ->label('Quantity')
+                        ->numeric()
+                        ->alignEnd()
+                        ->sortable()
+                        ->summarize(QuantityTableSummaries::integerTotal()),
+                    'quantity',
+                ),
 
                 Tables\Columns\TextColumn::make('quantity_meters')
                     ->label('Quantity (m)')

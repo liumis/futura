@@ -145,6 +145,43 @@ class ListOrders extends ListRecords
             ];
         }
 
+        $fields['shipping_cost'] = [
+            'label' => 'Shipping',
+            'form' => fn (): TextInput => TextInput::make('value')
+                ->label('Shipping')
+                ->numeric()
+                ->minValue(0)
+                ->step(0.01)
+                ->prefix(Money::prefix())
+                ->autofocus(),
+            'fill' => fn (Order $record): float => (float) $record->shipping_cost,
+            'save' => function (Order $record, mixed $value): void {
+                if ($value === null || $value === '') {
+                    $record->update(['shipping_cost' => 0]);
+                } else {
+                    $cost = (float) $this->doubleClickValidate($value, ['required', 'numeric', 'min:0']);
+                    $record->update(['shipping_cost' => $cost]);
+                }
+
+                OrderResource::recalculateOrderAmount($record->fresh() ?? $record);
+            },
+        ];
+
+        $fields['tracking_number'] = [
+            'label' => 'Tracking',
+            'form' => fn (): TextInput => TextInput::make('value')
+                ->label('Tracking')
+                ->maxLength(255)
+                ->autofocus(),
+            'fill' => fn (Order $record): ?string => $record->tracking_number,
+            'save' => function (Order $record, mixed $value): void {
+                $tracking = $this->doubleClickValidate($value, ['nullable', 'string', 'max:255']);
+                $record->update([
+                    'tracking_number' => filled($tracking) ? trim((string) $tracking) : null,
+                ]);
+            },
+        ];
+
         return $fields;
     }
 

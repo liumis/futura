@@ -79,15 +79,15 @@ class DocumentTypeResource extends Resource
                     ->label('Year folder')
                     ->sortable(),
 
-                Tables\Columns\TextInputColumn::make('periodical_signature_months')
-                    ->label('Revalidate in (months)')
-                    ->type('number')
-                    ->inputMode('numeric')
-                    ->rules(['nullable', 'numeric', 'min:0'])
-                    ->width('7rem')
-                    ->grow(false)
-                    ->alignCenter()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('periodical_signature_months')
+                        ->label('Revalidate in (months)')
+                        ->formatStateUsing(fn (mixed $state): string => filled($state) ? (string) (int) $state : '—')
+                        ->placeholder('—')
+                        ->alignCenter()
+                        ->sortable(),
+                    'periodical_signature_months',
+                ),
 
                 Tables\Columns\IconColumn::make('confirmation_attachment_required')
                     ->label('Upload on confirm')

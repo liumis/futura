@@ -25,8 +25,41 @@ class OrderListDoubleClickCellEditTest extends TestCase
 
         $this->assertStringContainsString('data-ss-cell-field="customer_name"', $html);
         $this->assertStringContainsString('data-ss-cell-field="order_date"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="shipping_cost"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="tracking_number"', $html);
         $this->assertStringContainsString('data-ss-record-key="'.$order->id.'"', $html);
         $this->assertStringContainsString('Double-click to edit', $html);
+    }
+
+    public function test_double_click_edit_updates_shipping_and_tracking(): void
+    {
+        $this->actingAsAdmin();
+
+        $order = Order::factory()->create([
+            'shipping_cost' => 1.5,
+            'tracking_number' => 'OLD',
+            'amount' => 10,
+        ]);
+
+        Livewire::test(ListOrders::class)
+            ->callAction('doubleClickCellEdit', data: [
+                'value' => '12.50',
+            ], arguments: [
+                'recordKey' => (string) $order->id,
+                'field' => 'shipping_cost',
+            ])
+            ->assertHasNoActionErrors()
+            ->callAction('doubleClickCellEdit', data: [
+                'value' => 'TRACK-99',
+            ], arguments: [
+                'recordKey' => (string) $order->id,
+                'field' => 'tracking_number',
+            ])
+            ->assertHasNoActionErrors();
+
+        $fresh = $order->fresh();
+        $this->assertSame(12.5, (float) $fresh?->shipping_cost);
+        $this->assertSame('TRACK-99', $fresh?->tracking_number);
     }
 
     public function test_double_click_edit_updates_customer_company_name(): void

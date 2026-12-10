@@ -41,7 +41,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -1234,23 +1233,22 @@ class OrderResource extends Resource
                     ->placeholder('—')
                     ->toggleable(),
 
-                TextInputColumn::make('shipping_cost')
-                    ->label('Shipping')
-                    ->type('number')
-                    ->inputMode('decimal')
-                    ->prefix(Money::prefix())
-                    ->step(0.01)
-                    ->rules(['numeric', 'min:0'])
-                    ->afterStateUpdated(function ($state, Order $record): void {
-                        OrderResource::recalculateOrderAmount($record->fresh());
-                    })
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('shipping_cost')
+                        ->label('Shipping')
+                        ->formatStateUsing(fn (mixed $state): string => Money::format($state))
+                        ->alignEnd()
+                        ->sortable(),
+                    'shipping_cost',
+                ),
 
-                TextInputColumn::make('tracking_number')
-                    ->label('Tracking')
-                    ->placeholder('—')
-                    ->rules(['nullable', 'string', 'max:255'])
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('tracking_number')
+                        ->label('Tracking')
+                        ->placeholder('—')
+                        ->sortable(),
+                    'tracking_number',
+                ),
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Total amount')
