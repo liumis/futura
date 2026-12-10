@@ -79,12 +79,16 @@ class InvoiceAdditionalDocumentsTest extends TestCase
             'sharepoint_web_url' => 'https://sharepoint.example/invoices/FTE0203.pdf',
         ]);
 
-        Livewire::test(Invoices::class)
+        $page = Livewire::test(Invoices::class)
             ->set('filters.month', 'any')
             ->assertOk()
             ->assertSee('FTE0203')
-            ->assertSee('https://sharepoint.example/invoices/FTE0203.pdf')
-            ->assertSee('PDF');
+            ->assertSee('LT')
+            ->assertSee('EN');
+
+        $html = $page->html();
+        $this->assertStringContainsString('lang=lt', $html);
+        $this->assertStringContainsString('lang=en', $html);
     }
 
     public function test_invoices_list_shows_add_when_invoice_has_no_additional_documents(): void

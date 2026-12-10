@@ -611,7 +611,8 @@ class ContactsBoard extends Page implements HasForms
                     $when = $comment->commented_at instanceof CarbonInterface
                         ? $comment->commented_at->format('Y-m-d H:i')
                         : '';
-                    $author = trim((string) ($comment->user?->name ?? ''));
+                    $authorUser = $comment->user;
+                    $author = $authorUser !== null ? trim((string) $authorUser->name) : '';
                     $prefix = trim(($when !== '' ? $when : '').($author !== '' ? ' '.$author : ''));
                     $commentHistory[] = ($prefix !== '' ? $prefix.': ' : '').$text;
                 }
