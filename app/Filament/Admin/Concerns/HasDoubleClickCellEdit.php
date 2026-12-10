@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Concerns;
 
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Illuminate\Database\Eloquent\Model;
@@ -145,7 +146,7 @@ trait HasDoubleClickCellEdit
                 $form = $config['form'];
                 $component = $form instanceof \Closure ? $form() : $form;
 
-                return [$component];
+                return [$this->enableEnterToSubmitOnDoubleClickField($component)];
             })
             ->action(function (array $data, array $arguments): void {
                 $field = (string) ($arguments['field'] ?? '');
@@ -202,6 +203,31 @@ trait HasDoubleClickCellEdit
                     ->success()
                     ->send();
             });
+    }
+
+    /**
+     * Filament modal submit buttons can miss native Enter-to-submit; wire text inputs explicitly.
+     */
+    protected function enableEnterToSubmitOnDoubleClickField(mixed $component): mixed
+    {
+        if (! $component instanceof TextInput) {
+            return $component;
+        }
+
+        return $component->extraInputAttributes([
+            // Prefer clicking the modal Submit so validation + Livewire loading match a mouse click.
+            'x-on:keydown.enter.prevent.stop' => <<<'JS'
+                const root = $el.closest('.fi-modal-window') || $el.closest('form');
+                const submit = root?.querySelector('.fi-modal-footer button[type=submit], button[type=submit]');
+                if (submit && ! submit.disabled) {
+                    submit.click();
+                    return;
+                }
+                if (typeof $wire?.callMountedAction === 'function') {
+                    $wire.callMountedAction();
+                }
+            JS,
+        ], merge: true);
     }
 
     /**

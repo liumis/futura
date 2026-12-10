@@ -89,6 +89,16 @@ class Order extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Customer flagged No shipping — no DSV ship step; Confirmed → Completed.
+     */
+    public function skipsShipping(): bool
+    {
+        $this->loadMissing('user');
+
+        return $this->user instanceof User && $this->user->hasNoShipping();
+    }
+
     public function package(): BelongsTo
     {
         return $this->belongsTo(Package::class);

@@ -22,7 +22,8 @@ class CargoFactory extends Factory
         $shipped = fake()->dateTimeBetween('-3 months', 'now');
 
         return [
-            'tracking' => fake()->optional(0.7)->bothify('TRK-########'),
+            'tracking' => fake()->optional(0.7)->bothify('INV-########'),
+            'tracking_number' => fake()->optional(0.4)->bothify('TRACK###########'),
             'date_shipped' => $shipped,
             'estimated_arrival' => fake()->dateTimeBetween($shipped, '+2 months'),
             'status' => fake()->randomElement(CargoStatus::cases()),

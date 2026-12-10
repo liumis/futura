@@ -78,14 +78,6 @@ class ProductReservationResource extends Resource
         return $table
             ->columns([
                 DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('product.productType.name')
-                        ->label('Type')
-                        ->sortable()
-                        ->toggleable(),
-                    'product_type',
-                ),
-
-                DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('product.color.collection.name')
                         ->label('Collection')
                         ->searchable()
@@ -186,7 +178,7 @@ class ProductReservationResource extends Resource
     {
         return parent::getEloquentQuery()
             ->whereHas('product', fn (Builder $query) => $query->artificialLeather())
-            ->with(['product.productType', 'product.color.collection']);
+            ->with(['product.color.collection']);
     }
 
     public static function canViewAny(): bool

@@ -43,6 +43,8 @@ class CustomerResource extends Resource
     {
         return parent::getEloquentQuery()
             ->with(['customerLevel', 'vatRate', 'roles'])
+            ->withCount('orders')
+            ->withMax('orders', 'order_date')
             ->whereHas(
                 'roles',
                 fn (Builder $query): Builder => $query->where('name', User::ROLE_CUSTOMER),

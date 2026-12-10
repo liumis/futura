@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Users\Concerns;
 
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
+use App\Models\Invoice;
 use App\Models\User;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
@@ -82,34 +83,23 @@ trait HandlesUserListDoubleClickCellEdit
                     $record->update(['email' => strtolower(trim($email))]);
                 },
             ],
-            'company_country' => [
-                'label' => 'Country',
-                'form' => fn (): TextInput => TextInput::make('value')
-                    ->label('Country')
-                    ->maxLength(255)
-                    ->autofocus(),
-                'fill' => fn (User $record): ?string => $record->company_country,
-                'save' => function (User $record, mixed $value): void {
-                    $country = $this->doubleClickValidate($value, ['nullable', 'string', 'max:255']);
-                    $record->update([
-                        'company_country' => filled($country) ? trim((string) $country) : null,
-                    ]);
-                },
-            ],
             'payment_term' => [
                 'label' => 'Payment term',
-                'description' => 'Number of days.',
+                'description' => 'Number of days (default '.Invoice::DEFAULT_PAYMENT_TERM_DAYS.').',
                 'form' => fn (): TextInput => TextInput::make('value')
                     ->label('Payment term (days)')
                     ->numeric()
                     ->integer()
                     ->minValue(0)
                     ->suffix('days')
+                    ->placeholder((string) Invoice::DEFAULT_PAYMENT_TERM_DAYS)
                     ->autofocus(),
-                'fill' => fn (User $record): ?int => $record->payment_term,
+                'fill' => fn (User $record): int => $record->payment_term !== null
+                    ? (int) $record->payment_term
+                    : Invoice::DEFAULT_PAYMENT_TERM_DAYS,
                 'save' => function (User $record, mixed $value): void {
                     if ($value === null || $value === '') {
-                        $record->update(['payment_term' => null]);
+                        $record->update(['payment_term' => Invoice::DEFAULT_PAYMENT_TERM_DAYS]);
 
                         return;
                     }

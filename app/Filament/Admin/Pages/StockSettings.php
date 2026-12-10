@@ -71,7 +71,7 @@ class StockSettings extends Page implements HasTable
     protected function configureShippingTable(Table $table): Table
     {
         return $table
-            ->query(ShippingSetting::query()->with('fulfillmentMailTemplate'))
+            ->query(ShippingSetting::query()->with(['fulfillmentMailTemplate', 'fulfillmentMailTemplateNoShipping']))
             ->heading('Shipping providers')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
@@ -116,6 +116,11 @@ class StockSettings extends Page implements HasTable
                     ->label('Mail template')
                     ->placeholder('—')
                     ->toggleable(),
+
+                Tables\Columns\TextColumn::make('fulfillmentMailTemplateNoShipping.name')
+                    ->label('No-shipping template')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->headerActions([
                 CreateAction::make()
@@ -253,6 +258,13 @@ class StockSettings extends Page implements HasTable
                 ->searchable()
                 ->native(false)
                 ->helperText('Optional. Used for subject, from name, and email body when an order is approved.'),
+
+            Select::make('fulfillment_mail_template_no_shipping_id')
+                ->label('Fulfillment mail template (no shipping)')
+                ->options(fn (): array => MailTemplate::query()->orderBy('name')->pluck('name', 'id')->all())
+                ->searchable()
+                ->native(false)
+                ->helperText('For customers with No shipping. Falls back to the normal fulfillment template if empty.'),
         ];
     }
 
@@ -277,6 +289,10 @@ class StockSettings extends Page implements HasTable
 
         $data['fulfillment_mail_template_id'] = filled($data['fulfillment_mail_template_id'] ?? null)
             ? (int) $data['fulfillment_mail_template_id']
+            : null;
+
+        $data['fulfillment_mail_template_no_shipping_id'] = filled($data['fulfillment_mail_template_no_shipping_id'] ?? null)
+            ? (int) $data['fulfillment_mail_template_no_shipping_id']
             : null;
 
         if (! ShippingSetting::query()->exists()) {

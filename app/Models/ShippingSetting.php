@@ -21,6 +21,7 @@ class ShippingSetting extends Model
         'fulfillment_from_email',
         'fulfillment_cc_email',
         'fulfillment_mail_template_id',
+        'fulfillment_mail_template_no_shipping_id',
     ];
 
     /**
@@ -66,6 +67,11 @@ class ShippingSetting extends Model
         return $this->belongsTo(MailTemplate::class, 'fulfillment_mail_template_id');
     }
 
+    public function fulfillmentMailTemplateNoShipping(): BelongsTo
+    {
+        return $this->belongsTo(MailTemplate::class, 'fulfillment_mail_template_no_shipping_id');
+    }
+
     public function destinations(): HasMany
     {
         return $this->hasMany(Destination::class);
@@ -73,8 +79,10 @@ class ShippingSetting extends Model
 
     public static function defaultProvider(): self
     {
+        $with = ['fulfillmentMailTemplate', 'fulfillmentMailTemplateNoShipping'];
+
         $default = static::query()
-            ->with('fulfillmentMailTemplate')
+            ->with($with)
             ->where('is_default', true)
             ->first();
 
@@ -83,7 +91,7 @@ class ShippingSetting extends Model
         }
 
         $first = static::query()
-            ->with('fulfillmentMailTemplate')
+            ->with($with)
             ->orderBy('id')
             ->first();
 
@@ -92,7 +100,7 @@ class ShippingSetting extends Model
                 $first->update(['is_default' => true]);
             }
 
-            return $first->fresh(['fulfillmentMailTemplate']) ?? $first;
+            return $first->fresh($with) ?? $first;
         }
 
         return static::query()->create([
@@ -101,6 +109,6 @@ class ShippingSetting extends Model
             'items_on_euroaluse' => 1,
             'euroaluse_price' => 0,
             'default_buffer' => 0,
-        ])->load('fulfillmentMailTemplate');
+        ])->load($with);
     }
 }

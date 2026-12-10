@@ -379,6 +379,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         'company_name',
         'company_country',
         'export',
+        'no_shipping',
         'company_address',
         'company_shipping_address',
         'company_code',
@@ -412,6 +413,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             'password' => 'hashed',
             'is_active' => 'boolean',
             'export' => 'boolean',
+            'no_shipping' => 'boolean',
             'is_stable_forecast' => 'boolean',
             'payment_term' => 'integer',
             'notification_types' => 'array',
@@ -527,6 +529,14 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
                         ->whereRaw("UPPER(REPLACE(COALESCE(company_vat, ''), ' ', '')) not like 'LT%'");
                 });
         });
+    }
+
+    /**
+     * Customer collects / goods already on site — skip DSV shipping flow.
+     */
+    public function hasNoShipping(): bool
+    {
+        return (bool) $this->no_shipping;
     }
 
     /**

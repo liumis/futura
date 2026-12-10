@@ -109,14 +109,14 @@ class FulfillmentOrderMailer
             static fn (string $email): bool => ! in_array($email, $to, true),
         ));
 
-        Mail::raw($body, function ($message) use ($settings, $to, $cc, $resolvedSubject): void {
+        Mail::raw($body, function ($message) use ($settings, $to, $cc, $resolvedSubject, $customer): void {
             $message->to($to);
 
             if ($cc !== []) {
                 $message->cc($cc);
             }
 
-            self::applyFrom($message, $settings);
+            self::applyFrom($message, $settings, $customer);
             $message->subject($resolvedSubject);
         });
 
@@ -131,7 +131,7 @@ class FulfillmentOrderMailer
 
     public static function defaultSubject(int $orderId, ?User $customer = null): string
     {
-        $template = self::settings()->fulfillmentMailTemplate;
+        $template = self::fulfillmentTemplateForCustomer($customer);
         $base = $template instanceof MailTemplate
             ? trim((string) ($template->subject ?? ''))
             : '';
@@ -155,6 +155,22 @@ class FulfillmentOrderMailer
         $parts[] = self::orderReference($orderId);
 
         return implode(' | ', $parts);
+    }
+
+    public static function fulfillmentTemplateForCustomer(?User $customer): ?MailTemplate
+    {
+        $settings = self::settings();
+
+        if ($customer instanceof User && $customer->hasNoShipping()) {
+            $noShipping = $settings->fulfillmentMailTemplateNoShipping;
+            if ($noShipping instanceof MailTemplate) {
+                return $noShipping;
+            }
+        }
+
+        $default = $settings->fulfillmentMailTemplate;
+
+        return $default instanceof MailTemplate ? $default : null;
     }
 
     public static function customerDisplayName(?User $customer): string
@@ -227,8 +243,8 @@ class FulfillmentOrderMailer
         ?string $warehouseComment = null,
         array $notes = [],
     ): string {
-        $settings = self::settings();
-        $templateText = trim((string) ($settings->fulfillmentMailTemplate?->text ?? ''));
+        $template = self::fulfillmentTemplateForCustomer($customer);
+        $templateText = trim((string) ($template?->text ?? ''));
         $customerBlock = self::formatCustomerBlock($customer);
         $itemsList = WarehouseOrderMailer::formatItemsList($amounts, $notes);
         $rollCount = 0;
@@ -312,10 +328,10 @@ class FulfillmentOrderMailer
         return str_replace(['(new)', '#0', '{order_id}'], $reference, $body);
     }
 
-    private static function applyFrom(mixed $message, ShippingSetting $settings): void
+    private static function applyFrom(mixed $message, ShippingSetting $settings, ?User $customer = null): void
     {
         $user = auth()->user() instanceof User ? auth()->user() : null;
-        $template = $settings->fulfillmentMailTemplate;
+        $template = self::fulfillmentTemplateForCustomer($customer) ?? $settings->fulfillmentMailTemplate;
         $templateFromName = trim((string) ($template instanceof MailTemplate ? $template->from_name : ''));
         $userName = '';
 
@@ -382,7 +398,9 @@ class FulfillmentOrderMailer
             $lines[] = $name;
         }
 
-        if ($shipping !== '') {
+        if ($customer->hasNoShipping()) {
+            $lines[] = 'No shipping — goods already on site / pickup (do not dispatch).';
+        } elseif ($shipping !== '') {
             $lines[] = $shipping;
         }
 

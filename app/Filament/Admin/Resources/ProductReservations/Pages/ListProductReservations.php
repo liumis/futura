@@ -6,7 +6,6 @@ use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\ProductReservations\ProductReservationResource;
 use App\Models\Collection;
 use App\Models\ProductReservation;
-use App\Models\ProductType;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -31,7 +30,7 @@ class ListProductReservations extends ListRecords
     protected function doubleClickCellEditRecord(string|int $key): ?Model
     {
         return ProductReservation::query()
-            ->with(['product.productType', 'product.color.collection'])
+            ->with(['product.color.collection'])
             ->find($key);
     }
 
@@ -41,25 +40,6 @@ class ListProductReservations extends ListRecords
     protected function doubleClickCellEditFields(): array
     {
         return [
-            'product_type' => [
-                'label' => 'Type',
-                'can' => fn (ProductReservation $record): bool => $record->product !== null,
-                'form' => fn (): Select => Select::make('value')
-                    ->label('Type')
-                    ->options(fn (): array => ProductType::query()->orderBy('name')->pluck('name', 'id')->all())
-                    ->searchable()
-                    ->required(),
-                'fill' => fn (ProductReservation $record): ?int => $record->product?->product_type_id,
-                'save' => function (ProductReservation $record, mixed $value): void {
-                    $product = $record->product;
-                    if ($product === null) {
-                        throw ValidationException::withMessages(['value' => 'This reservation has no product.']);
-                    }
-
-                    $typeId = (int) $this->doubleClickValidate($value, ['required', 'integer', 'exists:product_types,id']);
-                    $product->update(['product_type_id' => $typeId]);
-                },
-            ],
             'collection' => [
                 'label' => 'Collection',
                 'description' => 'Updates the color’s collection for every product that shares this color.',

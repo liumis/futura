@@ -22,6 +22,7 @@ class Cargo extends Model
     protected $fillable = [
         'supplier_id',
         'tracking',
+        'tracking_number',
         'date_shipped',
         'estimated_arrival',
         'actual_date',

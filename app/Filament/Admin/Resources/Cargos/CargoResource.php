@@ -4,6 +4,8 @@ namespace App\Filament\Admin\Resources\Cargos;
 
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\ImportTaxPayments\ImportTaxPaymentResource;
+use App\Filament\Admin\Resources\Suppliers\SupplierResource;
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Cargo;
 use App\Models\Collection as CollectionModel;
 use App\Models\Color;
@@ -126,6 +128,10 @@ class CargoResource extends Resource
                 Forms\Components\TextInput::make('tracking')
                     ->maxLength(255)
                     ->label('Order / Invoice no'),
+
+                Forms\Components\TextInput::make('tracking_number')
+                    ->maxLength(255)
+                    ->label('Tracking'),
 
                 Forms\Components\DatePicker::make('date_shipped')
                     ->native(false)
@@ -797,6 +803,51 @@ class CargoResource extends Resource
         return WarehouseOrderMailer::preview($supplierId, self::amountsFromCargo($cargo));
     }
 
+    /**
+     * @return list<array{
+     *     collection: string,
+     *     color: string,
+     *     product_code: string,
+     *     size: string,
+     *     amount: int,
+     *     unit_cost: float,
+     *     line_total: float,
+     *     notes: string
+     * }>
+     */
+    public static function cargoLineItemsSummary(Cargo $cargo): array
+    {
+        $cargo->loadMissing(['cargoItems.product.productType', 'cargoItems.product.color.collection', 'supplier']);
+
+        return $cargo->cargoItems
+            ->filter(fn ($item): bool => (int) $item->amount > 0)
+            ->sortBy(fn ($item): array => [
+                $item->product?->color?->collection?->name ?? '',
+                $item->product?->color?->color_code ?? '',
+                $item->product?->product_code ?? '',
+            ])
+            ->values()
+            ->map(function ($item): array {
+                $product = $item->product;
+                $color = $product?->color;
+
+                return [
+                    'collection' => $color?->collection?->name
+                        ?? ($product?->productType?->name ?? '—'),
+                    'color' => $color
+                        ? sprintf('%s (%s)', $color->color_name, $color->color_code)
+                        : ($product?->name ?? '—'),
+                    'product_code' => $product?->alternative_code ?: ($product?->product_code ?? '—'),
+                    'size' => $product?->name ?? '—',
+                    'amount' => (int) $item->amount,
+                    'unit_cost' => $item->unitBaseCost(),
+                    'line_total' => $item->goodsValue(),
+                    'notes' => trim((string) ($item->notes ?? '')),
+                ];
+            })
+            ->all();
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -805,10 +856,25 @@ class CargoResource extends Resource
                     ->label('Supplier')
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->url(fn (Cargo $record): ?string => filled($record->supplier_id)
+                        ? SupplierResource::getUrl('edit', ['record' => $record->supplier_id])
+                        : null)
+                    ->color('primary'),
 
-                Tables\Columns\TextInputColumn::make('tracking')
-                    ->label('Order / Invoice no')
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('tracking')
+                        ->label('Order / Invoice no')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—')
+                        ->wrap(),
+                    'tracking',
+                    fn (Cargo $record): bool => $record->status !== CargoStatus::Received,
+                ),
+
+                Tables\Columns\TextInputColumn::make('tracking_number')
+                    ->label('Tracking')
                     ->placeholder('—')
                     ->searchable()
                     ->rules(['nullable', 'string', 'max:255'])
@@ -1023,6 +1089,26 @@ class CargoResource extends Resource
                     ->native(false),
             ])
             ->recordActions([
+                Action::make('quick_view')
+                    ->label('Quick view')
+                    ->icon('heroicon-o-eye')
+                    ->iconButton()
+                    ->tooltip('Quick view')
+                    ->modalHeading(fn (Cargo $record): string => 'Warehouse order #'.$record->id
+                        .(filled($record->tracking) ? ' · '.$record->tracking : '')
+                        .' items')
+                    ->modalContent(fn (Cargo $record): HtmlString => new HtmlString(
+                        view('filament.admin.components.cargo-items-quick-view', [
+                            'cargo' => $record->loadMissing([
+                                'supplier',
+                                'cargoItems.product.productType',
+                                'cargoItems.product.color.collection',
+                            ]),
+                        ])->render()
+                    ))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->modalWidth('5xl'),
                 Action::make('uploadCustomsInvoice')
                     ->label('Upload')
                     ->icon('heroicon-o-arrow-up-tray')
@@ -1145,6 +1231,7 @@ class CargoResource extends Resource
             'importTaxPayment',
             'customsContact.mailTemplate',
             'cargoItems.product.productType',
+            'cargoItems.product.color.collection',
         ]);
     }
 

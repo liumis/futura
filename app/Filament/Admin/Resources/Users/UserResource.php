@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Users;
 use App\Enums\AdminModule;
 use App\Enums\InvoiceLanguage;
 use App\Enums\NotificationType;
+use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\CustomerLevel;
 use App\Models\Invoice;
@@ -251,6 +252,12 @@ class UserResource extends Resource
                             })
                             ->columnSpanFull(),
 
+                        Forms\Components\Checkbox::make('no_shipping')
+                            ->label('No shipping')
+                            ->helperText('Goods already on site / pickup. Warehouse gets the no-shipping email template; Shipped is skipped — go Confirmed → Completed (invoice on Completed).')
+                            ->inline(false)
+                            ->columnSpanFull(),
+
                         Forms\Components\Textarea::make('company_address')
                             ->rows(3)
                             ->maxLength(2000)
@@ -381,6 +388,8 @@ class UserResource extends Resource
             ),
             Tables\Columns\ToggleColumn::make('is_active')
                 ->label('Active')
+                ->onColor('success')
+                ->offColor('gray')
                 ->sortable()
                 ->disabled(fn (User $record): bool => $record->isLastAdmin() && $record->isActive())
                 ->tooltip(fn (User $record): ?string => $record->isLastAdmin() && $record->isActive()
@@ -405,15 +414,25 @@ class UserResource extends Resource
                 ->rules(['nullable', 'integer', 'exists:customer_levels,id'])
                 ->sortable(),
 
-            DoubleClickCellEdit::enable(
-                Tables\Columns\TextColumn::make('company_country')
-                    ->label('Country')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—')
-                    ->toggleable(),
-                'company_country',
-            ),
+            Tables\Columns\SelectColumn::make('company_country')
+                ->label('Country')
+                ->options(fn (): array => OriginCountry::options())
+                ->searchableOptions()
+                ->placeholder('—')
+                ->selectablePlaceholder(true)
+                ->disabled(fn (User $record): bool => ! $customersOnly && ! $record->hasRole(User::ROLE_CUSTOMER))
+                ->rules(['nullable', 'string', 'max:255'])
+                ->sortable()
+                ->afterStateUpdated(function (User $record, mixed $state): void {
+                    $country = strtolower(trim((string) ($state ?? '')));
+                    $isLt = in_array($country, ['lithuania', 'lietuva', 'lt'], true);
+                    $record->update([
+                        'export' => filled($state) && ! $isLt,
+                        'vat_rate_id' => VatRate::query()
+                            ->where('classificator', blank($state) || $isLt ? 'PVM1' : 'PVM13')
+                            ->value('id'),
+                    ]);
+                }),
 
             Tables\Columns\TextColumn::make('vatRate.classificator')
                 ->label('PVM/VAT')
@@ -430,12 +449,36 @@ class UserResource extends Resource
             DoubleClickCellEdit::enable(
                 Tables\Columns\TextColumn::make('payment_term')
                     ->label('Payment term')
-                    ->formatStateUsing(fn (mixed $state): string => filled($state) ? ((int) $state).' days' : '—')
-                    ->placeholder('—')
+                    ->formatStateUsing(fn (mixed $state): string => ((int) (filled($state) ? $state : Invoice::DEFAULT_PAYMENT_TERM_DAYS)).' days')
+                    ->placeholder(Invoice::DEFAULT_PAYMENT_TERM_DAYS.' days')
                     ->sortable()
                     ->toggleable(),
                 'payment_term',
             ),
+
+            ...($customersOnly ? [
+                Tables\Columns\TextColumn::make('orders_count')
+                    ->label('Orders')
+                    ->counts('orders')
+                    ->sortable()
+                    ->alignEnd()
+                    ->url(fn (User $record): string => OrderResource::getUrl('index', [
+                        'tableFilters' => [
+                            'user_id' => [
+                                'value' => (string) $record->getKey(),
+                            ],
+                        ],
+                    ]))
+                    ->color('primary')
+                    ->tooltip('Open orders for this customer'),
+
+                Tables\Columns\TextColumn::make('orders_max_order_date')
+                    ->label('Last order')
+                    ->date()
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(),
+            ] : []),
 
             Tables\Columns\TextColumn::make('created_at')
                 ->dateTime()
@@ -520,7 +563,6 @@ class UserResource extends Resource
                 ->schema([
                     Forms\Components\TextInput::make('q')
                         ->label('Search')
-                        ->hiddenLabel()
                         ->placeholder('Name / company…'),
                 ])
                 ->query(function (Builder $query, array $data): void {

@@ -354,7 +354,7 @@ class DirectoryContactStageTest extends TestCase
 
         $lastContacted = $page->instance()->getLastContactedList(0);
         $this->assertSame(
-            ['Recent Call Co', 'Older Call Co', 'Late Followup Co'],
+            ['Late Followup Co', 'Older Call Co', 'Recent Call Co'],
             collect($lastContacted)->pluck('title')->all(),
         );
 
@@ -388,7 +388,7 @@ class DirectoryContactStageTest extends TestCase
 
         $this->assertCount(20, $page->getLastContactedList());
         $this->assertCount(21, $page->getLastContactedList(0));
-        $this->assertSame('Dated Co 21', $page->getLastContactedList()[0]['title']);
+        $this->assertSame('Dated Co 01', $page->getLastContactedList()[0]['title']);
         $this->assertCount(20, $page->getUpcomingContactList());
         $this->assertSame('Dated Co 01', $page->getUpcomingContactList()[0]['title']);
     }

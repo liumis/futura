@@ -1011,11 +1011,13 @@ class ContactsBoard extends Page implements HasForms
     }
 
     /**
+     * Oldest last-contact dates first — so neglected contacts stay visible.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function getLastContactedList(int $limit = 20): array
     {
-        return $this->rankedDateList('last_contact', 'desc', $limit);
+        return $this->rankedDateList('last_contact', 'asc', $limit);
     }
 
     /**

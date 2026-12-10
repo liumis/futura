@@ -76,7 +76,9 @@ class OrderResource extends Resource
             ->columns(3)
             ->components([
                 Select::make('status')
-                    ->options(OrderStatus::class)
+                    ->options(fn (Get $get, ?Order $record): array => self::statusOptionsForCustomer(
+                        self::resolveCustomerForStatusOptions($get('user_id'), $record),
+                    ))
                     ->required(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false))
                     ->native(false)
                     ->default(OrderStatus::Placed)
@@ -92,6 +94,7 @@ class OrderResource extends Resource
                     ->getOptionLabelFromRecordUsing(fn (User $record): string => self::formatCustomerOptionLabel($record))
                     ->searchable()
                     ->preload()
+                    ->live()
                     ->required(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false))
                     ->visible(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false)),
 
@@ -107,7 +110,15 @@ class OrderResource extends Resource
                 Forms\Components\TextInput::make('tracking_number')
                     ->maxLength(255)
                     ->label('Tracking number')
-                    ->visible(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false)),
+                    ->visible(function (Get $get, ?Order $record): bool {
+                        if (auth()->user()?->hasRole('customer') ?? false) {
+                            return false;
+                        }
+
+                        $customer = self::resolveCustomerForStatusOptions($get('user_id'), $record);
+
+                        return ! ($customer?->hasNoShipping() ?? false);
+                    }),
 
                 DatePicker::make('order_date')
                     ->label('Date')
@@ -881,6 +892,51 @@ class OrderResource extends Resource
         return self::isShippedStatus($newStatus) && ! self::isShippedStatus($oldStatus);
     }
 
+    public static function isCompletedStatus(mixed $status): bool
+    {
+        if ($status instanceof OrderStatus) {
+            return $status === OrderStatus::Completed;
+        }
+
+        return (string) $status === OrderStatus::Completed->value;
+    }
+
+    public static function isTransitionToCompleted(mixed $newStatus, mixed $oldStatus): bool
+    {
+        return self::isCompletedStatus($newStatus) && ! self::isCompletedStatus($oldStatus);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function statusOptionsForCustomer(?User $customer): array
+    {
+        $skipShipped = $customer?->hasNoShipping() ?? false;
+
+        $options = [];
+        foreach (OrderStatus::cases() as $status) {
+            if ($skipShipped && $status === OrderStatus::Shipped) {
+                continue;
+            }
+            $options[$status->value] = $status->getLabel() ?? $status->name;
+        }
+
+        return $options;
+    }
+
+    public static function resolveCustomerForStatusOptions(mixed $userId, ?Order $record): ?User
+    {
+        if (filled($userId)) {
+            $user = User::query()->find((int) $userId);
+
+            return $user instanceof User ? $user : null;
+        }
+
+        $record?->loadMissing('user');
+
+        return $record?->user instanceof User ? $record->user : null;
+    }
+
     /**
      * @param  array<string|int, mixed>  $amounts
      * @return array<int, int>
@@ -936,12 +992,20 @@ class OrderResource extends Resource
                     ->action(
                         Action::make('changeStatus')
                             ->modalHeading('Change order status')
-                            ->modalDescription('When confirming or shipping an order, you can review the email before sending it.')
+                            ->modalDescription(fn (Order $record): string => $record->skipsShipping()
+                                ? 'No-shipping customer: confirm with warehouse email, then mark Completed (creates invoice). Shipped is skipped.'
+                                : 'When confirming or shipping an order, you can review the email before sending it.')
                             ->schema([
                                 Select::make('status')
-                    ->options(OrderStatus::class)
+                                    ->options(function (Order $record): array {
+                                        $record->loadMissing('user');
+
+                                        return self::statusOptionsForCustomer(
+                                            $record->user instanceof User ? $record->user : null,
+                                        );
+                                    })
                                     ->required()
-                    ->native(false)
+                                    ->native(false)
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set, Order $record): void {
                                         if (self::isTransitionToApproved($state, $record->status)) {
@@ -953,7 +1017,7 @@ class OrderResource extends Resource
                                             return;
                                         }
 
-                                        if (self::isTransitionToShipped($state, $record->status)) {
+                                        if (self::isTransitionToShipped($state, $record->status) && ! $record->skipsShipping()) {
                                             $set('tracking_number', $record->tracking_number ?? '');
                                             $set('email_subject', null);
                                             $set('email_body', OrderShippedMailer::preview($record, $record->tracking_number));
@@ -968,11 +1032,13 @@ class OrderResource extends Resource
                                 Forms\Components\TextInput::make('tracking_number')
                                     ->label('Tracking number')
                                     ->maxLength(255)
-                                    ->visible(fn (Get $get): bool => self::isShippedStatus($get('status')))
-                                    ->required(fn (Get $get): bool => self::isShippedStatus($get('status')))
+                                    ->visible(fn (Get $get, Order $record): bool => self::isShippedStatus($get('status'))
+                                        && ! $record->skipsShipping())
+                                    ->required(fn (Get $get, Order $record): bool => self::isShippedStatus($get('status'))
+                                        && ! $record->skipsShipping())
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(function ($state, Set $set, Order $record, Get $get): void {
-                                        if (! self::isTransitionToShipped($get('status'), $record->status)) {
+                                        if ($record->skipsShipping() || ! self::isTransitionToShipped($get('status'), $record->status)) {
                                             return;
                                         }
 
@@ -994,7 +1060,7 @@ class OrderResource extends Resource
                                     ])
                                     ->columnSpanFull()
                                     ->visible(fn (Get $get, Order $record): bool => self::isTransitionToApproved($get('status'), $record->status)
-                                        || self::isTransitionToShipped($get('status'), $record->status)),
+                                        || (self::isTransitionToShipped($get('status'), $record->status) && ! $record->skipsShipping())),
                             ])
                             ->fillForm(fn (Order $record): array => [
                                 'status' => $record->status->value,
@@ -1014,12 +1080,23 @@ class OrderResource extends Resource
                                     : OrderStatus::from($data['status']);
                                 $oldStatus = $record->status;
                                 $shouldSendEmail = (bool) ($arguments['sendEmail'] ?? false);
+                                $skipsShipping = $record->skipsShipping();
+
+                                if ($skipsShipping && $newStatus === OrderStatus::Shipped) {
+                                    Notification::make()
+                                        ->title('Shipped is not used for no-shipping customers')
+                                        ->body('Use Completed instead — invoice is created on that step.')
+                                        ->warning()
+                                        ->send();
+
+                                    return;
+                                }
 
                                 $update = [
                                     'status' => $newStatus,
                                 ];
 
-                                if (self::isShippedStatus($newStatus)) {
+                                if (self::isShippedStatus($newStatus) && ! $skipsShipping) {
                                     $update['tracking_number'] = filled($data['tracking_number'] ?? null)
                                         ? $data['tracking_number']
                                         : null;
@@ -1027,7 +1104,10 @@ class OrderResource extends Resource
 
                                 $record->update($update);
 
-                                if (self::isTransitionToShipped($newStatus, $oldStatus)) {
+                                $shouldCreateInvoice = (! $skipsShipping && self::isTransitionToShipped($newStatus, $oldStatus))
+                                    || ($skipsShipping && self::isTransitionToCompleted($newStatus, $oldStatus));
+
+                                if ($shouldCreateInvoice) {
                                     try {
                                         OrderInvoiceCreator::createFromShippedOrder($record->fresh(['user']));
                                     } catch (\Throwable $exception) {
@@ -1069,7 +1149,7 @@ class OrderResource extends Resource
                                     return;
                                 }
 
-                                if (self::isTransitionToShipped($newStatus, $oldStatus)) {
+                                if (self::isTransitionToShipped($newStatus, $oldStatus) && ! $skipsShipping) {
                                     try {
                                         OrderShippedMailer::send(
                                             $record->fresh(['user']),
@@ -1277,8 +1357,24 @@ class OrderResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('contact_id')
+                SelectFilter::make('user_id')
                     ->label('Customer')
+                    ->relationship(
+                        'user',
+                        'company_name',
+                        modifyQueryUsing: fn (Builder $query): Builder => $query
+                            ->role(User::ROLE_CUSTOMER)
+                            ->orderBy('company_name'),
+                    )
+                    ->getOptionLabelFromRecordUsing(
+                        fn (User $record): string => self::formatCustomerOptionLabel($record),
+                    )
+                    ->searchable()
+                    ->preload()
+                    ->native(false),
+
+                SelectFilter::make('contact_id')
+                    ->label('Invoice contact')
                     ->options(fn (): array => Contact::query()->orderBy('company_name')->pluck('company_name', 'id')->all())
                     ->searchable()
                     ->preload()

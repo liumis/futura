@@ -112,7 +112,7 @@ class ProductReservationResourceTest extends TestCase
         ]);
 
         $html = Livewire::test(ListProductReservations::class)->html();
-        $this->assertStringContainsString('data-ss-cell-field="product_type"', $html);
+        $this->assertStringNotContainsString('data-ss-cell-field="product_type"', $html);
         $this->assertStringContainsString('data-ss-cell-field="collection"', $html);
         $this->assertStringContainsString('data-ss-cell-field="color_name"', $html);
         $this->assertStringContainsString('data-ss-cell-field="color_code"', $html);

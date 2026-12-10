@@ -797,6 +797,22 @@ html.fi,
     width: 100%;
 }
 
+/* Customers / Users filters: keep Status / Price / Country / Search inputs on one baseline. */
+.fi-resource-customers .fi-ta-filters .fi-sc,
+.fi-resource-users .fi-ta-filters .fi-sc {
+    align-items: end;
+}
+
+.fi-resource-customers .fi-ta-filters .fi-sc-component,
+.fi-resource-users .fi-ta-filters .fi-sc-component {
+    min-width: 0;
+}
+
+.fi-resource-customers .fi-ta-filters .fi-fo-field-wrp,
+.fi-resource-users .fi-ta-filters .fi-fo-field-wrp {
+    width: 100%;
+}
+
 /* Orders table: line-items tooltip (multi-line HTML). */
 .fi-order-lines-tooltip {
     max-width: 22rem;

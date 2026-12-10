@@ -1109,7 +1109,7 @@ class Dashboard extends Page
     }
 
     /**
-     * Most recently contacted companies — same idea as Contacts board "Last contacted".
+     * Least recently contacted companies — same idea as Contacts board "Last contacted".
      *
      * @return Collection<int, array{contact: DirectoryContact, url: string}>
      */
@@ -1121,7 +1121,7 @@ class Dashboard extends Page
 
         return DirectoryContact::query()
             ->whereNotNull('last_contact')
-            ->orderByDesc('last_contact')
+            ->orderBy('last_contact')
             ->limit(10)
             ->get()
             ->map(fn (DirectoryContact $contact): array => [
