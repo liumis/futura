@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\User;
 use App\Notifications\NewOrderNotification;
+use App\Services\InAppNotificationPreferences;
 use App\Services\OrderNotifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -21,31 +22,38 @@ class OrderNotifierTest extends TestCase
     {
         parent::setUp();
 
-        Role::findOrCreate('admin');
+        Role::findOrCreate('admin', 'web');
+        Role::findOrCreate('manager', 'web');
+        InAppNotificationPreferences::clearCache();
+        InAppNotificationPreferences::seedMissingDefaults();
     }
 
-    public function test_notifies_admins_with_customer_orders_preference_when_pending(): void
+    public function test_notifies_staff_with_customer_orders_preference_when_pending(): void
     {
         Notification::fake();
 
-        $recipient = User::factory()->create([
-            'notification_types' => [NotificationType::CustomerOrders->value],
-        ]);
+        $recipient = User::factory()->create();
         $recipient->assignRole('admin');
 
         $ignored = User::factory()->create([
-            'notification_types' => [],
+            'notification_overrides' => [
+                NotificationType::CustomerOrders->value => false,
+            ],
         ]);
         $ignored->assignRole('admin');
+
+        $manager = User::factory()->create();
+        $manager->assignRole('manager');
 
         $order = Order::factory()->create([
             'status' => OrderStatus::Pending,
             'amount' => 120.50,
         ]);
 
-        $this->assertSame(1, OrderNotifier::created($order));
+        $this->assertSame(2, OrderNotifier::created($order));
 
         Notification::assertSentTo($recipient, NewOrderNotification::class);
+        Notification::assertSentTo($manager, NewOrderNotification::class);
         Notification::assertNotSentTo($ignored, NewOrderNotification::class);
     }
 
@@ -53,9 +61,7 @@ class OrderNotifierTest extends TestCase
     {
         Notification::fake();
 
-        $admin = User::factory()->create([
-            'notification_types' => [NotificationType::CustomerOrders->value],
-        ]);
+        $admin = User::factory()->create();
         $admin->assignRole('admin');
 
         $order = Order::factory()->create([
@@ -70,9 +76,7 @@ class OrderNotifierTest extends TestCase
     {
         Notification::fake();
 
-        $admin = User::factory()->create([
-            'notification_types' => [NotificationType::CustomerOrders->value],
-        ]);
+        $admin = User::factory()->create();
         $admin->assignRole('admin');
 
         $order = Order::factory()->create([

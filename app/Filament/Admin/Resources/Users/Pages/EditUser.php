@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\AdminHomepage;
+use App\Services\InAppNotificationPreferences;
 use Illuminate\Database\Eloquent\Model;
 
 class EditUser extends EditRecord
@@ -25,7 +26,11 @@ class EditUser extends EditRecord
     {
         unset($data['password']);
 
-        return $data;
+        $overrides = is_array($data['notification_overrides'] ?? null)
+            ? $data['notification_overrides']
+            : null;
+
+        return array_merge($data, InAppNotificationPreferences::formStateFromOverrides($overrides));
     }
 
     /**
@@ -100,8 +105,18 @@ class EditUser extends EditRecord
                     ? (string) $formState['homepage_module']
                     : (isset($data['homepage_module']) ? (string) $data['homepage_module'] : null)
             );
+
+            $extracted = InAppNotificationPreferences::extractOverridesFromFormData(
+                array_merge($data, is_array($formState) ? $formState : [])
+            );
+            $data = $extracted['data'];
+            $data['notification_overrides'] = $extracted['overrides'];
         } else {
             $data['homepage_module'] = null;
+            $data['notification_overrides'] = null;
+            foreach (array_keys(InAppNotificationPreferences::formStateFromOverrides(null)) as $key) {
+                unset($data[$key]);
+            }
         }
 
         return $data;

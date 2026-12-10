@@ -14,6 +14,9 @@
                     <header class="dash-col__header">
                         <span class="dash-col__title">Notifications</span>
                         <div class="dash-col__header-actions">
+                            <button type="button" class="dash-col__header-btn" wire:click="mountAction('sendDirectMessage')" title="Send message" aria-label="Send message">
+                                Send
+                            </button>
                             <button type="button" class="dash-col__collapse" wire:click="toggleDashboardBlock('notifications')" title="{{ $collapsed ? 'Expand' : 'Collapse' }}" aria-label="{{ $collapsed ? 'Expand' : 'Collapse' }}" aria-expanded="{{ $collapsed ? 'false' : 'true' }}">{{ $collapsed ? '+' : '−' }}</button>
                             <span class="dash-col__count">{{ $notifications->count() }}</span>
                         </div>

@@ -3,10 +3,13 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationType;
+use App\Notifications\Concerns\GatesByNotificationType;
 use Illuminate\Notifications\Notification;
 
 class DocumentExpirationNotification extends Notification
 {
+    use GatesByNotificationType;
+
     /**
      * @param  'two_weeks'|'tomorrow'  $stage
      */
@@ -19,12 +22,9 @@ class DocumentExpirationNotification extends Notification
         public string $stage,
     ) {}
 
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
+    protected function notificationType(): NotificationType
     {
-        return ['database'];
+        return NotificationType::Personal;
     }
 
     /**

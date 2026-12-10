@@ -27,6 +27,7 @@ use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\Todo;
 use App\Models\User;
+use App\Filament\Admin\Concerns\SendsStaffDirectMessages;
 use App\Services\DashboardLayout;
 use App\Services\TodoStatusWorkflow;
 use App\Services\UnbalancedFinanceMonths;
@@ -54,6 +55,8 @@ use UnitEnum;
 
 class Dashboard extends Page
 {
+    use SendsStaffDirectMessages;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-home';
 
     protected static ?string $navigationLabel = 'Dashboard';
@@ -73,7 +76,7 @@ class Dashboard extends Page
     public bool $customizingDashboard = false;
 
     /**
-     * @var list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @var list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public array $dashboardColumns = [];
 
@@ -124,6 +127,26 @@ class Dashboard extends Page
         }
 
         return $map;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function limitBlocksMap(): array
+    {
+        $map = [];
+        foreach ($this->dashboardColumns as $column) {
+            foreach ($column['blocks'] as $block) {
+                $map[$block['id']] = DashboardLayout::normalizeLimit($block['limit'] ?? null, $block['id']);
+            }
+        }
+
+        return $map;
+    }
+
+    public function blockLimit(string $blockId): int
+    {
+        return $this->limitBlocksMap()[$blockId] ?? DashboardLayout::defaultLimitFor($blockId);
     }
 
     public function toggleCustomizingDashboard(): void
@@ -197,6 +220,7 @@ class Dashboard extends Page
     {
         $collapsed = $this->collapsedBlocksMap();
         $backgrounds = $this->backgroundBlocksMap();
+        $limits = $this->limitBlocksMap();
         $known = array_flip(DashboardLayout::blockIds());
         $seen = [];
         $columns = [];
@@ -222,6 +246,7 @@ class Dashboard extends Page
                     $id,
                     (bool) ($collapsed[$id] ?? false),
                     $backgrounds[$id] ?? null,
+                    $limits[$id] ?? null,
                 );
                 $seen[$id] = true;
             }
@@ -242,6 +267,7 @@ class Dashboard extends Page
                 $blockId,
                 (bool) ($collapsed[$blockId] ?? false),
                 $backgrounds[$blockId] ?? null,
+                $limits[$blockId] ?? null,
             );
         }
 
@@ -332,7 +358,7 @@ class Dashboard extends Page
             ->whereNotNull('deadline')
             ->with(['responsible', 'project'])
             ->orderBy('deadline')
-            ->limit(20)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_TASKS))
             ->get()
             ->map(function (Todo $todo): array {
                 $deadline = $todo->deadline;
@@ -386,13 +412,13 @@ class Dashboard extends Page
             ])
             ->orderByDesc('document_date')
             ->orderByDesc('id')
-            ->limit(80)
+            ->limit(max(80, $this->blockLimit(DashboardLayout::BLOCK_MISSING_APPROVALS) * 4))
             ->get()
             ->filter(function (Document $document) use ($user, $userId): bool {
                 return $document->currentUserHasPendingApproval($userId)
                     || $document->currentUserCanSign($user);
             })
-            ->take(20)
+            ->take($this->blockLimit(DashboardLayout::BLOCK_MISSING_APPROVALS))
             ->map(function (Document $document) use ($user, $userId): array {
                 $needsApproval = $document->currentUserHasPendingApproval($userId);
                 $needsSignature = $document->currentUserCanSign($user);
@@ -435,7 +461,7 @@ class Dashboard extends Page
             ->forUser((int) $userId)
             ->active()
             ->orderByDesc('updated_at')
-            ->limit(20)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_NOTES))
             ->get()
             ->map(fn (Note $note): array => [
                 'note' => $note,
@@ -1057,7 +1083,7 @@ class Dashboard extends Page
             ->with('supplier')
             ->orderByRaw('estimated_arrival is null')
             ->orderBy('estimated_arrival')
-            ->limit(5)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_CARGOS))
             ->get()
             ->map(function (Cargo $cargo): array {
                 $arrival = $cargo->estimated_arrival;
@@ -1092,7 +1118,7 @@ class Dashboard extends Page
         return DirectoryContact::query()
             ->whereNotNull('next_contact')
             ->orderBy('next_contact')
-            ->limit(10)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_CONTACTS))
             ->get()
             ->map(function (DirectoryContact $contact) use ($today): array {
                 $next = $contact->next_contact?->copy()->startOfDay();
@@ -1122,7 +1148,7 @@ class Dashboard extends Page
         return DirectoryContact::query()
             ->whereNotNull('last_contact')
             ->orderBy('last_contact')
-            ->limit(10)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_LAST_CONTACTS))
             ->get()
             ->map(fn (DirectoryContact $contact): array => [
                 'contact' => $contact,
@@ -1145,7 +1171,7 @@ class Dashboard extends Page
             ->whereNull('last_contact')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(10)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_NEVER_CONTACTS))
             ->get()
             ->map(fn (DirectoryContact $contact): array => [
                 'contact' => $contact,
@@ -1168,7 +1194,7 @@ class Dashboard extends Page
             ->with('user')
             ->orderByDesc('order_date')
             ->orderByDesc('id')
-            ->limit(20)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_ORDERS))
             ->get()
             ->map(fn (Order $order): array => [
                 'order' => $order,
@@ -1191,7 +1217,7 @@ class Dashboard extends Page
 
         return $user->notifications()
             ->latest()
-            ->limit(20)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_NOTIFICATIONS))
             ->get()
             ->map(fn ($notification): array => [
                 'notification' => $notification,
@@ -1244,7 +1270,7 @@ class Dashboard extends Page
                 return strcmp((string) ($left['due'] ?? '9999-12-31'), (string) ($right['due'] ?? '9999-12-31'));
             })
             ->values()
-            ->take(20);
+            ->take($this->blockLimit(DashboardLayout::BLOCK_MY_LATE_PAYMENTS));
     }
 
     /**
@@ -1267,7 +1293,7 @@ class Dashboard extends Page
                 return strcmp((string) ($left['due'] ?? '9999-12-31'), (string) ($right['due'] ?? '9999-12-31'));
             })
             ->values()
-            ->take(20);
+            ->take($this->blockLimit(DashboardLayout::BLOCK_CUSTOMER_LATE_PAYMENTS));
     }
 
     public function canSeeFinancesPayments(): bool
@@ -1427,7 +1453,7 @@ class Dashboard extends Page
             ->select('colors.*')
             ->selectRaw("{$metersSql} as stock_meters_total")
             ->orderByRaw("{$metersSql} asc")
-            ->limit(20)
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_STOCK_ALERTS))
             ->get()
             ->map(fn (Color $color): array => [
                 'color' => $color,

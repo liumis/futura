@@ -36,6 +36,18 @@ class DashboardLayoutTest extends TestCase
         $this->assertSame(DashboardLayout::blockIds(), array_values($ids));
     }
 
+    public function test_defaults_assign_semantic_backgrounds(): void
+    {
+        $blocks = collect(DashboardLayout::defaults())
+            ->flatMap(fn (array $column) => $column['blocks'])
+            ->keyBy('id');
+
+        $this->assertSame('#E4EDF7', $blocks[DashboardLayout::BLOCK_TASKS]['background']);
+        $this->assertSame('#E5EAF5', $blocks[DashboardLayout::BLOCK_ORDERS]['background']);
+        $this->assertSame('#EDE8F4', $blocks[DashboardLayout::BLOCK_NOTIFICATIONS]['background']);
+        $this->assertContains('#E4EDF7', DashboardLayout::backgroundPresets());
+    }
+
     public function test_toggle_collapsed_persists_per_user(): void
     {
         $user = $this->staffUser();
@@ -162,5 +174,33 @@ class DashboardLayoutTest extends TestCase
         $this->assertNull(DashboardLayout::normalizeBackground('not-a-color'));
         $this->assertSame('#AABBCC', DashboardLayout::normalizeBackground('#aAbBcC'));
         $this->assertSame('#AABBCC', DashboardLayout::normalizeBackground('#abc'));
+    }
+
+    public function test_block_limit_persists_and_clamps(): void
+    {
+        $user = $this->staffUser();
+
+        $this->assertSame(20, DashboardLayout::defaultLimitFor(DashboardLayout::BLOCK_ORDERS));
+        $this->assertSame(3, DashboardLayout::normalizeLimit(1, DashboardLayout::BLOCK_ORDERS));
+        $this->assertSame(50, DashboardLayout::normalizeLimit(999, DashboardLayout::BLOCK_ORDERS));
+
+        $saved = DashboardLayout::save($user, [
+            [
+                'id' => 'activity',
+                'blocks' => [
+                    [
+                        'id' => DashboardLayout::BLOCK_ORDERS,
+                        'collapsed' => false,
+                        'limit' => 7,
+                    ],
+                ],
+            ],
+        ]);
+
+        $orders = collect($saved)->flatMap(fn (array $col) => $col['blocks'])
+            ->firstWhere('id', DashboardLayout::BLOCK_ORDERS);
+
+        $this->assertSame(7, $orders['limit']);
+        $this->assertSame(7, DashboardLayout::limitMap($user->fresh())[DashboardLayout::BLOCK_ORDERS]);
     }
 }

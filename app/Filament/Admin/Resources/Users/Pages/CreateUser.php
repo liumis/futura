@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Users\Pages;
 use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\AdminHomepage;
+use App\Services\InAppNotificationPreferences;
 use Filament\Resources\Pages\CreateRecord;
 use Spatie\Permission\Models\Role;
 
@@ -74,8 +75,18 @@ class CreateUser extends CreateRecord
                     ? (string) $this->data['homepage_module']
                     : (isset($data['homepage_module']) ? (string) $data['homepage_module'] : null)
             );
+
+            $extracted = InAppNotificationPreferences::extractOverridesFromFormData(
+                array_merge($data, is_array($this->data ?? null) ? $this->data : [])
+            );
+            $data = $extracted['data'];
+            $data['notification_overrides'] = $extracted['overrides'];
         } else {
             $data['homepage_module'] = null;
+            $data['notification_overrides'] = null;
+            foreach (array_keys(InAppNotificationPreferences::formStateFromOverrides(null)) as $key) {
+                unset($data[$key]);
+            }
         }
 
         return $data;

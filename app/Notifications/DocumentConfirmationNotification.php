@@ -3,10 +3,13 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationType;
+use App\Notifications\Concerns\GatesByNotificationType;
 use Illuminate\Notifications\Notification;
 
 class DocumentConfirmationNotification extends Notification
 {
+    use GatesByNotificationType;
+
     public function __construct(
         public int $documentId,
         public string $documentName,
@@ -14,12 +17,9 @@ class DocumentConfirmationNotification extends Notification
         public string $dueAtLabel,
     ) {}
 
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
+    protected function notificationType(): NotificationType
     {
-        return ['database'];
+        return NotificationType::Personal;
     }
 
     /**

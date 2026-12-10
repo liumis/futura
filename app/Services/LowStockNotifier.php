@@ -46,13 +46,10 @@ class LowStockNotifier
     private static function recipients(): Collection
     {
         return User::query()
-            ->whereNotNull('notification_types')
+            ->whereDoesntHave('roles', fn ($query) => $query->where('name', User::ROLE_CUSTOMER))
+            ->with('roles')
             ->get()
-            ->filter(fn (User $user): bool => in_array(
-                NotificationType::LowStock->value,
-                (array) ($user->notification_types ?? []),
-                true,
-            ))
+            ->filter(fn (User $user): bool => $user->wantsNotification(NotificationType::LowStock))
             ->values();
     }
 

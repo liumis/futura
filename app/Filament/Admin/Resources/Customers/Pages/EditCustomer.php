@@ -61,7 +61,7 @@ class EditCustomer extends EditRecord
         }
 
         $this->pendingRoleIds = $rolesState;
-        unset($data['roles'], $data['modules'], $data['homepage_module'], $data['notification_types']);
+        unset($data['roles'], $data['modules'], $data['homepage_module'], $data['notification_overrides'], $data['notification_types']);
 
         $data['modules'] = null;
         $data['homepage_module'] = null;

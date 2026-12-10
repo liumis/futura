@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Enums\AdminModule;
 use App\Enums\NotificationType;
 use App\Services\AdminHomepage;
+use App\Services\InAppNotificationPreferences;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -384,7 +385,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         'company_shipping_address',
         'company_code',
         'company_vat',
-        'notification_types',
+        'notification_overrides',
         'modules',
         'homepage_module',
         'dashboard_layout',
@@ -416,7 +417,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             'no_shipping' => 'boolean',
             'is_stable_forecast' => 'boolean',
             'payment_term' => 'integer',
-            'notification_types' => 'array',
+            'notification_overrides' => 'array',
             'modules' => 'array',
             'dashboard_layout' => 'array',
             'order_create_draft' => 'array',
@@ -426,7 +427,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
 
     public function wantsNotification(NotificationType $type): bool
     {
-        return in_array($type->value, (array) ($this->notification_types ?? []), true);
+        return InAppNotificationPreferences::userWants($this, $type);
     }
 
     public function orders(): HasMany

@@ -146,12 +146,23 @@ class UserResource extends Resource
                         && filled($get('roles'))
                         && ! User::formStateIncludesCustomerRole($get('roles'))),
 
-                Forms\Components\Select::make('notification_types')
-                    ->label('Notifications')
-                    ->helperText('Notification types this user should receive.')
-                    ->options(NotificationType::options())
-                    ->multiple()
-                    ->native(false)
+                Section::make('In-app notifications')
+                    ->description('Role defaults apply unless you force On or Off.')
+                    ->schema(
+                        collect(NotificationType::cases())
+                            ->map(fn (NotificationType $type): Forms\Components\Select => Forms\Components\Select::make('notification_override_'.$type->value)
+                                ->label($type->label())
+                                ->options([
+                                    'default' => 'Role default',
+                                    'on' => 'Always on',
+                                    'off' => 'Always off',
+                                ])
+                                ->default('default')
+                                ->native(false)
+                                ->required())
+                            ->all()
+                    )
+                    ->columns(3)
                     ->visible(fn (callable $get): bool => ! $customersOnly
                         && filled($get('roles'))
                         && ! User::formStateIncludesCustomerRole($get('roles')))

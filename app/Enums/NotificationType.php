@@ -7,6 +7,7 @@ enum NotificationType: string
     case CustomerOrders = 'customer_orders';
     case LowStock = 'low_stock';
     case Personal = 'personal';
+    case Direct = 'direct';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum NotificationType: string
             self::CustomerOrders => 'Customer orders',
             self::LowStock => 'Low stock',
             self::Personal => 'Personal',
+            self::Direct => 'Direct messages',
         };
     }
 

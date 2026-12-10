@@ -34,8 +34,14 @@ class DashboardLayout
 
     public const DEFAULT_BACKGROUND = '#FFFFFF';
 
+    public const MIN_LIMIT = 3;
+
+    public const MAX_LIMIT = 50;
+
+    public const DEFAULT_LIMIT = 10;
+
     /**
-     * Soft presets shown next to the free color picker.
+     * Soft but readable washes for the color picker (white first, then by hue).
      *
      * @return list<string>
      */
@@ -43,13 +49,82 @@ class DashboardLayout
     {
         return [
             '#FFFFFF',
-            '#F7F4EF',
-            '#F3F6F2',
-            '#EEF3F8',
-            '#F8F0F2',
-            '#F8F5E9',
-            '#F2F2F2',
+            '#F5E6D3', // warm amber
+            '#F5EFDA', // paper
+            '#E6F0E5', // sage
+            '#E3F0EC', // teal
+            '#E4EDF7', // steel blue
+            '#E5EAF5', // indigo
+            '#EDE8F4', // violet
+            '#F3E9E3', // peach
+            '#F5E4E6', // rose
+            '#ECEAF0', // cool gray
         ];
+    }
+
+    /**
+     * Semantic starting colors for the default layout (calm, distinct by purpose).
+     *
+     * @return array<string, string>
+     */
+    public static function defaultBackgrounds(): array
+    {
+        return [
+            self::BLOCK_MISSING_APPROVALS => '#F5E6D3',
+            self::BLOCK_TASKS => '#E4EDF7',
+            self::BLOCK_NOTES => '#F5EFDA',
+            self::BLOCK_CARGOS => '#E3F0EC',
+            self::BLOCK_CONTACTS => '#E6F0E5',
+            self::BLOCK_LAST_CONTACTS => '#ECEAF0',
+            self::BLOCK_NEVER_CONTACTS => '#F3E9E3',
+            self::BLOCK_ORDERS => '#E5EAF5',
+            self::BLOCK_NOTIFICATIONS => '#EDE8F4',
+            self::BLOCK_MY_LATE_PAYMENTS => '#F5E4E6',
+            self::BLOCK_CUSTOMER_LATE_PAYMENTS => '#F5E6D3',
+            self::BLOCK_STOCK_ALERTS => '#F5EFDA',
+        ];
+    }
+
+    public static function defaultBackgroundFor(string $blockId): ?string
+    {
+        return self::normalizeBackground(self::defaultBackgrounds()[$blockId] ?? null);
+    }
+
+    /**
+     * Default row count per block (before View more).
+     *
+     * @return array<string, int>
+     */
+    public static function defaultLimits(): array
+    {
+        return [
+            self::BLOCK_MISSING_APPROVALS => 20,
+            self::BLOCK_TASKS => 20,
+            self::BLOCK_NOTES => 20,
+            self::BLOCK_CARGOS => 5,
+            self::BLOCK_CONTACTS => 10,
+            self::BLOCK_LAST_CONTACTS => 10,
+            self::BLOCK_NEVER_CONTACTS => 10,
+            self::BLOCK_ORDERS => 20,
+            self::BLOCK_NOTIFICATIONS => 20,
+            self::BLOCK_MY_LATE_PAYMENTS => 20,
+            self::BLOCK_CUSTOMER_LATE_PAYMENTS => 20,
+            self::BLOCK_STOCK_ALERTS => 20,
+        ];
+    }
+
+    public static function defaultLimitFor(string $blockId): int
+    {
+        return self::defaultLimits()[$blockId] ?? self::DEFAULT_LIMIT;
+    }
+
+    public static function normalizeLimit(mixed $limit, string $blockId): int
+    {
+        if (! is_numeric($limit)) {
+            return self::defaultLimitFor($blockId);
+        }
+
+        return max(self::MIN_LIMIT, min(self::MAX_LIMIT, (int) $limit));
     }
 
     /**
@@ -97,7 +172,7 @@ class DashboardLayout
     /**
      * Default 3-column layout (fits MacBook / ~1280–1440px content widths).
      *
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function defaults(): array
     {
@@ -105,47 +180,52 @@ class DashboardLayout
             [
                 'id' => 'ops',
                 'blocks' => [
-                    self::defaultBlock(self::BLOCK_MISSING_APPROVALS),
-                    self::defaultBlock(self::BLOCK_TASKS),
-                    self::defaultBlock(self::BLOCK_NOTES),
+                    self::defaultBlock(self::BLOCK_MISSING_APPROVALS, background: self::defaultBackgroundFor(self::BLOCK_MISSING_APPROVALS)),
+                    self::defaultBlock(self::BLOCK_TASKS, background: self::defaultBackgroundFor(self::BLOCK_TASKS)),
+                    self::defaultBlock(self::BLOCK_NOTES, background: self::defaultBackgroundFor(self::BLOCK_NOTES)),
                 ],
             ],
             [
                 'id' => 'pipeline',
                 'blocks' => [
-                    self::defaultBlock(self::BLOCK_CARGOS),
-                    self::defaultBlock(self::BLOCK_CONTACTS),
-                    self::defaultBlock(self::BLOCK_LAST_CONTACTS),
-                    self::defaultBlock(self::BLOCK_NEVER_CONTACTS),
+                    self::defaultBlock(self::BLOCK_CARGOS, background: self::defaultBackgroundFor(self::BLOCK_CARGOS)),
+                    self::defaultBlock(self::BLOCK_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_CONTACTS)),
+                    self::defaultBlock(self::BLOCK_LAST_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_LAST_CONTACTS)),
+                    self::defaultBlock(self::BLOCK_NEVER_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_NEVER_CONTACTS)),
                 ],
             ],
             [
                 'id' => 'activity',
                 'blocks' => [
-                    self::defaultBlock(self::BLOCK_ORDERS),
-                    self::defaultBlock(self::BLOCK_NOTIFICATIONS),
-                    self::defaultBlock(self::BLOCK_MY_LATE_PAYMENTS),
-                    self::defaultBlock(self::BLOCK_CUSTOMER_LATE_PAYMENTS),
-                    self::defaultBlock(self::BLOCK_STOCK_ALERTS),
+                    self::defaultBlock(self::BLOCK_ORDERS, background: self::defaultBackgroundFor(self::BLOCK_ORDERS)),
+                    self::defaultBlock(self::BLOCK_NOTIFICATIONS, background: self::defaultBackgroundFor(self::BLOCK_NOTIFICATIONS)),
+                    self::defaultBlock(self::BLOCK_MY_LATE_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_MY_LATE_PAYMENTS)),
+                    self::defaultBlock(self::BLOCK_CUSTOMER_LATE_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_CUSTOMER_LATE_PAYMENTS)),
+                    self::defaultBlock(self::BLOCK_STOCK_ALERTS, background: self::defaultBackgroundFor(self::BLOCK_STOCK_ALERTS)),
                 ],
             ],
         ];
     }
 
     /**
-     * @return array{id: string, collapsed: bool, background: ?string}
+     * @return array{id: string, collapsed: bool, background: ?string, limit: int}
      */
-    public static function defaultBlock(string $id, bool $collapsed = false, ?string $background = null): array
-    {
+    public static function defaultBlock(
+        string $id,
+        bool $collapsed = false,
+        ?string $background = null,
+        mixed $limit = null,
+    ): array {
         return [
             'id' => $id,
             'collapsed' => $collapsed,
             'background' => self::normalizeBackground($background),
+            'limit' => self::normalizeLimit($limit, $id),
         ];
     }
 
     /**
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function forUser(User $user): array
     {
@@ -154,7 +234,7 @@ class DashboardLayout
 
     /**
      * @param  mixed  $raw
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function normalize(mixed $raw): array
     {
@@ -191,6 +271,7 @@ class DashboardLayout
                             $blockId,
                             (bool) ($block['collapsed'] ?? false),
                             isset($block['background']) ? (string) $block['background'] : null,
+                            $block['limit'] ?? null,
                         );
                         $blocks[] = $normalizedBlock;
                         $metaById[$blockId] = $normalizedBlock;
@@ -217,7 +298,8 @@ class DashboardLayout
                 $blocks[] = self::defaultBlock(
                     $block['id'],
                     $metaById[$block['id']]['collapsed'] ?? $block['collapsed'],
-                    $metaById[$block['id']]['background'] ?? null,
+                    $metaById[$block['id']]['background'] ?? $block['background'],
+                    $metaById[$block['id']]['limit'] ?? $block['limit'],
                 );
                 $seen[$block['id']] = true;
             }
@@ -236,8 +318,8 @@ class DashboardLayout
     /**
      * Keep at most MAX_COLUMNS; spill leftover blocks into the last kept column.
      *
-     * @param  list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>  $columns
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @param  list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>  $columns
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function capColumns(array $columns): array
     {
@@ -261,8 +343,8 @@ class DashboardLayout
     }
 
     /**
-     * @param  list<array{id?: string, blocks?: list<array{id?: string, collapsed?: bool, background?: ?string}>}>  $columns
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @param  list<array{id?: string, blocks?: list<array{id?: string, collapsed?: bool, background?: ?string, limit?: int}>}>  $columns
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function save(User $user, array $columns): array
     {
@@ -285,7 +367,7 @@ class DashboardLayout
     }
 
     /**
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function toggleCollapsed(User $user, string $blockId, ?bool $collapsed = null): array
     {
@@ -313,7 +395,7 @@ class DashboardLayout
     }
 
     /**
-     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string}>}>
+     * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
     public static function setBackground(User $user, string $blockId, ?string $background): array
     {
@@ -369,6 +451,23 @@ class DashboardLayout
         foreach (self::forUser($user) as $column) {
             foreach ($column['blocks'] as $block) {
                 $map[$block['id']] = $block['background'];
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Flat map of block id => row limit.
+     *
+     * @return array<string, int>
+     */
+    public static function limitMap(User $user): array
+    {
+        $map = [];
+        foreach (self::forUser($user) as $column) {
+            foreach ($column['blocks'] as $block) {
+                $map[$block['id']] = self::normalizeLimit($block['limit'] ?? null, $block['id']);
             }
         }
 

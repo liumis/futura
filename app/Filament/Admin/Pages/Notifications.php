@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Enums\AdminModule;
+use App\Filament\Admin\Concerns\SendsStaffDirectMessages;
 use App\Services\LowStockNotifier;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -13,6 +14,8 @@ use Illuminate\Support\Collection;
 
 class Notifications extends Page
 {
+    use SendsStaffDirectMessages;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-bell';
 
     protected static bool $shouldRegisterNavigation = false;
@@ -22,6 +25,13 @@ class Notifications extends Page
     protected static ?string $slug = 'notifications';
 
     protected string $view = 'filament.admin.pages.notifications';
+
+    /**
+     * @var list<string>
+     */
+    public array $selected = [];
+
+    public bool $selectAll = false;
 
     public static function canAccess(): bool
     {
@@ -47,9 +57,34 @@ class Notifications extends Page
         return $user->notifications()->latest()->get();
     }
 
+    /**
+     * @return list<string>
+     */
+    protected function notificationIds(): array
+    {
+        return $this->getNotifications()
+            ->map(fn (DatabaseNotification $notification): string => (string) $notification->getKey())
+            ->values()
+            ->all();
+    }
+
+    public function updatedSelectAll(bool $value): void
+    {
+        $this->selected = $value ? $this->notificationIds() : [];
+    }
+
+    public function updatedSelected(): void
+    {
+        $ids = $this->notificationIds();
+        $this->selectAll = $ids !== [] && count($this->selected) === count($ids)
+            && collect($this->selected)->diff($ids)->isEmpty();
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            $this->sendDirectMessageAction(),
+
             Action::make('checkLowStock')
                 ->label('Check low stock now')
                 ->icon('heroicon-o-exclamation-triangle')
@@ -69,6 +104,19 @@ class Notifications extends Page
                         ->send();
                 }),
 
+            Action::make('hideSelected')
+                ->label(fn (): string => $this->selected === []
+                    ? 'Hide selected'
+                    : 'Hide selected ('.count($this->selected).')')
+                ->icon('heroicon-o-eye-slash')
+                ->color('gray')
+                ->disabled(fn (): bool => $this->selected === [])
+                ->requiresConfirmation()
+                ->modalHeading('Hide selected notifications?')
+                ->modalDescription('They will be removed from your list.')
+                ->modalSubmitActionLabel('Hide')
+                ->action(fn () => $this->hideSelectedNotifications()),
+
             Action::make('markAllAsRead')
                 ->label('Mark all as read')
                 ->color('gray')
@@ -77,6 +125,28 @@ class Notifications extends Page
                     auth()->user()?->unreadNotifications->markAsRead();
                 }),
         ];
+    }
+
+    public function hideSelectedNotifications(): void
+    {
+        $user = auth()->user();
+        $ids = array_values(array_filter($this->selected, fn (mixed $id): bool => filled($id)));
+
+        if ($user === null || $ids === []) {
+            return;
+        }
+
+        $deleted = $user->notifications()->whereIn('id', $ids)->delete();
+
+        $this->selected = [];
+        $this->selectAll = false;
+
+        Notification::make()
+            ->title($deleted === 1
+                ? '1 notification hidden'
+                : $deleted.' notifications hidden')
+            ->success()
+            ->send();
     }
 
     public function deleteNotification(string $notificationId): void
@@ -94,9 +164,14 @@ class Notifications extends Page
         }
 
         $notification->delete();
+        $this->selected = array_values(array_filter(
+            $this->selected,
+            fn (string $id): bool => $id !== (string) $notificationId,
+        ));
+        $this->updatedSelected();
 
         Notification::make()
-            ->title('Notification deleted')
+            ->title('Notification hidden')
             ->success()
             ->send();
     }

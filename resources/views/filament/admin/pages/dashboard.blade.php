@@ -440,6 +440,27 @@
             color: #222222;
             border-color: #222222;
         }
+        .dash-layout-item__limit {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #6B6B6B;
+        }
+        .dash-layout-item__limit input {
+            width: 44px;
+            height: 22px;
+            border: 1px solid #C9C9C9;
+            background: #FFFFFF;
+            color: #222222;
+            font: inherit;
+            font-size: 12px;
+            text-align: center;
+            padding: 0 4px;
+        }
         .dash-layout-item__colors {
             display: inline-flex;
             align-items: center;
@@ -647,9 +668,9 @@
         <div class="dash-layout-bar">
             <p class="dash-layout-bar__hint">
                 @if ($this->customizingDashboard)
-                    Drag columns and blocks (max {{ \App\Services\DashboardLayout::MAX_COLUMNS }} columns). Set opened/collapsed and background color per block.
+                    Drag columns and blocks (max {{ \App\Services\DashboardLayout::MAX_COLUMNS }} columns). Set rows shown, opened/collapsed, and background per block.
                 @else
-                    Layout is personal — reorder, collapse, and tint blocks for yourself.
+                    Layout is personal — reorder, set row counts, collapse, and tint blocks for yourself.
                 @endif
             </p>
             <div class="dash-layout-bar__actions">
@@ -690,6 +711,17 @@
                                     >
                                         <span class="dash-layout-item__handle" title="Drag">⋮⋮</span>
                                         <span class="dash-layout-item__label" x-text="labels[block.id] || block.id"></span>
+                                        <label class="dash-layout-item__limit" title="Rows shown before View more">
+                                            <span>Rows</span>
+                                            <input
+                                                type="number"
+                                                min="{{ \App\Services\DashboardLayout::MIN_LIMIT }}"
+                                                max="{{ \App\Services\DashboardLayout::MAX_LIMIT }}"
+                                                :value="block.limit"
+                                                x-on:change="setLimit(block.id, $event.target.value)"
+                                                aria-label="Rows to show"
+                                            >
+                                        </label>
                                         <div class="dash-layout-item__colors" title="Block background">
                                             <template x-for="preset in presets" :key="preset">
                                                 <button
@@ -784,6 +816,26 @@
                                     return block;
                                 }
                                 return { ...block, background: normalized };
+                            }),
+                        }));
+                        this.columns = next;
+                        this.$wire.set('dashboardColumns', next);
+                    },
+                    setLimit(blockId, value) {
+                        const min = {{ \App\Services\DashboardLayout::MIN_LIMIT }};
+                        const max = {{ \App\Services\DashboardLayout::MAX_LIMIT }};
+                        let limit = parseInt(value, 10);
+                        if (!Number.isFinite(limit)) {
+                            return;
+                        }
+                        limit = Math.max(min, Math.min(max, limit));
+                        const next = (this.columns || []).map((column) => ({
+                            ...column,
+                            blocks: (column.blocks || []).map((block) => {
+                                if (block.id !== blockId) {
+                                    return block;
+                                }
+                                return { ...block, limit };
                             }),
                         }));
                         this.columns = next;

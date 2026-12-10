@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Notifications\NewOrderNotification;
 use App\Support\Money;
 use Illuminate\Support\Collection;
-use Spatie\Permission\Models\Role;
 
 class OrderNotifier
 {
@@ -75,21 +74,18 @@ class OrderNotifier
     }
 
     /**
-     * Admin users who opted in to customer order notifications (excluding the actor).
+     * Staff who want customer-order notifications (excluding the actor).
      *
      * @return Collection<int, User>
      */
     private static function recipients(): Collection
     {
-        if (! Role::query()->where('name', 'admin')->where('guard_name', 'web')->exists()) {
-            return collect();
-        }
-
         $actorId = auth()->id();
 
         return User::query()
-            ->role('admin')
+            ->whereDoesntHave('roles', fn ($query) => $query->where('name', User::ROLE_CUSTOMER))
             ->when($actorId !== null, fn ($query) => $query->whereKeyNot($actorId))
+            ->with('roles')
             ->get()
             ->filter(fn (User $user): bool => $user->wantsNotification(NotificationType::CustomerOrders))
             ->values();

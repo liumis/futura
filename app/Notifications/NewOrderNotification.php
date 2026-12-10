@@ -3,25 +3,24 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationType;
+use App\Notifications\Concerns\GatesByNotificationType;
 use Illuminate\Notifications\Notification;
 
 class NewOrderNotification extends Notification
 {
+    use GatesByNotificationType;
+
     public function __construct(
         public int $orderId,
         public string $customerLabel,
         public string $totalFormatted,
         public string $statusLabel,
         public string $url,
-    ) {
-    }
+    ) {}
 
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
+    protected function notificationType(): NotificationType
     {
-        return ['database'];
+        return NotificationType::CustomerOrders;
     }
 
     /**
