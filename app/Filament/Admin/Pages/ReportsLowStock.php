@@ -78,25 +78,7 @@ class ReportsLowStock extends Page implements HasTable
                     })
                     ->color('danger')
                     ->weight('semibold')
-                    ->summarize(Tables\Columns\Summarizers\Summarizer::make()
-                        ->label('Total')
-                        ->using(function (mixed $livewire) use ($metersSql): string {
-                            if (! is_object($livewire) || ! method_exists($livewire, 'getFilteredSortedTableQuery')) {
-                                return QuantityTableSummaries::formatMeters(0);
-                            }
-
-                            /** @var Builder|null $query */
-                            $query = $livewire->getFilteredSortedTableQuery();
-                            if ($query === null) {
-                                return QuantityTableSummaries::formatMeters(0);
-                            }
-
-                            $total = (float) (clone $query)->toBase()
-                                ->selectRaw("COALESCE(SUM({$metersSql}), 0) as aggregate")
-                                ->value('aggregate');
-
-                            return QuantityTableSummaries::formatMeters($total);
-                        })),
+                    ->summarize(QuantityTableSummaries::subqueryColumnTotal('stock_meters_total')),
 
                 DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('recommended_stock')

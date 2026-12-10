@@ -9,6 +9,8 @@ use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shared Filament table footer totals for quantity / meters / EUR lists.
@@ -51,18 +53,25 @@ final class QuantityTableSummaries
     {
         return Summarizer::make()
             ->label($label)
-            ->using(function (mixed $livewire): string {
-                $query = self::filteredQuery($livewire);
-                if ($query === null) {
-                    return self::formatMeters(0);
-                }
-
+            ->using(function (QueryBuilder $query): string {
+                // Filament passes a Query\Builder wrapping the filtered table as a subquery.
+                // Use sum() so only the aggregate is selected (MySQL ONLY_FULL_GROUP_BY).
                 $sql = Product::stockMetersSqlExpression();
-                $total = (float) (clone $query)->toBase()
-                    ->selectRaw("COALESCE(SUM({$sql}), 0) as aggregate")
-                    ->value('aggregate');
+                $total = (float) $query->sum(DB::raw($sql));
 
                 return self::formatMeters($total);
+            });
+    }
+
+    /**
+     * Footer total for a numeric column already selected on the filtered subquery (e.g. stock_meters_total).
+     */
+    public static function subqueryColumnTotal(string $column, string $label = 'Total'): Summarizer
+    {
+        return Summarizer::make()
+            ->label($label)
+            ->using(function (QueryBuilder $query) use ($column): string {
+                return self::formatMeters((float) $query->sum($column));
             });
     }
 

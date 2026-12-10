@@ -78,14 +78,6 @@ class Stock extends Page implements HasTable
             ->query(fn (): Builder => Product::query()->with(['productType', 'color.collection']))
             ->columns([
                 DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('productType.name')
-                        ->label('Type')
-                        ->sortable()
-                        ->toggleable(),
-                    'product_type',
-                ),
-
-                DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('color.collection.name')
                         ->label('Collection')
                         ->searchable()
@@ -285,19 +277,6 @@ class Stock extends Page implements HasTable
     protected function doubleClickCellEditFields(): array
     {
         return [
-            'product_type' => [
-                'label' => 'Type',
-                'form' => fn (): Select => Select::make('value')
-                    ->label('Type')
-                    ->options(fn (): array => ProductType::query()->orderBy('name')->pluck('name', 'id')->all())
-                    ->searchable()
-                    ->required(),
-                'fill' => fn (Product $record): ?int => $record->product_type_id,
-                'save' => function (Product $record, mixed $value): void {
-                    $typeId = (int) $this->doubleClickValidate($value, ['required', 'integer', 'exists:product_types,id']);
-                    $record->update(['product_type_id' => $typeId]);
-                },
-            ],
             'collection' => [
                 'label' => 'Collection',
                 'description' => 'Updates the color’s collection for every product that shares this color.',

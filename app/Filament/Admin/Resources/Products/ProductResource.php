@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Products;
 
 use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Models\Collection;
 use App\Models\Color;
 use App\Models\Product;
 use App\Models\ProductType;
@@ -14,11 +15,13 @@ use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class ProductResource extends Resource
@@ -49,7 +52,41 @@ class ProductResource extends Resource
                     ->required()
                     ->live()
                     ->native(false)
-                    ->default(fn (): ?int => ProductType::artificialLeatherId()),
+                    ->default(fn (): ?int => ProductType::artificialLeatherId())
+                    ->createOptionForm([
+                        Forms\Components\TextInput::make('name')
+                            ->label('Name')
+                            ->required()
+                            ->maxLength(255)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
+                                if (filled($get('key'))) {
+                                    return;
+                                }
+
+                                $set('key', filled($state) ? Str::slug($state, '_') : null);
+                            }),
+                        Forms\Components\TextInput::make('key')
+                            ->label('Key')
+                            ->required()
+                            ->maxLength(255)
+                            ->unique(ProductType::class, 'key')
+                            ->helperText('Internal key (e.g. artificial_leather). Cannot be changed later.'),
+                        Forms\Components\Toggle::make('requires_color')
+                            ->label('Requires collection & color')
+                            ->helperText('When off, products are single-level (no collection or color).')
+                            ->default(true),
+                    ])
+                    ->createOptionModalHeading('New product type')
+                    ->createOptionUsing(function (array $data): int {
+                        $type = ProductType::query()->create([
+                            'name' => trim((string) ($data['name'] ?? '')),
+                            'key' => trim((string) ($data['key'] ?? '')),
+                            'requires_color' => (bool) ($data['requires_color'] ?? true),
+                        ]);
+
+                        return (int) $type->getKey();
+                    }),
 
                 Forms\Components\Select::make('color_id')
                     ->relationship(
@@ -68,7 +105,74 @@ class ProductResource extends Resource
                     ->searchable(['color_name', 'color_code'])
                     ->preload()
                     ->required(fn (Get $get): bool => self::typeRequiresColor($get('product_type_id')))
-                    ->label('Color'),
+                    ->visible(fn (Get $get): bool => self::typeRequiresColor($get('product_type_id')))
+                    ->label('Color')
+                    ->createOptionForm([
+                        Forms\Components\Select::make('collection_id')
+                            ->label('Collection')
+                            ->options(fn (): array => Collection::query()
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->required()
+                            ->native(false)
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('Name')
+                                    ->required()
+                                    ->maxLength(255),
+                            ])
+                            ->createOptionModalHeading('New collection')
+                            ->createOptionUsing(function (array $data): int {
+                                $collection = Collection::query()->create([
+                                    'name' => trim((string) ($data['name'] ?? '')),
+                                ]);
+
+                                return (int) $collection->getKey();
+                            }),
+                        Forms\Components\TextInput::make('color_code')
+                            ->label('Color code')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('color_name')
+                            ->label('Color name')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('recommended_stock')
+                            ->label('Recommended stock')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->default(200)
+                            ->suffix('m')
+                            ->required(),
+                        Forms\Components\TextInput::make('default_order')
+                            ->label('Default order')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->default(10)
+                            ->suffix('rolls')
+                            ->required(),
+                        Forms\Components\ColorPicker::make('hex')
+                            ->label('Real color')
+                            ->hex()
+                            ->nullable(),
+                    ])
+                    ->createOptionModalHeading('New color')
+                    ->createOptionUsing(function (array $data): int {
+                        $color = Color::query()->create([
+                            'collection_id' => (int) $data['collection_id'],
+                            'color_code' => trim((string) ($data['color_code'] ?? '')),
+                            'color_name' => trim((string) ($data['color_name'] ?? '')),
+                            'recommended_stock' => (int) ($data['recommended_stock'] ?? 200),
+                            'default_order' => (int) ($data['default_order'] ?? 10),
+                            'hex' => filled($data['hex'] ?? null) ? (string) $data['hex'] : null,
+                        ]);
+
+                        return (int) $color->getKey();
+                    }),
 
                 Forms\Components\TextInput::make('name')
                     ->label(fn (Get $get): string => self::typeRequiresColor($get('product_type_id')) ? 'Size (m)' : 'Name')

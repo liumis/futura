@@ -68,7 +68,8 @@ class ReportsLowStockTest extends TestCase
             ->assertCanSeeTableRecords([$low])
             ->assertCanNotSeeTableRecords([$ok, $zeroRecommended])
             ->assertSee('Arctic')
-            ->assertSee('Total stock (m)');
+            ->assertSee('Total stock (m)')
+            ->assertSee('Low stock summary');
     }
 
     public function test_aggregates_color_stock_across_products_and_ignores_catalog(): void

@@ -33,7 +33,6 @@ class StockExcelImportTest extends TestCase
             ->assertSee('Stock items')
             ->assertSee('Stock (m)')
             ->assertSee('Write off')
-            ->assertSee('Type')
             ->assertSee('Collection');
     }
 
