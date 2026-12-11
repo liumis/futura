@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Shareholders;
 
+use App\Models\Document;
 use App\Models\Shareholder;
 use App\Support\UploadLimits;
 use BackedEnum;
@@ -90,7 +91,7 @@ class ShareholderResource extends Resource
                         }
 
                         $document = $record->shareCertificateDocument;
-                        if ($document === null) {
+                        if (! $document instanceof Document) {
                             return 'No confirming document attached yet.';
                         }
 

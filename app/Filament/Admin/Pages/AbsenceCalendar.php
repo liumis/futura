@@ -263,7 +263,7 @@ class AbsenceCalendar extends Page
         $this->timesheetPreviewPeriodLabel = sprintf(
             '%d m. %s',
             $year,
-            WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month] ?? sprintf('%02d', $month),
+            WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month],
         );
         $this->timesheetPreviewEmployeeCount = count($employeeIds);
 

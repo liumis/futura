@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -13,7 +14,7 @@ class LeaveRequestOrderPdfGenerator
     {
         $leave->loadMissing(['employee', 'leaveRequestType', 'confirmedBy', 'document']);
         $company = CompanySetting::instance();
-        $employee = $leave->employee;
+        $employee = $leave->employee instanceof Employee ? $leave->employee : null;
         $approver = $leave->confirmedBy;
         $approverName = $approver?->fullName() ?: (string) ($approver?->email ?? '—');
 

@@ -60,7 +60,10 @@ class ContractExpirationNotifier
             }
 
             $employeeName = $employee->fullName();
-            $validToLabel = $contract->valid_to?->toDateString() ?? $validToDate;
+            $validTo = $contract->valid_to;
+            $validToLabel = $validTo instanceof \Carbon\CarbonInterface
+                ? $validTo->toDateString()
+                : (filled($validTo) ? Carbon::parse((string) $validTo)->toDateString() : $validToDate);
             $url = self::contractUrl($contract);
 
             $employeeUser = $employee->user;

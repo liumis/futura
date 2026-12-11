@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
 use App\Support\Money;
 use App\Support\PdfBilingual;
@@ -24,7 +25,7 @@ class EmployeeBonusOrderPdfGenerator
     public static function build(EmployeeMonthlyPayment $payment): array
     {
         $payment->loadMissing('employee');
-        $employee = $payment->employee;
+        $employee = $payment->employee instanceof Employee ? $payment->employee : null;
         $company = CompanySetting::instance();
         $paymentDate = Carbon::parse((string) $payment->payment_date)->startOfDay();
         $monthGenitive = PayrollAccrualJournalPdfGenerator::MONTH_NAMES_GENITIVE_LT[(int) $paymentDate->month]

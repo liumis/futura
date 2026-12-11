@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -12,15 +13,16 @@ class EmployeeContractTerminationPdfGenerator
     public static function generate(EmployeeContract $contract): string
     {
         $contract->loadMissing('employee');
+        $employee = $contract->employee instanceof Employee ? $contract->employee : null;
 
         ActivityLogger::logReportDownloaded('Employee contract termination PDF', 'pdf', $contract, [
-            'employee' => $contract->employee?->fullName(),
+            'employee' => $employee?->fullName(),
             'contract_id' => $contract->getKey(),
         ]);
 
         return Pdf::loadView('pdf.employee-contract-termination', [
             'contract' => $contract,
-            'employee' => $contract->employee,
+            'employee' => $employee,
             'company' => CompanySetting::instance(),
             't' => PdfBilingual::merge([
                 'employer' => 'Darbdavys',
@@ -63,7 +65,7 @@ class EmployeeContractTerminationPdfGenerator
                 'reason' => 'Reason',
                 'footer' => 'This document is prepared for electronic signing via Dokobit. After all selected parties have signed, the employment contract ends on the termination date and the employee is marked inactive.',
             ]),
-            'employeePosition' => $contract->employee?->positionLabel(),
+            'employeePosition' => $employee?->positionLabel(),
         ])
             ->setPaper('a4', 'portrait')
             ->output();

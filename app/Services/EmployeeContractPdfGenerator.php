@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Support\Money;
 use App\Support\PdfBilingual;
@@ -13,16 +14,17 @@ class EmployeeContractPdfGenerator
     public static function generate(EmployeeContract $contract): string
     {
         $contract->loadMissing('employee');
+        $employee = $contract->employee instanceof Employee ? $contract->employee : null;
 
         ActivityLogger::logReportDownloaded('Employee contract PDF', 'pdf', $contract, [
-            'employee' => $contract->employee?->fullName(),
+            'employee' => $employee?->fullName(),
             'contract_id' => $contract->getKey(),
         ]);
 
         return Pdf::loadView('pdf.employee-contract', [
             'contract' => $contract,
-            'employee' => $contract->employee,
-            'employeePosition' => $contract->employee?->positionLabel(),
+            'employee' => $employee,
+            'employeePosition' => $employee?->positionLabel(),
             'company' => CompanySetting::instance(),
             't' => PdfBilingual::merge([
                 'employer' => 'Darbdavys',
