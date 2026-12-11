@@ -48,7 +48,25 @@ class ShareholderResource extends Resource
 
                 Forms\Components\TextInput::make('certificate_number')
                     ->label('Certificate number')
-                    ->maxLength(64),
+                    ->maxLength(64)
+                    ->helperText('From the share certificate (akcijų sertifikatas).'),
+
+                Forms\Components\DatePicker::make('certificate_issued_at')
+                    ->label('Certificate issued')
+                    ->native(false),
+
+                Forms\Components\TextInput::make('shares_count')
+                    ->label('Shares (units)')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0),
+
+                Forms\Components\TextInput::make('share_nominal_value')
+                    ->label('Nominal value / share')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.01)
+                    ->prefix('€'),
 
                 Forms\Components\TextInput::make('shareholder_percentage')
                     ->label('Shareholder percent')
@@ -58,7 +76,7 @@ class ShareholderResource extends Resource
                     ->step(0.01)
                     ->suffix('%')
                     ->required()
-                    ->helperText('Set to 100% for the sole shareholder.'),
+                    ->helperText('Set to 100% for the sole shareholder (voting rights on the certificate).'),
 
                 Forms\Components\TextInput::make('email')
                     ->email()
@@ -129,6 +147,17 @@ class ShareholderResource extends Resource
                     ->label('Certificate #')
                     ->placeholder('—')
                     ->toggleable(),
+
+                Tables\Columns\TextColumn::make('certificate_issued_at')
+                    ->label('Issued')
+                    ->date()
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\TextColumn::make('shares_count')
+                    ->label('Shares')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('shareholder_percentage')
                     ->label('Shareholder percent')

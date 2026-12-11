@@ -13,6 +13,9 @@ class SyncSoleShareholderCommand extends Command
         {--name=Mayur Uniquoters Corp : Sole shareholder name}
         {--company-code=47-2461500 : Company / registration code}
         {--certificate=002 : Share certificate number}
+        {--issued-at=2024-10-01 : Certificate issue date}
+        {--shares=100 : Number of shares on the certificate}
+        {--nominal=10 : Nominal value per share}
         {--percent=100 : Ownership percent}
         {--pdf= : Absolute path to confirming share certificate PDF}
         {--keep-contact : Keep existing email/phone/bank on the updated row}';
@@ -37,6 +40,9 @@ class SyncSoleShareholderCommand extends Command
             'name' => $name,
             'company_code' => $companyCode !== '' ? $companyCode : null,
             'certificate_number' => $certificate !== '' ? $certificate : null,
+            'certificate_issued_at' => filled($this->option('issued-at')) ? (string) $this->option('issued-at') : null,
+            'shares_count' => max(0, (int) $this->option('shares')),
+            'share_nominal_value' => max(0, (float) $this->option('nominal')),
             'shareholder_percentage' => $percent,
         ];
 

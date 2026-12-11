@@ -2725,6 +2725,33 @@ class Invoices extends Page implements HasForms
         ])->save();
     }
 
+    public function confirmInvoiceReview(int $invoiceId): void
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+
+        if (! $invoice->isDraft()) {
+            return;
+        }
+
+        $ready = $invoice->isReadyToPublish();
+
+        $invoice->forceFill([
+            'is_draft' => false,
+        ])->save();
+
+        if ($invoice->contact_id !== null) {
+            Contact::query()->find($invoice->contact_id)?->rememberDefaultCategoryFromInvoice($invoice);
+        }
+
+        Notification::make()
+            ->title('Review confirmed')
+            ->body($ready
+                ? null
+                : 'OK — badge cleared. Contact, invoice date, or amount may still need attention.')
+            ->{$ready ? 'success' : 'warning'}()
+            ->send();
+    }
+
     #[Renderless]
     public function updateInvoiceNumber(int $invoiceId, ?string $value): bool
     {

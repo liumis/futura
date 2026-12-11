@@ -23,6 +23,7 @@ class ShareholderCertificateDocumentService
         string $absolutePath,
         ?User $actor = null,
         ?string $displayName = null,
+        ?string $documentDate = null,
     ): Document {
         if (! is_file($absolutePath)) {
             throw new RuntimeException('Certificate file not found: '.$absolutePath);
@@ -45,6 +46,10 @@ class ShareholderCertificateDocumentService
                 filled($shareholder->certificate_number) ? ' #'.$shareholder->certificate_number : '',
             );
 
+        $issuedOn = $documentDate
+            ?? ($shareholder->certificate_issued_at?->toDateString())
+            ?? '2024-10-01';
+
         $safeFile = Str::slug(pathinfo(basename($absolutePath), PATHINFO_FILENAME) ?: 'akciju-sertifikatas', '-');
         $fileName = $safeFile.'.pdf';
         $relative = 'documents/shareholder-certificates/'.$shareholder->getKey().'/'.$fileName;
@@ -56,7 +61,7 @@ class ShareholderCertificateDocumentService
 
         if ($existing instanceof Document) {
             $existing->forceFill([
-                'document_date' => $existing->document_date ?? now(),
+                'document_date' => $issuedOn,
                 'name' => $baseName,
                 'document_type_id' => $type->getKey(),
                 'file_path' => $relative,
@@ -68,7 +73,7 @@ class ShareholderCertificateDocumentService
             $document = $existing->fresh(['documentType']);
         } else {
             $document = Document::query()->create([
-                'document_date' => '2024-10-01',
+                'document_date' => $issuedOn,
                 'name' => $baseName,
                 'document_type_id' => $type->getKey(),
                 'file_path' => $relative,

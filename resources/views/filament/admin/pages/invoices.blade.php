@@ -628,10 +628,19 @@
                             <div class="flex flex-col items-start gap-1">
                             @if ($invoice->isDraft())
                                 <span
-                                    class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-                                    title="Waiting for review — open, check OCR/AI fields, then Confirm & publish"
+                                    class="inline-flex items-center gap-0.5 rounded-md bg-amber-50 pl-1.5 pr-0.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                    title="Waiting for review — open to edit, or click × when checked and OK"
                                 >
                                     Review
+                                    <button
+                                        type="button"
+                                        wire:click="confirmInvoiceReview({{ $invoice->getKey() }})"
+                                        class="inline-flex h-4 w-4 items-center justify-center rounded text-amber-700 transition hover:bg-amber-100 hover:text-amber-950 dark:text-amber-300 dark:hover:bg-amber-900/60 dark:hover:text-amber-100"
+                                        title="Mark as reviewed — OK"
+                                    >
+                                        <span aria-hidden="true" class="text-sm leading-none">×</span>
+                                        <span class="sr-only">Confirm review</span>
+                                    </button>
                                 </span>
                             @endif
                             @php

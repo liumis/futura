@@ -16,6 +16,9 @@ class Shareholder extends Model
         'name',
         'company_code',
         'certificate_number',
+        'certificate_issued_at',
+        'shares_count',
+        'share_nominal_value',
         'shareholder_percentage',
         'email',
         'phone',
@@ -29,6 +32,9 @@ class Shareholder extends Model
     protected function casts(): array
     {
         return [
+            'certificate_issued_at' => 'date',
+            'shares_count' => 'integer',
+            'share_nominal_value' => 'decimal:2',
             'shareholder_percentage' => 'decimal:2',
         ];
     }

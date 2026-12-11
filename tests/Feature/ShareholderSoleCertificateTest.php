@@ -42,6 +42,9 @@ class ShareholderSoleCertificateTest extends TestCase
             'name' => 'Mayur Uniquoters Corp',
             'company_code' => '47-2461500',
             'certificate_number' => '002',
+            'certificate_issued_at' => '2024-10-01',
+            'shares_count' => 100,
+            'share_nominal_value' => 10,
             'shareholder_percentage' => 100,
         ]);
 
@@ -53,6 +56,8 @@ class ShareholderSoleCertificateTest extends TestCase
             $shareholder,
             $tmp,
             $user,
+            null,
+            '2024-10-01',
         );
 
         @unlink($tmp);
@@ -67,5 +72,12 @@ class ShareholderSoleCertificateTest extends TestCase
         $this->assertTrue(Storage::disk('public')->exists((string) $document->file_path));
         $this->assertStringContainsString('Mayur Uniquoters Corp', (string) $document->name);
         $this->assertStringContainsString('#002', (string) $document->name);
+        $this->assertSame('2024-10-01', optional($document->document_date)?->toDateString());
+    }
+
+    public function test_seed_pdf_snapshot_exists_for_migration(): void
+    {
+        $this->assertFileExists(database_path('data/akciju-sertifikatas-002.pdf'));
+        $this->assertGreaterThan(1000, filesize(database_path('data/akciju-sertifikatas-002.pdf')));
     }
 }
