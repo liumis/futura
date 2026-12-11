@@ -45,6 +45,7 @@ class BankStatementTransaction extends Model
         'is_historical',
         'is_refund',
         'overpayment_refunded',
+        'dismissed_invoice_suggestion_ids',
     ];
 
     /**
@@ -61,7 +62,48 @@ class BankStatementTransaction extends Model
             'is_historical' => 'boolean',
             'is_refund' => 'boolean',
             'overpayment_refunded' => 'boolean',
+            'dismissed_invoice_suggestion_ids' => 'array',
         ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function dismissedInvoiceSuggestionIds(): array
+    {
+        $ids = $this->dismissed_invoice_suggestion_ids;
+
+        if (! is_array($ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map(static fn (mixed $id): int => (int) $id, $ids),
+            static fn (int $id): bool => $id > 0,
+        )));
+    }
+
+    public function hasDismissedInvoiceSuggestion(int $invoiceId): bool
+    {
+        return in_array($invoiceId, $this->dismissedInvoiceSuggestionIds(), true);
+    }
+
+    /**
+     * @param  list<int>  $invoiceIds
+     */
+    public function dismissInvoiceSuggestions(array $invoiceIds): void
+    {
+        $merged = array_values(array_unique([
+            ...$this->dismissedInvoiceSuggestionIds(),
+            ...array_filter(
+                array_map(static fn (mixed $id): int => (int) $id, $invoiceIds),
+                static fn (int $id): bool => $id > 0,
+            ),
+        ]));
+
+        $this->forceFill([
+            'dismissed_invoice_suggestion_ids' => $merged === [] ? null : $merged,
+        ])->save();
     }
 
     public function import(): BelongsTo

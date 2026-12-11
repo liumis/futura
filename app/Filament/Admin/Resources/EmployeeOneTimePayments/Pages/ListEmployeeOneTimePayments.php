@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\EmployeeOneTimePayments\Pages;
 
 use App\Filament\Admin\Resources\EmployeeOneTimePayments\EmployeeOneTimePaymentResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListEmployeeOneTimePayments extends ListRecords
 {

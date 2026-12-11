@@ -6,7 +6,7 @@ use App\Filament\Admin\Resources\Currencies\CurrencyResource;
 use App\Models\Currency;
 use Filament\Actions;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListCurrencies extends ListRecords
 {

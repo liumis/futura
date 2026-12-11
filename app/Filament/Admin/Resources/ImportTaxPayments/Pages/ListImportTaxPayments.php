@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Resources\ImportTaxPayments\Pages;
 
 use App\Filament\Admin\Resources\ImportTaxPayments\ImportTaxPaymentResource;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListImportTaxPayments extends ListRecords
 {

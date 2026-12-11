@@ -669,6 +669,16 @@ trait HandlesOrderQuickOrder
         $this->updateExpandedCartAmount($productId, 0);
     }
 
+    public function updateExpandedCartNote(int $productId, mixed $note = null): void
+    {
+        $notes = is_array($this->data['order_notes'] ?? null)
+            ? $this->data['order_notes']
+            : [];
+        $notes[(string) $productId] = trim((string) $note);
+        $this->data['order_notes'] = $notes;
+        $this->persistOrderCreateDraft();
+    }
+
     #[Renderless]
     public function clearOrderCart(): void
     {
@@ -733,6 +743,9 @@ trait HandlesOrderQuickOrder
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
+        $notes = is_array($this->data['order_notes'] ?? null)
+            ? $this->data['order_notes']
+            : [];
 
         $ids = collect($amounts)
             ->filter(fn ($amount): bool => (int) $amount > 0)
@@ -796,9 +809,11 @@ trait HandlesOrderQuickOrder
                     $colorCode !== '' && $colorName !== '' ? $colorCode.'-'.$colorName : ($color !== '' ? $color : null),
                 ]))),
                 'amount' => (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
+                'note' => (string) ($notes[(string) $productId] ?? $notes[$productId] ?? ''),
                 'size_meters' => $size,
                 'stock' => (int) $product->current_amount,
                 'stock_meters' => $stockMeters,
+                'color_stock_meters' => $colorStockMeters,
                 'recommended_meters' => $recommended,
                 'is_low_stock' => $recommended > 0 && $colorStockMeters < $recommended,
                 'on_order_rolls' => $rollsOnOrder,

@@ -6,7 +6,7 @@
 
 <div class="fi-cargo-cart-expanded">
     <div class="fi-cargo-cart-expanded__hint">
-        Stock shows color total vs limit · On order = plaukia (unreceived warehouse orders) · Qty is rolls
+        Stock shows color total vs limit · On order = plaukia (unreceived warehouse orders) · Qty is rolls · Double-click Qty or Notes to edit
     </div>
 
     @if ($items === [])
@@ -36,11 +36,14 @@
                             $stockHint = $recommended > 0
                                 ? ' / '.$recommended.($months !== null ? ' · '.$months.' MEN.' : '')
                                 : '';
+                            $amount = (int) ($item['amount'] ?? 0);
+                            $note = (string) ($item['note'] ?? '');
+                            $productId = (int) $item['product_id'];
                         @endphp
-                        <tr wire:key="expanded-cart-{{ $item['product_id'] }}-{{ $item['amount'] }}">
+                        <tr wire:key="expanded-cart-{{ $productId }}-{{ $amount }}">
                             <td class="fi-cargo-cart-expanded__code">{{ $item['code'] }}</td>
                             <td class="fi-cargo-cart-expanded__description">{{ $item['description'] ?: $item['label'] }}</td>
-                            <td class="is-num {{ $item['is_low_stock'] ? 'is-low-stock' : '' }}">
+                            <td class="is-num {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}">
                                 <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters($stockDisplay) }}</span>
                                 @if ($stockHint !== '')
                                     <span class="fi-cargo-cart-expanded__hint-inline" title="Limit / months of cover at current stock + on order">
@@ -49,7 +52,7 @@
                                 @endif
                             </td>
                             <td class="is-num fi-cargo-cart-expanded__on-order">
-                                @if ((float) $item['on_order_meters'] > 0)
+                                @if ((float) ($item['on_order_meters'] ?? 0) > 0)
                                     <span class="fi-cargo-cart-expanded__on-order-value">
                                         {{ $formatMeters((float) $item['on_order_meters']) }}
                                     </span>
@@ -58,30 +61,105 @@
                                     <span class="fi-cargo-cart-expanded__on-order-empty">0</span>
                                 @endif
                             </td>
-                            <td class="is-num">
+                            <td
+                                class="is-num ss-cell-edit fi-cargo-cart-expanded__editable"
+                                title="Double-click to edit"
+                                x-data="{
+                                    editing: false,
+                                    value: {{ $amount }},
+                                    start() {
+                                        this.editing = true;
+                                        this.$nextTick(() => {
+                                            this.$refs.input?.focus();
+                                            this.$refs.input?.select();
+                                        });
+                                    },
+                                    commit() {
+                                        if (! this.editing) {
+                                            return;
+                                        }
+                                        this.editing = false;
+                                        const next = Math.max(0, parseInt(this.value, 10) || 0);
+                                        this.value = next;
+                                        $wire.updateExpandedCartAmount({{ $productId }}, next);
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.value = {{ $amount }};
+                                    }
+                                }"
+                                @dblclick="if (! editing) start()"
+                            >
+                                <span
+                                    class="fi-cargo-cart-expanded__value"
+                                    x-show="! editing"
+                                    x-text="value"
+                                ></span>
                                 <input
                                     type="number"
                                     min="0"
                                     step="1"
                                     class="fi-cargo-cart-expanded__qty"
-                                    value="{{ $item['amount'] }}"
-                                    wire:change="updateExpandedCartAmount({{ $item['product_id'] }}, $event.target.value)"
+                                    x-show="editing"
+                                    x-ref="input"
+                                    x-model="value"
+                                    @keydown.enter.prevent="commit()"
+                                    @keydown.escape.prevent="cancel()"
+                                    @blur="commit()"
                                 >
                             </td>
-                            <td>
+                            <td
+                                class="ss-cell-edit fi-cargo-cart-expanded__editable"
+                                title="Double-click to edit"
+                                x-data="{
+                                    editing: false,
+                                    value: {{ \Illuminate\Support\Js::from($note) }},
+                                    start() {
+                                        this.editing = true;
+                                        this.$nextTick(() => {
+                                            this.$refs.input?.focus();
+                                            this.$refs.input?.select();
+                                        });
+                                    },
+                                    commit() {
+                                        if (! this.editing) {
+                                            return;
+                                        }
+                                        this.editing = false;
+                                        const next = String(this.value ?? '').trim();
+                                        this.value = next;
+                                        $wire.updateExpandedCartNote({{ $productId }}, next);
+                                    },
+                                    cancel() {
+                                        this.editing = false;
+                                        this.value = {{ \Illuminate\Support\Js::from($note) }};
+                                    }
+                                }"
+                                @dblclick="if (! editing) start()"
+                            >
+                                <span
+                                    class="fi-cargo-cart-expanded__value"
+                                    x-show="! editing"
+                                    x-text="value || '—'"
+                                    :class="{ 'fi-cargo-cart-expanded__placeholder': ! value }"
+                                ></span>
                                 <input
                                     type="text"
                                     class="fi-cargo-cart-expanded__note"
-                                    value="{{ $item['note'] }}"
                                     placeholder="Notes"
-                                    wire:change="updateExpandedCartNote({{ $item['product_id'] }}, $event.target.value)"
+                                    x-show="editing"
+                                    x-ref="input"
+                                    x-model="value"
+                                    @keydown.enter.prevent="commit()"
+                                    @keydown.escape.prevent="cancel()"
+                                    @blur="commit()"
                                 >
                             </td>
                             <td class="is-actions">
                                 <button
                                     type="button"
                                     class="fi-cargo-cart-expanded__remove"
-                                    wire:click="removeExpandedCartItem({{ $item['product_id'] }})"
+                                    wire:click="removeExpandedCartItem({{ $productId }})"
                                     title="Remove"
                                 >×</button>
                             </td>

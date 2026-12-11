@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\Destinations\Pages;
 
 use App\Filament\Admin\Resources\Destinations\DestinationResource;
 use Filament\Actions\CreateAction;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListDestinations extends ListRecords
 {

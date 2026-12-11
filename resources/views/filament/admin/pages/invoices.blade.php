@@ -678,17 +678,27 @@
                                     }
                                 }"
                             >
-                                <div x-show="! editing" class="flex min-w-0 flex-col items-start gap-1">
+                                <div x-show="! editing" class="flex min-w-0 flex-col items-start gap-0.5">
                                     <button
                                         type="button"
-                                        @dblclick.prevent="start()"
+                                        wire:click="mountAction('invoiceQuickView', { invoiceId: {{ $invoice->getKey() }} })"
+                                        @dblclick.prevent.stop="start()"
                                         class="bs-inline-edit__trigger min-w-0 max-w-full text-left"
-                                        title="Double-click to edit invoice number"
+                                        title="Click for quick view · double-click to edit number"
                                     >
-                                        <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp font-medium text-gray-900 dark:text-gray-100" :title="value || ''"></span>
+                                        <span x-show="value" x-text="value" class="bs-inline-edit__text inv-clamp font-medium text-primary-600 hover:underline dark:text-primary-400" :title="value || ''"></span>
                                         <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
                                     </button>
                                     <div class="flex flex-nowrap items-center gap-0.5">
+                                        <button
+                                            type="button"
+                                            wire:click="mountAction('invoiceQuickView', { invoiceId: {{ $invoice->getKey() }} })"
+                                            title="Quick view"
+                                            class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                        >
+                                            <x-heroicon-o-eye class="h-4 w-4" />
+                                            <span class="sr-only">Quick view</span>
+                                        </button>
                                         @if (filled($invoicePdfUrl))
                                             <a
                                                 href="{{ $invoicePdfUrl }}"
@@ -698,28 +708,40 @@
                                                 class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
                                             >
                                                 <x-heroicon-o-document-text class="h-4 w-4" />
-                                                <span class="sr-only">Open PDF</span>
+                                                <span class="sr-only">Open on SharePoint</span>
                                             </a>
+                                        @elseif ($invoice->looksLikeSalesInvoice() || filled($invoice->order_id))
+                                            <button
+                                                type="button"
+                                                title="Generate PDF and open on SharePoint"
+                                                class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                                x-data="{ opening: false }"
+                                                x-bind:disabled="opening"
+                                                @click.prevent="
+                                                    if (opening) return;
+                                                    opening = true;
+                                                    try {
+                                                        const url = await $wire.openOrGenerateSharepointPdf({{ $invoice->getKey() }});
+                                                        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                                                    } finally {
+                                                        opening = false;
+                                                    }
+                                                "
+                                            >
+                                                <x-heroicon-o-document-text class="h-4 w-4" />
+                                                <span class="sr-only">Generate and open on SharePoint</span>
+                                            </button>
                                         @endif
-                                        <button
-                                            type="button"
-                                            wire:click="mountAction('invoiceDetails', { invoiceId: {{ $invoice->getKey() }} })"
-                                            title="Edit invoice"
-                                            class="inline-flex items-center rounded-md p-0.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"
-                                        >
-                                            <x-heroicon-o-pencil-square class="h-4 w-4" />
-                                            <span class="sr-only">Edit invoice</span>
-                                        </button>
                                         @if (filled($invoiceOrderEditUrl))
                                             <a
                                                 href="{{ $invoiceOrderEditUrl }}"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                title="Edit order"
-                                                class="inline-flex items-center rounded-md p-0.5 text-gray-500 transition hover:bg-gray-100 hover:text-primary-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-primary-400"
+                                                title="Open order"
+                                                class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
                                             >
                                                 <x-heroicon-o-shopping-bag class="h-4 w-4" />
-                                                <span class="sr-only">Edit order</span>
+                                                <span class="sr-only">Open order</span>
                                             </a>
                                         @endif
                                     </div>

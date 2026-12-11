@@ -7,7 +7,7 @@ use App\Filament\Admin\Resources\DocumentTypes\DocumentTypeResource;
 use App\Models\DocumentType;
 use Filament\Actions;
 use Filament\Forms\Components\TextInput;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
 
 class ListDocumentTypes extends ListRecords

@@ -5,7 +5,7 @@ namespace App\Filament\Admin\Resources\Cargos\Pages;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Cargos\Concerns\HandlesCargoListDoubleClickCellEdit;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListCargos extends ListRecords
 {

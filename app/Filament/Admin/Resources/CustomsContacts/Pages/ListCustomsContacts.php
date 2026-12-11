@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\CustomsContacts\Pages;
 
 use App\Filament\Admin\Resources\CustomsContacts\CustomsContactResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListCustomsContacts extends ListRecords
 {

@@ -61,9 +61,10 @@ class InvoiceDisplayFileUrlTest extends TestCase
         $html = $invoice->openDocumentLinksHtml();
 
         $this->assertStringContainsString('FTE-LANG-2', $html);
-        $this->assertStringNotContainsString('title="Open invoice"', $html);
-        $this->assertStringContainsString('title="Edit invoice"', $html);
+        $this->assertStringContainsString('title="Open invoice"', $html);
         $this->assertStringContainsString('edit_invoice='.$invoice->getKey(), $html);
+        $this->assertStringContainsString('title="Open order"', $html);
+        $this->assertStringNotContainsString('title="Edit invoice"', $html);
         $this->assertStringNotContainsString('>PDF</a>', $html);
         $this->assertStringNotContainsString('/invoices/'.$invoice->getKey().'/file', $html);
         $this->assertStringNotContainsString('>LT</a>', $html);
@@ -97,10 +98,12 @@ class InvoiceDisplayFileUrlTest extends TestCase
 
         $html = $invoice->openDocumentLinksHtml();
 
-        $this->assertStringContainsString('title="Open on SharePoint"', $html);
-        $this->assertStringContainsString('title="Edit invoice"', $html);
+        $this->assertStringContainsString('title="Open invoice"', $html);
+        $this->assertStringContainsString('title="Open invoice PDF on SharePoint"', $html);
+        $this->assertStringContainsString('title="Open order"', $html);
         $this->assertStringContainsString('https://sharepoint.example/FTE-LANG-3.pdf', $html);
-        $this->assertStringContainsString('>PDF</a>', $html);
+        $this->assertStringNotContainsString('title="Edit invoice"', $html);
+        $this->assertStringNotContainsString('>PDF</a>', $html);
         $this->assertStringNotContainsString('/invoices/'.$invoice->getKey().'/file', $html);
         $this->assertStringNotContainsString('>LT</a>', $html);
         $this->assertStringNotContainsString('>EN</a>', $html);

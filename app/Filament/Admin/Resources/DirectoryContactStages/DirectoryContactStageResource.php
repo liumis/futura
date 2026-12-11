@@ -131,7 +131,7 @@ class DirectoryContactStageResource extends Resource
     public static function contactsListUrl(DirectoryContactStage $stage): string
     {
         return DirectoryContactResource::getUrl('index', [
-            'tableFilters' => [
+            'filters' => [
                 'directory_contact_stage_id' => [
                     'value' => $stage->getKey(),
                 ],

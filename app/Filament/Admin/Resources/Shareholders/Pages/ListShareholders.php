@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\Shareholders\Pages;
 
 use App\Filament\Admin\Resources\Shareholders\ShareholderResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListShareholders extends ListRecords
 {

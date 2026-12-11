@@ -1062,6 +1062,23 @@ html.fi,
     color: #8E9095;
 }
 
+.fi-cargo-cart-expanded__editable {
+    cursor: text;
+    min-height: 1.75rem;
+}
+
+.fi-cargo-cart-expanded__value {
+    display: inline-block;
+    max-width: 100%;
+    padding: 3px 2px;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.fi-cargo-cart-expanded__placeholder {
+    color: #8E9095;
+}
+
 .fi-cargo-cart-expanded__qty,
 .fi-cargo-cart-expanded__note {
     border: 1px solid #E2E2DE;
@@ -2159,6 +2176,51 @@ span.ss-cell-edit.ss-cell-edit--armed {
     flex-shrink: 0;
 }
 
+.bs-invoice-link__number {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    color: #2563eb;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bs-invoice-link__number:hover {
+    text-decoration: underline;
+}
+
+.bs-invoice-link__sep {
+    color: #94a3b8;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.bs-invoice-link__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #2563eb;
+    flex-shrink: 0;
+}
+
+.bs-invoice-link__icon-btn:hover {
+    text-decoration: none;
+    opacity: 0.85;
+}
+
+.dark .bs-invoice-link__number,
+.dark .bs-invoice-link__icon-btn {
+    color: #93c5fd;
+}
+
 .bs-invoice-btn {
     display: inline-flex;
     align-items: center;
@@ -2198,6 +2260,35 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .bs-invoice-btn--confirm:hover {
     background: #dbeafe;
+}
+
+.bs-invoice-btn--dismiss {
+    border-color: #e2e8f0;
+    background: #fff;
+    color: #64748b;
+    min-width: 1.75rem;
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.bs-invoice-btn--dismiss:hover {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.dark .bs-invoice-btn--dismiss {
+    border-color: #334155;
+    background: #0f172a;
+    color: #94a3b8;
+}
+
+.dark .bs-invoice-btn--dismiss:hover {
+    border-color: #7f1d1d;
+    background: #450a0a;
+    color: #fecaca;
 }
 
 .bs-invoice-btn__icon {

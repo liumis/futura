@@ -199,7 +199,64 @@ class WarehouseOrderMailer
             return '';
         }
 
-        return self::formatItemsTable($rows, $includeComments);
+        $body = self::formatItemsTable($rows, $includeComments);
+        $collectionNotes = self::formatCollectionWarehouseNotes($products, $amounts);
+
+        if ($collectionNotes === '') {
+            return $body;
+        }
+
+        return $body."\n\n".$collectionNotes;
+    }
+
+    /**
+     * Unique collection warehouse notes for products included in the amounts list.
+     *
+     * @param  \Illuminate\Support\Collection<int, Product>  $products
+     * @param  array<string|int, int>  $amounts
+     */
+    public static function formatCollectionWarehouseNotes($products, array $amounts): string
+    {
+        $notesByCollection = [];
+
+        foreach ($amounts as $productId => $amount) {
+            if ((int) $amount <= 0) {
+                continue;
+            }
+
+            $product = $products->get((int) $productId);
+            if ($product === null) {
+                continue;
+            }
+
+            $collection = $product->color?->collection;
+            if ($collection === null) {
+                continue;
+            }
+
+            $note = trim((string) ($collection->warehouse_note ?? ''));
+            if ($note === '') {
+                continue;
+            }
+
+            $name = trim((string) ($collection->name ?? ''));
+            $key = (string) $collection->getKey();
+            $notesByCollection[$key] = [
+                'name' => $name !== '' ? $name : 'Collection',
+                'note' => $note,
+            ];
+        }
+
+        if ($notesByCollection === []) {
+            return '';
+        }
+
+        $lines = ['Collection notes:'];
+        foreach ($notesByCollection as $entry) {
+            $lines[] = '- '.$entry['name'].': '.$entry['note'];
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

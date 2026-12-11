@@ -16,7 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -241,7 +241,7 @@ class ListDirectoryContacts extends ListRecords
                     $raw = (string) $this->doubleClickValidate($value, ['nullable', 'string', 'max:2000']);
                     $names = collect(preg_split('/\s*,\s*/', $raw) ?: [])
                         ->map(fn (string $name): string => trim($name))
-                        ->filter(fn (string $name): bool => $name !== '' && $name !== 'â€”')
+                        ->filter(fn (string $name): bool => $name !== '' && $name !== '—')
                         ->values();
 
                     $existing = $record->contactPersons()->orderBy('id')->get();

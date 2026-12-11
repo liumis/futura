@@ -5,7 +5,7 @@ namespace App\Filament\Admin\Resources\Users\Pages;
 use App\Filament\Admin\Resources\Users\Concerns\HandlesUserListDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Users\UserResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListUsers extends ListRecords
 {

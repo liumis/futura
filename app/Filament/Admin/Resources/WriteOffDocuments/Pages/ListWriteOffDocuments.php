@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Resources\WriteOffDocuments\Pages;
 
 use App\Filament\Admin\Resources\WriteOffDocuments\WriteOffDocumentResource;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListWriteOffDocuments extends ListRecords
 {

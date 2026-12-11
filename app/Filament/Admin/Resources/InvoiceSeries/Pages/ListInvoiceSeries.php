@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\InvoiceSeries\Pages;
 
 use App\Filament\Admin\Resources\InvoiceSeries\InvoiceSeriesResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListInvoiceSeries extends ListRecords
 {

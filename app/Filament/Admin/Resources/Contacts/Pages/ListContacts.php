@@ -5,7 +5,7 @@ namespace App\Filament\Admin\Resources\Contacts\Pages;
 use App\Filament\Admin\Resources\Contacts\Concerns\HandlesContactListDoubleClickCellEdit;
 use App\Filament\Admin\Resources\Contacts\ContactResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListContacts extends ListRecords
 {

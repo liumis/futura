@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\OvertimeRequestTypes\Pages;
 
 use App\Filament\Admin\Resources\OvertimeRequestTypes\OvertimeRequestTypeResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListOvertimeRequestTypes extends ListRecords
 {

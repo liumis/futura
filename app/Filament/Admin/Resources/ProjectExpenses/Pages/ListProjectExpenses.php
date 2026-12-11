@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\ProjectExpenses\Pages;
 
 use App\Filament\Admin\Resources\ProjectExpenses\ProjectExpenseResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListProjectExpenses extends ListRecords
 {

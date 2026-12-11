@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\LeaveRequests\Pages;
 
 use App\Filament\Admin\Resources\LeaveRequests\LeaveRequestResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListLeaveRequests extends ListRecords
 {

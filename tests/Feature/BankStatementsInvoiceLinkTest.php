@@ -135,6 +135,64 @@ class BankStatementsInvoiceLinkTest extends TestCase
         );
     }
 
+    public function test_dismiss_suggested_invoice_hides_confirm_and_keeps_manual_actions(): void
+    {
+        $contact = Contact::query()->create([
+            'company_name' => 'Customer UAB',
+            'company_id' => '111111111',
+            'company_address' => 'Vilnius',
+        ]);
+        Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-DISMISS-1',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-01',
+            'uploaded_by' => $this->admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 150.50,
+            'vat' => 0,
+            'sum_inc_vat' => 150.50,
+        ]);
+
+        $import = BankStatementImport::query()->create([
+            'original_filename' => 'swedbank.xml',
+            'transaction_count' => 1,
+            'imported_count' => 1,
+            'skipped_count' => 0,
+        ]);
+        $transaction = BankStatementTransaction::query()->create([
+            'bank_statement_import_id' => $import->getKey(),
+            'fingerprint' => bin2hex(random_bytes(16)),
+            'month_key' => '2026-08',
+            'booking_date' => '2026-08-03',
+            'direction' => BankStatementDirection::Credit,
+            'amount' => 150.50,
+            'currency' => 'EUR',
+            'counterpart_name' => 'Customer UAB',
+            'description' => 'INV-DISMISS-1',
+        ]);
+
+        $invoiceId = (int) Invoice::query()->where('invoice_number', 'INV-DISMISS-1')->value('id');
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(BankStatements::class)
+            ->set('filters.month', 'any')
+            ->set('filters.link_status', 'suggested')
+            ->assertSee('INV-DISMISS-1')
+            ->assertSeeHtml('bs-invoice-btn--confirm')
+            ->assertSeeHtml('wire:click="dismissSuggestedInvoice('.$transaction->getKey().')"')
+            ->call('dismissSuggestedInvoice', $transaction->getKey())
+            ->assertDontSeeHtml('bs-invoice-btn--confirm')
+            ->assertSee('Add invoice');
+
+        $this->assertContains(
+            $invoiceId,
+            $transaction->fresh()?->dismissedInvoiceSuggestionIds() ?? [],
+        );
+        $this->assertNull($transaction->fresh()?->invoice_id);
+    }
+
     public function test_matching_contract_is_shown_for_confirmation(): void
     {
         $contact = Contact::query()->create([

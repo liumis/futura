@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Resources\ActivityLogs\Pages;
 
 use App\Filament\Admin\Resources\ActivityLogs\ActivityLogResource;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListActivityLogs extends ListRecords
 {

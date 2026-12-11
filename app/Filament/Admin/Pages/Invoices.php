@@ -64,6 +64,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Renderless;
+use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 use UnitEnum;
@@ -86,6 +87,7 @@ class Invoices extends Page implements HasForms
     /**
      * @var array<string, mixed> | null
      */
+    #[Url(as: 'filters', history: true)]
     public ?array $filters = [];
 
     /**
@@ -109,8 +111,10 @@ class Invoices extends Page implements HasForms
 
     public bool $selectAllInvoices = false;
 
+    #[Url(as: 'sort', history: true)]
     public string $sortColumn = 'upload_date';
 
+    #[Url(as: 'dir', history: true)]
     public string $sortDirection = 'desc';
 
     /**
@@ -135,23 +139,14 @@ class Invoices extends Page implements HasForms
 
     public function mount(): void
     {
-        $filters = [];
+        // Keep Livewire #[Url] filters; only fill gaps / apply deep-link overrides.
+        $filters = is_array($this->filters) ? $this->filters : [];
 
         $contactId = request()->query('contact_id')
-            ?? data_get(request()->query('filters'), 'contact_id');
+            ?? data_get($filters, 'contact_id');
 
         if (filled($contactId) && is_numeric($contactId)) {
             $filters['contact_id'] = (int) $contactId;
-        }
-
-        $queryFilters = request()->query('filters');
-        if (is_array($queryFilters)) {
-            if (array_key_exists('month', $queryFilters) && $queryFilters['month'] !== null && $queryFilters['month'] !== '') {
-                $filters['month'] = (string) $queryFilters['month'];
-            }
-            if (filled($queryFilters['invoice_number'] ?? null)) {
-                $filters['invoice_number'] = trim((string) $queryFilters['invoice_number']);
-            }
         }
 
         $editInvoiceId = request()->query('edit_invoice');
@@ -163,7 +158,7 @@ class Invoices extends Page implements HasForms
                 : (string) $editInvoiceId;
         }
 
-        if (! array_key_exists('month', $filters)) {
+        if (! array_key_exists('month', $filters) || blank($filters['month'] ?? null)) {
             // Deep-links with contact/invoice search look across all months; otherwise
             // the most recent month that actually has invoices (not an empty "last month").
             $filters['month'] = (isset($filters['contact_id']) || filled($filters['invoice_number'] ?? null))
@@ -1232,6 +1227,53 @@ class Invoices extends Page implements HasForms
             ->title('Invoice PDF regenerated')
             ->success()
             ->send();
+    }
+
+    /**
+     * Open existing SharePoint PDF, or generate one for sales invoices and return the URL.
+     */
+    #[Renderless]
+    public function openOrGenerateSharepointPdf(int $invoiceId): ?string
+    {
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        $url = $invoice->primarySharepointUrl();
+        if ($url !== null) {
+            return $url;
+        }
+
+        if (! $invoice->looksLikeSalesInvoice() && $invoice->order_id === null) {
+            Notification::make()
+                ->title('No SharePoint file')
+                ->body('This invoice has no PDF on SharePoint yet.')
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
+        try {
+            InvoicePdfGenerator::refreshSalesInvoicePdf($invoice);
+        } catch (Throwable $exception) {
+            Notification::make()
+                ->title('PDF could not be generated')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return null;
+        }
+
+        $url = $invoice->fresh()?->primarySharepointUrl();
+        if ($url === null) {
+            Notification::make()
+                ->title('PDF generated, but SharePoint link is missing')
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
+        return $url;
     }
 
     public function sendInvoiceEmailAction(): Action

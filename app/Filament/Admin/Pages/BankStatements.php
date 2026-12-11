@@ -8,6 +8,7 @@ use App\Exceptions\BankStatementForeignAccountException;
 use App\Exceptions\BankStatementXmlException;
 use App\Filament\Admin\Concerns\PrefillsInvoiceFromOcr;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
 use App\Jobs\ImportBankStatementJob;
 use App\Models\BankStatementImport;
@@ -67,6 +68,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Renderless;
+use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
@@ -98,6 +100,7 @@ class BankStatements extends Page implements HasForms
     /**
      * @var array<string, mixed>|null
      */
+    #[Url(as: 'filters', history: true)]
     public ?array $filters = [];
 
     /**
@@ -313,7 +316,13 @@ class BankStatements extends Page implements HasForms
     public function mount(): void
     {
         $this->form->fill([]);
-        $this->filtersForm->fill(['month' => 'last']);
+
+        $filters = is_array($this->filters) ? $this->filters : [];
+        if (blank($filters['month'] ?? null)) {
+            $filters['month'] = 'last';
+        }
+        $this->filters = $filters;
+        $this->filtersForm->fill($filters);
     }
 
     public function filtersForm(Schema $schema): Schema
@@ -2085,6 +2094,38 @@ class BankStatements extends Page implements HasForms
             ->send();
     }
 
+    public function dismissSuggestedInvoice(int $transactionId): void
+    {
+        $transaction = $this->resolveTransaction($transactionId);
+
+        // Refresh matcher state for this line so batch + alternatives are available.
+        $primary = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $ids = array_values(array_unique(array_filter([
+            ...BankStatementInvoiceMatcher::batchInvoiceIdsFor($transaction),
+            ...BankStatementInvoiceMatcher::alternativeInvoiceIdsFor($transaction),
+            (int) ($primary?->getKey() ?? 0),
+        ])));
+
+        if ($ids === []) {
+            Notification::make()
+                ->title('Nothing to dismiss')
+                ->body('No invoice suggestion is currently shown for this payment.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $transaction->dismissInvoiceSuggestions($ids);
+
+        Notification::make()
+            ->title('Suggestion dismissed')
+            ->body('Link a document manually, or create a new invoice.')
+            ->success()
+            ->send();
+    }
+
     public function confirmSuggestedPayment(int $transactionId): void
     {
         $transaction = $this->resolveTransaction($transactionId);
@@ -2330,6 +2371,10 @@ class BankStatements extends Page implements HasForms
         foreach ($invoiceSuggestions as $transactionId => $invoice) {
             $transaction = $transactions->firstWhere('id', $transactionId);
             if ($transaction === null || $transaction->isResolved()) {
+                continue;
+            }
+
+            if ($transaction->hasDismissedInvoiceSuggestion((int) $invoice->getKey())) {
                 continue;
             }
 
@@ -2640,6 +2685,72 @@ class BankStatements extends Page implements HasForms
         ]);
     }
 
+    public function invoiceQuickViewAction(): Action
+    {
+        return Action::make('invoiceQuickView')
+            ->modalHeading(function (array $arguments): string {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+
+                return 'Invoice'.(filled($invoice->invoice_number) ? ' '.$invoice->invoice_number : ' #'.$invoice->getKey());
+            })
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalWidth('5xl')
+            ->extraModalFooterActions(function (array $arguments): array {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+                $actions = [];
+
+                $actions[] = Action::make('editFromQuickView')
+                    ->label('Open in Invoices')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('primary')
+                    ->url($this->invoiceEditUrl($invoice))
+                    ->openUrlInNewTab();
+
+                $pdfUrl = $invoice->primarySharepointUrl();
+                if (filled($pdfUrl)) {
+                    $actions[] = Action::make('openSharepointFromQuickView')
+                        ->label('SharePoint')
+                        ->icon('heroicon-o-document-text')
+                        ->url((string) $pdfUrl)
+                        ->openUrlInNewTab();
+                }
+
+                if (filled($invoice->order_id)) {
+                    $actions[] = Action::make('openOrderFromQuickView')
+                        ->label('Order')
+                        ->icon('heroicon-o-shopping-bag')
+                        ->url(OrderResource::getUrl('edit', ['record' => $invoice->order_id]))
+                        ->openUrlInNewTab();
+                }
+
+                return $actions;
+            })
+            ->modalContent(function (array $arguments): HtmlString {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+                $invoice->loadMissing([
+                    'contact',
+                    'vatRate',
+                    'incomeType',
+                    'expenseType',
+                    'order.user',
+                    'order.orderItems.product.color.collection',
+                    'order.package',
+                ]);
+
+                return new HtmlString(
+                    view('filament.admin.components.invoice-quick-view', [
+                        'invoice' => $invoice,
+                    ])->render()
+                );
+            });
+    }
+
+    protected function resolveInvoiceForQuickView(mixed $invoiceId): Invoice
+    {
+        return Invoice::query()->findOrFail((int) $invoiceId);
+    }
+
     public function documentEditUrl(Document $document): string
     {
         return DocumentResource::getUrl('edit', ['record' => $document]);
@@ -2870,13 +2981,34 @@ class BankStatements extends Page implements HasForms
             : collect();
 
         foreach ($visible as $transaction) {
-            $transaction->setRelation(
-                'suggestedInvoice',
-                $invoiceSuggestions->get($transaction->getKey()),
-            );
-            $batchIds = $shouldSuggest
-                ? BankStatementInvoiceMatcher::batchInvoiceIdsFor($transaction)
+            $suggestedInvoice = $invoiceSuggestions->get($transaction->getKey());
+            if (
+                $suggestedInvoice instanceof Invoice
+                && $transaction->hasDismissedInvoiceSuggestion((int) $suggestedInvoice->getKey())
+            ) {
+                $suggestedInvoice = null;
+            }
+
+            $batchIds = $shouldSuggest && $suggestedInvoice !== null
+                ? array_values(array_filter(
+                    BankStatementInvoiceMatcher::batchInvoiceIdsFor($transaction),
+                    fn (int $id): bool => ! $transaction->hasDismissedInvoiceSuggestion($id),
+                ))
                 : [];
+            // If the whole batch was dismissed, hide the suggestion UI.
+            if ($suggestedInvoice === null) {
+                $batchIds = [];
+            } elseif (
+                $batchIds !== []
+                && collect($batchIds)->every(
+                    fn (int $id): bool => $transaction->hasDismissedInvoiceSuggestion($id),
+                )
+            ) {
+                $suggestedInvoice = null;
+                $batchIds = [];
+            }
+
+            $transaction->setRelation('suggestedInvoice', $suggestedInvoice);
             $batch = collect($batchIds)
                 ->map(fn (int $id) => $relatedInvoices->get($id))
                 ->filter()
@@ -2887,10 +3019,15 @@ class BankStatements extends Page implements HasForms
             );
             $transaction->setAttribute(
                 'suggested_invoice_is_fifo',
-                $shouldSuggest && BankStatementInvoiceMatcher::isFifoCoverageSuggestion($transaction),
+                $shouldSuggest
+                    && $suggestedInvoice !== null
+                    && BankStatementInvoiceMatcher::isFifoCoverageSuggestion($transaction),
             );
             $altIds = $shouldSuggest
-                ? BankStatementInvoiceMatcher::alternativeInvoiceIdsFor($transaction)
+                ? array_values(array_filter(
+                    BankStatementInvoiceMatcher::alternativeInvoiceIdsFor($transaction),
+                    fn (int $id): bool => ! $transaction->hasDismissedInvoiceSuggestion($id),
+                ))
                 : [];
             $transaction->setRelation(
                 'suggestedInvoiceAlternatives',

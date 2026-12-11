@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -51,11 +52,13 @@ class ContactsBoard extends Page implements HasForms
     /**
      * @var array<string, mixed>|null
      */
+    #[Url(as: 'filters', history: true)]
     public ?array $filters = [];
 
     /**
      * Active summary card filter (null = all contacts matching form filters).
      */
+    #[Url(as: 'summary', history: true)]
     public ?string $summaryFilter = null;
 
     /**
@@ -86,7 +89,7 @@ class ContactsBoard extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->filtersForm->fill([
+        $defaults = [
             'country' => null,
             'company_name' => null,
             'type' => null,
@@ -94,7 +97,10 @@ class ContactsBoard extends Page implements HasForms
             'last_contact_until' => null,
             'next_contact_from' => null,
             'next_contact_until' => null,
-        ]);
+        ];
+        $filters = array_merge($defaults, is_array($this->filters) ? $this->filters : []);
+        $this->filters = $filters;
+        $this->filtersForm->fill($filters);
     }
 
     public function filtersForm(Schema $schema): Schema

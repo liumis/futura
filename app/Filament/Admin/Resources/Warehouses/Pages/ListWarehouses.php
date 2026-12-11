@@ -6,7 +6,7 @@ use App\Filament\Admin\Pages\StockSettings;
 use App\Filament\Admin\Resources\Warehouses\WarehouseResource;
 use App\Models\Warehouse;
 use Filament\Actions\CreateAction;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListWarehouses extends ListRecords
 {

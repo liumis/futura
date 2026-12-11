@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Resources\DocumentConfirmations\Pages;
 
 use App\Filament\Admin\Resources\DocumentConfirmations\DocumentConfirmationResource;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListDocumentConfirmations extends ListRecords
 {

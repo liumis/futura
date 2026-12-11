@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\Tasks\Pages;
 
 use App\Filament\Admin\Resources\Tasks\TaskResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListTasks extends ListRecords
 {

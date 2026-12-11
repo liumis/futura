@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\MailTemplates\Pages;
 
 use App\Filament\Admin\Resources\MailTemplates\MailTemplateResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListMailTemplates extends ListRecords
 {

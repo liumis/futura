@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\Notes\Pages;
 
 use App\Filament\Admin\Resources\Notes\NoteResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListNotes extends ListRecords
 {

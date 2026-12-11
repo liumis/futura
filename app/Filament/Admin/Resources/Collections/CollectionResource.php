@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Collections;
 
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Collection;
 use App\Models\OriginCountry;
 use App\Models\Warehouse;
@@ -83,6 +84,12 @@ class CollectionResource extends Resource
                     ->options(OriginCountry::options())
                     ->searchable()
                     ->preload(),
+
+                Forms\Components\Textarea::make('warehouse_note')
+                    ->label('Warehouse note')
+                    ->rows(3)
+                    ->columnSpanFull()
+                    ->helperText('Included in warehouse / fulfillment emails when this collection is ordered.'),
             ]);
     }
 
@@ -90,57 +97,69 @@ class CollectionResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('supplier.name')
-                    ->label('Supplier')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('supplier.name')
+                        ->label('Supplier')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—'),
+                    'supplier',
+                ),
 
-                Tables\Columns\TextColumn::make('warehouse.name')
-                    ->label('Warehouse')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('warehouse.name')
+                        ->label('Warehouse')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('—'),
+                    'warehouse',
+                ),
 
-                Tables\Columns\TextColumn::make('name')
-                    ->searchable()
-                    ->sortable()
-                    ->formatStateUsing(fn (string $state, Collection $record): string => $state.' ('.$record->colors_count.')'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('name')
+                        ->searchable()
+                        ->sortable()
+                        ->formatStateUsing(fn (string $state, Collection $record): string => $state.' ('.$record->colors_count.')'),
+                    'name',
+                ),
 
-                Tables\Columns\TextInputColumn::make('price')
-                    ->label('Price/m')
-                    ->type('number')
-                    ->step(0.01)
-                    ->prefix(Money::prefix())
-                    ->rules(['numeric', 'min:0'])
-                    ->width('7rem')
-                    ->grow(false)
-                    ->alignEnd()
-                    ->extraInputAttributes([
-                        'style' => 'text-align: left !important;',
-                    ])
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('price')
+                        ->label('Price/m')
+                        ->formatStateUsing(fn (mixed $state): string => Money::format($state))
+                        ->alignEnd()
+                        ->sortable(),
+                    'price',
+                ),
 
-                Tables\Columns\TextInputColumn::make('cost')
-                    ->label('Cost/m')
-                    ->type('number')
-                    ->step(0.01)
-                    ->prefix(Money::prefix())
-                    ->rules(['numeric', 'min:0'])
-                    ->width('7rem')
-                    ->grow(false)
-                    ->alignEnd()
-                    ->extraInputAttributes([
-                        'style' => 'text-align: left !important;',
-                    ])
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('cost')
+                        ->label('Cost/m')
+                        ->formatStateUsing(fn (mixed $state): string => Money::format($state))
+                        ->alignEnd()
+                        ->sortable(),
+                    'cost',
+                ),
 
-                Tables\Columns\TextColumn::make('country_of_origin')
-                    ->label('Country of origin')
-                    ->placeholder('—')
-                    ->searchable()
-                    ->sortable()
-                    ->toggleable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('country_of_origin')
+                        ->label('Country of origin')
+                        ->placeholder('—')
+                        ->searchable()
+                        ->sortable()
+                        ->toggleable(),
+                    'country_of_origin',
+                ),
+
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('warehouse_note')
+                        ->label('Warehouse note')
+                        ->placeholder('—')
+                        ->limit(40)
+                        ->tooltip(fn (?string $state): ?string => filled($state) ? (string) $state : null)
+                        ->toggleable(),
+                    'warehouse_note',
+                ),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

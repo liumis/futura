@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\ImportTaxes\Pages;
 
 use App\Filament\Admin\Resources\ImportTaxes\ImportTaxResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListImportTaxes extends ListRecords
 {

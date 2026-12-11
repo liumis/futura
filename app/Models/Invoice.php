@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Support\ReportListLinks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -1122,8 +1123,8 @@ class Invoice extends Model
     }
 
     /**
-     * Invoice number · PDF · edit — document links open SharePoint only (never /invoices/{id}/file).
-     * Pencil opens Invoices edit in the app.
+     * Invoice number · SharePoint · order — number opens Invoices (edit_invoice / quick view entry).
+     * Icons open SharePoint PDF and the linked order (never /invoices/{id}/file).
      */
     public function openDocumentLinksHtml(
         string $linkClass = 'text-primary-600 hover:underline dark:text-primary-400',
@@ -1131,18 +1132,24 @@ class Invoice extends Model
         $number = e($this->displayNumber());
         $pdfUrl = $this->primarySharepointUrl();
         $editUrl = ReportListLinks::invoiceUrl($this);
+        $orderUrl = filled($this->order_id)
+            ? OrderResource::getUrl('edit', ['record' => $this->order_id])
+            : null;
+
+        $parts = [
+            '<a href="'.e($editUrl).'" class="'.$linkClass.'" title="Open invoice">'.$number.'</a>',
+        ];
+
+        $docIcon = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block h-3.5 w-3.5 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>';
+        $bagIcon = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block h-3.5 w-3.5 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" /></svg>';
 
         if ($pdfUrl !== null) {
-            $parts = [
-                '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener noreferrer" class="'.$linkClass.'" title="Open on SharePoint">'.$number.'</a>',
-                '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener noreferrer" class="'.$linkClass.'" title="Open invoice PDF on SharePoint">PDF</a>',
-            ];
-        } else {
-            $parts = [$number];
+            $parts[] = '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener noreferrer" class="'.$linkClass.' inline-flex items-center" title="Open invoice PDF on SharePoint" aria-label="Open on SharePoint">'.$docIcon.'</a>';
         }
 
-        $pencil = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block h-3.5 w-3.5 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>';
-        $parts[] = '<a href="'.e($editUrl).'" class="'.$linkClass.' inline-flex items-center" title="Edit invoice" aria-label="Edit invoice">'.$pencil.'</a>';
+        if ($orderUrl !== null) {
+            $parts[] = '<a href="'.e($orderUrl).'" target="_blank" rel="noopener noreferrer" class="'.$linkClass.' inline-flex items-center" title="Open order" aria-label="Open order">'.$bagIcon.'</a>';
+        }
 
         return '<span class="inline-flex items-center gap-1 whitespace-nowrap">'.implode(' · ', $parts).'</span>';
     }

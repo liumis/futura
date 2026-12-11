@@ -474,7 +474,7 @@ class UserResource extends Resource
                     ->sortable()
                     ->alignEnd()
                     ->url(fn (User $record): string => OrderResource::getUrl('index', [
-                        'tableFilters' => [
+                        'filters' => [
                             'user_id' => [
                                 'value' => (string) $record->getKey(),
                             ],

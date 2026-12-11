@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\ExpenseTypes\Pages;
 
 use App\Filament\Admin\Resources\ExpenseTypes\ExpenseTypeResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListExpenseTypes extends ListRecords
 {

@@ -91,4 +91,34 @@ class WarehouseOrderMailerItemsListTest extends TestCase
         $this->assertStringContainsString('Comment', $html);
         $this->assertStringContainsString('...', $html);
     }
+
+    public function test_items_list_appends_collection_warehouse_notes(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Mayur']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+            'warehouse_note' => 'Ship hanging, no fold',
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_name' => 'Coffee',
+            'color_code' => '109',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG109-30',
+            'alternative_code' => 'AGNONA109COFFEE30',
+            'dsv_code' => null,
+        ]);
+
+        $list = WarehouseOrderMailer::formatItemsList([
+            $product->id => 2,
+        ]);
+
+        $this->assertStringContainsString('Collection notes:', $list);
+        $this->assertStringContainsString('- Agnona: Ship hanging, no fold', $list);
+        $this->assertStringContainsString('AGNONA109COFFEE30', $list);
+    }
 }

@@ -515,17 +515,9 @@
                                             <div class="bs-invoice-linked__list">
                                                 @foreach ($linkedBatch as $linkedInvoice)
                                                     <div class="bs-invoice-link-row">
-                                                        <div class="bs-invoice-link" title="{{ $linkedInvoice->sharepoint_path ?: $linkedInvoice->displayNumber() }}">
-                                                            <x-heroicon-o-document-text class="bs-invoice-link__icon" />
-                                                            {!! $linkedInvoice->openDocumentLinksHtml() !!}
-                                                            <a
-                                                                href="{{ $this->invoiceEditUrl($linkedInvoice) }}"
-                                                                class="bs-invoice-quiet"
-                                                                title="Edit invoice"
-                                                            >
-                                                                <x-heroicon-o-pencil-square class="h-3.5 w-3.5" />
-                                                            </a>
-                                                        </div>
+                                                        @include('filament.admin.pages.partials.bank-statement-invoice-ref', [
+                                                            'invoice' => $linkedInvoice,
+                                                        ])
                                                         <button
                                                             type="button"
                                                             wire:click="unlinkInvoice({{ $transaction->getKey() }}, {{ $linkedInvoice->getKey() }})"
@@ -820,18 +812,13 @@
                                                 <div class="bs-invoice-suggest__row">
                                                     <div class="flex flex-col gap-1 min-w-0">
                                                         @forelse (($suggestedBatch->isNotEmpty() ? $suggestedBatch : collect([$transaction->suggestedInvoice])) as $suggestedInvoice)
-                                                            <div
-                                                                class="bs-invoice-link"
-                                                                title="{{ $suggestedInvoice->displayNumber() }}"
-                                                            >
-                                                                <x-heroicon-o-document-text class="bs-invoice-link__icon" />
-                                                                {!! $suggestedInvoice->openDocumentLinksHtml() !!}
-                                                            </div>
+                                                            @include('filament.admin.pages.partials.bank-statement-invoice-ref', [
+                                                                'invoice' => $suggestedInvoice,
+                                                            ])
                                                         @empty
-                                                            <div class="bs-invoice-link">
-                                                                <x-heroicon-o-document-text class="bs-invoice-link__icon" />
-                                                                {!! $transaction->suggestedInvoice->openDocumentLinksHtml() !!}
-                                                            </div>
+                                                            @include('filament.admin.pages.partials.bank-statement-invoice-ref', [
+                                                                'invoice' => $transaction->suggestedInvoice,
+                                                            ])
                                                         @endforelse
                                                     </div>
                                                     <button
@@ -840,6 +827,15 @@
                                                         class="bs-invoice-btn bs-invoice-btn--confirm"
                                                     >
                                                         Confirm
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        wire:click="dismissSuggestedInvoice({{ $transaction->getKey() }})"
+                                                        class="bs-invoice-btn bs-invoice-btn--dismiss"
+                                                        title="Dismiss this suggestion"
+                                                    >
+                                                        ×
+                                                        <span class="sr-only">Dismiss</span>
                                                     </button>
                                                 </div>
                                                 <div
@@ -871,6 +867,17 @@
                                                 <div class="bs-invoice-suggest__meta text-amber-700 dark:text-amber-300" title="Other close matches — pick via Other document">
                                                     {{ $transaction->suggestedInvoice ? 'Also possible' : 'Possible matches' }}
                                                     · {{ $suggestedAlts->map->displayNumber()->implode(', ') }}
+                                                    @unless ($transaction->suggestedInvoice)
+                                                        <button
+                                                            type="button"
+                                                            wire:click="dismissSuggestedInvoice({{ $transaction->getKey() }})"
+                                                            class="bs-invoice-btn bs-invoice-btn--dismiss"
+                                                            title="Dismiss these suggestions"
+                                                        >
+                                                            ×
+                                                            <span class="sr-only">Dismiss</span>
+                                                        </button>
+                                                    @endunless
                                                 </div>
                                             @endif
                                             <div class="bs-invoice-suggest__alts">

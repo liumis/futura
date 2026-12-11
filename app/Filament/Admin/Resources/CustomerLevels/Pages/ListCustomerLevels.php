@@ -8,7 +8,7 @@ use App\Models\CustomerLevel;
 use App\Models\CustomerLevelPrice;
 use Filament\Actions\CreateAction;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 

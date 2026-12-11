@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\Suppliers\Pages;
 
 use App\Filament\Admin\Resources\Suppliers\SupplierResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListSuppliers extends ListRecords
 {

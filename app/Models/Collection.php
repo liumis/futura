@@ -29,6 +29,7 @@ class Collection extends Model
         'other_cost',
         'markup_percent',
         'country_of_origin',
+        'warehouse_note',
     ];
 
     /**

@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\IncomeTypes\Pages;
 
 use App\Filament\Admin\Resources\IncomeTypes\IncomeTypeResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListIncomeTypes extends ListRecords
 {

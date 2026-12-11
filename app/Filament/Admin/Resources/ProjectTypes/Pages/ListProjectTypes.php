@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\ProjectTypes\Pages;
 
 use App\Filament\Admin\Resources\ProjectTypes\ProjectTypeResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListProjectTypes extends ListRecords
 {

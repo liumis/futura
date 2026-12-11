@@ -7,7 +7,7 @@ use App\Filament\Admin\Resources\Packages\PackageResource;
 use App\Models\Package;
 use Filament\Actions;
 use Filament\Forms\Components\TextInput;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
 
 class ListPackages extends ListRecords

@@ -4,7 +4,7 @@ namespace App\Filament\Admin\Resources\LtHolidays\Pages;
 
 use App\Filament\Admin\Resources\LtHolidays\LtHolidayResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 
 class ListLtHolidays extends ListRecords
 {
