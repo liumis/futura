@@ -13,6 +13,7 @@ use App\Models\DirectoryContactStage;
 use App\Models\OriginCountry;
 use App\Models\User;
 use App\Notifications\DirectoryContactCommentNotification;
+use App\Services\InAppNotificationPreferences;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -79,6 +80,8 @@ class DirectoryContactStageTest extends TestCase
         $this->assertNotNull($lead);
         $this->assertNotNull($negotiation);
         $this->assertGreaterThan($lead->sort_order, $negotiation->sort_order);
+        $this->assertNotNull($lead->color);
+        $this->assertContains($lead->color, DirectoryContactStage::colorPresets());
 
         Livewire::test(ListDirectoryContactStages::class)
             ->call('reorderTable', [(string) $negotiation->id, (string) $lead->id])
@@ -86,6 +89,48 @@ class DirectoryContactStageTest extends TestCase
 
         $this->assertSame(1, (int) $negotiation->fresh()->sort_order);
         $this->assertSame(2, (int) $lead->fresh()->sort_order);
+    }
+
+    public function test_known_stages_get_semantic_preset_colors_and_board_uses_them(): void
+    {
+        $this->actingAsAdmin();
+
+        $buying = DirectoryContactStage::query()->create(['name' => 'Buying']);
+        $notInterested = DirectoryContactStage::query()->create(['name' => 'Not interested']);
+
+        $this->assertSame('#E6F0E5', $buying->color);
+        $this->assertSame('#F5E4E6', $notInterested->color);
+        $this->assertContains('#E4EDF7', DirectoryContactStage::colorPresets());
+
+        $buying->update(['color' => '#EDE8F4']);
+
+        $columns = Livewire::test(ContactsBoard::class)
+            ->assertOk()
+            ->instance()
+            ->getKanbanColumns();
+
+        $buyingColumn = collect($columns)->firstWhere('value', (string) $buying->id);
+
+        $this->assertIsArray($buyingColumn);
+        $this->assertSame('#EDE8F4', $buyingColumn['color']);
+    }
+
+    public function test_admin_can_set_stage_color_from_preset(): void
+    {
+        $this->actingAsAdmin();
+
+        Livewire::test(CreateDirectoryContactStage::class)
+            ->fillForm([
+                'name' => 'Warm lead',
+                'color' => '#F5E6D3',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $stage = DirectoryContactStage::query()->where('name', 'Warm lead')->first();
+
+        $this->assertNotNull($stage);
+        $this->assertSame('#F5E6D3', $stage->color);
     }
 
     public function test_admin_can_assign_a_stage_to_a_contact_and_move_it_on_the_board(): void
@@ -238,7 +283,10 @@ class DirectoryContactStageTest extends TestCase
         Notification::fake();
 
         $admin = $this->actingAsAdmin();
+        Role::findOrCreate(User::ROLE_EMPLOYEE, 'web');
+        InAppNotificationPreferences::seedMissingDefaults();
         $previousCommenter = User::factory()->create(['email' => 'prior-commenter@example.com']);
+        $previousCommenter->assignRole(User::ROLE_EMPLOYEE);
         $country = OriginCountry::query()->first()?->name
             ?? OriginCountry::query()->create(['name' => 'Lithuania'])->name;
 
@@ -630,9 +678,10 @@ class DirectoryContactStageTest extends TestCase
 
     private function actingAsAdmin(): User
     {
-        Role::findOrCreate('admin');
+        Role::findOrCreate(User::ROLE_ADMIN, 'web');
+        InAppNotificationPreferences::seedMissingDefaults();
         $admin = User::factory()->create(['email' => 'admin-contact-stages@example.com']);
-        $admin->assignRole('admin');
+        $admin->assignRole(User::ROLE_ADMIN);
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($admin);

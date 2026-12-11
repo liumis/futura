@@ -37,6 +37,7 @@ class Cargo extends Model
         'customs_invoice_sharepoint_item_id',
         'customs_invoice_sharepoint_path',
         'customs_documents',
+        'related_documents',
         'customs_email_sent_at',
     ];
 
@@ -54,6 +55,7 @@ class Cargo extends Model
             'shipping_cost' => 'decimal:2',
             'additional_cost' => 'decimal:2',
             'customs_documents' => 'array',
+            'related_documents' => 'array',
             'customs_email_sent_at' => 'datetime',
         ];
     }
@@ -149,5 +151,143 @@ class Cargo extends Model
         }
 
         return new HtmlString('<ul class="list-disc space-y-1 pl-5">'.implode('', $items).'</ul>');
+    }
+
+    public function hasRelatedDocuments(): bool
+    {
+        return $this->relatedDocumentsList() !== [];
+    }
+
+    /**
+     * Manual SharePoint (or other) links kept on the warehouse order.
+     *
+     * @return list<array{label: string, web_url: string}>
+     */
+    public function relatedDocumentsList(): array
+    {
+        $docs = [];
+
+        foreach ($this->related_documents ?? [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $url = self::normalizeDocumentUrl($row['web_url'] ?? null);
+            if ($url === null) {
+                continue;
+            }
+
+            $label = trim((string) ($row['label'] ?? $row['name'] ?? $row['original_name'] ?? ''));
+            if ($label === '') {
+                $label = 'Document';
+            }
+
+            $docs[] = [
+                'label' => $label,
+                'web_url' => $url,
+            ];
+        }
+
+        return $docs;
+    }
+
+    public function relatedDocumentsListHtml(bool $emptyMessage = true): HtmlString
+    {
+        $docs = $this->relatedDocumentsList();
+
+        if ($docs === []) {
+            if (! $emptyMessage) {
+                return new HtmlString('');
+            }
+
+            return new HtmlString('<p class="text-sm text-gray-500 dark:text-gray-400">No related document links yet.</p>');
+        }
+
+        $items = [];
+
+        foreach ($docs as $doc) {
+            $items[] = '<li class="text-sm"><a href="'.e($doc['web_url']).'" target="_blank" rel="noopener" class="text-primary-600 underline">'.e($doc['label']).'</a></li>';
+        }
+
+        return new HtmlString('<ul class="list-disc space-y-1 pl-5">'.implode('', $items).'</ul>');
+    }
+
+    /**
+     * Compact inline links for table cells (no empty message).
+     */
+    public function relatedDocumentsInlineHtml(): HtmlString
+    {
+        $docs = $this->relatedDocumentsList();
+
+        if ($docs === []) {
+            return new HtmlString('<span class="text-gray-400">—</span>');
+        }
+
+        $parts = [];
+
+        foreach ($docs as $doc) {
+            $parts[] = '<a href="'.e($doc['web_url']).'" target="_blank" rel="noopener" class="text-primary-600 underline">'.e($doc['label']).'</a>';
+        }
+
+        return new HtmlString(implode('<span class="text-gray-400"> · </span>', $parts));
+    }
+
+    /**
+     * @param  mixed  $documents
+     * @return list<array{label: string, web_url: string}>|null
+     */
+    public static function normalizeRelatedDocuments(mixed $documents): ?array
+    {
+        if (! is_array($documents)) {
+            return null;
+        }
+
+        $clean = [];
+
+        foreach ($documents as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $url = self::normalizeDocumentUrl($row['web_url'] ?? null);
+            if ($url === null) {
+                continue;
+            }
+
+            $label = trim((string) ($row['label'] ?? $row['name'] ?? $row['original_name'] ?? ''));
+            if ($label === '') {
+                $label = 'Document';
+            }
+
+            $clean[] = [
+                'label' => $label,
+                'web_url' => $url,
+            ];
+        }
+
+        return $clean === [] ? null : $clean;
+    }
+
+    public static function normalizeDocumentUrl(mixed $url): ?string
+    {
+        if (! is_string($url)) {
+            return null;
+        }
+
+        $url = trim($url);
+
+        if ($url === '') {
+            return null;
+        }
+
+        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        if (! in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            return null;
+        }
+
+        return $url;
     }
 }

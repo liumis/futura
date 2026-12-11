@@ -11,6 +11,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -42,6 +43,37 @@ class DirectoryContactStageResource extends Resource
                 Forms\Components\TextInput::make('name')
                     ->required()
                     ->maxLength(255),
+
+                Forms\Components\Select::make('color_preset')
+                    ->label('Color preset')
+                    ->options(DirectoryContactStage::namedColorPresets())
+                    ->placeholder('Choose a preset…')
+                    ->native(false)
+                    ->live()
+                    ->dehydrated(false)
+                    ->afterStateHydrated(function (Forms\Components\Select $component, mixed $state, ?DirectoryContactStage $record): void {
+                        if (! $record) {
+                            return;
+                        }
+
+                        $color = $record->resolvedColor();
+                        if (in_array($color, DirectoryContactStage::namedColorPresets(), true)) {
+                            $component->state($color);
+                        }
+                    })
+                    ->afterStateUpdated(function (?string $state, Set $set): void {
+                        if (filled($state)) {
+                            $set('color', $state);
+                        }
+                    })
+                    ->helperText('Soft washes used on the contacts board columns.'),
+
+                Forms\Components\ColorPicker::make('color')
+                    ->label('Color')
+                    ->hex()
+                    ->nullable()
+                    ->default(fn (): string => DirectoryContactStage::defaultColorForName(null))
+                    ->dehydrateStateUsing(fn (mixed $state): ?string => DirectoryContactStage::normalizeColor($state)),
             ]);
     }
 
@@ -49,6 +81,11 @@ class DirectoryContactStageResource extends Resource
     {
         return $table
             ->columns([
+                Tables\Columns\ColorColumn::make('color')
+                    ->label('')
+                    ->getStateUsing(fn (DirectoryContactStage $record): string => $record->resolvedColor())
+                    ->width('1%'),
+
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()
                     ->sortable(),

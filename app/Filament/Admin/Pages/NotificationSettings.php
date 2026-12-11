@@ -49,7 +49,7 @@ class NotificationSettings extends Page implements HasForms
             }
         }
 
-        $this->form->fill($fill);
+        $this->getSchema('form')?->fill($fill);
     }
 
     public function form(Schema $schema): Schema
@@ -88,7 +88,7 @@ class NotificationSettings extends Page implements HasForms
 
     public function save(): void
     {
-        $state = $this->form->getState();
+        $state = $this->getSchema('form')?->getState() ?? [];
         $matrix = [];
 
         foreach (InAppNotificationPreferences::configurableRoles() as $role) {

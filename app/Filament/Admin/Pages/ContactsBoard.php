@@ -70,20 +70,6 @@ class ContactsBoard extends Page implements HasForms
     ];
 
     /**
-     * @var list<string>
-     */
-    private const STAGE_COLORS = [
-        '#2563eb',
-        '#059669',
-        '#d97706',
-        '#7c3aed',
-        '#db2777',
-        '#0891b2',
-        '#4f46e5',
-        '#ca8a04',
-    ];
-
-    /**
      * @return array<int, string>
      */
     protected function getForms(): array
@@ -709,11 +695,11 @@ class ContactsBoard extends Page implements HasForms
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
-            ->each(function (DirectoryContactStage $stage, int $index) use (&$columns): void {
+            ->each(function (DirectoryContactStage $stage) use (&$columns): void {
                 $columns[] = [
                     'value' => (string) $stage->getKey(),
                     'label' => $stage->name,
-                    'color' => self::STAGE_COLORS[$index % count(self::STAGE_COLORS)],
+                    'color' => $stage->resolvedColor(),
                 ];
             });
 

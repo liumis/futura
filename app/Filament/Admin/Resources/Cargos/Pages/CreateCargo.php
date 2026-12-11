@@ -6,6 +6,7 @@ use App\Enums\ActivityLogEvent;
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Cargos\Concerns\HandlesCargoQuickOrder;
+use App\Models\Cargo;
 use App\Services\ActivityLogger;
 use App\Services\WarehouseOrderMailer;
 use Filament\Actions\Action;
@@ -191,6 +192,8 @@ class CreateCargo extends CreateRecord
             : (is_array($data['cargo_notes'] ?? null) ? $data['cargo_notes'] : []);
 
         unset($data['cargo_amounts'], $data['cargo_costs'], $data['cargo_notes'], $data['cargo_line_filters']);
+
+        $data['related_documents'] = Cargo::normalizeRelatedDocuments($data['related_documents'] ?? null);
 
         return $data;
     }

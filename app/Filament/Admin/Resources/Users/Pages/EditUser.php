@@ -107,7 +107,7 @@ class EditUser extends EditRecord
             );
 
             $extracted = InAppNotificationPreferences::extractOverridesFromFormData(
-                array_merge($data, is_array($formState) ? $formState : [])
+                array_merge($data, $formState)
             );
             $data = $extracted['data'];
             $data['notification_overrides'] = $extracted['overrides'];

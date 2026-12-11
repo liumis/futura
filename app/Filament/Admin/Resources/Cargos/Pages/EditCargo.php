@@ -55,6 +55,8 @@ class EditCargo extends EditRecord
             $data['customs_contact_id'] = CustomsContact::defaultId();
         }
 
+        $data['related_documents'] = Cargo::normalizeRelatedDocuments($data['related_documents'] ?? null);
+
         return CargoResource::stripVirtualCargoFormFields($data);
     }
 

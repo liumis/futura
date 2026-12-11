@@ -189,7 +189,7 @@ class InAppNotificationPreferences
     }
 
     /**
-     * @param  array<string, bool|null|string>  $overrides
+     * @param  array<string, mixed>  $overrides
      * @return array<string, bool>|null
      */
     public static function normalizeOverrides(array $overrides): ?array
@@ -207,13 +207,13 @@ class InAppNotificationPreferences
                 continue;
             }
 
-            if ($raw === 'on' || $raw === '1' || $raw === 1 || $raw === true) {
+            if ($raw === true || $raw === 1 || $raw === '1' || $raw === 'on') {
                 $clean[$type->value] = true;
 
                 continue;
             }
 
-            if ($raw === 'off' || $raw === '0' || $raw === 0 || $raw === false) {
+            if ($raw === false || $raw === 0 || $raw === '0' || $raw === 'off') {
                 $clean[$type->value] = false;
             }
         }

@@ -264,6 +264,36 @@ class CargoResource extends Resource
                         ])->columnSpanFull(),
                     ]),
 
+                Section::make('Related documents')
+                    ->description('Paste SharePoint (or other) links so the order stays openable from the warehouse list.')
+                    ->columnSpanFull()
+                    ->collapsed(fn (?Cargo $record): bool => ! ($record?->hasRelatedDocuments() ?? false))
+                    ->schema([
+                        Forms\Components\Repeater::make('related_documents')
+                            ->label('')
+                            ->helperText('Label + URL. Opens in a new tab from the list, edit page, and quick view.')
+                            ->schema([
+                                Forms\Components\TextInput::make('label')
+                                    ->label('Label')
+                                    ->maxLength(255)
+                                    ->placeholder('Invoice / CMR / packing…')
+                                    ->required(),
+
+                                Forms\Components\TextInput::make('web_url')
+                                    ->label('SharePoint URL')
+                                    ->url()
+                                    ->maxLength(2048)
+                                    ->placeholder('https://….sharepoint.com/…')
+                                    ->required()
+                                    ->columnSpanFull(),
+                            ])
+                            ->defaultItems(0)
+                            ->reorderable()
+                            ->addActionLabel('Add document link')
+                            ->dehydrateStateUsing(fn (mixed $state): ?array => Cargo::normalizeRelatedDocuments($state))
+                            ->columnSpanFull(),
+                    ]),
+
                 Section::make('Customs documents')
                     ->description('Upload customs documents to SharePoint, then email them to a customs contact.')
                     ->columnSpanFull()
@@ -919,6 +949,13 @@ class CargoResource extends Resource
                     ->sortable()
                     ->label('Actual date')
                     ->placeholder('—'),
+
+                Tables\Columns\TextColumn::make('related_documents')
+                    ->label('Documents')
+                    ->html()
+                    ->state(fn (Cargo $record): HtmlString => $record->relatedDocumentsInlineHtml())
+                    ->toggleable()
+                    ->wrap(),
 
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')

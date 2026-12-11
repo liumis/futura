@@ -37,15 +37,16 @@
             min-height: 420px;
             flex: 1 0 255px;
             flex-direction: column;
-            border: 1px solid #C9C9C9;
-            background-color: #FFFFFF;
+            border: 1px solid color-mix(in srgb, var(--stage-color, #C9C9C9) 55%, #9A9A9A);
+            background-color: var(--stage-color, #FFFFFF);
+            box-shadow: inset 3px 0 0 color-mix(in srgb, var(--stage-color, #C9C9C9) 35%, #222222);
         }
         .contact-kanban-column__header {
             display: flex;
             align-items: baseline;
             justify-content: space-between;
             gap: 8px;
-            border-bottom: 1px solid #222222;
+            border-bottom: 1px solid color-mix(in srgb, var(--stage-color, #FFFFFF) 45%, #222222);
             margin: 10px 12px 2px;
             padding: 0 0 5px;
             background-color: transparent;
@@ -53,12 +54,12 @@
         .contact-kanban-column__title {
             font-size: 10px;
             font-weight: 400;
-            color: #6B6B6B;
+            color: #3F3F3F;
         }
         .contact-kanban-column__count {
             font-size: 9px;
             font-weight: 400;
-            color: #6B6B6B;
+            color: #5A5A5A;
         }
         .contact-kanban-column__body {
             display: flex;
@@ -1172,7 +1173,7 @@
 
             <div class="contact-kanban-board">
                 @foreach ($this->getKanbanColumns() as $column)
-                    <div class="contact-kanban-column">
+                    <div class="contact-kanban-column" style="--stage-color: {{ $column['color'] }};">
                         <div class="contact-kanban-column__header">
                             <span class="contact-kanban-column__title">{{ $column['label'] }}</span>
                             <span class="contact-kanban-column__count" x-text="countForStage('{{ $column['value'] }}')"></span>

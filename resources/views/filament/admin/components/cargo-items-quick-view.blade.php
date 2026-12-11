@@ -55,6 +55,25 @@
         </div>
     </div>
 
+    @php($relatedDocs = $cargo->relatedDocumentsList())
+    @if ($relatedDocs !== [])
+        <div>
+            <p class="mb-1 font-medium text-gray-500 dark:text-gray-400">Related documents</p>
+            <ul class="list-disc space-y-1 pl-5">
+                @foreach ($relatedDocs as $doc)
+                    <li>
+                        <a
+                            href="{{ $doc['web_url'] }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="text-primary-600 underline"
+                        >{{ $doc['label'] }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     @if ($lines === [])
         <p class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-6 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
             No items on this warehouse order.
