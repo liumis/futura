@@ -105,9 +105,14 @@ class Cargo extends Model
      */
     public function customsDocumentsList(): array
     {
+        $rows = $this->customs_documents;
+        if (! is_array($rows) || $rows === []) {
+            return [];
+        }
+
         $docs = [];
 
-        foreach ($this->customs_documents ?? [] as $row) {
+        foreach ($rows as $row) {
             if (! is_array($row)) {
                 continue;
             }
@@ -165,9 +170,14 @@ class Cargo extends Model
      */
     public function relatedDocumentsList(): array
     {
+        $rows = $this->related_documents;
+        if (! is_array($rows) || $rows === []) {
+            return [];
+        }
+
         $docs = [];
 
-        foreach ($this->related_documents ?? [] as $row) {
+        foreach ($rows as $row) {
             if (! is_array($row)) {
                 continue;
             }
