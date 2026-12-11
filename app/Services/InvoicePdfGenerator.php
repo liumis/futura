@@ -173,7 +173,7 @@ class InvoicePdfGenerator
         $order = $invoice->order;
         // Only render as an order-backed invoice when the order actually has lines.
         // Empty linked orders (e.g. FTE import attached to a stub order) must stay invoice-shaped.
-        if ($order !== null && $order->orderItems->isNotEmpty()) {
+        if ($order instanceof Order && $order->orderItems->isNotEmpty()) {
             return self::buildOrderInvoiceData($order, $invoice, $company, $language);
         }
 

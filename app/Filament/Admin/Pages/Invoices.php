@@ -3342,9 +3342,15 @@ class Invoices extends Page implements HasForms
             })
             ->all();
 
+        $order = $invoice->order instanceof Order ? $invoice->order : null;
         $orderNumber = $data['orderNumber'] ?? null;
-        if ($orderNumber === null && filled($invoice->order_id)) {
-            $orderNumber = (int) $invoice->order_id;
+        if ($orderNumber === null && $order !== null) {
+            $orderNumber = (int) $order->getKey();
+        }
+
+        $customerOrderNumber = $data['customerOrderNumber'] ?? null;
+        if ($customerOrderNumber === null && $order !== null && filled($order->customer_order_number)) {
+            $customerOrderNumber = trim((string) $order->customer_order_number);
         }
 
         return [
@@ -3355,10 +3361,7 @@ class Invoices extends Page implements HasForms
             'invoiceNumber' => $data['invoiceNumber'],
             'invoiceDate' => $data['invoiceDate'],
             'orderNumber' => $orderNumber,
-            'customerOrderNumber' => $data['customerOrderNumber']
-                ?? (filled($invoice->order?->customer_order_number)
-                    ? trim((string) $invoice->order->customer_order_number)
-                    : null),
+            'customerOrderNumber' => $customerOrderNumber,
             'lines' => $lines,
             'subtotal' => $data['subtotal'],
             'shipping' => $data['shipping'],
@@ -3366,17 +3369,16 @@ class Invoices extends Page implements HasForms
             'vat' => $data['vat'],
             'sumIncVat' => $data['sumIncVat'],
             // Order totals/line editor only when the linked order has real line items.
-            'hasOrderTotals' => $invoice->order_id !== null
-                && $invoice->relationLoaded('order')
-                && $invoice->order?->relationLoaded('orderItems')
-                && $invoice->order->orderItems->isNotEmpty(),
+            'hasOrderTotals' => $order !== null
+                && $order->relationLoaded('orderItems')
+                && $order->orderItems->isNotEmpty(),
             'currency' => $invoice->currencyCode(),
             'currencyOptions' => Currency::selectOptions($invoice->currencyCode()),
             'fileUrl' => $invoice->primarySharepointUrl(),
             'ltFileUrl' => null,
             'enFileUrl' => null,
-            'orderEditUrl' => filled($invoice->order_id)
-                ? OrderResource::getUrl('edit', ['record' => $invoice->order_id])
+            'orderEditUrl' => $order !== null
+                ? OrderResource::getUrl('edit', ['record' => $order->getKey()])
                 : null,
         ];
     }
