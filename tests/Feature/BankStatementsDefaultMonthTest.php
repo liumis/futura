@@ -128,6 +128,77 @@ class BankStatementsDefaultMonthTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_month_header_exposes_sharepoint_statement_links(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11'));
+
+        $this->actingAsAdmin();
+
+        $importA = BankStatementImport::query()->create([
+            'original_filename' => 'seb-december.xml',
+            'content_hash' => 'hash-dec-sp-a',
+            'uploaded_by' => auth()->id(),
+            'sharepoint_web_url' => 'https://contoso.sharepoint.com/sites/docs/seb-december.xml',
+            'transaction_count' => 1,
+            'imported_count' => 1,
+            'skipped_count' => 0,
+        ]);
+
+        $importB = BankStatementImport::query()->create([
+            'original_filename' => 'swedbank-december.xml',
+            'content_hash' => 'hash-dec-sp-b',
+            'uploaded_by' => auth()->id(),
+            'sharepoint_web_url' => 'https://contoso.sharepoint.com/sites/docs/swedbank-december.xml',
+            'transaction_count' => 1,
+            'imported_count' => 1,
+            'skipped_count' => 0,
+        ]);
+
+        $importLocal = BankStatementImport::query()->create([
+            'original_filename' => 'local-only.xml',
+            'content_hash' => 'hash-dec-sp-local',
+            'uploaded_by' => auth()->id(),
+            'sharepoint_web_url' => 'http://localhost/bank-statement-imports/1/file',
+            'transaction_count' => 1,
+            'imported_count' => 1,
+            'skipped_count' => 0,
+        ]);
+
+        foreach ([$importA, $importB, $importLocal] as $index => $import) {
+            BankStatementTransaction::query()->create([
+                'bank_statement_import_id' => $import->id,
+                'fingerprint' => 'dec-sp-'.$index,
+                'month_key' => '2026-12',
+                'booking_date' => '2026-12-0'.($index + 1),
+                'direction' => BankStatementDirection::Debit,
+                'amount' => 10 + $index,
+                'currency' => 'EUR',
+                'account_iban' => 'LT121000011101001000',
+                'counterpart_name' => 'Merchant '.$index,
+                'description' => 'December line '.$index,
+            ]);
+        }
+
+        $page = Livewire::test(BankStatements::class)
+            ->set('filters.month', 'this')
+            ->assertOk()
+            ->assertSee('December 2026')
+            ->assertSee('seb-december.xml')
+            ->assertSee('swedbank-december.xml')
+            ->assertSee('https://contoso.sharepoint.com/sites/docs/seb-december.xml', false)
+            ->assertSee('https://contoso.sharepoint.com/sites/docs/swedbank-december.xml', false)
+            ->assertDontSee('local-only.xml');
+
+        $groups = $page->instance()->getMonthGroups();
+        $links = $page->instance()->monthSharepointStatements($groups->get('2026-12'));
+
+        $this->assertCount(2, $links);
+        $this->assertSame('seb-december.xml', $links[0]['label']);
+        $this->assertSame('https://contoso.sharepoint.com/sites/docs/seb-december.xml', $links[0]['url']);
+
+        Carbon::setTestNow();
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate(User::ROLE_ADMIN, 'web');

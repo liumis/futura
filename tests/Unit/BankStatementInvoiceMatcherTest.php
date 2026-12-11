@@ -984,6 +984,131 @@ class BankStatementInvoiceMatcherTest extends TestCase
         $this->assertSame($invoice->getKey(), $suggestion->getKey());
     }
 
+    public function test_fifo_covers_oldest_unpaid_for_known_supplier_without_description_match(): void
+    {
+        $contact = $this->makeContact('Baltic Yarns UAB');
+        $oldest = $this->makeInvoice($contact, [
+            'invoice_number' => 'SUP-100',
+            'invoice_date' => '2026-06-01',
+            'sum_inc_vat' => 100.00,
+            'sum_without_vat' => 100.00,
+        ]);
+        $newerLarger = $this->makeInvoice($contact, [
+            'invoice_number' => 'SUP-200',
+            'invoice_date' => '2026-07-15',
+            'sum_inc_vat' => 250.00,
+            'sum_without_vat' => 250.00,
+        ]);
+        $newest = $this->makeInvoice($contact, [
+            'invoice_number' => 'SUP-300',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 80.00,
+            'sum_without_vat' => 80.00,
+        ]);
+
+        $transaction = $this->makeTransaction([
+            'amount' => 280.00,
+            'booking_date' => '2026-08-20',
+            'direction' => BankStatementDirection::Debit,
+            'counterpart_name' => 'Baltic Yarns UAB',
+            'description' => '',
+            'comment' => null,
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertTrue(BankStatementInvoiceMatcher::isFifoCoverageSuggestion($transaction));
+        $this->assertSame($oldest->getKey(), $suggestion->getKey());
+
+        $batch = BankStatementInvoiceMatcher::batchInvoicesFor($transaction);
+        $this->assertSame(
+            [$oldest->getKey(), $newerLarger->getKey()],
+            $batch->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+        );
+        $this->assertFalse($batch->contains(fn (Invoice $invoice): bool => (int) $invoice->getKey() === (int) $newest->getKey()));
+
+        BankStatementInvoiceMatcher::link($transaction, $suggestion);
+
+        $this->assertTrue($oldest->fresh()->isFullyPaid());
+        $this->assertSame(180.00, round((float) $newerLarger->fresh()->paid_amount, 2));
+        $this->assertFalse($newerLarger->fresh()->isFullyPaid());
+        $this->assertFalse($newest->fresh()->isFullyPaid());
+    }
+
+    public function test_fifo_suggestion_is_not_auto_linked(): void
+    {
+        $contact = $this->makeContact('Known Supplier UAB');
+        $this->makeInvoice($contact, [
+            'invoice_number' => 'KS-1',
+            'invoice_date' => '2026-07-01',
+            'sum_inc_vat' => 40.00,
+            'sum_without_vat' => 40.00,
+        ]);
+        $this->makeInvoice($contact, [
+            'invoice_number' => 'KS-2',
+            'invoice_date' => '2026-07-10',
+            'sum_inc_vat' => 60.00,
+            'sum_without_vat' => 60.00,
+        ]);
+        // Extra invoice so amount-combination has multiple subsets for 100 (40+60 and 100).
+        $this->makeInvoice($contact, [
+            'invoice_number' => 'KS-3',
+            'invoice_date' => '2026-07-20',
+            'sum_inc_vat' => 100.00,
+            'sum_without_vat' => 100.00,
+        ]);
+
+        $transaction = $this->makeTransaction([
+            'amount' => 100.00,
+            'booking_date' => '2026-08-05',
+            'direction' => BankStatementDirection::Debit,
+            'counterpart_name' => 'Known Supplier UAB',
+            'description' => '',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+        $this->assertNotNull($suggestion);
+        $this->assertTrue(BankStatementInvoiceMatcher::requiresManualConfirm($transaction));
+
+        $linked = BankStatementInvoiceMatcher::autoLinkUnlinked([$transaction->getKey()]);
+
+        $this->assertSame(0, $linked);
+        $this->assertNull($transaction->fresh()->invoice_id);
+    }
+
+    public function test_fifo_does_not_run_when_invoice_number_is_in_description(): void
+    {
+        $contact = $this->makeContact('Numbered Supplier UAB');
+        $oldest = $this->makeInvoice($contact, [
+            'invoice_number' => 'NS-OLD',
+            'invoice_date' => '2026-06-01',
+            'sum_inc_vat' => 50.00,
+            'sum_without_vat' => 50.00,
+        ]);
+        $named = $this->makeInvoice($contact, [
+            'invoice_number' => 'NS-NEW',
+            'invoice_date' => '2026-08-01',
+            'sum_inc_vat' => 50.00,
+            'sum_without_vat' => 50.00,
+        ]);
+
+        $transaction = $this->makeTransaction([
+            'amount' => 50.00,
+            'booking_date' => '2026-08-10',
+            'direction' => BankStatementDirection::Debit,
+            'counterpart_name' => 'Numbered Supplier UAB',
+            'description' => 'Payment for NS-NEW',
+        ]);
+
+        $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
+
+        $this->assertNotNull($suggestion);
+        $this->assertFalse(BankStatementInvoiceMatcher::isFifoCoverageSuggestion($transaction));
+        $this->assertSame($named->getKey(), $suggestion->getKey());
+        $this->assertNotSame($oldest->getKey(), $suggestion->getKey());
+    }
+
     private function makeContact(string $name): Contact
     {
         return Contact::query()->create([

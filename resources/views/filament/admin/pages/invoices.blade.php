@@ -1039,13 +1039,13 @@
                                 : '—';
                         @endphp
                         <td @class([
-                            'inv-td inv-td--num font-medium tabular-nums whitespace-nowrap',
+                            'inv-td inv-td--num inv-td--pvm font-medium tabular-nums',
                             'text-success-700 dark:text-success-400' => $amountKind === 'income',
                             'text-rose-700 dark:text-rose-400' => $amountKind === 'expense',
                             'text-slate-700 dark:text-slate-300' => $financeKind === 'own_account',
                             'text-gray-700 dark:text-gray-200' => $amountKind === null && $financeKind !== 'own_account',
                         ])>
-                            <div class="flex flex-col items-end gap-0.5">
+                            <div class="inv-pvm-stack flex flex-col items-end gap-0.5">
                                 <div
                                     wire:key="inv-vat-amount-{{ $invoice->getKey() }}"
                                     class="bs-inline-edit inv-sum-edit"

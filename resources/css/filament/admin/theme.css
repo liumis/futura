@@ -4383,23 +4383,27 @@ span.ss-cell-edit.ss-cell-edit--armed {
     min-width: 5.75rem;
 }
 
-/* Sum cells: do not inherit bank-statement min-width — it overflows fixed columns
-   and overflow:hidden then clips the left digits of right-aligned amounts. */
+/* Sum / PVM cells: do not inherit bank-statement min-width — it overflows fixed
+   columns (M1/M13 then visually spill under the No VAT amounts). */
 .invoices-table .inv-td--num .inv-sum-edit,
-.invoices-table .inv-td--num .bs-inline-edit.inv-sum-edit {
+.invoices-table .inv-td--num .bs-inline-edit.inv-sum-edit,
+.invoices-table .inv-td--num .inv-vat-rate-edit,
+.invoices-table .inv-td--num .bs-inline-edit.inv-vat-rate-edit {
     min-width: 0;
     width: auto;
     max-width: none;
 }
 
-.invoices-table .inv-td--num .inv-sum-edit .bs-inline-edit__trigger {
+.invoices-table .inv-td--num .inv-sum-edit .bs-inline-edit__trigger,
+.invoices-table .inv-td--num .inv-vat-rate-edit .bs-inline-edit__trigger {
     width: auto;
     max-width: 100%;
     padding-inline: 0.15rem;
     margin-inline-start: auto;
 }
 
-.invoices-table .inv-td--num .inv-sum-edit .bs-inline-edit__text {
+.invoices-table .inv-td--num .inv-sum-edit .bs-inline-edit__text,
+.invoices-table .inv-td--num .inv-vat-rate-edit .bs-inline-edit__text {
     overflow: visible;
 }
 
@@ -4550,6 +4554,22 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .invoices-table .inv-td--num {
     text-align: right;
+    white-space: nowrap;
+}
+
+/* PVM amount + classificator stack must stay inside the column. */
+.invoices-table .inv-td--pvm {
+    white-space: normal;
+    overflow: hidden;
+}
+
+.invoices-table .inv-pvm-stack {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.invoices-table .inv-pvm-stack .bs-inline-edit__text {
     white-space: nowrap;
 }
 

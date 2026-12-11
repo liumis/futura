@@ -2885,6 +2885,10 @@ class BankStatements extends Page implements HasForms
                 'suggestedInvoiceBatch',
                 $batch,
             );
+            $transaction->setAttribute(
+                'suggested_invoice_is_fifo',
+                $shouldSuggest && BankStatementInvoiceMatcher::isFifoCoverageSuggestion($transaction),
+            );
             $altIds = $shouldSuggest
                 ? BankStatementInvoiceMatcher::alternativeInvoiceIdsFor($transaction)
                 : [];
@@ -3012,6 +3016,57 @@ class BankStatements extends Page implements HasForms
         } catch (\Throwable) {
             return $monthKey;
         }
+    }
+
+    /**
+     * SharePoint links for bank statement files uploaded in this month group.
+     *
+     * @param  Collection<int, BankStatementTransaction>  $transactions
+     * @return list<array{label: string, url: string}>
+     */
+    public function monthSharepointStatements(Collection $transactions): array
+    {
+        $importIds = $transactions
+            ->map(fn (BankStatementTransaction $row): int => (int) ($row->bank_statement_import_id ?? 0))
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($importIds === []) {
+            return [];
+        }
+
+        $imports = BankStatementImport::query()
+            ->whereIn('id', $importIds)
+            ->with('document')
+            ->orderBy('id')
+            ->get();
+
+        $links = [];
+        $seenUrls = [];
+
+        foreach ($imports as $import) {
+            $url = $import->primarySharepointUrl();
+            if ($url === null) {
+                $documentUrl = trim((string) ($import->document?->sharepoint_web_url ?? ''));
+                if ($documentUrl !== '' && preg_match('#^https://#i', $documentUrl) === 1) {
+                    $url = $documentUrl;
+                }
+            }
+
+            if ($url === null || isset($seenUrls[$url])) {
+                continue;
+            }
+
+            $seenUrls[$url] = true;
+            $links[] = [
+                'label' => $import->displayName(),
+                'url' => $url,
+            ];
+        }
+
+        return $links;
     }
 
     public function formatMoney(float $amount): string

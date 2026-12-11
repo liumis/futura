@@ -46,6 +46,14 @@ class BankStatementInvoiceMatcher
     private static array $alternativeInvoiceIdsByTransaction = [];
 
     /**
+     * Suggestions that must be confirmed manually (never auto-linked on import).
+     * FIFO oldest-unpaid coverage for a known supplier/customer.
+     *
+     * @var array<int, bool>
+     */
+    private static array $manualConfirmTransactionIds = [];
+
+    /**
      * @var array<string, bool>
      */
     private static array $customerMatchCache = [];
@@ -58,6 +66,7 @@ class BankStatementInvoiceMatcher
     {
         self::$batchInvoiceIdsByTransaction = [];
         self::$alternativeInvoiceIdsByTransaction = [];
+        self::$manualConfirmTransactionIds = [];
         self::$customerMatchCache = [];
 
         $unlinked = $transactions
@@ -172,6 +181,42 @@ class BankStatementInvoiceMatcher
                 ->map(fn (Invoice $invoice): int => (int) $invoice->getKey())
                 ->values()
                 ->all();
+
+            foreach ($batch as $invoice) {
+                $usedInvoices[(int) $invoice->getKey()] = true;
+            }
+        }
+
+        // Known supplier/customer, no remittance match: cover payment from oldest unpaid
+        // invoices (FIFO), last one may be partial. Suggestion only — never auto-linked.
+        foreach ($unlinked as $transaction) {
+            if ($suggestions->has($transaction->getKey())) {
+                continue;
+            }
+
+            $hasPartySignal = filled(trim((string) ($transaction->counterpart_name ?? '')))
+                || CompanyBankAccount::normalizeIban($transaction->counterpart_iban) !== null;
+            if (! $hasPartySignal) {
+                continue;
+            }
+
+            $batch = self::findFifoCoverageBatch($transaction, $invoices, $usedInvoices);
+            if ($batch === null || $batch->isEmpty()) {
+                continue;
+            }
+
+            $primary = $batch->first();
+            if (! $primary instanceof Invoice) {
+                continue;
+            }
+
+            $txId = (int) $transaction->getKey();
+            $suggestions->put($txId, $primary);
+            self::$batchInvoiceIdsByTransaction[$txId] = $batch
+                ->map(fn (Invoice $invoice): int => (int) $invoice->getKey())
+                ->values()
+                ->all();
+            self::$manualConfirmTransactionIds[$txId] = true;
 
             foreach ($batch as $invoice) {
                 $usedInvoices[(int) $invoice->getKey()] = true;
@@ -322,7 +367,30 @@ class BankStatementInvoiceMatcher
             return collect();
         }
 
-        return self::invoicesByIds($ids)->values();
+        $byId = self::invoicesByIds($ids);
+
+        // FIFO / known-party coverage must keep oldest→newest for allocation.
+        if (self::requiresManualConfirm($transaction)) {
+            return (new \Illuminate\Database\Eloquent\Collection(
+                collect($ids)
+                    ->map(fn (int $id): ?Invoice => $byId->get($id))
+                    ->filter(fn (?Invoice $invoice): bool => $invoice instanceof Invoice)
+                    ->all()
+            ))->values();
+        }
+
+        // Remittance / amount-sum batches keep largest-first (historical behaviour).
+        return $byId->values();
+    }
+
+    public static function requiresManualConfirm(BankStatementTransaction $transaction): bool
+    {
+        return isset(self::$manualConfirmTransactionIds[(int) $transaction->getKey()]);
+    }
+
+    public static function isFifoCoverageSuggestion(BankStatementTransaction $transaction): bool
+    {
+        return self::requiresManualConfirm($transaction);
     }
 
     /**
@@ -382,6 +450,11 @@ class BankStatementInvoiceMatcher
         foreach ($suggestions as $transactionId => $invoice) {
             $transaction = $unlinked->firstWhere('id', $transactionId);
             if ($transaction === null) {
+                continue;
+            }
+
+            // FIFO / known-party coverage is suggestion-only until Confirm.
+            if (self::requiresManualConfirm($transaction)) {
                 continue;
             }
 
@@ -513,10 +586,11 @@ class BankStatementInvoiceMatcher
             $batch = self::findExactRemittanceBatch($transaction, $candidates, [])
                 ?? self::findRemittanceNumberBatch($transaction, $candidates, [])
                 ?? self::findExactAmountCombinationBatch($transaction, $candidates, [])
+                ?? self::findFifoCoverageBatch($transaction, $candidates, [])
                 ?? collect();
         }
 
-        if ($batch->count() >= 2 && $batch->contains(fn (Invoice $row): bool => (int) $row->getKey() === (int) $invoice->getKey())) {
+        if ($batch->isNotEmpty() && $batch->contains(fn (Invoice $row): bool => (int) $row->getKey() === (int) $invoice->getKey())) {
             self::linkMany($transaction, $batch);
 
             return;
@@ -1591,6 +1665,130 @@ class BankStatementInvoiceMatcher
             ->map(fn (array $row): Invoice => $row['invoice'])
             ->sortByDesc(fn (Invoice $invoice): float => (float) $invoice->sum_inc_vat)
             ->values();
+    }
+
+    /**
+     * Known party with no remittance match: cover the payment from oldest unpaid
+     * invoices first (FIFO). The last invoice may be only partly covered.
+     *
+     * @param  Collection<int, Invoice>  $candidates
+     * @param  array<int, bool>  $usedInvoiceIds
+     * @return Collection<int, Invoice>|null  Ordered oldest → newest
+     */
+    private static function findFifoCoverageBatch(
+        BankStatementTransaction $transaction,
+        Collection $candidates,
+        array $usedInvoiceIds,
+    ): ?Collection {
+        $paymentAmount = round(abs((float) $transaction->amount), 2);
+        if ($paymentAmount < 0.005) {
+            return null;
+        }
+
+        $haystack = self::haystack($transaction);
+
+        // Remittance already points at invoice(s) — leave to number / score matchers.
+        if (self::hasExplicitInvoiceReference($haystack)) {
+            return null;
+        }
+
+        foreach ($candidates as $invoice) {
+            if (self::invoiceNumberAppears($invoice, $haystack)) {
+                return null;
+            }
+        }
+
+        $remitNumbers = self::remittanceBatchNumbers(self::remittanceBatchHaystack($transaction));
+        if ($remitNumbers !== []) {
+            $knownNumbers = $candidates
+                ->map(fn (Invoice $invoice): string => trim((string) $invoice->invoice_number))
+                ->filter()
+                ->map(fn (string $number): string => Str::upper($number))
+                ->all();
+            $knownLookup = array_fill_keys($knownNumbers, true);
+            foreach ($remitNumbers as $number) {
+                if (isset($knownLookup[Str::upper($number)])) {
+                    return null;
+                }
+            }
+        }
+
+        $bankCurrency = Currency::normalize($transaction->currency ?? 'EUR');
+        $party = [];
+
+        foreach ($candidates as $invoice) {
+            $id = (int) $invoice->getKey();
+            if (isset($usedInvoiceIds[$id])) {
+                continue;
+            }
+
+            $orphanPaid = $invoice->isFullyPaid() && ! $invoice->hasBankPaymentLinks();
+            if ($invoice->isFullyPaid() && ! $orphanPaid) {
+                continue;
+            }
+
+            // Strict party match — known supplier/customer only.
+            if (! self::customerMatches($transaction, $invoice, fuzzy: false)) {
+                continue;
+            }
+
+            $outstanding = round(max(0, $invoice->comparableOutstandingForBank($bankCurrency)), 2);
+            if ($outstanding < 0.005 && $orphanPaid) {
+                $outstanding = round(abs($invoice->comparableAmountForBank($bankCurrency)), 2);
+            }
+
+            if ($outstanding < 0.005) {
+                continue;
+            }
+
+            $days = self::dateDistanceDays($transaction, $invoice);
+            if ($days === null || $days > self::DATE_WINDOW_BEFORE_DAYS) {
+                continue;
+            }
+
+            $party[] = [
+                'invoice' => $invoice,
+                'outstanding' => $outstanding,
+                'date' => $invoice->invoice_date?->toDateString() ?? '9999-12-31',
+                'id' => $id,
+            ];
+        }
+
+        if ($party === []) {
+            return null;
+        }
+
+        usort($party, function (array $left, array $right): int {
+            $dateCmp = $left['date'] <=> $right['date'];
+            if ($dateCmp !== 0) {
+                return $dateCmp;
+            }
+
+            return $left['id'] <=> $right['id'];
+        });
+
+        $selected = [];
+        $remaining = $paymentAmount;
+
+        foreach ($party as $row) {
+            if ($remaining < 0.005) {
+                break;
+            }
+
+            $selected[] = $row['invoice'];
+            $remaining = round($remaining - $row['outstanding'], 2);
+        }
+
+        if ($selected === []) {
+            return null;
+        }
+
+        // Cap runaway batches (very long unpaid chains).
+        if (count($selected) > 12) {
+            $selected = array_slice($selected, 0, 12);
+        }
+
+        return collect($selected)->values();
     }
 
     /**

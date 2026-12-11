@@ -178,7 +178,7 @@
                 class="flex w-full flex-wrap items-center justify-between gap-3 bg-gray-50 px-4 py-3 text-left hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700"
                 @click="open = ! open"
             >
-                <div>
+                <div class="min-w-0">
                     <div class="text-sm font-semibold text-gray-950 dark:text-white">
                         {{ $this->monthTitle((string) $monthKey) }}
                     </div>
@@ -196,6 +196,26 @@
                             · <span class="font-medium text-sky-600 dark:text-sky-400">{{ $suggestedCount }} suggested</span>
                         @endif
                     </div>
+                    @php($monthStatements = $this->monthSharepointStatements($transactions))
+                    @if ($monthStatements !== [])
+                        <div
+                            class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"
+                            @click.stop
+                        >
+                            @foreach ($monthStatements as $statementLink)
+                                <a
+                                    href="{{ $statementLink['url'] }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Open bank statement on SharePoint"
+                                    class="inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                >
+                                    <x-heroicon-o-document-text class="h-3.5 w-3.5 shrink-0" />
+                                    <span class="truncate">{{ $statementLink['label'] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
                 <div class="flex flex-wrap items-center gap-4 text-sm">
                     <div>
@@ -832,6 +852,10 @@
                                                             $transaction->suggestedInvoice->contact?->company_name,
                                                         ]))) }}"
                                                 >
+                                                    @if (! empty($transaction->suggested_invoice_is_fifo))
+                                                        Oldest unpaid first
+                                                        ·
+                                                    @endif
                                                     @if ($suggestedBatch->count() > 1)
                                                         {{ $suggestedBatch->count() }} invoices
                                                         · {{ $suggestedBatch->map->displayNumber()->implode(', ') }}
