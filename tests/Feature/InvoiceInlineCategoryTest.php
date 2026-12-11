@@ -46,7 +46,7 @@ class InvoiceInlineCategoryTest extends TestCase
             ->assertOk()
             ->assertSee('INV-CAT-1')
             ->assertSeeHtml('wire:change="updateFinanceCategory('.$invoice->getKey())
-            ->assertSee('Missing type')
+            ->assertSee('Missing category')
             ->assertSee('Prekės')
             ->assertSee('Nuoma')
             ->assertSee(Invoice::OWN_ACCOUNT_LABEL)
@@ -497,6 +497,68 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame('Borga', $collection->fresh()->name);
         $this->assertSame('Black', $color->fresh()->color_name);
         $this->assertSame('BO-BK-20', $product->fresh()->product_code);
+    }
+
+    public function test_missing_category_filter_lists_uncategorized_invoices_across_months(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Gap Co',
+            'company_id' => '555',
+            'company_address' => 'Vilnius',
+        ]);
+        $income = IncomeType::query()->create(['name' => 'Prekės']);
+
+        $missing = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-MISS-1',
+            'invoice_date' => '2026-05-15',
+            'upload_date' => '2026-05-16',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 40,
+            'vat' => 0,
+            'sum_inc_vat' => 40,
+        ]);
+
+        Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-OK-1',
+            'invoice_date' => '2026-05-16',
+            'upload_date' => '2026-05-16',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 50,
+            'vat' => 0,
+            'sum_inc_vat' => 50,
+            'income_type_id' => $income->getKey(),
+        ]);
+
+        Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'GL-OB-TEST',
+            'invoice_date' => '2026-03-31',
+            'upload_date' => '2026-03-31',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 0,
+            'vat' => 0,
+            'sum_inc_vat' => 0,
+            'is_own_account' => true,
+            'gl_generated_type' => 'opening',
+            'gl_generated_key' => 'opening:2026-03-31',
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->set('filters.month', '2026-12')
+            ->set('filters.finance_kind', 'missing')
+            ->assertSet('filters.month', 'any')
+            ->assertSee('Missing category')
+            ->assertSee('INV-MISS-1')
+            ->assertDontSee('INV-OK-1')
+            ->assertDontSee('GL-OB-TEST');
+
+        $this->assertNull($missing->fresh()->income_type_id);
     }
 
     private function actingAsAdmin(): User

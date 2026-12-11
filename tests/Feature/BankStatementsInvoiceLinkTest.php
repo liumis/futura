@@ -713,7 +713,7 @@ class BankStatementsInvoiceLinkTest extends TestCase
             ->set('filters.month', 'any')
             ->assertSee('Category')
             ->assertSeeHtml('wire:change="updateFinanceCategory('.$invoice->getKey())
-            ->assertSee('Missing type')
+            ->assertSee('Missing category')
             ->call('updateFinanceCategory', $invoice->getKey(), 'expense:'.$expense->getKey());
 
         $invoice->refresh();

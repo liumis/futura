@@ -11,7 +11,7 @@
         class="invoice-category-select invoice-category-select--{{ $kind }}"
         title="Change invoice category"
     >
-        <option value="" @selected($selected === null)>Missing type</option>
+        <option value="" @selected($selected === null)>Missing category</option>
         @foreach ($groups as $group => $options)
             <optgroup label="{{ $group }}">
                 @foreach ($options as $value => $label)

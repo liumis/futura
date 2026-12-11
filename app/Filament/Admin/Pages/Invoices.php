@@ -658,7 +658,7 @@ class Invoices extends Page implements HasForms
                     ->searchable()
                     ->preload()
                     ->native(false)
-                    ->helperText('Leave empty to clear the category (Missing type).'),
+                    ->helperText('Leave empty to clear the category (Missing category).'),
             ])
             ->action(function (array $data): void {
                 $invoices = $this->selectedInvoices();
@@ -1038,7 +1038,7 @@ class Invoices extends Page implements HasForms
                                 'income' => 'Income',
                                 'expense' => 'Expense',
                                 Invoice::OWN_ACCOUNT_FILTER => Invoice::OWN_ACCOUNT_LABEL,
-                                'missing' => 'Missing type',
+                                'missing' => 'Missing category',
                             ])
                             ->placeholder('All')
                             ->native(false)
@@ -1046,6 +1046,8 @@ class Invoices extends Page implements HasForms
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
                                 if ($state === 'missing') {
                                     $set('finance_type', null);
+                                    // Review gaps across the whole ledger, not only the current month.
+                                    $set('month', 'any');
 
                                     return;
                                 }
@@ -3718,6 +3720,7 @@ class Invoices extends Page implements HasForms
         } elseif ($financeKind === 'missing') {
             $query
                 ->where('is_own_account', false)
+                ->whereNull('gl_generated_type')
                 ->whereNull('income_type_id')
                 ->whereNull('expense_type_id');
         }
