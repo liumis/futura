@@ -15,6 +15,11 @@
                         <span class="dash-col__title">Notes</span>
                         <div class="dash-col__header-actions">
                             <button type="button" class="dash-col__collapse" wire:click="toggleDashboardBlock('notes')" title="{{ $collapsed ? 'Expand' : 'Collapse' }}" aria-label="{{ $collapsed ? 'Expand' : 'Collapse' }}" aria-expanded="{{ $collapsed ? 'false' : 'true' }}">{{ $collapsed ? '+' : '−' }}</button>
+                            @if ($canTasks)
+                                <button type="button" class="dash-col__header-btn" wire:click="mountAction('createNote')">
+                                    New note
+                                </button>
+                            @endif
                             <span class="dash-col__count">{{ $canTasks ? $notes->count() : '—' }}</span>
                         </div>
                     </header>
@@ -43,9 +48,6 @@
                     </div>
                     @if ($canTasks)
                         <div class="dash-col__footer">
-                            <button type="button" wire:click="mountAction('createNote')">
-                                Add note
-                            </button>
                             <a href="{{ $this->notesUrl() }}">View more</a>
                         </div>
                     @endif

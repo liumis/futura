@@ -510,8 +510,8 @@ class Dashboard extends Page
     public function createNoteAction(): Action
     {
         return Action::make('createNote')
-            ->label('Add note')
-            ->modalHeading('Add note')
+            ->label('New note')
+            ->modalHeading('New note')
             ->modalSubmitActionLabel('Save')
             ->modalWidth('md')
             ->visible(fn (): bool => $this->canSeeModule(AdminModule::Tasks))
