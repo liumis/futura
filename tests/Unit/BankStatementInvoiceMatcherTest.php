@@ -1039,28 +1039,28 @@ class BankStatementInvoiceMatcherTest extends TestCase
     public function test_fifo_suggestion_is_not_auto_linked(): void
     {
         $contact = $this->makeContact('Known Supplier UAB');
+        // Payment 280 needs FIFO (100 + partial 250); no exact amount-combo subset.
         $this->makeInvoice($contact, [
             'invoice_number' => 'KS-1',
             'invoice_date' => '2026-07-01',
-            'sum_inc_vat' => 40.00,
-            'sum_without_vat' => 40.00,
+            'sum_inc_vat' => 100.00,
+            'sum_without_vat' => 100.00,
         ]);
         $this->makeInvoice($contact, [
             'invoice_number' => 'KS-2',
             'invoice_date' => '2026-07-10',
-            'sum_inc_vat' => 60.00,
-            'sum_without_vat' => 60.00,
+            'sum_inc_vat' => 250.00,
+            'sum_without_vat' => 250.00,
         ]);
-        // Extra invoice so amount-combination has multiple subsets for 100 (40+60 and 100).
         $this->makeInvoice($contact, [
             'invoice_number' => 'KS-3',
             'invoice_date' => '2026-07-20',
-            'sum_inc_vat' => 100.00,
-            'sum_without_vat' => 100.00,
+            'sum_inc_vat' => 80.00,
+            'sum_without_vat' => 80.00,
         ]);
 
         $transaction = $this->makeTransaction([
-            'amount' => 100.00,
+            'amount' => 280.00,
             'booking_date' => '2026-08-05',
             'direction' => BankStatementDirection::Debit,
             'counterpart_name' => 'Known Supplier UAB',
@@ -1069,6 +1069,7 @@ class BankStatementInvoiceMatcherTest extends TestCase
 
         $suggestion = BankStatementInvoiceMatcher::suggestionFor($transaction);
         $this->assertNotNull($suggestion);
+        $this->assertTrue(BankStatementInvoiceMatcher::isFifoCoverageSuggestion($transaction));
         $this->assertTrue(BankStatementInvoiceMatcher::requiresManualConfirm($transaction));
 
         $linked = BankStatementInvoiceMatcher::autoLinkUnlinked([$transaction->getKey()]);

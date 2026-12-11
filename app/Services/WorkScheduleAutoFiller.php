@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\LtHoliday;
 use App\Models\WorkSchedule;
 use App\Models\WorkScheduleEntry;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -95,7 +96,19 @@ class WorkScheduleAutoFiller
         $generated = WorkScheduleGenerator::forEmployeeMonth($employee, $year, $month);
         $existingByDate = $schedule->entries()
             ->get()
-            ->keyBy(fn (WorkScheduleEntry $entry): string => $entry->work_date->toDateString());
+            ->keyBy(function (mixed $entry): string {
+                if (! $entry instanceof WorkScheduleEntry) {
+                    return '';
+                }
+
+                $workDate = $entry->work_date;
+                if ($workDate instanceof CarbonInterface) {
+                    return $workDate->toDateString();
+                }
+
+                return filled($workDate) ? (string) $workDate : '';
+            })
+            ->filter(fn (mixed $entry, mixed $key): bool => is_string($key) && $key !== '');
 
         $holidayDates = LtHoliday::datesBetween(
             Carbon::create($year, $month, 1)->startOfDay(),

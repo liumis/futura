@@ -3049,7 +3049,10 @@ class BankStatements extends Page implements HasForms
         foreach ($imports as $import) {
             $url = $import->primarySharepointUrl();
             if ($url === null) {
-                $documentUrl = trim((string) ($import->document?->sharepoint_web_url ?? ''));
+                $document = $import->document;
+                $documentUrl = $document instanceof Document
+                    ? trim((string) ($document->sharepoint_web_url ?: ''))
+                    : '';
                 if ($documentUrl !== '' && preg_match('#^https://#i', $documentUrl) === 1) {
                     $url = $documentUrl;
                 }
