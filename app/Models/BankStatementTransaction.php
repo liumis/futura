@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 
+/**
+ * @property array<int, int|string>|null $dismissed_invoice_suggestion_ids
+ */
 class BankStatementTransaction extends Model
 {
     /**
@@ -77,10 +80,15 @@ class BankStatementTransaction extends Model
             return [];
         }
 
-        return array_values(array_unique(array_filter(
-            array_map(static fn (mixed $id): int => (int) $id, $ids),
-            static fn (int $id): bool => $id > 0,
-        )));
+        $normalized = [];
+        foreach ($ids as $id) {
+            $intId = (int) $id;
+            if ($intId > 0) {
+                $normalized[] = $intId;
+            }
+        }
+
+        return array_values(array_unique($normalized));
     }
 
     public function hasDismissedInvoiceSuggestion(int $invoiceId): bool
@@ -93,12 +101,16 @@ class BankStatementTransaction extends Model
      */
     public function dismissInvoiceSuggestions(array $invoiceIds): void
     {
+        $extra = [];
+        foreach ($invoiceIds as $id) {
+            if ($id > 0) {
+                $extra[] = $id;
+            }
+        }
+
         $merged = array_values(array_unique([
             ...$this->dismissedInvoiceSuggestionIds(),
-            ...array_filter(
-                array_map(static fn (mixed $id): int => (int) $id, $invoiceIds),
-                static fn (int $id): bool => $id > 0,
-            ),
+            ...$extra,
         ]));
 
         $this->forceFill([

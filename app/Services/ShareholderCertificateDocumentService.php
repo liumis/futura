@@ -46,8 +46,10 @@ class ShareholderCertificateDocumentService
                 filled($shareholder->certificate_number) ? ' #'.$shareholder->certificate_number : '',
             );
 
+        $issuedAt = $shareholder->certificate_issued_at;
         $issuedOn = $documentDate
-            ?? ($shareholder->certificate_issued_at?->toDateString())
+            ?? ($issuedAt instanceof \DateTimeInterface ? $issuedAt->format('Y-m-d') : null)
+            ?? (is_string($issuedAt) && $issuedAt !== '' ? $issuedAt : null)
             ?? '2024-10-01';
 
         $safeFile = Str::slug(pathinfo(basename($absolutePath), PATHINFO_FILENAME) ?: 'akciju-sertifikatas', '-');

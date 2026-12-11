@@ -52,7 +52,7 @@ class CustomerOrdersColumnsTest extends TestCase
         $this->assertStringContainsString('2026-03-15', $html);
 
         $ordersUrl = OrderResource::getUrl('index', [
-            'tableFilters' => [
+            'filters' => [
                 'user_id' => [
                     'value' => (string) $customer->getKey(),
                 ],
