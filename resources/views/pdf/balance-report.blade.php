@@ -75,9 +75,9 @@
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
         @if (filled($company->company_address))
             <div>{{ $company->company_address }}</div>
@@ -87,12 +87,12 @@
     <table>
         <thead>
             <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th class="right">Lines</th>
-                <th class="right">Debit</th>
-                <th class="right">Credit</th>
-                <th class="right">Balance</th>
+                <th>{{ $t['code'] }}</th>
+                <th>{{ $t['name'] }}</th>
+                <th class="right">{{ $t['lines'] }}</th>
+                <th class="right">{{ $t['debit'] }}</th>
+                <th class="right">{{ $t['credit'] }}</th>
+                <th class="right">{{ $t['balance'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -107,12 +107,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="empty">No account balances for this period.</td>
+                    <td colspan="6" class="empty">{{ $t['empty'] }}</td>
                 </tr>
             @endforelse
             @if ($lines->isNotEmpty())
                 <tr class="totals">
-                    <td colspan="3" class="right">Total</td>
+                    <td colspan="3" class="right">{{ $t['total'] }}</td>
                     <td class="right">{{ $debitTotal }}</td>
                     <td class="right">{{ $creditTotal }}</td>
                     <td class="right">{{ $balanceTotal }}</td>
@@ -122,10 +122,10 @@
     </table>
 
     <div class="footer">
-        Generated {{ $generatedAt }}
-        · {{ $lines->count() }} account(s)
-        · Balance = debit − credit
-        · {{ $balanced ? 'Balanced' : 'Debit and credit differ' }}
+        {{ $t['generated'] }} {{ $generatedAt }}
+        · {{ $lines->count() }} {{ $t['accounts'] }}
+        · {{ $t['formula'] }}
+        · {{ $balanced ? $t['balanced'] : $t['differ'] }}
     </div>
 </body>
 </html>

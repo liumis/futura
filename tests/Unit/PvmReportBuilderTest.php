@@ -56,8 +56,8 @@ class PvmReportBuilderTest extends TestCase
             'direction_label' => 'All invoices',
         ]);
 
-        $this->assertSame('PVM report', $payload['title']);
-        $this->assertSame('Pridėtinės vertės mokestis', $payload['subtitle']);
+        $this->assertSame('PVM ataskaita / PVM report', $payload['title']);
+        $this->assertSame('Pridėtinės vertės mokestis / Value added tax', $payload['subtitle']);
         $this->assertSame(10.5, $payload['payable']);
         $this->assertTrue($payload['isPayable']);
         $this->assertCount(2, $payload['lines']);

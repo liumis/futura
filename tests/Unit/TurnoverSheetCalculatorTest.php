@@ -79,8 +79,8 @@ class TurnoverSheetCalculatorTest extends TestCase
             'supplier_label' => 'All suppliers',
         ]);
 
-        $this->assertSame('Turnover sheet', $payload['title']);
-        $this->assertSame('Didžioji apskaitos knyga', $payload['subtitle']);
+        $this->assertSame('Apyvartos žiniaraštis / Turnover sheet', $payload['title']);
+        $this->assertSame('Didžioji apskaitos knyga / General ledger', $payload['subtitle']);
         $this->assertSame(100.0, $payload['lines'][0]['opening_debit_raw']);
         $this->assertSame(80.0, $payload['lines'][0]['closing_debit_raw']);
         $this->assertSame(20.0, $payload['turnoverDebitTotalRaw']);

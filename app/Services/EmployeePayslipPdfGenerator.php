@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 
@@ -76,11 +77,11 @@ class EmployeePayslipPdfGenerator
         }
 
         $earnings = [
-            ['label' => 'Darbo užmokestis', 'amount' => $base],
-            ['label' => 'Atostoginiai', 'amount' => 0.0],
-            ['label' => 'Kompensacija', 'amount' => 0.0],
-            ['label' => 'Liga', 'amount' => 0.0],
-            ['label' => 'Priedai', 'amount' => $bonus],
+            ['label' => PdfBilingual::pair('Darbo užmokestis', 'Salary'), 'amount' => $base],
+            ['label' => PdfBilingual::pair('Atostoginiai', 'Holiday pay'), 'amount' => 0.0],
+            ['label' => PdfBilingual::pair('Kompensacija', 'Compensation'), 'amount' => 0.0],
+            ['label' => PdfBilingual::pair('Liga', 'Sick leave'), 'amount' => 0.0],
+            ['label' => PdfBilingual::pair('Priedai', 'Bonuses'), 'amount' => $bonus],
         ];
         $earningsTotal = round(array_sum(array_column($earnings, 'amount')), 2);
         if (abs($earningsTotal - $gross) > 0.009) {
@@ -89,10 +90,10 @@ class EmployeePayslipPdfGenerator
         }
 
         $deductions = [
-            ['label' => 'Pajamų mokestis (GPM) 20%', 'amount' => $gpm],
-            ['label' => 'Valstyb. Soc. Draud. (VSD)', 'amount' => $vsd],
-            ['label' => 'Prival. Sveik. Draud. (PSD)', 'amount' => $psd],
-            ['label' => 'Pens. kaupimas 3%', 'amount' => $pillar],
+            ['label' => PdfBilingual::pair('Pajamų mokestis (GPM) 20%', 'Personal income tax (GPM) 20%'), 'amount' => $gpm],
+            ['label' => PdfBilingual::pair('Valstyb. Soc. Draud. (VSD)', 'State social insurance (VSD)'), 'amount' => $vsd],
+            ['label' => PdfBilingual::pair('Prival. Sveik. Draud. (PSD)', 'Compulsory health insurance (PSD)'), 'amount' => $psd],
+            ['label' => PdfBilingual::pair('Pens. kaupimas 3%', 'Pension accumulation 3%'), 'amount' => $pillar],
         ];
         $deductionsTotal = round(array_sum(array_column($deductions, 'amount')), 2);
 
@@ -100,6 +101,7 @@ class EmployeePayslipPdfGenerator
         $employerRatePct = rtrim(rtrim(number_format($tax['employer_sodra_rate'] * 100, 2, '.', ''), '0'), '.');
 
         return [
+            't' => self::labels(),
             'logoDataUri' => self::logoDataUri(),
             'companyName' => (string) ($company->company_name ?: 'Įmonė'),
             'companyId' => (string) ($company->company_id ?? ''),
@@ -107,7 +109,10 @@ class EmployeePayslipPdfGenerator
             'companyEmail' => (string) ($company->company_email ?? ''),
             'companyPhone' => (string) ($company->company_phone ?? ''),
             'employeeName' => $employee->fullName(),
-            'periodLabel' => sprintf('Už %d m. %s mėn.', $year, $monthGenitive),
+            'periodLabel' => PdfBilingual::pair(
+                sprintf('Už %d m. %s mėn.', $year, $monthGenitive),
+                'For '.$paymentDate->format('F Y')
+            ),
             'baseSalary' => $base,
             'npd' => $npd,
             'earnings' => $earnings,
@@ -116,10 +121,40 @@ class EmployeePayslipPdfGenerator
             'deductionsTotal' => $deductionsTotal,
             'netAmount' => $net,
             'sodraEmployer' => $sodraEmployer,
-            'sodraEmployerLabel' => 'SODRA ('.$employerRatePct.'%)',
+            'sodraEmployerLabel' => PdfBilingual::pair('SODRA ('.$employerRatePct.'%)', 'Employer Sodra ('.$employerRatePct.'%)'),
             'paymentId' => (int) $payment->getKey(),
             'generatedAt' => now()->format('Y-m-d H:i'),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function labels(): array
+    {
+        return PdfBilingual::merge([
+            'title' => 'Atsiskaitymo lapelis',
+            'company_code' => 'įm. k.',
+            'base_salary' => 'Etatinis atlyginimas',
+            'npd' => 'Pritaikytas NPD+PNPD',
+            'earnings' => 'Priskaitymai',
+            'deductions' => 'Atskaitymai',
+            'amount' => 'Suma, Eur.',
+            'total' => 'Viso:',
+            'payout' => 'Išmokėti:',
+            'generated' => 'Sugeneruota sistemoje',
+        ], [
+            'title' => 'Payslip',
+            'company_code' => 'company code',
+            'base_salary' => 'Base salary',
+            'npd' => 'Applied NPD+PNPD',
+            'earnings' => 'Earnings',
+            'deductions' => 'Deductions',
+            'amount' => 'Amount, EUR',
+            'total' => 'Total:',
+            'payout' => 'Net pay:',
+            'generated' => 'Generated in system',
+        ]);
     }
 
     public static function formatEur(float $amount): string

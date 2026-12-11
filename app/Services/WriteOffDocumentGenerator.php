@@ -43,9 +43,8 @@ final class WriteOffDocumentGenerator
         $type = self::ensureDocumentTypeExists();
         $documentName = sprintf('Write-off %s', $writeOff->document_number);
         $fileName = sprintf(
-            'write-off-%s-%s.pdf',
+            'write-off-%s-bi.pdf',
             Str::slug((string) $writeOff->document_number, '-') ?: $writeOff->getKey(),
-            $language->value,
         );
 
         $existing = $writeOff->document;

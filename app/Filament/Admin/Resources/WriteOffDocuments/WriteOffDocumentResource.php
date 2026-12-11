@@ -78,11 +78,8 @@ class WriteOffDocumentResource extends Resource
                             $parts[] = '<a href="'.e((string) $sharepointUrl).'" target="_blank" rel="noopener" class="text-primary-600 hover:underline dark:text-primary-400">SharePoint</a>';
                         }
 
-                        $ltUrl = e(route('write-off-documents.file', ['writeOffDocument' => $record, 'lang' => 'lt']));
-                        $enUrl = e(route('write-off-documents.file', ['writeOffDocument' => $record, 'lang' => 'en']));
-                        $parts[] = '<a href="'.$ltUrl.'" target="_blank" class="text-primary-600 hover:underline dark:text-primary-400">LT</a>'
-                            .' / '
-                            .'<a href="'.$enUrl.'" target="_blank" class="text-primary-600 hover:underline dark:text-primary-400">EN</a>';
+                        $url = e(route('write-off-documents.file', ['writeOffDocument' => $record]));
+                        $parts[] = '<a href="'.$url.'" target="_blank" class="text-primary-600 hover:underline dark:text-primary-400">LT / EN</a>';
 
                         return new HtmlString(
                             '<span class="whitespace-nowrap">'.implode(' · ', $parts).'</span>'

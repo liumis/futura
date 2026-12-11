@@ -1713,11 +1713,11 @@ class OrderResource extends Resource
                     ->iconButton()
                     ->tooltip('Open invoice on SharePoint')
                     ->url(fn (Order $record): ?string => $record->invoiceCollection()
-                        ->map(fn (Invoice $invoice): ?string => $invoice->primarySharepointUrl() ?? $invoice->displayFileUrl())
+                        ->map(fn (Invoice $invoice): ?string => $invoice->primarySharepointUrl())
                         ->first(fn (?string $url): bool => filled($url)))
                     ->openUrlInNewTab()
                     ->visible(fn (Order $record): bool => $record->invoiceCollection()->contains(
-                        fn (Invoice $invoice): bool => filled($invoice->primarySharepointUrl() ?? $invoice->displayFileUrl()),
+                        fn (Invoice $invoice): bool => filled($invoice->primarySharepointUrl()),
                     )),
                 EditAction::make()
                     ->iconButton()

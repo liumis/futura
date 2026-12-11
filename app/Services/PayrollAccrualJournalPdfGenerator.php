@@ -8,6 +8,7 @@ use App\Models\EmployeeContract;
 use App\Models\EmployeeMonthlyPayment;
 use App\Models\PayrollTaxSetting;
 use App\Models\WorkSchedule;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -152,7 +153,7 @@ class PayrollAccrualJournalPdfGenerator
                 'npd' => self::fmtMoney($tax['npd']),
                 'name' => mb_strtoupper($employee->name ?? ''),
                 'surname' => mb_strtoupper($employee->surname ?? ''),
-                'position' => (string) ($employee->position ?? ''),
+                'position' => $employee->positionLabel() ?? '',
                 'sick_pay_company' => '',
                 'accrued_work_days' => self::fmtMoney($workDaysPay),
                 'holiday_work_pay' => '',
@@ -213,6 +214,8 @@ class PayrollAccrualJournalPdfGenerator
             'net' => self::fmtMoney($totals['net']),
         ];
 
+        $gpmRateLabel = number_format(((float) $taxSettings->gpm_rate) * 100, 2, '.', '').'%';
+
         return [
             'companyName' => filled($company->company_name) ? (string) $company->company_name : 'UAB',
             'companyId' => filled($company->company_id) ? (string) $company->company_id : null,
@@ -223,15 +226,92 @@ class PayrollAccrualJournalPdfGenerator
             'year' => $year,
             'month' => $month,
             'monthNameGenitive' => self::MONTH_NAMES_GENITIVE_LT[$month] ?? '',
+            'periodLabel' => PdfBilingual::pair(
+                sprintf('%d m. %s mėn.', $year, self::MONTH_NAMES_GENITIVE_LT[$month] ?? ''),
+                Carbon::create($year, $month, 1)->format('F Y')
+            ),
             'documentNumber' => $month.' / '.$year,
             'rows' => $rows,
             'totals' => $totalsFormatted,
-            'gpmRateLabel' => number_format(((float) $taxSettings->gpm_rate) * 100, 2, '.', '').'%',
+            'gpmRateLabel' => $gpmRateLabel,
             'psdRateLabel' => '6,98%',
             'vsdEmployeeRateLabel' => '12,52%',
             'secondPillarRateLabel' => '3,00%',
+            't' => self::labels($gpmRateLabel, '12,52%', '6,98%', '3,00%'),
             'directorLabel' => filled($company->contact_name) ? (string) $company->contact_name : '',
         ];
+    }
+
+    /**
+     * Bilingual (LT / EN) column headers and labels.
+     *
+     * @return array<string, string>
+     */
+    public static function labels(string $gpmRate, string $vsdRate, string $psdRate, string $pillarRate): array
+    {
+        return PdfBilingual::merge([
+            'title' => 'Darbo užmokesčio priskaitymo žiniaraštis',
+            'company_code' => 'įm. k.',
+            'no_short' => 'Nr.',
+            'row_no' => 'Eil. Nr.',
+            'worked_days' => 'Dirbta dienų',
+            'worked_hours' => 'Dirbta valandų',
+            'rest_holiday_hours' => 'Darbas poilsio ir švenčių dienomis val.',
+            'absence_hours' => 'Neatvykimai į darbą val.',
+            'paper_salary' => 'Atlyginimas ant popieriaus',
+            'npd' => 'Pagrindinis neapmokestinamas pajamų dydis (NPD)',
+            'name' => 'Vardas, pavardė',
+            'position' => 'Pareigos',
+            'accruals' => 'Priskaitymai',
+            'deductions' => 'Išskaitymai',
+            'net' => 'Išmokėti',
+            'sick_pay' => 'Nedarbingumo pažymėjimo apmokėjimas iš įmonės lėšų (2d.d.)',
+            'accrued_work_days' => 'Priskaityta už darbo dienas',
+            'holiday_work' => 'Darbas šventinę/poilsio dieną',
+            'bonus' => 'Premija',
+            'rest_days_avg' => 'Priskaičiuota už suteiktas poilsio dienas (vidutinis DU)',
+            'vacation_comp' => 'Nepanaudotų atostogų kompensacija/ Atostogos',
+            'total' => 'Iš viso',
+            'employer_vsd' => 'Valstybinis socialinis draudimas (VSD) 2,49 ir 1,77',
+            'gpm' => 'Gyventojų pajamų mokestis (GPM) '.$gpmRate,
+            'vsd' => 'Valstybinis socialinis draudimas (VSD) '.$vsdRate,
+            'psd' => 'Privalomas sveikatos draudimas (PSD) '.$psdRate,
+            'pillar' => 'II-pakopos pensijai '.$pillarRate,
+            'no_data' => 'Nėra duomenų.',
+            'director' => 'Direktorius',
+            'chief_accountant' => 'Vyr. buhalterė',
+        ], [
+            'title' => 'Payroll accrual journal',
+            'company_code' => 'company code',
+            'no_short' => 'No.',
+            'row_no' => 'No.',
+            'worked_days' => 'Days worked',
+            'worked_hours' => 'Hours worked',
+            'rest_holiday_hours' => 'Work on rest days and holidays, h',
+            'absence_hours' => 'Absence hours',
+            'paper_salary' => 'Contract salary',
+            'npd' => 'Basic non-taxable income (NPD)',
+            'name' => 'Full name',
+            'position' => 'Position',
+            'accruals' => 'Accruals',
+            'deductions' => 'Deductions',
+            'net' => 'Net pay',
+            'sick_pay' => 'Sick pay paid by employer (first 2 days)',
+            'accrued_work_days' => 'Accrued for working days',
+            'holiday_work' => 'Work on holiday / rest day',
+            'bonus' => 'Bonus',
+            'rest_days_avg' => 'Accrued for granted rest days (average pay)',
+            'vacation_comp' => 'Unused vacation compensation / Vacation',
+            'total' => 'Total',
+            'employer_vsd' => 'State social insurance (VSD) 2.49 and 1.77',
+            'gpm' => 'Personal income tax (GPM) '.$gpmRate,
+            'vsd' => 'State social insurance (VSD) '.$vsdRate,
+            'psd' => 'Compulsory health insurance (PSD) '.$psdRate,
+            'pillar' => 'Pillar II pension '.$pillarRate,
+            'no_data' => 'No data.',
+            'director' => 'Director',
+            'chief_accountant' => 'Chief accountant',
+        ]);
     }
 
     /**

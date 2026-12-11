@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Shareholders;
 
 use App\Models\Shareholder;
+use App\Support\UploadLimits;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -39,6 +40,15 @@ class ShareholderResource extends Resource
                     ->required()
                     ->maxLength(255),
 
+                Forms\Components\TextInput::make('company_code')
+                    ->label('Company code')
+                    ->maxLength(64)
+                    ->helperText('Foreign / company registration code from the share certificate.'),
+
+                Forms\Components\TextInput::make('certificate_number')
+                    ->label('Certificate number')
+                    ->maxLength(64),
+
                 Forms\Components\TextInput::make('shareholder_percentage')
                     ->label('Shareholder percent')
                     ->numeric()
@@ -46,7 +56,8 @@ class ShareholderResource extends Resource
                     ->maxValue(100)
                     ->step(0.01)
                     ->suffix('%')
-                    ->required(),
+                    ->required()
+                    ->helperText('Set to 100% for the sole shareholder.'),
 
                 Forms\Components\TextInput::make('email')
                     ->email()
@@ -59,6 +70,42 @@ class ShareholderResource extends Resource
                 Forms\Components\TextInput::make('bank_account')
                     ->label('Bank account')
                     ->maxLength(255),
+
+                Forms\Components\FileUpload::make('certificate_upload')
+                    ->label('Share certificate (confirming document)')
+                    ->helperText(UploadLimits::withExistingNote('PDF of the share certificate (akcijų sertifikatas). Replaces the linked confirming document.'))
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->maxSize(UploadLimits::MAX_KILOBYTES)
+                    ->disk('local')
+                    ->directory('shareholder-certificates')
+                    ->visibility('private')
+                    ->dehydrated(false)
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('certificate_link')
+                    ->label('Current certificate')
+                    ->content(function (?Shareholder $record): \Illuminate\Support\HtmlString|string {
+                        if ($record === null) {
+                            return '—';
+                        }
+
+                        $document = $record->shareCertificateDocument;
+                        if ($document === null) {
+                            return 'No confirming document attached yet.';
+                        }
+
+                        $label = e($document->name ?: 'Share certificate');
+                        $url = $document->displayFileUrl();
+
+                        if (! filled($url)) {
+                            return $document->name ?: 'Share certificate';
+                        }
+
+                        return new \Illuminate\Support\HtmlString(
+                            '<a href="'.e($url).'" target="_blank" rel="noopener" class="text-primary-600 underline">'.$label.'</a>'
+                        );
+                    })
+                    ->columnSpanFull(),
             ])
             ->columns(2);
     }
@@ -72,10 +119,29 @@ class ShareholderResource extends Resource
                     ->searchable()
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('company_code')
+                    ->label('Company code')
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('certificate_number')
+                    ->label('Certificate #')
+                    ->placeholder('—')
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('shareholder_percentage')
                     ->label('Shareholder percent')
                     ->suffix('%')
                     ->sortable(),
+
+                Tables\Columns\IconColumn::make('share_certificate_document_id')
+                    ->label('Certificate')
+                    ->boolean()
+                    ->getStateUsing(fn (Shareholder $record): bool => $record->share_certificate_document_id !== null)
+                    ->trueIcon('heroicon-o-document-check')
+                    ->falseIcon('heroicon-o-document')
+                    ->trueColor('success')
+                    ->falseColor('gray'),
 
                 Tables\Columns\TextColumn::make('email')
                     ->searchable()

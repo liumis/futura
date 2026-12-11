@@ -42,6 +42,12 @@ class EmployeeBonusDocumentGeneratorTest extends TestCase
         $this->assertSame(500.0, $payload['bonusAmountRaw']);
         $this->assertStringContainsString('2026', $payload['periodLabel']);
 
+        $html = view('pdf.employee-bonus-isakymas', $payload)->render();
+        $this->assertStringContainsString('Įsakymas', $html);
+        $this->assertStringContainsString('Order', $html);
+        $this->assertStringContainsString('I HEREBY ORDER', $html);
+        $this->assertStringContainsString('Darbuotojas / Employee', $html);
+
         $pdf = EmployeeBonusOrderPdfGenerator::generate($payment->fresh('employee'));
         $this->assertStringStartsWith('%PDF', $pdf);
     }
@@ -69,6 +75,11 @@ class EmployeeBonusDocumentGeneratorTest extends TestCase
         $payload = ShareholderBonusDecisionPdfGenerator::build($payment->fresh('employee'));
         $this->assertSame('General Manager', $payload['employeeName']);
         $this->assertSame(1000.0, $payload['bonusAmountRaw']);
+
+        $html = view('pdf.shareholder-bonus-sprendimas', $payload)->render();
+        $this->assertStringContainsString('Akcininkų sprendimas', $html);
+        $this->assertStringContainsString("Shareholders' decision", $html);
+        $this->assertStringContainsString('HEREBY RESOLVE', $html);
 
         $pdf = ShareholderBonusDecisionPdfGenerator::generate($payment->fresh('employee'));
         $this->assertStringStartsWith('%PDF', $pdf);

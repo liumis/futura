@@ -10,6 +10,7 @@ use App\Models\LeaveRequest;
 use App\Models\LtHoliday;
 use App\Models\OvertimeRequest;
 use App\Models\WorkSchedule;
+use App\Support\PdfBilingual;
 use App\Support\TimesheetCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
@@ -169,13 +170,74 @@ class WorkTimeTimesheetPdfGenerator
             'companyPhone' => filled($company->company_phone) ? (string) $company->company_phone : '',
             'logoDataUri' => self::logoDataUri(),
             'year' => $year,
-            'monthName' => self::MONTH_NAMES_LT[$month] ?? $start->translatedFormat('F'),
+            'monthName' => PdfBilingual::pair(self::MONTH_NAMES_LT[$month] ?? $start->translatedFormat('F'), $start->format('F')),
+            't' => self::labels(),
             'daysInMonth' => $daysInMonth,
             'days' => $days,
             'rows' => $rows,
             'legendCodes' => TimesheetCode::legendCodes(),
             'legendTotals' => $legendTotals,
         ];
+    }
+
+    /**
+     * Bilingual (LT / EN) headers and labels.
+     *
+     * @return array<string, string>
+     */
+    public static function labels(): array
+    {
+        return PdfBilingual::merge([
+            'title' => 'Mėnesinio darbo laiko apskaitos žiniaraštis',
+            'company_code' => 'įm. k.',
+            'row_no' => 'Eil. Nr.',
+            'table_no' => 'Tabelio Nr.',
+            'name' => 'Vardas, pavardė',
+            'position' => 'Profesija (pareigos), kvalifikacinė kategorija',
+            'schedule_no' => 'Darbo grafiko numeris',
+            'planned_hours' => 'Nustatytas darbo valandų skaičius per mėnesį',
+            'days' => 'Dienos',
+            'worked_month' => 'Faktiškai dirbta per mėnesį',
+            'absence' => 'Neatvykimas į darbą',
+            'days_short' => 'dienų',
+            'hours' => 'valandų',
+            'night' => 'naktį',
+            'overtime' => 'viršval.',
+            'on_call' => 'budėjimas',
+            'rest_days' => 'poilsio d.',
+            'holiday_days' => 'švenčių d.',
+            'absence_days' => 'dienų sk.',
+            'absence_hours' => 'val. sk.',
+            'no_employees' => 'Nėra darbuotojų.',
+            'legend_title' => 'Tarnybinės komandiruotės ir neatvykimo į darbą atvejai per mėnesį',
+            'legend_days' => 'Dienos',
+            'legend_hours' => 'Valandos',
+        ], [
+            'title' => 'Monthly working time record sheet',
+            'company_code' => 'company code',
+            'row_no' => 'No.',
+            'table_no' => 'Payroll No.',
+            'name' => 'Full name',
+            'position' => 'Profession (position), qualification category',
+            'schedule_no' => 'Work schedule number',
+            'planned_hours' => 'Set working hours per month',
+            'days' => 'Days',
+            'worked_month' => 'Actually worked during the month',
+            'absence' => 'Absence from work',
+            'days_short' => 'days',
+            'hours' => 'hours',
+            'night' => 'night',
+            'overtime' => 'overtime',
+            'on_call' => 'on-call',
+            'rest_days' => 'rest days',
+            'holiday_days' => 'holidays',
+            'absence_days' => 'days',
+            'absence_hours' => 'hours',
+            'no_employees' => 'No employees.',
+            'legend_title' => 'Business trips and absence cases during the month',
+            'legend_days' => 'Days',
+            'legend_hours' => 'Hours',
+        ]);
     }
 
     /**
@@ -289,7 +351,7 @@ class WorkTimeTimesheetPdfGenerator
         return [
             'name' => trim($employee->name ?? ''),
             'surname' => trim($employee->surname ?? ''),
-            'position' => filled($employee->position) ? (string) $employee->position : '',
+            'position' => $employee->positionLabel() ?? '',
             'table_number' => (string) $employee->getKey(),
             'schedule_number' => '',
             'planned_hours' => self::formatHours($plannedHours),

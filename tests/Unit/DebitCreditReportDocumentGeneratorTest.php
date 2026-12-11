@@ -38,7 +38,7 @@ class DebitCreditReportDocumentGeneratorTest extends TestCase
             'supplier_label' => 'Futura Textiles Europe, UAB',
         ]);
 
-        $this->assertSame('Debit/credit report', $payload['title']);
+        $this->assertSame('Debeto / kredito ataskaita / Debit/credit report', $payload['title']);
         $this->assertSame('2026-04-03 — 2026-08-31', $payload['periodLabel']);
         $this->assertSame('Futura Textiles Europe, UAB', $payload['supplierLabel']);
         $this->assertCount(1, $payload['lines']);

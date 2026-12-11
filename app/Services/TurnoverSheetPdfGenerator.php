@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\InvoiceCode;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 
@@ -78,10 +79,32 @@ class TurnoverSheetPdfGenerator
 
         return [
             'company' => CompanySetting::instance(),
-            'title' => 'Turnover sheet',
-            'subtitle' => 'Didžioji apskaitos knyga',
-            'periodLabel' => $periodLabel,
-            'supplierLabel' => $supplierLabel,
+            'title' => PdfBilingual::pair('Apyvartos žiniaraštis', 'Turnover sheet'),
+            'subtitle' => PdfBilingual::pair('Didžioji apskaitos knyga', 'General ledger'),
+            't' => [
+                ...PdfBilingual::common(),
+                ...PdfBilingual::merge([
+                    'opening' => 'Pradinis likutis',
+                    'turnover' => 'Apyvarta',
+                    'closing' => 'Galutinis likutis',
+                    'empty' => 'Šiuo laikotarpiu sąskaitų apyvartų nėra.',
+                    'accounts' => 'sąsk.',
+                    'balanced_state' => 'subalansuota',
+                    'unbalanced_state' => 'nesubalansuota',
+                    'note' => 'Pradinis ir galutinis likučiai rodomi tik debeto arba kredito pusėje (Lietuvos dvigubas įrašas).',
+                ], [
+                    'opening' => 'Opening',
+                    'turnover' => 'Turnover',
+                    'closing' => 'Closing',
+                    'empty' => 'No account turnovers for this period.',
+                    'accounts' => 'account(s)',
+                    'balanced_state' => 'balanced',
+                    'unbalanced_state' => 'not balanced',
+                    'note' => 'Opening and closing balances are shown on the debit or credit side only (Lithuanian double-entry).',
+                ]),
+            ],
+            'periodLabel' => PdfBilingual::filterLabel($periodLabel),
+            'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),
             'lines' => $rows,
             'openingDebitTotal' => Money::format($openingDebit),
             'openingCreditTotal' => Money::format($openingCredit),

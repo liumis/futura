@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\DividendPaymentReport;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 
 class DividendPaymentReportPdfGenerator
 {
@@ -51,7 +53,7 @@ class DividendPaymentReportPdfGenerator
                 'approved' => filled($user->pivot?->approved_at),
                 'auto' => (bool) ($user->pivot?->is_auto_approved ?? false),
                 'approved_at' => filled($user->pivot?->approved_at)
-                    ? \Illuminate\Support\Carbon::parse($user->pivot->approved_at)->format('Y-m-d H:i:s')
+                    ? Carbon::parse($user->pivot->approved_at)->format('Y-m-d H:i:s')
                     : null,
             ];
         });
@@ -64,9 +66,43 @@ class DividendPaymentReportPdfGenerator
             'gpmTotal' => $gpmTotal,
             'netTotal' => $netTotal,
             'approvers' => $approvers,
+            't' => PdfBilingual::merge([
+                'doc_title' => 'Dividendų mokėjimų ataskaita',
+                'created' => 'Sukurta',
+                'by' => 'sukūrė',
+                'status' => 'Būsena',
+                'company_fallback' => 'Įmonė',
+                'date' => 'Data',
+                'person' => 'Asmuo',
+                'comment' => 'Komentaras',
+                'line_status' => 'Eilutės būsena',
+                'totals' => 'Iš viso',
+                'approvers' => 'Tvirtintojai',
+                'confirmed' => 'patvirtinta',
+                'waiting' => 'laukiama',
+                'at' => 'data',
+                'generated' => 'Sugeneruota',
+                'gross' => 'Bruto',
+                'net' => 'Neto',            ], [
+                    'doc_title' => 'Dividend payment report',
+                    'created' => 'Created',
+                    'by' => 'by',
+                    'status' => 'Status',
+                    'company_fallback' => 'Company',
+                    'date' => 'Date',
+                    'person' => 'Person',
+                    'comment' => 'Comment',
+                    'line_status' => 'Line status',
+                    'totals' => 'Totals',
+                    'approvers' => 'Approvers',
+                    'confirmed' => 'confirmed',
+                    'waiting' => 'waiting',
+                    'at' => 'at',
+                    'generated' => 'Generated',
+                    'gross' => 'Gross',
+                    'net' => 'Net',            ]),
         ])
             ->setPaper('a4', 'landscape')
             ->output();
     }
 }
-

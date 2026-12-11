@@ -34,6 +34,7 @@ class InAppNotificationPreferencesTest extends TestCase
         $this->assertTrue($admin->wantsNotification(NotificationType::LowStock));
         $this->assertTrue($admin->wantsNotification(NotificationType::Personal));
         $this->assertTrue($admin->wantsNotification(NotificationType::Direct));
+        $this->assertTrue($admin->wantsNotification(NotificationType::ContractExpiration));
     }
 
     public function test_user_override_forces_off(): void

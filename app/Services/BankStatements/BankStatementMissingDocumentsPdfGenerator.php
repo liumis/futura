@@ -5,6 +5,7 @@ namespace App\Services\BankStatements;
 use App\Models\BankStatementTransaction;
 use App\Models\CompanySetting;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 
@@ -25,6 +26,7 @@ class BankStatementMissingDocumentsPdfGenerator
      * @return array{
      *     title: string,
      *     subtitle: string,
+     *     t: array<string, string>,
      *     generated_at: string,
      *     company_name: string,
      *     rows: list<array<string, string>>,
@@ -37,7 +39,11 @@ class BankStatementMissingDocumentsPdfGenerator
     {
         $rows = Collection::make($transactions)
             ->map(function (BankStatementTransaction $transaction): array {
-                $direction = $transaction->direction?->label() ?? '—';
+                $direction = match ($transaction->direction?->label()) {
+                    'Income' => PdfBilingual::pair('Pajamos', 'Income'),
+                    'Outcome' => PdfBilingual::pair('Išlaidos', 'Outcome'),
+                    default => '—',
+                };
                 $income = $transaction->direction?->isIncome()
                     ? Money::format((float) $transaction->amount)
                     : '';
@@ -69,8 +75,33 @@ class BankStatementMissingDocumentsPdfGenerator
         $company = CompanySetting::query()->first();
 
         return [
-            'title' => 'Bank statements — missing documents',
-            'subtitle' => 'Lines that still need an invoice or contract',
+            'title' => PdfBilingual::pair('Banko išrašai — trūkstami dokumentai', 'Bank statements — missing documents'),
+            'subtitle' => PdfBilingual::pair(
+                'Eilutės, kurioms dar reikia sąskaitos ar sutarties',
+                'Lines that still need an invoice or contract',
+            ),
+            't' => [
+                ...PdfBilingual::common(),
+                ...PdfBilingual::merge([
+                    'payment_date' => 'Mokėjimo data',
+                    'from' => 'Nuo',
+                    'to' => 'Kam',
+                    'description' => 'Aprašymas',
+                    'direction' => 'Kryptis',
+                    'income' => 'Pajamos',
+                    'outcome' => 'Išlaidos',
+                    'empty' => 'Nėra banko eilučių, kurioms trūksta dokumento.',
+                ], [
+                    'payment_date' => 'Payment date',
+                    'from' => 'From',
+                    'to' => 'To',
+                    'description' => 'Description',
+                    'direction' => 'Direction',
+                    'income' => 'Income',
+                    'outcome' => 'Outcome',
+                    'empty' => 'No bank lines are missing a document.',
+                ]),
+            ],
             'generated_at' => now()->format('Y-m-d H:i'),
             'company_name' => (string) ($company?->company_name ?: config('app.name')),
             'rows' => $rows,

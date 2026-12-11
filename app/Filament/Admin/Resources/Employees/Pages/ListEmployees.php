@@ -30,4 +30,17 @@ class ListEmployees extends ListRecords
             ->orderBy('surname')
             ->orderBy('name');
     }
+
+    protected function applyFiltersToTableQuery(Builder $query, bool $isResolvingRecord = false): Builder
+    {
+        $query = parent::applyFiltersToTableQuery($query, $isResolvingRecord);
+
+        $showArchived = (bool) ($this->getTableFilterState('show_archived')['isActive'] ?? false);
+
+        if (! $showArchived) {
+            $query->where('status', EmployeeStatus::Active);
+        }
+
+        return $query;
+    }
 }

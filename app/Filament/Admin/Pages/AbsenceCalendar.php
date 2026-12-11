@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Enums\BusinessTripRequestStatus;
+use App\Enums\EmployeeStatus;
 use App\Enums\LeaveRequestStatus;
 use App\Enums\OvertimeRequestStatus;
 use App\Filament\Admin\Resources\BusinessTripRequests\BusinessTripRequestResource;
@@ -30,8 +31,12 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
-use Livewire\Attributes\Url;
+use Livewire\Attributes\Url as LivewireUrl;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AbsenceCalendar extends Page
 {
@@ -47,11 +52,19 @@ class AbsenceCalendar extends Page
 
     protected string $view = 'filament.admin.pages.absence-calendar';
 
-    #[Url(as: 'employee_id')]
+    #[LivewireUrl(as: 'employee_id')]
     public ?int $employeeId = null;
 
-    #[Url(as: 'status')]
+    #[LivewireUrl(as: 'status')]
     public ?string $status = null;
+
+    public ?string $timesheetPreviewRelativePath = null;
+
+    public ?string $timesheetPreviewFilename = null;
+
+    public ?string $timesheetPreviewPeriodLabel = null;
+
+    public ?int $timesheetPreviewEmployeeCount = null;
 
     public ?string $annualLeaveAsOf = null;
 
@@ -81,14 +94,15 @@ class AbsenceCalendar extends Page
                 ->label('Timesheet PDF')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('gray')
-                ->modalHeading('Generate timesheet')
-                ->modalDescription('Select a month and employees. The PDF follows the Lithuanian monthly working-time register.')
-                ->modalSubmitActionLabel('Generate PDF')
+                ->modalHeading('Darbo laiko žiniaraštis')
+                ->modalDescription('Futura brand PDF · preview first, then download. Select month and employees (active by default).')
+                ->modalSubmitActionLabel('Preview')
                 ->modalWidth('lg')
                 ->fillForm(fn (): array => [
                     'month' => now()->format('Y-m'),
+                    'show_archived' => false,
                     'select_all' => false,
-                    'employee_ids' => $this->employeeId !== null ? [$this->employeeId] : [],
+                    'employee_ids' => $this->defaultTimesheetEmployeeIds(),
                 ])
                 ->form([
                     Select::make('month')
@@ -99,11 +113,31 @@ class AbsenceCalendar extends Page
                         ->native(false)
                         ->searchable(),
 
+                    Checkbox::make('show_archived')
+                        ->label('Show archived employees')
+                        ->helperText('Inactive employees appear in the list for manual selection.')
+                        ->live()
+                        ->afterStateUpdated(function (bool $state, Get $get, Set $set): void {
+                            if ($state) {
+                                return;
+                            }
+
+                            $activeIds = self::activeEmployeeIds();
+                            $selected = collect($get('employee_ids') ?? [])
+                                ->map(fn ($id): int => (int) $id)
+                                ->filter(fn (int $id): bool => in_array($id, $activeIds, true))
+                                ->values()
+                                ->all();
+
+                            $set('employee_ids', $selected);
+                            $set('select_all', $activeIds !== [] && count($selected) === count($activeIds));
+                        }),
+
                     Checkbox::make('select_all')
-                        ->label('Select all employees')
+                        ->label('Select all active')
                         ->live()
                         ->afterStateUpdated(function (bool $state, Set $set): void {
-                            $set('employee_ids', $state ? self::allEmployeeIds() : []);
+                            $set('employee_ids', $state ? self::activeEmployeeIds() : []);
                         }),
 
                     Select::make('employee_ids')
@@ -113,74 +147,216 @@ class AbsenceCalendar extends Page
                         ->preload()
                         ->native(false)
                         ->required()
-                        ->options(fn (): array => self::allEmployeeOptions())
+                        ->options(fn (Get $get): array => self::timesheetEmployeeOptions(
+                            includeArchived: (bool) ($get('show_archived') ?? false),
+                        ))
                         ->live()
                         ->afterStateUpdated(function (?array $state, Set $set): void {
                             $selected = collect($state ?? [])->map(fn ($id): int => (int) $id)->all();
-                            $all = self::allEmployeeIds();
-                            $set('select_all', $all !== [] && count($selected) === count($all));
+                            $active = self::activeEmployeeIds();
+                            $set(
+                                'select_all',
+                                $active !== []
+                                && count(array_intersect($selected, $active)) === count($active)
+                                && count($selected) >= count($active),
+                            );
                         }),
                 ])
-                ->action(function (array $data) {
-                    $monthKey = (string) ($data['month'] ?? '');
-                    $parts = explode('-', $monthKey);
-                    $year = (int) ($parts[0] ?? 0);
-                    $month = (int) ($parts[1] ?? 0);
-                    $employeeIds = collect($data['employee_ids'] ?? [])
-                        ->map(fn ($id): int => (int) $id)
-                        ->filter(fn (int $id): bool => $id > 0)
-                        ->unique()
-                        ->values()
-                        ->all();
+                ->action(function (array $data, Action $action): void {
+                    $prepared = $this->prepareTimesheetPdf($data);
 
-                    if ($year < 2000 || $month < 1 || $month > 12 || $employeeIds === []) {
-                        Notification::make()
-                            ->title('Select a month and at least one employee')
-                            ->warning()
-                            ->send();
+                    if ($prepared === null) {
+                        $action->halt();
 
                         return;
                     }
 
-                    $binary = WorkTimeTimesheetPdfGenerator::generate($year, $month, $employeeIds);
-                    $filename = sprintf('darbo-laiko-ziniarastis-%04d-%02d.pdf', $year, $month);
+                    $this->replaceMountedAction('previewTimesheetPdf');
+                })
+                ->after(function (): void {
+                    // Remount FullCalendar if the modal Livewire morph wiped it.
+                    $this->calendarVersion++;
+                }),
 
-                    ActivityLogger::logReportDownloaded('Work time timesheet PDF', 'pdf', null, [
-                        'year' => $year,
-                        'month' => $month,
-                        'employee_ids' => $employeeIds,
-                        'employee_count' => count($employeeIds),
-                        'file_name' => $filename,
-                    ]);
-
-                    return response()->streamDownload(function () use ($binary): void {
-                        echo $binary;
-                    }, $filename, ['Content-Type' => 'application/pdf']);
+            Action::make('previewTimesheetPdf')
+                ->label('Preview timesheet')
+                ->modalHeading('Preview')
+                ->modalWidth('7xl')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close')
+                ->visible(fn (): bool => filled($this->timesheetPreviewRelativePath))
+                ->extraModalFooterActions(fn (): array => [
+                    Action::make('downloadTimesheetPdf')
+                        ->label('Download PDF')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->color('primary')
+                        ->action(fn (): ?StreamedResponse => $this->downloadTimesheetPreview()),
+                ])
+                ->modalContent(fn (): HtmlString => new HtmlString(
+                    view('filament.admin.components.timesheet-pdf-preview', [
+                        'url' => $this->timesheetPreviewUrl(),
+                        'periodLabel' => $this->timesheetPreviewPeriodLabel,
+                        'employeeCount' => $this->timesheetPreviewEmployeeCount,
+                    ])->render()
+                ))
+                ->after(function (): void {
+                    $this->calendarVersion++;
                 }),
         ];
     }
 
     /**
+     * @return list<int>
+     */
+    protected function defaultTimesheetEmployeeIds(): array
+    {
+        if ($this->employeeId === null) {
+            return [];
+        }
+
+        $employee = Employee::query()->find($this->employeeId);
+        if ($employee === null) {
+            return [];
+        }
+
+        if ($employee->status === EmployeeStatus::Inactive) {
+            return [(int) $employee->getKey()];
+        }
+
+        return [(int) $employee->getKey()];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{year: int, month: int, employee_ids: list<int>, filename: string, relative_path: string}|null
+     */
+    protected function prepareTimesheetPdf(array $data): ?array
+    {
+        $monthKey = (string) ($data['month'] ?? '');
+        $parts = explode('-', $monthKey);
+        $year = (int) ($parts[0] ?? 0);
+        $month = (int) ($parts[1] ?? 0);
+        $employeeIds = collect($data['employee_ids'] ?? [])
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($year < 2000 || $month < 1 || $month > 12 || $employeeIds === []) {
+            Notification::make()
+                ->title('Select a month and at least one employee')
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
+        $binary = WorkTimeTimesheetPdfGenerator::generate($year, $month, $employeeIds);
+        $filename = sprintf('darbo-laiko-ziniarastis-%04d-%02d.pdf', $year, $month);
+        $relativePath = 'tmp/timesheets/'.Str::uuid()->toString().'.pdf';
+
+        Storage::disk('local')->put($relativePath, $binary);
+
+        $this->timesheetPreviewRelativePath = $relativePath;
+        $this->timesheetPreviewFilename = $filename;
+        $this->timesheetPreviewPeriodLabel = sprintf(
+            '%d m. %s',
+            $year,
+            WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month] ?? sprintf('%02d', $month),
+        );
+        $this->timesheetPreviewEmployeeCount = count($employeeIds);
+
+        ActivityLogger::logReportDownloaded('Work time timesheet PDF preview', 'pdf', null, [
+            'year' => $year,
+            'month' => $month,
+            'employee_ids' => $employeeIds,
+            'employee_count' => count($employeeIds),
+            'file_name' => $filename,
+        ]);
+
+        return [
+            'year' => $year,
+            'month' => $month,
+            'employee_ids' => $employeeIds,
+            'filename' => $filename,
+            'relative_path' => $relativePath,
+        ];
+    }
+
+    public function timesheetPreviewUrl(): ?string
+    {
+        $path = $this->timesheetPreviewRelativePath;
+        if (! filled($path) || ! Storage::disk('local')->exists($path)) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute(
+            'absence-calendar.timesheet-preview',
+            now()->addMinutes(30),
+            ['path' => $path],
+        );
+    }
+
+    public function downloadTimesheetPreview(): ?StreamedResponse
+    {
+        $path = $this->timesheetPreviewRelativePath;
+        $filename = $this->timesheetPreviewFilename ?: 'darbo-laiko-ziniarastis.pdf';
+
+        if (! filled($path) || ! Storage::disk('local')->exists($path)) {
+            Notification::make()
+                ->title('Preview expired')
+                ->body('Generate the timesheet again.')
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
+        $binary = (string) Storage::disk('local')->get($path);
+
+        ActivityLogger::logReportDownloaded('Work time timesheet PDF', 'pdf', null, [
+            'file_name' => $filename,
+        ]);
+
+        return response()->streamDownload(function () use ($binary): void {
+            echo $binary;
+        }, $filename, ['Content-Type' => 'application/pdf']);
+    }
+
+    /**
      * @return array<int, string>
      */
-    protected static function allEmployeeOptions(): array
+    protected static function timesheetEmployeeOptions(bool $includeArchived = false): array
     {
-        return Employee::query()
+        $query = Employee::query()
             ->orderBy('surname')
-            ->orderBy('name')
+            ->orderBy('name');
+
+        if (! $includeArchived) {
+            $query->where('status', EmployeeStatus::Active);
+        }
+
+        return $query
             ->get()
-            ->mapWithKeys(fn (Employee $employee): array => [
-                $employee->id => $employee->fullName(),
-            ])
+            ->mapWithKeys(function (Employee $employee): array {
+                $label = $employee->fullName();
+                if ($employee->status === EmployeeStatus::Inactive) {
+                    $label .= ' (archived)';
+                }
+
+                return [$employee->id => $label];
+            })
             ->all();
     }
 
     /**
      * @return list<int>
      */
-    protected static function allEmployeeIds(): array
+    protected static function activeEmployeeIds(): array
     {
         return Employee::query()
+            ->where('status', EmployeeStatus::Active)
             ->orderBy('surname')
             ->orderBy('name')
             ->pluck('id')
@@ -207,9 +383,14 @@ class AbsenceCalendar extends Page
         }
 
         $this->employeeId = Employee::query()
+            ->where('status', EmployeeStatus::Active)
             ->orderBy('surname')
             ->orderBy('name')
-            ->value('id');
+            ->value('id')
+            ?? Employee::query()
+                ->orderBy('surname')
+                ->orderBy('name')
+                ->value('id');
     }
 
     public function updatedEmployeeId(): void

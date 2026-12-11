@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>Akcininkų sprendimas</title>
+    <title>Akcininkų sprendimas / Shareholders' decision</title>
     <style>
         @page { margin: 48px 52px; }
         body {
@@ -56,11 +56,11 @@
     <div class="company">
         <div class="company-name">{{ $companyName }}</div>
         @if (filled($companyAddress))<div>{{ $companyAddress }}</div>@endif
-        @if (filled($companyId))<div>Įmonės kodas: {{ $companyId }}</div>@endif
+        @if (filled($companyId))<div>{{ $t['company_code'] }}: {{ $companyId }}</div>@endif
     </div>
 
-    <div class="title">Akcininkų sprendimas</div>
-    <div class="doc-no">Nr. {{ $decisionNumber }}</div>
+    <div class="title">Akcininkų sprendimas<br><span style="font-size:14px;letter-spacing:0.04em;">Shareholders' decision</span></div>
+    <div class="doc-no">Nr. / No. {{ $decisionNumber }}</div>
 
     <p class="body-text">
         {{ $companyName }} akcininkai, vadovaudamiesi Lietuvos Respublikos įstatymais ir bendrovės steigimo dokumentais,
@@ -77,36 +77,53 @@
         pagal galiojančius teisės aktus kartu su {{ $periodLabel }} darbo užmokesčiu arba {{ $paymentDate }}.
     </p>
 
+    <p class="body-text">
+        The shareholders of {{ $companyName }}, acting in accordance with the laws of the Republic of Lithuania and the company's constitutional documents,
+        <strong>HEREBY RESOLVE:</strong>
+    </p>
+
+    <p class="body-text">
+        1. To approve the payment of a bonus of <strong>{{ $bonusAmount }}</strong> to the general manager / head
+        <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)) ({{ $employeePosition }})@endif for {{ $periodLabelEn }}.
+    </p>
+
+    <p class="body-text">
+        2. To instruct the general manager / head to ensure that the bonus is calculated, taxed and paid
+        in accordance with applicable law together with the {{ $periodLabelEn }} salary or on {{ $paymentDate }}.
+    </p>
+
     <table class="meta-table">
-        <tr><th>Asmuo</th><td>{{ $employeeName }}</td></tr>
-        <tr><th>Laikotarpis</th><td>{{ $periodLabel }}</td></tr>
-        <tr><th>Priedo suma (bruto)</th><td>{{ $bonusAmount }}</td></tr>
-        <tr><th>Mokėjimo data</th><td>{{ $paymentDate }}</td></tr>
+        <tr><th>Asmuo / Person</th><td>{{ $employeeName }}</td></tr>
+        <tr><th>Laikotarpis / Period</th><td>{{ $periodLabel }}</td></tr>
+        <tr><th>Priedo suma (bruto) / Bonus amount (gross)</th><td>{{ $bonusAmount }}</td></tr>
+        <tr><th>Mokėjimo data / Payment date</th><td>{{ $paymentDate }}</td></tr>
         @if (filled($comment))
-            <tr><th>Pastaba</th><td><div class="comment">{{ $comment }}</div></td></tr>
+            <tr><th>Pastaba / Note</th><td><div class="comment">{{ $comment }}</div></td></tr>
         @endif
     </table>
 
     <div class="note">
         Šis dokumentas pasirašomas akcininkų posėdyje / sprendimo procedūroje už sistemos ribų. Sistemoje saugoma
-        projekto versija be vidinio patvirtinimo.
+        projekto versija be vidinio patvirtinimo.<br>
+        This document is signed at the shareholders' meeting / decision procedure outside the system. The system stores
+        a draft version without internal approval.
     </div>
 
     <table class="signatures">
         <tr>
             <td>
-                <div class="sig-label">Akcininkas</div>
+                <div class="sig-label">Akcininkas / Shareholder</div>
                 <div class="sig-line">&nbsp;</div>
             </td>
             <td>
-                <div class="sig-label">Akcininkas</div>
+                <div class="sig-label">Akcininkas / Shareholder</div>
                 <div class="sig-line">&nbsp;</div>
             </td>
         </tr>
     </table>
 
     <div class="footer">
-        Sugeneruota sistemoje · Monthly payment #{{ $paymentId }}
+        {{ $t['footer'] }} · Monthly payment #{{ $paymentId }}
     </div>
 </body>
 </html>

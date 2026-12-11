@@ -14,6 +14,7 @@ enum SystemEmailType: string
     case PaymentReportApproval = 'payment_report_approval';
     case DocumentConfirmation = 'document_confirmation';
     case DocumentExpiration = 'document_expiration';
+    case ContractExpiration = 'contract_expiration';
     case DokobitSigningInvite = 'dokobit_signing_invite';
     case TaskStatusChanged = 'task_status_changed';
     case TaskComment = 'task_comment';
@@ -33,6 +34,7 @@ enum SystemEmailType: string
             self::PaymentReportApproval => 'Payment report approval',
             self::DocumentConfirmation => 'Document confirmation',
             self::DocumentExpiration => 'Document expiration',
+            self::ContractExpiration => 'Fixed-term contract ending',
             self::DokobitSigningInvite => 'Dokobit signing invite',
             self::TaskStatusChanged => 'Task status changed',
             self::TaskComment => 'Task comment',
@@ -46,7 +48,7 @@ enum SystemEmailType: string
         return match ($this) {
             self::FulfillmentOrder, self::OrderShipped, self::WarehouseOrder, self::CustomsDocs => 'Orders & stock',
             self::Invoice => 'Finances',
-            self::Payslip, self::BonusApproval, self::PaymentReportApproval, self::DocumentConfirmation, self::DocumentExpiration, self::DokobitSigningInvite => 'HR & documents',
+            self::Payslip, self::BonusApproval, self::PaymentReportApproval, self::DocumentConfirmation, self::DocumentExpiration, self::ContractExpiration, self::DokobitSigningInvite => 'HR & documents',
             self::TaskStatusChanged, self::TaskComment => 'Tasks',
             self::PasswordReset, self::DraftOrderReminder => 'Auth & reminders',
         };

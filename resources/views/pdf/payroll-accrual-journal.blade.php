@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>Darbo užmokesčio priskaitymo žiniaraštis</title>
+    <title>{{ $t['title'] }}</title>
     <style>
         @page { margin: 5mm 5mm 5mm; size: A4 landscape; }
         * { box-sizing: border-box; }
@@ -91,7 +91,7 @@
                 @endif
             </td>
             <td class="info-cell">
-                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>įm. k. {{ $companyId }}@endif</div>
+                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>{{ $t['company_code'] }} {{ $companyId }}@endif</div>
                 @if (filled($companyAddress))
                     <div class="company-meta">{{ $companyAddress }}</div>
                 @endif
@@ -104,45 +104,45 @@
                 @endif
             </td>
             <td style="width: 24mm; text-align: right; font-size: 6px; vertical-align: bottom;">
-                {{ $year }} m. {{ $monthNameGenitive }} mėn.
+                {{ $periodLabel }}
             </td>
         </tr>
     </table>
 
-    <div class="title">Darbo užmokesčio priskaitymo žiniaraštis</div>
-    <div class="doc-no">Nr. {{ $documentNumber }}</div>
-    <div class="period-line">{{ $year }} m. {{ $monthNameGenitive }} mėn.</div>
+    <div class="title">{{ $t['title'] }}</div>
+    <div class="doc-no">{{ $t['no_short'] }} {{ $documentNumber }}</div>
+    <div class="period-line">{{ $periodLabel }}</div>
 
     <table class="sheet">
         <thead>
             <tr>
-                <th rowspan="2">Eil.<br>Nr.</th>
-                <th rowspan="2">Dirbta<br>dienų</th>
-                <th rowspan="2">Dirbta<br>valandų</th>
-                <th rowspan="2">Darbas poilsio ir<br>švenčių dienomis<br>val.</th>
-                <th rowspan="2">Neatvykimai<br>į darbą val.</th>
-                <th rowspan="2">Atlyginimas<br>ant popieriaus</th>
-                <th rowspan="2">Pagrindinis<br>neapmokestinamas<br>pajamų dydis<br>(NPD)</th>
-                <th rowspan="2">Vardas,<br>pavardė</th>
-                <th rowspan="2">Pareigos</th>
-                <th colspan="7">Priskaitymai</th>
-                <th colspan="6">Išskaitymai</th>
-                <th rowspan="2">Išmokėti</th>
+                <th rowspan="2">{{ $t['row_no'] }}</th>
+                <th rowspan="2">{{ $t['worked_days'] }}</th>
+                <th rowspan="2">{{ $t['worked_hours'] }}</th>
+                <th rowspan="2">{{ $t['rest_holiday_hours'] }}</th>
+                <th rowspan="2">{{ $t['absence_hours'] }}</th>
+                <th rowspan="2">{{ $t['paper_salary'] }}</th>
+                <th rowspan="2">{{ $t['npd'] }}</th>
+                <th rowspan="2">{{ $t['name'] }}</th>
+                <th rowspan="2">{{ $t['position'] }}</th>
+                <th colspan="7">{{ $t['accruals'] }}</th>
+                <th colspan="6">{{ $t['deductions'] }}</th>
+                <th rowspan="2">{{ $t['net'] }}</th>
             </tr>
             <tr>
-                <th>Nedarbingumo<br>pažymėjimo<br>apmokėjimas<br>iš įmonės lėšų<br>(2d.d.)</th>
-                <th>Priskaityta<br>už darbo<br>dienas</th>
-                <th>Darbas<br>šventinę/<br>poilsio dieną</th>
-                <th>Premija</th>
-                <th>Priskaičiuota<br>už suteiktas<br>poilsio dienas<br>(vidutinis DU)</th>
-                <th>Nepanaudotų<br>atostogų<br>kompensacija/<br>Atostogos</th>
-                <th>Iš viso</th>
-                <th>Valstybinis<br>socialinis<br>draudimas<br>(VSD)<br>2,49 ir 1,77</th>
-                <th>Gyventojų<br>pajamų<br>mokestis<br>(GPM)<br>{{ $gpmRateLabel }}</th>
-                <th>Valstybinis<br>socialinis<br>draudimas<br>(VSD)<br>{{ $vsdEmployeeRateLabel }}</th>
-                <th>Privalomas<br>sveikatos<br>draudimas<br>(PSD)<br>{{ $psdRateLabel }}</th>
-                <th>II-pakopos<br>pensijai<br>{{ $secondPillarRateLabel }}</th>
-                <th>Iš viso</th>
+                <th>{{ $t['sick_pay'] }}</th>
+                <th>{{ $t['accrued_work_days'] }}</th>
+                <th>{{ $t['holiday_work'] }}</th>
+                <th>{{ $t['bonus'] }}</th>
+                <th>{{ $t['rest_days_avg'] }}</th>
+                <th>{{ $t['vacation_comp'] }}</th>
+                <th>{{ $t['total'] }}</th>
+                <th>{{ $t['employer_vsd'] }}</th>
+                <th>{{ $t['gpm'] }}</th>
+                <th>{{ $t['vsd'] }}</th>
+                <th>{{ $t['psd'] }}</th>
+                <th>{{ $t['pillar'] }}</th>
+                <th>{{ $t['total'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -177,12 +177,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="23">Nėra duomenų.</td>
+                    <td colspan="23">{{ $t['no_data'] }}</td>
                 </tr>
             @endforelse
             @if (count($rows) > 0)
                 <tr class="totals">
-                    <td class="cell-num">Iš viso</td>
+                    <td class="cell-num">{{ $t['total'] }}</td>
                     <td class="cell-num">{{ $totals['worked_days'] }}</td>
                     <td class="cell-num">{{ $totals['worked_hours'] }}</td>
                     <td class="cell-num"></td>
@@ -211,8 +211,8 @@
 
     <table class="signatures">
         <tr>
-            <td>Direktorius<br><br>_________________________</td>
-            <td style="text-align: right;">Vyr. buhalterė<br><br>_________________________</td>
+            <td>{{ $t['director'] }}<br><br>_________________________</td>
+            <td style="text-align: right;">{{ $t['chief_accountant'] }}<br><br>_________________________</td>
         </tr>
     </table>
 </body>

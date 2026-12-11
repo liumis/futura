@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Shareholder extends Model
 {
@@ -12,10 +14,13 @@ class Shareholder extends Model
      */
     protected $fillable = [
         'name',
+        'company_code',
+        'certificate_number',
         'shareholder_percentage',
         'email',
         'phone',
         'bank_account',
+        'share_certificate_document_id',
     ];
 
     /**
@@ -31,5 +36,37 @@ class Shareholder extends Model
     public function dividends(): HasMany
     {
         return $this->hasMany(Dividend::class);
+    }
+
+    public function shareCertificateDocument(): BelongsTo
+    {
+        return $this->belongsTo(Document::class, 'share_certificate_document_id');
+    }
+
+    public function isSoleShareholder(): bool
+    {
+        return (float) $this->shareholder_percentage >= 100.0;
+    }
+
+    /**
+     * Keep this record as the sole 100% shareholder; remove or zero others.
+     */
+    public function makeSoleShareholder(bool $deleteOthers = true): void
+    {
+        DB::transaction(function () use ($deleteOthers): void {
+            $this->forceFill([
+                'shareholder_percentage' => 100,
+            ])->save();
+
+            $others = static::query()->whereKeyNot($this->getKey());
+
+            if ($deleteOthers) {
+                $others->delete();
+
+                return;
+            }
+
+            $others->update(['shareholder_percentage' => 0]);
+        });
     }
 }

@@ -345,6 +345,14 @@ class WorkScheduleResource extends Resource
                     )
                     ->searchable()
                     ->preload(),
+                Tables\Filters\SelectFilter::make('year')
+                    ->label('Year')
+                    ->options(fn (): array => self::yearOptions())
+                    ->placeholder('All years'),
+                Tables\Filters\SelectFilter::make('month')
+                    ->label('Month')
+                    ->options(fn (): array => self::monthOptions())
+                    ->placeholder('All months'),
             ])
             ->recordActions([
                 EditAction::make(),
@@ -444,8 +452,10 @@ class WorkScheduleResource extends Resource
     public static function yearOptions(): array
     {
         $currentYear = (int) now()->year;
+        // Include history start year so past schedules (from Apr 2026) stay selectable.
+        $minYear = min($currentYear - 2, 2026);
 
-        return collect(range($currentYear - 2, $currentYear + 3))
+        return collect(range($minYear, $currentYear + 3))
             ->mapWithKeys(fn (int $year): array => [$year => (string) $year])
             ->all();
     }

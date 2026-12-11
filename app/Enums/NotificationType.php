@@ -8,6 +8,7 @@ enum NotificationType: string
     case LowStock = 'low_stock';
     case Personal = 'personal';
     case Direct = 'direct';
+    case ContractExpiration = 'contract_expiration';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum NotificationType: string
             self::LowStock => 'Low stock',
             self::Personal => 'Personal',
             self::Direct => 'Direct messages',
+            self::ContractExpiration => 'Fixed-term contract ending',
         };
     }
 

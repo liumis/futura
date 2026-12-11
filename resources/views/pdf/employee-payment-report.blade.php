@@ -41,7 +41,7 @@
         }
         th {
             background: #f1f5f9;
-            font-size: 10px;
+            font-size: 8px;
             text-transform: uppercase;
             letter-spacing: 0.03em;
         }
@@ -59,18 +59,19 @@
 </head>
 <body>
     <div class="header">
+        <p class="meta"><strong>{{ $t['doc_title'] }}</strong></p>
         <p class="title">{{ $report->name }}</p>
         <p class="meta">
-            Created {{ optional($report->created_at)->format('Y-m-d H:i:s') }}
+            {{ $t['created'] }} {{ optional($report->created_at)->format('Y-m-d H:i:s') }}
             @if ($report->creator)
-                by {{ $report->creator->fullName() ?: $report->creator->email }}
+                {{ $t['by'] }} {{ $report->creator->fullName() ?: $report->creator->email }}
             @endif
-            · Status: {{ $report->status->label() }}
+            · {{ $t['status'] }}: {{ $report->status->label() }}
         </p>
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company_fallback'] }}</div>
         @if (filled($company->company_iban))
             <div>IBAN: {{ $company->company_iban }}</div>
         @endif
@@ -82,20 +83,20 @@
     <table>
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Person</th>
-                <th class="right">Base (Gross)</th>
-                <th class="right">Bonus (Gross)</th>
-                <th class="right">Gross</th>
+                <th>{{ $t['date'] }}</th>
+                <th>{{ $t['person'] }}</th>
+                <th class="right">{{ $t['base'] }}</th>
+                <th class="right">{{ $t['bonus'] }}</th>
+                <th class="right">{{ $t['gross'] }}</th>
                 <th class="right">NPD</th>
                 <th class="right">GPM 20%</th>
-                <th class="right">Sodra health 6.98%</th>
-                <th class="right">Sodra pension &amp; soc.</th>
-                <th class="right">Net</th>
-                <th class="right">Sodra employer 1.77%</th>
-                <th class="right">Workplace cost</th>
-                <th>Comment</th>
-                <th>Line status</th>
+                <th class="right">{{ $t['sodra_health'] }}</th>
+                <th class="right">{{ $t['sodra_pension'] }}</th>
+                <th class="right">{{ $t['net'] }}</th>
+                <th class="right">{{ $t['sodra_employer'] }}</th>
+                <th class="right">{{ $t['workplace_cost'] }}</th>
+                <th>{{ $t['comment'] }}</th>
+                <th>{{ $t['line_status'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -118,7 +119,7 @@
                 </tr>
             @endforeach
             <tr>
-                <td colspan="4" class="right"><strong>Totals</strong></td>
+                <td colspan="4" class="right"><strong>{{ $t['totals'] }}</strong></td>
                 <td class="right"><strong>{{ $grossTotal }}</strong></td>
                 <td colspan="3"></td>
                 <td class="right"><strong>{{ $netTotal }}</strong></td>
@@ -131,19 +132,19 @@
 
     @if ($approvers->isNotEmpty())
         <div class="approvers">
-            <strong>Approvers</strong>
+            <strong>{{ $t['approvers'] }}</strong>
             <ul>
                 @foreach ($approvers as $approver)
                     <li>
                         {{ $approver['name'] }}
                         —
                         @if ($approver['approved'])
-                            confirmed{{ $approver['auto'] ? ' (auto)' : '' }}
+                            {{ $t['confirmed'] }}{{ $approver['auto'] ? ' (auto)' : '' }}
                             @if ($approver['approved_at'])
-                                at {{ $approver['approved_at'] }}
+                                {{ $t['at'] }} {{ $approver['approved_at'] }}
                             @endif
                         @else
-                            waiting
+                            {{ $t['waiting'] }}
                         @endif
                     </li>
                 @endforeach
@@ -152,7 +153,7 @@
     @endif
 
     <div class="footer">
-        Generated {{ now()->format('Y-m-d H:i:s') }}
+        {{ $t['generated'] }} {{ now()->format('Y-m-d H:i:s') }}
     </div>
 </body>
 </html>

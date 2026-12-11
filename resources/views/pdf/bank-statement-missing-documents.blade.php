@@ -67,7 +67,7 @@
     <div class="header">
         <p class="title">{{ $title }}</p>
         <p class="subtitle">{{ $subtitle }}</p>
-        <p class="meta">Generated {{ $generated_at }} · {{ $count }} line(s)</p>
+        <p class="meta">{{ $t['generated'] }} {{ $generated_at }} · {{ $count }} {{ $t['lines_unit'] }}</p>
     </div>
 
     <div class="company">
@@ -75,18 +75,18 @@
     </div>
 
     @if ($count === 0)
-        <div class="empty">No bank lines are missing a document.</div>
+        <div class="empty">{{ $t['empty'] }}</div>
     @else
         <table>
             <thead>
                 <tr>
-                    <th style="width: 8%;">Payment date</th>
-                    <th style="width: 18%;">From</th>
-                    <th style="width: 18%;">To</th>
-                    <th style="width: 28%;">Description</th>
-                    <th style="width: 8%;">Direction</th>
-                    <th style="width: 10%;" class="right">Income</th>
-                    <th style="width: 10%;" class="right">Outcome</th>
+                    <th style="width: 8%;">{{ $t['payment_date'] }}</th>
+                    <th style="width: 18%;">{{ $t['from'] }}</th>
+                    <th style="width: 18%;">{{ $t['to'] }}</th>
+                    <th style="width: 28%;">{{ $t['description'] }}</th>
+                    <th style="width: 8%;">{{ $t['direction'] }}</th>
+                    <th style="width: 10%;" class="right">{{ $t['income'] }}</th>
+                    <th style="width: 10%;" class="right">{{ $t['outcome'] }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -102,7 +102,7 @@
                     </tr>
                 @endforeach
                 <tr class="totals">
-                    <td colspan="5">Total</td>
+                    <td colspan="5">{{ $t['total'] }}</td>
                     <td class="right">{{ $income_total }}</td>
                     <td class="right">{{ $outcome_total }}</td>
                 </tr>

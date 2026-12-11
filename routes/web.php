@@ -62,6 +62,25 @@ Route::middleware('auth')->group(function (): void {
             'Cache-Control' => 'private, no-store',
         ]);
     })->name('annotate.preview');
+
+    Route::get('/work-calendar/timesheet-preview', function (Request $request) {
+        abort_unless($request->hasValidSignature(), 403);
+
+        $path = (string) $request->query('path', '');
+        if ($path === '' || str_contains($path, '..') || ! str_starts_with($path, 'tmp/timesheets/')) {
+            abort(404);
+        }
+
+        if (! Storage::disk('local')->exists($path)) {
+            abort(404);
+        }
+
+        return response()->file(Storage::disk('local')->path($path), [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="timesheet-preview.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    })->name('absence-calendar.timesheet-preview');
 });
 
 Route::get('/email-template-preview', function () {
@@ -310,13 +329,13 @@ Route::get('/invoices/{invoice}/file', function (Invoice $invoice, Request $requ
 Route::get('/write-off-documents/{writeOffDocument}/file', function (WriteOffDocument $writeOffDocument, Request $request) {
     abort_unless(auth()->check() && (auth()->user()?->hasRole('admin') ?? false), 403);
 
-    $language = InvoiceLanguage::tryFrom((string) $request->query('lang', '')) ?? InvoiceLanguage::English;
-    $pdf = WriteOffDocumentPdfGenerator::generate($writeOffDocument, $language, logDownload: false);
-    $fileName = ($writeOffDocument->document_number ?? 'write-off-'.$writeOffDocument->id).'-'.strtoupper($language->value).'.pdf';
+    // Single bilingual LT/EN PDF; legacy ?lang=lt|en links still work and return the same file.
+    $pdf = WriteOffDocumentPdfGenerator::generate($writeOffDocument, logDownload: false);
+    $fileName = ($writeOffDocument->document_number ?? 'write-off-'.$writeOffDocument->id).'.pdf';
 
     ActivityLogger::logReportDownloaded('Write-off document PDF', 'pdf', $writeOffDocument, [
         'file_name' => $fileName,
-        'language' => $language->value,
+        'language' => 'bi',
     ]);
 
     return response($pdf, 200, [

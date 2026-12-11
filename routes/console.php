@@ -17,6 +17,7 @@ Schedule::command('app:notify-low-stock')->dailyAt('07:00');
 Schedule::command('app:notify-draft-orders')->weekdays()->dailyAt('08:00');
 Schedule::command('app:notify-document-expirations')->dailyAt('07:15');
 Schedule::command('app:notify-document-confirmations')->dailyAt('07:20');
+Schedule::command('app:notify-contract-expirations')->dailyAt('07:25');
 Schedule::command('app:sync-dokobit-signings')->everyFiveMinutes();
 Schedule::command('app:prune-activity-logs')->dailyAt('02:30')->withoutOverlapping();
 

@@ -69,9 +69,9 @@
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
         @if (filled($company->company_address))
             <div>{{ $company->company_address }}</div>
@@ -81,13 +81,13 @@
     <table>
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Invoice no</th>
-                <th>Supplier</th>
-                <th>Code</th>
-                <th>Name</th>
-                <th class="right">Debit</th>
-                <th class="right">Credit</th>
+                <th>{{ $t['date'] }}</th>
+                <th>{{ $t['invoice_no'] }}</th>
+                <th>{{ $t['supplier'] }}</th>
+                <th>{{ $t['code'] }}</th>
+                <th>{{ $t['name'] }}</th>
+                <th class="right">{{ $t['debit'] }}</th>
+                <th class="right">{{ $t['credit'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -103,12 +103,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="empty">No finance lines for this period.</td>
+                    <td colspan="7" class="empty">{{ $t['empty'] }}</td>
                 </tr>
             @endforelse
             @if ($lines->isNotEmpty())
                 <tr class="totals">
-                    <td colspan="5" class="right">Total</td>
+                    <td colspan="5" class="right">{{ $t['total'] }}</td>
                     <td class="right">{{ $debitTotal }}</td>
                     <td class="right">{{ $creditTotal }}</td>
                 </tr>
@@ -117,9 +117,9 @@
     </table>
 
     <div class="footer">
-        Generated {{ $generatedAt }}
-        · {{ $lines->count() }} line(s)
-        · {{ $balanced ? 'Balanced' : 'Debit and credit differ' }}
+        {{ $t['generated'] }} {{ $generatedAt }}
+        · {{ $lines->count() }} {{ $t['lines_unit'] }}
+        · {{ $balanced ? $t['balanced'] : $t['differ'] }}
     </div>
 </body>
 </html>

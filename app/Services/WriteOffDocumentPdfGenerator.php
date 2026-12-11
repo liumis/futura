@@ -16,8 +16,7 @@ class WriteOffDocumentPdfGenerator
         ?InvoiceLanguage $language = null,
         bool $logDownload = true,
     ): string {
-        $language ??= InvoiceLanguage::English;
-
+        // $language kept for call-site BC; the PDF is always bilingual LT/EN.
         $document->loadMissing([
             'user',
             'stockManualUpdates.product.color.collection',
@@ -32,8 +31,8 @@ class WriteOffDocumentPdfGenerator
         }
 
         return Pdf::loadView('pdf.write-off-document', [
-            'locale' => $language->value,
-            't' => WriteOffDocumentPdfTranslator::strings($language),
+            'locale' => 'lt',
+            't' => WriteOffDocumentPdfTranslator::bilingualStrings(),
             'document' => $document,
             'company' => CompanySetting::instance(),
             'lines' => $lines,

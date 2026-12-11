@@ -999,25 +999,36 @@ class Invoice extends Model
     {
         $file = $this->sharepointFileForLanguage($lang);
 
-        return filled($file['web_url'] ?? null) ? (string) $file['web_url'] : null;
+        return self::normalizeExternalSharepointUrl(
+            filled($file['web_url'] ?? null) ? (string) $file['web_url'] : null,
+        );
     }
 
     public function primarySharepointUrl(): ?string
     {
+        $candidates = [];
+
         if (filled($this->sharepoint_web_url)) {
-            return (string) $this->sharepoint_web_url;
+            $candidates[] = (string) $this->sharepoint_web_url;
         }
 
-        foreach (['lt', 'en'] as $lang) {
+        foreach (['lt', 'en', 'bi'] as $lang) {
             $url = $this->languageSharepointWebUrl($lang);
             if ($url !== null) {
-                return $url;
+                $candidates[] = $url;
             }
         }
 
         foreach ($this->sharepointFiles() as $file) {
             if (filled($file['web_url'] ?? null)) {
-                return (string) $file['web_url'];
+                $candidates[] = (string) $file['web_url'];
+            }
+        }
+
+        foreach ($candidates as $candidate) {
+            $url = self::normalizeExternalSharepointUrl($candidate);
+            if ($url !== null) {
+                return $url;
             }
         }
 
@@ -1025,12 +1036,48 @@ class Invoice extends Model
     }
 
     /**
-     * Best URL to open the invoice PDF: SharePoint web link when stored,
-     * otherwise the authenticated /invoices/{id}/file route (SharePoint download
-     * or on-the-fly generate for sales PDFs).
+     * Accept only real SharePoint / https URLs — never localhost or app hosts.
+     */
+    public static function normalizeExternalSharepointUrl(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || self::isLocalAppUrl($url)) {
+            return null;
+        }
+
+        if (preg_match('#^https://#i', $url) === 1) {
+            return $url;
+        }
+
+        return null;
+    }
+
+    private static function isLocalAppUrl(string $url): bool
+    {
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?: $url);
+        if (str_contains($path, '/invoices/') && str_contains($path, '/file')) {
+            return true;
+        }
+
+        $host = strtolower((string) (parse_url($url, PHP_URL_HOST) ?: ''));
+        if ($host === '') {
+            return false;
+        }
+
+        $appHost = strtolower((string) (parse_url((string) config('app.url'), PHP_URL_HOST) ?: ''));
+
+        return $host === 'localhost'
+            || $host === '127.0.0.1'
+            || $host === '::1'
+            || str_ends_with($host, '.localhost')
+            || ($appHost !== '' && $host === $appHost && ! str_contains($host, 'sharepoint'));
+    }
+
+    /**
+     * Public UI URL for the invoice PDF — SharePoint only.
+     * Never returns /invoices/{id}/file or other app-host links.
      *
-     * When $lang is set (lt/en), never fall back to the other language’s SharePoint
-     * file — use the language-specific SharePoint URL or the generate/download route.
+     * When $lang is set (lt/en), prefer that language’s SharePoint file, then bilingual.
      */
     public function displayFileUrl(?string $lang = null): ?string
     {
@@ -1038,43 +1085,26 @@ class Invoice extends Model
         $wantsLanguage = $lang !== null && $lang !== '';
 
         if ($wantsLanguage) {
-            $langUrl = $this->languagePdfUrl($lang);
-            if ($langUrl !== null) {
-                return $langUrl;
-            }
-
-            // New single bilingual PDF — language query still opens the same file.
-            $bilingual = $this->languagePdfUrl('bi') ?? $this->primarySharepointUrl();
-            if ($bilingual !== null) {
-                return $bilingual;
-            }
-
-            if ($this->canOpenLanguagePdf()) {
-                return route('invoices.file', [
-                    'invoice' => $this->getKey(),
-                    'lang' => $lang,
-                ]);
-            }
-
-            return null;
+            return $this->languagePdfUrl($lang)
+                ?? $this->languagePdfUrl('bi')
+                ?? $this->primarySharepointUrl();
         }
 
-        $primary = $this->primarySharepointUrl();
-        if ($primary !== null) {
-            return $primary;
+        return $this->primarySharepointUrl();
+    }
+
+    /**
+     * Authenticated app route that redirects to SharePoint or generates the PDF.
+     * Use only for server-side generate/download flows — not for UI hrefs.
+     */
+    public function localFileRouteUrl(?string $lang = null): string
+    {
+        $params = ['invoice' => $this->getKey()];
+        if (filled($lang)) {
+            $params['lang'] = strtolower(trim((string) $lang));
         }
 
-        if ($this->canOpenLanguagePdf()) {
-            return route('invoices.file', [
-                'invoice' => $this->getKey(),
-            ]);
-        }
-
-        if ($this->hasSharepointLink()) {
-            return route('invoices.file', ['invoice' => $this->getKey()]);
-        }
-
-        return null;
+        return route('invoices.file', $params);
     }
 
     /**
@@ -1086,21 +1116,23 @@ class Invoice extends Model
     }
 
     /**
-     * Invoice number · LT / EN · edit — PDF links for languages; pencil opens Invoices edit
-     * (not the order). Number itself is plain text so LT/EN stay the PDF entry points.
-     * Falls back to /invoices/{id}/file?lang=… only until SharePoint copies exist.
+     * Invoice number · PDF · edit — document links open SharePoint only (never /invoices/{id}/file).
+     * Pencil opens Invoices edit in the app.
      */
     public function openDocumentLinksHtml(
         string $linkClass = 'text-primary-600 hover:underline dark:text-primary-400',
     ): string {
         $number = e($this->displayNumber());
-        $pdfUrl = $this->displayFileUrl();
+        $pdfUrl = $this->primarySharepointUrl();
         $editUrl = ReportListLinks::invoiceUrl($this);
 
-        $parts = [$number];
-
         if ($pdfUrl !== null) {
-            $parts[] = '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Invoice PDF (LT/EN)">PDF</a>';
+            $parts = [
+                '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener noreferrer" class="'.$linkClass.'" title="Open on SharePoint">'.$number.'</a>',
+                '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener noreferrer" class="'.$linkClass.'" title="Open invoice PDF on SharePoint">PDF</a>',
+            ];
+        } else {
+            $parts = [$number];
         }
 
         $pencil = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block h-3.5 w-3.5 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>';
@@ -1627,7 +1659,7 @@ class Invoice extends Model
 
     public function fileUrl(): string
     {
-        return $this->displayFileUrl() ?? '#';
+        return $this->primarySharepointUrl() ?? '#';
     }
 
     /**

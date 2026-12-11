@@ -106,12 +106,12 @@
             <div>{{ $companyAddress }}</div>
         @endif
         @if (filled($companyId))
-            <div>Įmonės kodas: {{ $companyId }}</div>
+            <div>{{ $t['company_code'] }}: {{ $companyId }}</div>
         @endif
     </div>
 
-    <div class="title">Įsakymas</div>
-    <div class="doc-no">Nr. {{ $orderNumber }}</div>
+    <div class="title">Įsakymas<br><span style="font-size:14px;letter-spacing:0.04em;">Order</span></div>
+    <div class="doc-no">Nr. / No. {{ $orderNumber }}</div>
 
     <p class="body-text">
         Vadovaudamasis Lietuvos Respublikos darbo kodeksu ir įmonės vidaus tvarka,
@@ -128,26 +128,41 @@
         2. Personalo / buhalterijos tarnybai užtikrinti šio įsakymo vykdymą.
     </p>
 
+    <p class="body-text">
+        In accordance with the Labour Code of the Republic of Lithuania and the company's internal rules,
+        <strong>I HEREBY ORDER:</strong>
+    </p>
+
+    <p class="body-text">
+        1. To grant employee <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)) ({{ $employeePosition }})@endif
+        <strong>{{ $leaveTypeName }}</strong>
+        from <strong>{{ $dateFrom }}</strong> to <strong>{{ $dateTo }}</strong> (inclusive).
+    </p>
+
+    <p class="body-text">
+        2. The HR / accounting department shall ensure the execution of this order.
+    </p>
+
     <table class="meta-table">
         <tr>
-            <th>Darbuotojas</th>
+            <th>Darbuotojas / Employee</th>
             <td>{{ $employeeName }}</td>
         </tr>
         <tr>
-            <th>Atostogų / neatvykimo tipas</th>
+            <th>Atostogų / neatvykimo tipas / Leave / absence type</th>
             <td>{{ $leaveTypeName }}</td>
         </tr>
         <tr>
-            <th>Laikotarpis</th>
+            <th>Laikotarpis / Period</th>
             <td>{{ $dateFrom }} – {{ $dateTo }}</td>
         </tr>
         <tr>
-            <th>Patvirtino</th>
+            <th>Patvirtino / Approved by</th>
             <td>{{ $approverName }}</td>
         </tr>
         @if (filled($comment))
             <tr>
-                <th>Pastaba</th>
+                <th>Pastaba / Note</th>
                 <td><div class="comment">{{ $comment }}</div></td>
             </tr>
         @endif
@@ -156,18 +171,18 @@
     <table class="signatures">
         <tr>
             <td>
-                <div class="sig-label">Direktorius / įgaliotas asmuo</div>
+                <div class="sig-label">Direktorius / įgaliotas asmuo / Director / authorised person</div>
                 <div class="sig-line">{{ $approverName }}</div>
             </td>
             <td>
-                <div class="sig-label">Data</div>
+                <div class="sig-label">Data / Date</div>
                 <div class="sig-line">{{ $generatedAt }}</div>
             </td>
         </tr>
     </table>
 
     <div class="footer">
-        Sugeneruota sistemoje · Leave request #{{ $leaveRequestId }} · Prašymas #{{ $prasymasDocumentId ?? '—' }}
+        {{ $t['footer'] }} · Leave request #{{ $leaveRequestId }} · Prašymas / Request #{{ $prasymasDocumentId ?? '—' }}
     </div>
 </body>
 </html>

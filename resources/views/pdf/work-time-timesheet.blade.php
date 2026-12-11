@@ -8,15 +8,17 @@
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            color: #111;
+            color: #222222;
             font-family: DejaVu Sans, sans-serif;
             font-size: 7px;
             line-height: 1.2;
         }
         .branding {
             width: 100%;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
             table-layout: fixed;
+            border-bottom: 1.6pt solid #222222;
+            padding-bottom: 3px;
         }
         .branding td {
             border: none;
@@ -27,10 +29,10 @@
             width: 30mm;
         }
         .branding .info-cell {
-            width: 30mm;
+            width: 42mm;
         }
         .branding .logo-cell img {
-            max-height: 12mm;
+            max-height: 11mm;
             max-width: 28mm;
         }
         .branding .info-cell {
@@ -40,19 +42,27 @@
             font-size: 8px;
             font-weight: 700;
             margin: 0 0 1px;
+            color: #222222;
         }
         .company-meta {
             font-size: 6px;
-            color: #555;
+            color: #6B6B6B;
             margin: 0;
+        }
+        .period-mark {
+            color: #EB8027;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
         }
         .title {
             font-size: 10px;
             font-weight: 700;
             text-align: center;
             text-transform: uppercase;
-            letter-spacing: 0.04em;
-            margin: 2px 0 4px;
+            letter-spacing: 0.08em;
+            margin: 5px 0 5px;
+            color: #222222;
         }
         .period {
             width: 100%;
@@ -70,7 +80,7 @@
         }
         .sheet th,
         .sheet td {
-            border: 0.4pt solid #222;
+            border: 0.35pt solid #222222;
             vertical-align: middle;
             text-align: center;
             padding: 1px 1px;
@@ -78,7 +88,8 @@
         .sheet th {
             font-size: 4px;
             font-weight: 700;
-            background: #f3f4f6;
+            background: #222222;
+            color: #ffffff;
             line-height: 1.1;
         }
         .sheet thead th {
@@ -117,8 +128,10 @@
             font-size: 3.2px;
             padding: 1px 1px;
         }
-        .weekend { background: #dbeafe; }
-        .holiday { background: #fecaca; }
+        .weekend { background: #E8EEF5; }
+        .holiday { background: #F6E4DF; }
+        th.weekend { background: #3A4554; color: #ffffff; }
+        th.holiday { background: #8C4A3A; color: #ffffff; }
         .legend-wrap {
             margin-top: 5px;
         }
@@ -126,6 +139,8 @@
             font-size: 7px;
             font-weight: 700;
             margin: 0 0 2px;
+            color: #222222;
+            letter-spacing: 0.02em;
         }
         table.legend {
             width: 100%;
@@ -134,13 +149,13 @@
         }
         .legend th,
         .legend td {
-            border: 0.4pt solid #222;
+            border: 0.35pt solid #222222;
             text-align: center;
             padding: 1px;
             font-size: 5.5px;
         }
-        .legend th { background: #f3f4f6; font-weight: 700; }
-        .legend .label { text-align: left; padding-left: 3px; width: 30mm; }
+        .legend th { background: #222222; color: #ffffff; font-weight: 700; }
+        .legend .label { text-align: left; padding-left: 3px; width: 30mm; background: #F7F5F2; color: #222222; }
     </style>
 </head>
 <body>
@@ -153,7 +168,7 @@
                 @endif
             </td>
             <td class="info-cell">
-                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>įm. k. {{ $companyId }}@endif</div>
+                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>{{ $t['company_code'] }} {{ $companyId }}@endif</div>
                 @if (filled($companyAddress))
                     <div class="company-meta">{{ $companyAddress }}</div>
                 @endif
@@ -166,12 +181,12 @@
                 @endif
             </td>
             <td style="width: 28mm; text-align: right; font-size: 7px; vertical-align: bottom;">
-                {{ $year }} m. {{ $monthName }}
+                <span class="period-mark">{{ $year }} m. {{ $monthName }}</span>
             </td>
         </tr>
     </table>
 
-    <div class="title">Mėnesinio darbo laiko apskaitos žiniaraštis</div>
+    <div class="title">{{ $t['title'] }}</div>
 
     <table class="period" style="display:none">
         <tr>
@@ -203,15 +218,15 @@
         </colgroup>
         <thead>
             <tr>
-                <th rowspan="2">Eil.<br>Nr.</th>
-                <th rowspan="2">Tabelio<br>Nr.</th>
-                <th rowspan="2">Vardas,<br>pavardė</th>
-                <th rowspan="2">Profesija (pareigos),<br>kvalifikacinė kategorija</th>
-                <th rowspan="2">Darbo<br>grafiko<br>numeris</th>
-                <th rowspan="2">Nustatytas darbo valandų skaičius per mėnesį</th>
-                <th colspan="31">Dienos</th>
-                <th colspan="7">Faktiškai dirbta per mėnesį</th>
-                <th colspan="2">Neatvykimas į darbą</th>
+                <th rowspan="2">{{ $t['row_no'] }}</th>
+                <th rowspan="2">{{ $t['table_no'] }}</th>
+                <th rowspan="2">{{ $t['name'] }}</th>
+                <th rowspan="2">{{ $t['position'] }}</th>
+                <th rowspan="2">{{ $t['schedule_no'] }}</th>
+                <th rowspan="2">{{ $t['planned_hours'] }}</th>
+                <th colspan="31">{{ $t['days'] }}</th>
+                <th colspan="7">{{ $t['worked_month'] }}</th>
+                <th colspan="2">{{ $t['absence'] }}</th>
             </tr>
             <tr>
                 @foreach ($days as $day)
@@ -219,15 +234,15 @@
                         {{ $day['number'] }}
                     </th>
                 @endforeach
-                <th>dienų</th>
-                <th>valandų</th>
-                <th>naktį</th>
-                <th>viršval.</th>
-                <th>budėjimas</th>
-                <th>poilsio<br>d.</th>
-                <th>švenčių<br>d.</th>
-                <th>dienų<br>sk.</th>
-                <th>val.<br>sk.</th>
+                <th>{{ $t['days_short'] }}</th>
+                <th>{{ $t['hours'] }}</th>
+                <th>{{ $t['night'] }}</th>
+                <th>{{ $t['overtime'] }}</th>
+                <th>{{ $t['on_call'] }}</th>
+                <th>{{ $t['rest_days'] }}</th>
+                <th>{{ $t['holiday_days'] }}</th>
+                <th>{{ $t['absence_days'] }}</th>
+                <th>{{ $t['absence_hours'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -257,14 +272,14 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="46">Nėra darbuotojų.</td>
+                    <td colspan="46">{{ $t['no_employees'] }}</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 
     <div class="legend-wrap">
-        <div class="legend-title">Tarnybinės komandiruotės ir neatvykimo į darbą atvejai per mėnesį</div>
+        <div class="legend-title">{{ $t['legend_title'] }}</div>
         <table class="legend">
             <tr>
                 <th class="label"></th>
@@ -273,13 +288,13 @@
                 @endforeach
             </tr>
             <tr>
-                <td class="label">Dienos</td>
+                <td class="label">{{ $t['legend_days'] }}</td>
                 @foreach ($legendCodes as $code)
                     <td>{{ ($legendTotals[$code]['days'] ?? 0) > 0 ? $legendTotals[$code]['days'] : '' }}</td>
                 @endforeach
             </tr>
             <tr>
-                <td class="label">Valandos</td>
+                <td class="label">{{ $t['legend_hours'] }}</td>
                 @foreach ($legendCodes as $code)
                     <td>
                         @if (($legendTotals[$code]['hours'] ?? 0) > 0)

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\LeaveRequest;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class LeaveRequestPdfGenerator
@@ -17,8 +18,8 @@ class LeaveRequestPdfGenerator
         return Pdf::loadView('pdf.leave-request-prasymas', [
             'leaveRequestId' => $leave->getKey(),
             'employeeName' => $employee?->fullName() ?: '—',
-            'employeePosition' => $employee?->position,
-            'leaveTypeName' => $leave->leaveRequestType?->name ?: 'Atostogos',
+            'employeePosition' => $employee?->positionLabel(),
+            'leaveTypeName' => $leave->leaveRequestType?->name ?: PdfBilingual::pair('Atostogos', 'Leave'),
             'dateFrom' => $leave->date_from?->format('Y-m-d') ?? '—',
             'dateTo' => $leave->date_to?->format('Y-m-d') ?? '—',
             'comment' => trim((string) ($leave->comment ?? '')),
@@ -26,6 +27,13 @@ class LeaveRequestPdfGenerator
             'companyAddress' => $company->company_address,
             'companyId' => $company->company_id,
             'generatedAt' => now()->format('Y-m-d'),
+            't' => PdfBilingual::merge([
+                'company_code' => 'Įmonės kodas',
+                'footer' => 'Sugeneruota sistemoje',
+            ], [
+                'company_code' => 'Company code',
+                'footer' => 'Generated in system',
+            ]),
         ])
             ->setPaper('a4', 'portrait')
             ->output();

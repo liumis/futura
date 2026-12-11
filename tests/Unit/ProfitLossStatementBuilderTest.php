@@ -70,8 +70,8 @@ class ProfitLossStatementBuilderTest extends TestCase
             'supplier_label' => 'All suppliers',
         ]);
 
-        $this->assertSame('Profit (loss) statement', $payload['title']);
-        $this->assertSame('Pelno (nuostolių) ataskaita', $payload['subtitle']);
+        $this->assertSame('Pelno (nuostolių) ataskaita / Profit (loss) statement', $payload['title']);
+        $this->assertSame('Pajamos ir sąnaudos / Income and expenses', $payload['subtitle']);
         $this->assertSame(250.0, $payload['net']);
         $this->assertTrue($payload['isProfit']);
 

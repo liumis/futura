@@ -49,6 +49,18 @@
                         calendar: null,
                         payload: {},
                         tooltipEl: null,
+                        destroy() {
+                            this.hideTooltip();
+                            if (this.tooltipEl) {
+                                this.tooltipEl.remove();
+                                this.tooltipEl = null;
+                            }
+                            if (this.calendar) {
+                                this.calendar.destroy();
+                                this.calendar = null;
+                            }
+                            this.initialized = false;
+                        },
                         escapeHtml(value) {
                             return (value ?? '')
                                 .toString()
@@ -280,19 +292,32 @@
                             });
                         },
                         initCalendar() {
-                            if (this.initialized) {
-                                return;
-                            }
-
                             if (typeof FullCalendar === 'undefined') {
                                 setTimeout(() => this.initCalendar(), 100);
                                 return;
                             }
 
+                            const mount = this.$refs.calendar;
+                            if (! mount) {
+                                setTimeout(() => this.initCalendar(), 50);
+                                return;
+                            }
+
+                            // Modal open/close can morph Livewire DOM and wipe FullCalendar
+                            // while Alpine still thinks it is initialized — rebuild if empty.
+                            if (this.initialized && this.calendar && mount.querySelector('.fc')) {
+                                return;
+                            }
+
+                            if (this.calendar) {
+                                this.calendar.destroy();
+                                this.calendar = null;
+                            }
+
                             const rawPayload = this.$refs.calendarPayload?.textContent ?? '{}';
                             this.payload = JSON.parse(rawPayload);
 
-                            this.calendar = new FullCalendar.Calendar(this.$refs.calendar, {
+                            this.calendar = new FullCalendar.Calendar(mount, {
                                 initialView: 'dayGridMonth',
                                 height: 'auto',
                                 headerToolbar: {
@@ -366,13 +391,23 @@
 
                             this.calendar.render();
                             this.initialized = true;
+
+                            if (! this._calendarMorphHooked && window.Livewire) {
+                                this._calendarMorphHooked = true;
+                                Livewire.hook('morph.updated', () => {
+                                    queueMicrotask(() => this.initCalendar());
+                                });
+                            }
                         },
                     };
                 }
             </script>
 
-            <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                <div x-ref="calendar"></div>
+            <div
+                wire:ignore
+                class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-900"
+            >
+                <div x-ref="calendar" class="absence-calendar-mount"></div>
             </div>
 
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">

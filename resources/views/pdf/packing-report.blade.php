@@ -76,30 +76,30 @@
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
     </div>
 
     <table>
         <thead>
             <tr>
-                <th style="width: 6%;">Order</th>
-                <th style="width: 8%;">Date</th>
-                <th style="width: 16%;">Customer</th>
-                <th style="width: 7%;">Type</th>
-                <th style="width: 9%;">Package</th>
-                <th style="width: 8%;">Tracking</th>
-                <th class="right" style="width: 5%;">Items</th>
-                <th class="right" style="width: 6%;">Pkgs</th>
-                <th class="right" style="width: 6%;">Pallets</th>
-                <th class="right" style="width: 7%;">Netto</th>
-                <th class="right" style="width: 7%;">Brutto</th>
-                <th class="right" style="width: 6%;">Plastic</th>
-                <th class="right" style="width: 6%;">Card. I</th>
-                <th class="right" style="width: 6%;">Card. II</th>
-                <th class="right" style="width: 6%;">Wood</th>
+                <th style="width: 6%;">{{ $t['order'] }}</th>
+                <th style="width: 8%;">{{ $t['date'] }}</th>
+                <th style="width: 16%;">{{ $t['customer'] }}</th>
+                <th style="width: 7%;">{{ $t['type'] }}</th>
+                <th style="width: 9%;">{{ $t['package'] }}</th>
+                <th style="width: 8%;">{{ $t['tracking'] }}</th>
+                <th class="right" style="width: 5%;">{{ $t['items'] }}</th>
+                <th class="right" style="width: 6%;">{{ $t['packages'] }}</th>
+                <th class="right" style="width: 6%;">{{ $t['pallets'] }}</th>
+                <th class="right" style="width: 7%;">{{ $t['netto'] }}</th>
+                <th class="right" style="width: 7%;">{{ $t['brutto'] }}</th>
+                <th class="right" style="width: 6%;">{{ $t['plastic'] }}</th>
+                <th class="right" style="width: 6%;">{{ $t['cardboard_i'] }}</th>
+                <th class="right" style="width: 6%;">{{ $t['cardboard_ii'] }}</th>
+                <th class="right" style="width: 6%;">{{ $t['wood'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -123,12 +123,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="15" class="empty">No packing rows for this report.</td>
+                    <td colspan="15" class="empty">{{ $t['empty'] }}</td>
                 </tr>
             @endforelse
             @if ($lines->isNotEmpty())
                 <tr class="totals">
-                    <td colspan="6" class="right">Total</td>
+                    <td colspan="6" class="right">{{ $t['total'] }}</td>
                     <td class="right">{{ $itemsTotal }}</td>
                     <td class="right">{{ $packagesTotal }}</td>
                     <td class="right">{{ $palletesTotal }}</td>
@@ -144,7 +144,7 @@
     </table>
 
     <div class="footer">
-        Generated {{ $generatedAt }} · {{ $ordersCount }} order(s) · {{ $audienceLabel }}
+        {{ $t['generated'] }} {{ $generatedAt }} · {{ $ordersCount }} {{ $t['orders_unit'] }} · {{ $audienceLabel }}
     </div>
 </body>
 </html>

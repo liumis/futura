@@ -57,18 +57,19 @@
 </head>
 <body>
     <div class="header">
+        <p class="meta"><strong>{{ $t['doc_title'] }}</strong></p>
         <p class="title">{{ $report->name }}</p>
         <p class="meta">
-            Created {{ optional($report->created_at)->format('Y-m-d H:i:s') }}
+            {{ $t['created'] }} {{ optional($report->created_at)->format('Y-m-d H:i:s') }}
             @if ($report->creator)
-                by {{ $report->creator->fullName() ?: $report->creator->email }}
+                {{ $t['by'] }} {{ $report->creator->fullName() ?: $report->creator->email }}
             @endif
-            · Status: {{ $report->status->label() }}
+            · {{ $t['status'] }}: {{ $report->status->label() }}
         </p>
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company_fallback'] }}</div>
         @if (filled($company->company_iban))
             <div>IBAN: {{ $company->company_iban }}</div>
         @endif
@@ -77,13 +78,13 @@
     <table>
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Person</th>
-                <th class="right">Gross</th>
+                <th>{{ $t['date'] }}</th>
+                <th>{{ $t['person'] }}</th>
+                <th class="right">{{ $t['gross'] }}</th>
                 <th class="right">GPM 20%</th>
-                <th class="right">Net</th>
-                <th>Comment</th>
-                <th>Line status</th>
+                <th class="right">{{ $t['net'] }}</th>
+                <th>{{ $t['comment'] }}</th>
+                <th>{{ $t['line_status'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -99,7 +100,7 @@
                 </tr>
             @endforeach
             <tr>
-                <td colspan="3" class="right"><strong>Totals</strong></td>
+                <td colspan="3" class="right"><strong>{{ $t['totals'] }}</strong></td>
                 <td class="right"><strong>{{ $gpmTotal }}</strong></td>
                 <td class="right"><strong>{{ $netTotal }}</strong></td>
                 <td colspan="2"></td>
@@ -109,19 +110,19 @@
 
     @if ($approvers->isNotEmpty())
         <div class="approvers">
-            <strong>Approvers</strong>
+            <strong>{{ $t['approvers'] }}</strong>
             <ul>
                 @foreach ($approvers as $approver)
                     <li>
                         {{ $approver['name'] }}
                         —
                         @if ($approver['approved'])
-                            confirmed{{ $approver['auto'] ? ' (auto)' : '' }}
+                            {{ $t['confirmed'] }}{{ $approver['auto'] ? ' (auto)' : '' }}
                             @if ($approver['approved_at'])
-                                at {{ $approver['approved_at'] }}
+                                {{ $t['at'] }} {{ $approver['approved_at'] }}
                             @endif
                         @else
-                            waiting
+                            {{ $t['waiting'] }}
                         @endif
                     </li>
                 @endforeach
@@ -130,7 +131,7 @@
     @endif
 
     <div class="footer">
-        Generated {{ now()->format('Y-m-d H:i:s') }}
+        {{ $t['generated'] }} {{ now()->format('Y-m-d H:i:s') }}
     </div>
 </body>
 </html>

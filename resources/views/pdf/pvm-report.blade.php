@@ -65,21 +65,21 @@
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
     </div>
 
-    <h2>PVM summary / PVM suvestinė</h2>
+    <h2>{{ $t['summary'] }}</h2>
     <table>
         <thead>
             <tr>
-                <th>Rate</th>
-                <th class="right">Sales net</th>
-                <th class="right">Output VAT</th>
-                <th class="right">Purchase net</th>
-                <th class="right">Input VAT</th>
+                <th>{{ $t['rate'] }}</th>
+                <th class="right">{{ $t['sales_net'] }}</th>
+                <th class="right">{{ $t['output_vat'] }}</th>
+                <th class="right">{{ $t['purchase_net'] }}</th>
+                <th class="right">{{ $t['input_vat'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -93,12 +93,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" class="empty">No PVM amounts for this period.</td>
+                    <td colspan="5" class="empty">{{ $t['empty_summary'] }}</td>
                 </tr>
             @endforelse
             @if ($groups->isNotEmpty())
                 <tr class="totals">
-                    <td class="right">Total</td>
+                    <td class="right">{{ $t['total'] }}</td>
                     <td class="right">{{ $salesBaseLabel }}</td>
                     <td class="right">{{ $outputVatLabel }}</td>
                     <td class="right">{{ $purchaseBaseLabel }}</td>
@@ -109,26 +109,26 @@
     </table>
 
     <p>
-        <strong>{{ $isPayable ? 'PVM payable' : 'PVM refundable' }}:</strong>
+        <strong>{{ $isPayable ? $t['payable'] : $t['refundable'] }}:</strong>
         {{ $payableLabel }}
-        (output − input)
+        {{ $t['formula'] }}
         @if ($unclassifiedVat > 0.004)
-            · Unclassified VAT {{ $unclassifiedVatLabel }} is listed below and is not included in payable.
+            · {{ $t['unclassified'] }} {{ $unclassifiedVatLabel }} {{ $t['unclassified_note'] }}
         @endif
     </p>
 
-    <h2>Invoices</h2>
+    <h2>{{ $t['invoices'] }}</h2>
     <table>
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Invoice no</th>
-                <th>Company</th>
-                <th>Type</th>
-                <th>Rate</th>
-                <th class="right">Net</th>
-                <th class="right">VAT</th>
-                <th class="right">Total</th>
+                <th>{{ $t['date'] }}</th>
+                <th>{{ $t['invoice_no'] }}</th>
+                <th>{{ $t['company'] }}</th>
+                <th>{{ $t['type'] }}</th>
+                <th>{{ $t['rate'] }}</th>
+                <th class="right">{{ $t['net'] }}</th>
+                <th class="right">{{ $t['vat'] }}</th>
+                <th class="right">{{ $t['total'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -145,16 +145,16 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="empty">No invoices for this period.</td>
+                    <td colspan="8" class="empty">{{ $t['empty_invoices'] }}</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 
     <div class="footer">
-        Generated {{ $generatedAt }}
-        · Sales invoices (income type) = output VAT (pardavimo PVM)
-        · Purchase invoices (expense type) = input VAT (pirkimo PVM)
+        {{ $t['generated'] }} {{ $generatedAt }}
+        · {{ $t['note_sales'] }}
+        · {{ $t['note_purchase'] }}
     </div>
 </body>
 </html>

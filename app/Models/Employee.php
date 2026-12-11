@@ -19,10 +19,12 @@ class Employee extends Model
         'surname',
         'birthdate',
         'position',
+        'position_en',
         'bank_account',
         'contract_signed_date',
         'contract_end_date',
         'phone',
+        'address',
         'email',
         'status',
         'user_id',
@@ -71,6 +73,45 @@ class Employee extends Model
     public function fullName(): string
     {
         return trim($this->name.' '.$this->surname);
+    }
+
+    /**
+     * Lithuanian position (contracts / LT PDFs).
+     */
+    public function positionLt(): ?string
+    {
+        $value = trim((string) ($this->position ?? ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    /**
+     * English position.
+     */
+    public function positionEn(): ?string
+    {
+        $value = trim((string) ($this->position_en ?? ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    /**
+     * Bilingual label for lists: "Direktorius / Director".
+     */
+    public function positionLabel(): ?string
+    {
+        $lt = $this->positionLt();
+        $en = $this->positionEn();
+
+        if ($lt !== null && $en !== null) {
+            if (mb_strtolower($lt) === mb_strtolower($en)) {
+                return $lt;
+            }
+
+            return $lt.' / '.$en;
+        }
+
+        return $lt ?? $en;
     }
 
     public function workSchedules(): HasMany

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\InvoiceCode;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 
@@ -67,10 +68,26 @@ class BalanceReportPdfGenerator
 
         return [
             'company' => CompanySetting::instance(),
-            'title' => 'Balance',
-            'subtitle' => 'Balansas',
-            'periodLabel' => $periodLabel,
-            'supplierLabel' => $supplierLabel,
+            'title' => PdfBilingual::pair('Balansas', 'Balance'),
+            'subtitle' => PdfBilingual::pair('Sąskaitų likučiai', 'Account balances'),
+            't' => [
+                ...PdfBilingual::common(),
+                ...PdfBilingual::merge([
+                    'lines' => 'Įrašai',
+                    'balance' => 'Likutis',
+                    'empty' => 'Šiuo laikotarpiu sąskaitų likučių nėra.',
+                    'accounts' => 'sąsk.',
+                    'formula' => 'Likutis = debetas − kreditas',
+                ], [
+                    'lines' => 'Lines',
+                    'balance' => 'Balance',
+                    'empty' => 'No account balances for this period.',
+                    'accounts' => 'account(s)',
+                    'formula' => 'Balance = debit − credit',
+                ]),
+            ],
+            'periodLabel' => PdfBilingual::filterLabel($periodLabel),
+            'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),
             'lines' => $rows,
             'debitTotal' => Money::format($debitTotal),
             'creditTotal' => Money::format($creditTotal),

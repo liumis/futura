@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Employment contract termination</title>
+    <title>{{ $t['title'] }}</title>
     <style>
         @page { margin: 36px 40px; }
         body {
@@ -53,17 +53,17 @@
     </style>
 </head>
 <body>
-    <p class="title">Employment contract termination agreement</p>
+    <p class="title">{{ $t['title'] }}</p>
     <p class="meta">
-        Generated {{ now()->format('Y-m-d H:i:s') }}
-        · Contract #{{ $contract->getKey() }}
+        {{ $t['generated'] }} {{ now()->format('Y-m-d H:i:s') }}
+        · {{ $t['contract'] }} #{{ $contract->getKey() }}
     </p>
 
     <div class="section">
-        <div class="section-title">Employer</div>
-        <div>{{ $company->company_name ?: 'Company' }}</div>
+        <div class="section-title">{{ $t['employer'] }}</div>
+        <div>{{ $company->company_name ?: $t['company_fallback'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
         @if (filled($company->company_address))
             <div>{{ $company->company_address }}</div>
@@ -74,57 +74,59 @@
     </div>
 
     <div class="section">
-        <div class="section-title">Employee</div>
+        <div class="section-title">{{ $t['employee'] }}</div>
         <table>
             <tr>
-                <th>Full name</th>
+                <th>{{ $t['full_name'] }}</th>
                 <td>{{ $employee?->fullName() ?? '—' }}</td>
             </tr>
             <tr>
-                <th>Position</th>
-                <td>{{ $employee?->position ?: '—' }}</td>
+                <th>{{ $t['position'] }}</th>
+                <td>{{ $employeePosition ?: '—' }}</td>
             </tr>
             <tr>
-                <th>Email</th>
+                <th>{{ $t['personal_email'] }}</th>
                 <td>{{ $employee?->email ?: '—' }}</td>
             </tr>
             <tr>
-                <th>Phone</th>
+                <th>{{ $t['phone'] }}</th>
                 <td>{{ $employee?->phone ?: '—' }}</td>
+            </tr>
+            <tr>
+                <th>{{ $t['address'] }}</th>
+                <td>{{ $employee?->address ?: '—' }}</td>
             </tr>
         </table>
     </div>
 
     <div class="section">
-        <div class="section-title">Terminated contract</div>
+        <div class="section-title">{{ $t['terminated_contract'] }}</div>
         <table>
             <tr>
-                <th>Sign date</th>
+                <th>{{ $t['sign_date'] }}</th>
                 <td>{{ optional($contract->sign_date)->format('Y-m-d') ?? '—' }}</td>
             </tr>
             <tr>
-                <th>Effective from</th>
+                <th>{{ $t['effective_from'] }}</th>
                 <td>{{ optional($contract->effective_date_from)->format('Y-m-d') ?? '—' }}</td>
             </tr>
             <tr>
-                <th>Valid to (previous)</th>
-                <td>{{ optional($contract->valid_to)->format('Y-m-d') ?? 'open-ended' }}</td>
+                <th>{{ $t['valid_to_previous'] }}</th>
+                <td>{{ optional($contract->valid_to)->format('Y-m-d') ?? $t['open_ended'] }}</td>
             </tr>
             <tr>
-                <th>Termination date</th>
+                <th>{{ $t['termination_date'] }}</th>
                 <td>{{ optional($contract->termination_date)->format('Y-m-d') ?? '—' }}</td>
             </tr>
             <tr>
-                <th>Reason</th>
+                <th>{{ $t['reason'] }}</th>
                 <td class="reason">{{ $contract->termination_reason ?: '—' }}</td>
             </tr>
         </table>
     </div>
 
     <p class="footer">
-        This document is prepared for electronic signing via Dokobit.
-        After all selected parties have signed, the employment contract ends on the termination date
-        and the employee is marked inactive.
+        {{ $t['footer'] }}
     </p>
 </body>
 </html>

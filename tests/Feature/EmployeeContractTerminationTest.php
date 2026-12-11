@@ -126,6 +126,7 @@ class EmployeeContractTerminationTest extends TestCase
 
         Livewire::test(ListEmployees::class)
             ->assertOk()
+            ->set('tableFilters.show_archived.isActive', true)
             ->assertSee('2026-09-16')
             ->assertSee('listed-end.pdf');
     }

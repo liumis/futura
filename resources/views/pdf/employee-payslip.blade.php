@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>Atsiskaitymo lapelis</title>
+    <title>{{ $t['title'] }}</title>
     <style>
         @page { margin: 14mm 14mm 14mm; size: A4 portrait; }
         * { box-sizing: border-box; }
@@ -76,6 +76,7 @@
             width: 28%;
             white-space: nowrap;
         }
+        .block th.amount { white-space: normal; }
         .block tr.total td {
             font-weight: 700;
             background: #f8fafc;
@@ -123,7 +124,7 @@
                 @endif
             </td>
             <td class="info-cell">
-                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>įm. k. {{ $companyId }}@endif</div>
+                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>{{ $t['company_code'] }} {{ $companyId }}@endif</div>
                 @if (filled($companyAddress))
                     <div class="company-meta">{{ $companyAddress }}</div>
                 @endif
@@ -139,13 +140,13 @@
         </tr>
     </table>
 
-    <div class="title">Atsiskaitymo lapelis</div>
+    <div class="title">{{ $t['title'] }}</div>
 
     <table class="meta">
         <tr>
             <td>
-                <div class="salary-line"><strong>Etatinis atlyginimas</strong> {{ number_format($baseSalary, 2, ',', ' ') }} Eur.</div>
-                <div class="salary-line"><strong>Pritaikytas NPD+PNPD</strong> {{ number_format($npd, 2, ',', ' ') }}</div>
+                <div class="salary-line"><strong>{{ $t['base_salary'] }}</strong> {{ number_format($baseSalary, 2, ',', ' ') }} Eur.</div>
+                <div class="salary-line"><strong>{{ $t['npd'] }}</strong> {{ number_format($npd, 2, ',', ' ') }}</div>
             </td>
             <td class="right">
                 <div class="employee-name">{{ $employeeName }}</div>
@@ -160,8 +161,8 @@
                 <table class="block">
                     <thead>
                         <tr>
-                            <th>Priskaitymai</th>
-                            <th class="amount">Suma, Eur.</th>
+                            <th>{{ $t['earnings'] }}</th>
+                            <th class="amount">{{ $t['amount'] }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -172,7 +173,7 @@
                             </tr>
                         @endforeach
                         <tr class="total">
-                            <td>Viso:</td>
+                            <td>{{ $t['total'] }}</td>
                             <td class="amount">{{ number_format($earningsTotal, 2, ',', ' ') }}</td>
                         </tr>
                     </tbody>
@@ -182,8 +183,8 @@
                 <table class="block">
                     <thead>
                         <tr>
-                            <th>Atskaitymai</th>
-                            <th class="amount">Suma, Eur.</th>
+                            <th>{{ $t['deductions'] }}</th>
+                            <th class="amount">{{ $t['amount'] }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -194,7 +195,7 @@
                             </tr>
                         @endforeach
                         <tr class="total">
-                            <td>Viso:</td>
+                            <td>{{ $t['total'] }}</td>
                             <td class="amount">{{ number_format($deductionsTotal, 2, ',', ' ') }}</td>
                         </tr>
                     </tbody>
@@ -205,7 +206,7 @@
 
     <table class="payout">
         <tr>
-            <td class="label">Išmokėti:</td>
+            <td class="label">{{ $t['payout'] }}</td>
             <td class="box">{{ number_format($netAmount, 2, ',', ' ') }}</td>
             <td class="spacer"></td>
             <td class="label">{{ $sodraEmployerLabel }}:</td>
@@ -214,7 +215,7 @@
     </table>
 
     <div class="footer">
-        Sugeneruota sistemoje · Payment #{{ $paymentId }} · {{ $generatedAt }}
+        {{ $t['generated'] }} · Payment #{{ $paymentId }} · {{ $generatedAt }}
     </div>
 </body>
 </html>

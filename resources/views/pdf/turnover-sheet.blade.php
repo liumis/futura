@@ -77,9 +77,9 @@
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
         @if (filled($company->company_address))
             <div>{{ $company->company_address }}</div>
@@ -89,19 +89,19 @@
     <table>
         <thead>
             <tr>
-                <th rowspan="2" style="width: 9%;">Code</th>
-                <th rowspan="2" style="width: 27%;">Name</th>
-                <th class="group" colspan="2">Opening / Pradinis likutis</th>
-                <th class="group" colspan="2">Turnover / Apyvarta</th>
-                <th class="group" colspan="2">Closing / Galutinis likutis</th>
+                <th rowspan="2" style="width: 9%;">{{ $t['code'] }}</th>
+                <th rowspan="2" style="width: 27%;">{{ $t['name'] }}</th>
+                <th class="group" colspan="2">{{ $t['opening'] }}</th>
+                <th class="group" colspan="2">{{ $t['turnover'] }}</th>
+                <th class="group" colspan="2">{{ $t['closing'] }}</th>
             </tr>
             <tr>
-                <th class="right">Debit</th>
-                <th class="right">Credit</th>
-                <th class="right">Debit</th>
-                <th class="right">Credit</th>
-                <th class="right">Debit</th>
-                <th class="right">Credit</th>
+                <th class="right">{{ $t['debit'] }}</th>
+                <th class="right">{{ $t['credit'] }}</th>
+                <th class="right">{{ $t['debit'] }}</th>
+                <th class="right">{{ $t['credit'] }}</th>
+                <th class="right">{{ $t['debit'] }}</th>
+                <th class="right">{{ $t['credit'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -118,12 +118,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="empty">No account turnovers for this period.</td>
+                    <td colspan="8" class="empty">{{ $t['empty'] }}</td>
                 </tr>
             @endforelse
             @if ($lines->isNotEmpty())
                 <tr class="totals">
-                    <td colspan="2" class="right">Total</td>
+                    <td colspan="2" class="right">{{ $t['total'] }}</td>
                     <td class="right">{{ $openingDebitTotal }}</td>
                     <td class="right">{{ $openingCreditTotal }}</td>
                     <td class="right">{{ $turnoverDebitTotal }}</td>
@@ -136,12 +136,12 @@
     </table>
 
     <div class="footer">
-        Generated {{ $generatedAt }}
-        · {{ $lines->count() }} account(s)
-        · Opening {{ $openingBalanced ? 'balanced' : 'not balanced' }}
-        · Turnover {{ $turnoverBalanced ? 'balanced' : 'not balanced' }}
-        · Closing {{ $closingBalanced ? 'balanced' : 'not balanced' }}
-        · Opening and closing balances are shown on the debit or credit side only (Lithuanian double-entry).
+        {{ $t['generated'] }} {{ $generatedAt }}
+        · {{ $lines->count() }} {{ $t['accounts'] }}
+        · {{ $t['opening'] }} {{ $openingBalanced ? $t['balanced_state'] : $t['unbalanced_state'] }}
+        · {{ $t['turnover'] }} {{ $turnoverBalanced ? $t['balanced_state'] : $t['unbalanced_state'] }}
+        · {{ $t['closing'] }} {{ $closingBalanced ? $t['balanced_state'] : $t['unbalanced_state'] }}
+        · {{ $t['note'] }}
     </div>
 </body>
 </html>

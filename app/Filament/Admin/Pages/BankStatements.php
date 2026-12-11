@@ -2647,8 +2647,27 @@ class BankStatements extends Page implements HasForms
 
     public function linkedDocumentUrl(Document $document): ?string
     {
-        return $document->displayFileUrl()
-            ?? DocumentResource::getUrl('edit', ['record' => $document]);
+        // Bank Statements document labels open SharePoint only — never internal routes.
+        if (filled($document->sharepoint_web_url)
+            && ! str_contains((string) parse_url((string) $document->sharepoint_web_url, PHP_URL_HOST), 'localhost')
+            && preg_match('#^https://#i', (string) $document->sharepoint_web_url) === 1
+        ) {
+            return (string) $document->sharepoint_web_url;
+        }
+
+        if (is_array($document->sharepoint_files)) {
+            foreach ($document->sharepoint_files as $file) {
+                $url = is_array($file) ? trim((string) ($file['web_url'] ?? '')) : '';
+                if ($url !== '' && preg_match('#^https://#i', $url) === 1) {
+                    $host = strtolower((string) (parse_url($url, PHP_URL_HOST) ?: ''));
+                    if ($host !== '' && ! str_contains($host, 'localhost') && $host !== '127.0.0.1') {
+                        return $url;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     public function salaryPaymentUrl(EmployeeMonthlyPayment $payment): ?string

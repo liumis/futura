@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\EmployeePaymentReport;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 
 class EmployeePaymentReportPdfGenerator
 {
@@ -63,7 +65,7 @@ class EmployeePaymentReportPdfGenerator
                 'approved' => filled($user->pivot?->approved_at),
                 'auto' => (bool) ($user->pivot?->is_auto_approved ?? false),
                 'approved_at' => filled($user->pivot?->approved_at)
-                    ? \Illuminate\Support\Carbon::parse($user->pivot->approved_at)->format('Y-m-d H:i:s')
+                    ? Carbon::parse($user->pivot->approved_at)->format('Y-m-d H:i:s')
                     : null,
             ];
         });
@@ -76,6 +78,53 @@ class EmployeePaymentReportPdfGenerator
             'netTotal' => $netTotal,
             'workplaceCostTotal' => $workplaceCostTotal,
             'approvers' => $approvers,
+            't' => PdfBilingual::merge([
+                'doc_title' => 'Darbo užmokesčio mokėjimų ataskaita',
+                'created' => 'Sukurta',
+                'by' => 'sukūrė',
+                'status' => 'Būsena',
+                'company_fallback' => 'Įmonė',
+                'date' => 'Data',
+                'person' => 'Asmuo',
+                'comment' => 'Komentaras',
+                'line_status' => 'Eilutės būsena',
+                'totals' => 'Iš viso',
+                'approvers' => 'Tvirtintojai',
+                'confirmed' => 'patvirtinta',
+                'waiting' => 'laukiama',
+                'at' => 'data',
+                'generated' => 'Sugeneruota',
+                'gross' => 'Bruto',
+                'net' => 'Neto',                'base' => 'Bazinis (bruto)',
+                'bonus' => 'Priedas (bruto)',
+                'sodra_health' => 'Sodra sveikatos 6.98%',
+                'sodra_pension' => 'Sodra pensijų ir soc.',
+                'sodra_employer' => 'Darbdavio Sodra 1.77%',
+                'workplace_cost' => 'Darbo vietos kaina',
+            ], [
+                'doc_title' => 'Employee payment report',
+                'created' => 'Created',
+                'by' => 'by',
+                'status' => 'Status',
+                'company_fallback' => 'Company',
+                'date' => 'Date',
+                'person' => 'Person',
+                'comment' => 'Comment',
+                'line_status' => 'Line status',
+                'totals' => 'Totals',
+                'approvers' => 'Approvers',
+                'confirmed' => 'confirmed',
+                'waiting' => 'waiting',
+                'at' => 'at',
+                'generated' => 'Generated',
+                'gross' => 'Gross',
+                'net' => 'Net',                'base' => 'Base (Gross)',
+                'bonus' => 'Bonus (Gross)',
+                'sodra_health' => 'Sodra health 6.98%',
+                'sodra_pension' => 'Sodra pension & soc.',
+                'sodra_employer' => 'Sodra employer 1.77%',
+                'workplace_cost' => 'Workplace cost',
+            ]),
         ])
             ->setPaper('a4', 'landscape')
             ->output();

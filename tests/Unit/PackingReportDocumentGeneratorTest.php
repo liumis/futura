@@ -44,16 +44,16 @@ class PackingReportDocumentGeneratorTest extends TestCase
             'period_label' => '2026-08-01 — 2026-08-31',
         ]);
 
-        $this->assertSame('Internal', $payload['audienceLabel']);
+        $this->assertSame('Vidaus rinka / Internal', $payload['audienceLabel']);
         $this->assertSame('Local Shop', $payload['lines'][0]['customer']);
-        $this->assertSame('Internal', $payload['lines'][0]['audience']);
+        $this->assertSame('Vidaus rinka / Internal', $payload['lines'][0]['audience']);
         $this->assertSame(1, $payload['ordersCount']);
 
         $exportPayload = PackingReportPdfGenerator::build(collect([$exportOrder]), [
             'audience' => 'export',
         ]);
-        $this->assertSame('Export', $exportPayload['audienceLabel']);
-        $this->assertSame('Export', $exportPayload['lines'][0]['audience']);
+        $this->assertSame('Eksportas / Export', $exportPayload['audienceLabel']);
+        $this->assertSame('Eksportas / Export', $exportPayload['lines'][0]['audience']);
 
         $pdf = PackingReportPdfGenerator::generate(collect([$internalOrder]), [
             'audience' => 'internal',

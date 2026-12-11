@@ -79,9 +79,9 @@
     </div>
 
     <div class="company">
-        <div class="company-name">{{ $company->company_name ?: 'Company' }}</div>
+        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
         @if (filled($company->company_id))
-            <div>Company ID: {{ $company->company_id }}</div>
+            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
         @endif
         @if (filled($company->company_address))
             <div>{{ $company->company_address }}</div>
@@ -91,8 +91,8 @@
     <table>
         <thead>
             <tr>
-                <th>Line</th>
-                <th class="right">Amount</th>
+                <th>{{ $t['line'] }}</th>
+                <th class="right">{{ $t['amount'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -109,11 +109,11 @@
     </table>
 
     <div class="footer">
-        Generated {{ $generatedAt }}
-        · Revenue {{ $revenueLabel }}
-        · Expenses {{ $expensesLabel }}
-        · {{ $isProfit ? 'Net profit' : 'Net loss' }} {{ $netLabel }}
-        · Income (class 5) = credit − debit; expenses (class 6) = debit − credit.
+        {{ $t['generated'] }} {{ $generatedAt }}
+        · {{ $t['revenue'] }} {{ $revenueLabel }}
+        · {{ $t['expenses'] }} {{ $expensesLabel }}
+        · {{ $isProfit ? $t['net_profit'] : $t['net_loss'] }} {{ $netLabel }}
+        · {{ $t['note'] }}
     </div>
 </body>
 </html>

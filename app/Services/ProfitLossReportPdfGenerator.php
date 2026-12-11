@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\InvoiceCode;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class ProfitLossReportPdfGenerator
@@ -51,10 +52,30 @@ class ProfitLossReportPdfGenerator
 
         return [
             'company' => CompanySetting::instance(),
-            'title' => 'Profit (loss) statement',
-            'subtitle' => 'Pelno (nuostolių) ataskaita',
-            'periodLabel' => $periodLabel,
-            'supplierLabel' => $supplierLabel,
+            'title' => PdfBilingual::pair('Pelno (nuostolių) ataskaita', 'Profit (loss) statement'),
+            'subtitle' => PdfBilingual::pair('Pajamos ir sąnaudos', 'Income and expenses'),
+            't' => [
+                ...PdfBilingual::common(),
+                ...PdfBilingual::merge([
+                    'line' => 'Eilutė',
+                    'amount' => 'Suma',
+                    'revenue' => 'Pajamos',
+                    'expenses' => 'Sąnaudos',
+                    'net_profit' => 'Grynasis pelnas',
+                    'net_loss' => 'Grynasis nuostolis',
+                    'note' => 'Pajamos (5 klasė) = kreditas − debetas; sąnaudos (6 klasė) = debetas − kreditas.',
+                ], [
+                    'line' => 'Line',
+                    'amount' => 'Amount',
+                    'revenue' => 'Revenue',
+                    'expenses' => 'Expenses',
+                    'net_profit' => 'Net profit',
+                    'net_loss' => 'Net loss',
+                    'note' => 'Income (class 5) = credit − debit; expenses (class 6) = debit − credit.',
+                ]),
+            ],
+            'periodLabel' => PdfBilingual::filterLabel($periodLabel),
+            'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),
             'lines' => $lines,
             'revenue' => $statement['revenue'],
             'expenses' => $statement['expenses'],

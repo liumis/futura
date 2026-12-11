@@ -21,6 +21,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,6 +62,12 @@ class EmployeeResource extends Resource
                     ->label('Birthdate'),
 
                 Forms\Components\TextInput::make('position')
+                    ->label('Position (LT)')
+                    ->maxLength(255)
+                    ->helperText('Used on Lithuanian contracts and PDFs.'),
+
+                Forms\Components\TextInput::make('position_en')
+                    ->label('Position (EN)')
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('bank_account')
@@ -79,7 +86,14 @@ class EmployeeResource extends Resource
                     ->tel()
                     ->maxLength(50),
 
+                Forms\Components\Textarea::make('address')
+                    ->label('Residential address')
+                    ->rows(2)
+                    ->maxLength(2000)
+                    ->columnSpanFull(),
+
                 Forms\Components\TextInput::make('email')
+                    ->label('Personal email')
                     ->email()
                     ->maxLength(255),
 
@@ -207,7 +221,9 @@ class EmployeeResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('position')
-                    ->searchable()
+                    ->label('Position')
+                    ->getStateUsing(fn (Employee $record): ?string => $record->positionLabel())
+                    ->searchable(['position', 'position_en'])
                     ->sortable()
                     ->placeholder('—'),
 
@@ -292,6 +308,19 @@ class EmployeeResource extends Resource
                     })
                     ->placeholder('—'),
 
+                Tables\Columns\TextColumn::make('email')
+                    ->label('Personal email')
+                    ->searchable()
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('address')
+                    ->label('Residential address')
+                    ->limit(40)
+                    ->tooltip(fn (Employee $record): ?string => filled($record->address) ? (string) $record->address : null)
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\TextColumn::make('user.email')
                     ->label('Login user')
                     ->placeholder('—')
@@ -317,6 +346,11 @@ class EmployeeResource extends Resource
             ->recordClasses(fn (Employee $record): ?string => $record->status === EmployeeStatus::Inactive
                 ? 'ss-employee-row--inactive'
                 : null)
+            ->filters([
+                Tables\Filters\Filter::make('show_archived')
+                    ->label('Show archived')
+                    ->toggle(),
+            ], layout: FiltersLayout::AboveContent)
             ->recordActions([
                 Action::make('calendar')
                     ->label('Calendar')

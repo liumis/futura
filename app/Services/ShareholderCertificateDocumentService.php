@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Document;
+use App\Models\DocumentType;
+use App\Models\Shareholder;
+use App\Models\SharepointSetting;
+use App\Models\User;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+class ShareholderCertificateDocumentService
+{
+    public const DOCUMENT_TYPE = 'Akcijų sertifikatas';
+
+    /**
+     * Attach a local PDF path as the shareholder’s confirming share certificate document.
+     */
+    public static function attachFromLocalPath(
+        Shareholder $shareholder,
+        string $absolutePath,
+        ?User $actor = null,
+        ?string $displayName = null,
+    ): Document {
+        if (! is_file($absolutePath)) {
+            throw new RuntimeException('Certificate file not found: '.$absolutePath);
+        }
+
+        $binary = (string) file_get_contents($absolutePath);
+        if ($binary === '') {
+            throw new RuntimeException('Certificate file is empty.');
+        }
+
+        $type = DocumentType::query()->firstOrCreate(
+            ['name' => self::DOCUMENT_TYPE],
+            ['group_by_year' => true],
+        );
+
+        $baseName = $displayName
+            ?? sprintf(
+                'Akcijų sertifikatas — %s%s',
+                $shareholder->name,
+                filled($shareholder->certificate_number) ? ' #'.$shareholder->certificate_number : '',
+            );
+
+        $safeFile = Str::slug(pathinfo(basename($absolutePath), PATHINFO_FILENAME) ?: 'akciju-sertifikatas', '-');
+        $fileName = $safeFile.'.pdf';
+        $relative = 'documents/shareholder-certificates/'.$shareholder->getKey().'/'.$fileName;
+
+        Storage::disk('public')->put($relative, $binary);
+
+        $hash = hash('sha256', $binary);
+        $existing = $shareholder->shareCertificateDocument;
+
+        if ($existing instanceof Document) {
+            $existing->forceFill([
+                'document_date' => $existing->document_date ?? now(),
+                'name' => $baseName,
+                'document_type_id' => $type->getKey(),
+                'file_path' => $relative,
+                'content_hash' => $hash,
+                'pdf_hash' => $hash,
+                'user_uploaded_id' => $actor?->getKey() ?? $existing->user_uploaded_id,
+            ])->save();
+
+            $document = $existing->fresh(['documentType']);
+        } else {
+            $document = Document::query()->create([
+                'document_date' => '2024-10-01',
+                'name' => $baseName,
+                'document_type_id' => $type->getKey(),
+                'file_path' => $relative,
+                'user_uploaded_id' => $actor?->getKey(),
+                'flag_approved' => true,
+                'approval_date' => now(),
+                'content_hash' => $hash,
+                'pdf_hash' => $hash,
+            ]);
+        }
+
+        if (SharepointSetting::instance()->isReady()) {
+            try {
+                SharepointDocumentUploader::uploadIfReady($document->fresh(['documentType']));
+            } catch (\Throwable) {
+                // Keep local file; SharePoint can be retried later from Documents.
+            }
+        }
+
+        $shareholder->forceFill([
+            'share_certificate_document_id' => $document->getKey(),
+        ])->save();
+
+        ActivityLogger::logReportGenerated('Shareholder share certificate', 'pdf', $shareholder, [
+            'document_id' => $document->getKey(),
+            'file_name' => $fileName,
+        ]);
+
+        return $document->fresh(['documentType']);
+    }
+}

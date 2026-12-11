@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\Invoice;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 
@@ -39,8 +40,8 @@ class PvmReportPdfGenerator
                 'date' => $invoice->invoice_date?->format('Y-m-d') ?? '—',
                 'invoice_number' => $invoice->displayNumber(),
                 'company' => $invoice->contact?->company_name ?: '—',
-                'direction' => PvmReportBuilder::directionLabel($direction),
-                'rate' => PvmReportBuilder::rateLabel($invoice->vatRate),
+                'direction' => self::bilingual(PvmReportBuilder::directionLabel($direction)),
+                'rate' => self::bilingual(PvmReportBuilder::rateLabel($invoice->vatRate)),
                 'base' => Money::format((float) $invoice->sum_without_vat),
                 'vat' => Money::format((float) $invoice->vat),
                 'total' => Money::format((float) $invoice->sum_inc_vat),
@@ -53,6 +54,7 @@ class PvmReportPdfGenerator
         $groups = collect($summary['groups'])->map(function (array $group): array {
             return [
                 ...$group,
+                'rate_label' => self::bilingual($group['rate_label']),
                 'sales_base_label' => Money::format($group['sales_base']),
                 'output_vat_label' => Money::format($group['output_vat']),
                 'purchase_base_label' => Money::format($group['purchase_base']),
@@ -72,11 +74,57 @@ class PvmReportPdfGenerator
 
         return [
             'company' => CompanySetting::instance(),
-            'title' => 'PVM report',
-            'subtitle' => 'Pridėtinės vertės mokestis',
-            'periodLabel' => $periodLabel,
-            'companyLabel' => $companyLabel,
-            'directionLabel' => $directionLabel,
+            'title' => PdfBilingual::pair('PVM ataskaita', 'PVM report'),
+            'subtitle' => PdfBilingual::pair('Pridėtinės vertės mokestis', 'Value added tax'),
+            't' => [
+                ...PdfBilingual::common(),
+                ...PdfBilingual::merge([
+                    'summary' => 'PVM suvestinė',
+                    'rate' => 'Tarifas',
+                    'sales_net' => 'Pardavimai be PVM',
+                    'output_vat' => 'Pardavimo PVM',
+                    'purchase_net' => 'Pirkimai be PVM',
+                    'input_vat' => 'Pirkimo PVM',
+                    'empty_summary' => 'Šiuo laikotarpiu PVM sumų nėra.',
+                    'payable' => 'PVM mokėtinas',
+                    'refundable' => 'PVM grąžintinas',
+                    'formula' => '(pardavimo − pirkimo)',
+                    'unclassified' => 'Nesuklasifikuotas PVM',
+                    'unclassified_note' => 'nurodytas žemiau ir į mokėtiną sumą neįtrauktas.',
+                    'invoices' => 'Sąskaitos faktūros',
+                    'invoice_no' => 'Sąskaitos Nr.',
+                    'type' => 'Tipas',
+                    'net' => 'Be PVM',
+                    'vat' => 'PVM',
+                    'empty_invoices' => 'Šiuo laikotarpiu sąskaitų faktūrų nėra.',
+                    'note_sales' => 'Pardavimo sąskaitos (pajamų tipo) = pardavimo PVM',
+                    'note_purchase' => 'Pirkimo sąskaitos (išlaidų tipo) = pirkimo PVM',
+                ], [
+                    'summary' => 'PVM summary',
+                    'rate' => 'Rate',
+                    'sales_net' => 'Sales net',
+                    'output_vat' => 'Output VAT',
+                    'purchase_net' => 'Purchase net',
+                    'input_vat' => 'Input VAT',
+                    'empty_summary' => 'No PVM amounts for this period.',
+                    'payable' => 'PVM payable',
+                    'refundable' => 'PVM refundable',
+                    'formula' => '(output − input)',
+                    'unclassified' => 'Unclassified VAT',
+                    'unclassified_note' => 'is listed below and is not included in payable.',
+                    'invoices' => 'Invoices',
+                    'invoice_no' => 'Invoice no',
+                    'type' => 'Type',
+                    'net' => 'Net',
+                    'vat' => 'VAT',
+                    'empty_invoices' => 'No invoices for this period.',
+                    'note_sales' => 'Sales invoices (income type) = output VAT',
+                    'note_purchase' => 'Purchase invoices (expense type) = input VAT',
+                ]),
+            ],
+            'periodLabel' => PdfBilingual::filterLabel($periodLabel),
+            'companyLabel' => PdfBilingual::filterLabel($companyLabel),
+            'directionLabel' => PdfBilingual::filterLabel($directionLabel),
             'lines' => $lines,
             'groups' => $groups,
             'salesBaseLabel' => Money::format($summary['sales_base']),
@@ -90,5 +138,16 @@ class PvmReportPdfGenerator
             'unclassifiedVatLabel' => Money::format($summary['unclassified_vat']),
             'generatedAt' => now()->format('Y-m-d H:i:s'),
         ];
+    }
+
+    private static function bilingual(string $label): string
+    {
+        return match ($label) {
+            'Sales' => PdfBilingual::pair('Pardavimai', 'Sales'),
+            'Purchases' => PdfBilingual::pair('Pirkimai', 'Purchases'),
+            'Unclassified' => PdfBilingual::pair('Nesuklasifikuota', 'Unclassified'),
+            'No rate' => PdfBilingual::pair('Nėra tarifo', 'No rate'),
+            default => $label,
+        };
     }
 }

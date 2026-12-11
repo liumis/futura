@@ -42,7 +42,7 @@ class InvoiceDisplayFileUrlTest extends TestCase
         $this->assertSame('https://sharepoint.example/FTE-LANG-1.pdf', $invoice->displayFileUrl('en'));
     }
 
-    public function test_open_document_links_html_includes_single_pdf_link(): void
+    public function test_open_document_links_html_skips_pdf_without_sharepoint(): void
     {
         $admin = User::factory()->create();
         $order = Order::factory()->create();
@@ -64,12 +64,13 @@ class InvoiceDisplayFileUrlTest extends TestCase
         $this->assertStringNotContainsString('title="Open invoice"', $html);
         $this->assertStringContainsString('title="Edit invoice"', $html);
         $this->assertStringContainsString('edit_invoice='.$invoice->getKey(), $html);
-        $this->assertStringContainsString('>PDF</a>', $html);
+        $this->assertStringNotContainsString('>PDF</a>', $html);
+        $this->assertStringNotContainsString('/invoices/'.$invoice->getKey().'/file', $html);
         $this->assertStringNotContainsString('>LT</a>', $html);
         $this->assertStringNotContainsString('>EN</a>', $html);
     }
 
-    public function test_open_document_links_html_prefers_primary_sharepoint_url(): void
+    public function test_open_document_links_html_uses_sharepoint_only(): void
     {
         $admin = User::factory()->create();
         $order = Order::factory()->create();
@@ -96,11 +97,55 @@ class InvoiceDisplayFileUrlTest extends TestCase
 
         $html = $invoice->openDocumentLinksHtml();
 
-        $this->assertStringContainsString('FTE-LANG-3', $html);
+        $this->assertStringContainsString('title="Open on SharePoint"', $html);
         $this->assertStringContainsString('title="Edit invoice"', $html);
         $this->assertStringContainsString('https://sharepoint.example/FTE-LANG-3.pdf', $html);
+        $this->assertStringContainsString('>PDF</a>', $html);
         $this->assertStringNotContainsString('/invoices/'.$invoice->getKey().'/file', $html);
         $this->assertStringNotContainsString('>LT</a>', $html);
         $this->assertStringNotContainsString('>EN</a>', $html);
+    }
+
+    public function test_primary_sharepoint_url_rejects_local_app_urls(): void
+    {
+        $admin = User::factory()->create();
+        $order = Order::factory()->create();
+        $invoice = Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-LOCAL',
+            'invoice_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'uploaded_by' => $admin->id,
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+            'sharepoint_web_url' => url('/invoices/1/file'),
+        ]);
+
+        $this->assertNull($invoice->primarySharepointUrl());
+        $this->assertNull($invoice->displayFileUrl());
+        $this->assertStringNotContainsString('/invoices/', $invoice->openDocumentLinksHtml());
+    }
+
+    public function test_display_file_url_never_returns_internal_route(): void
+    {
+        $admin = User::factory()->create();
+        $order = Order::factory()->create();
+        $invoice = Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-NO-SP',
+            'invoice_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'uploaded_by' => $admin->id,
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+
+        $this->assertNull($invoice->displayFileUrl());
+        $this->assertNull($invoice->displayFileUrl('lt'));
+        $this->assertStringContainsString('/invoices/'.$invoice->getKey().'/file', $invoice->localFileRouteUrl());
     }
 }

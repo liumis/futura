@@ -42,15 +42,18 @@ class InAppNotificationPreferences
                 NotificationType::LowStock->value,
                 NotificationType::Personal->value,
                 NotificationType::Direct->value,
+                NotificationType::ContractExpiration->value,
             ],
             User::ROLE_MANAGER => [
                 NotificationType::CustomerOrders->value,
                 NotificationType::Personal->value,
                 NotificationType::Direct->value,
+                NotificationType::ContractExpiration->value,
             ],
             User::ROLE_ACCOUNTANT => [
                 NotificationType::Personal->value,
                 NotificationType::Direct->value,
+                NotificationType::ContractExpiration->value,
             ],
             User::ROLE_EMPLOYEE => [
                 NotificationType::Personal->value,

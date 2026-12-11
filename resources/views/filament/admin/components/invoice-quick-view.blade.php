@@ -36,7 +36,7 @@
                     href="{{ $fileUrl }}"
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="Invoice PDF (LT/EN)"
+                    title="Open invoice PDF on SharePoint"
                     class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
                 >
                     <x-heroicon-m-arrow-top-right-on-square class="h-3.5 w-3.5" />

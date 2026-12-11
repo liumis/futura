@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>Įsakymas dėl priedo</title>
+    <title>Įsakymas dėl priedo / Bonus order</title>
     <style>
         @page { margin: 48px 52px; }
         body {
@@ -48,11 +48,11 @@
     <div class="company">
         <div class="company-name">{{ $companyName }}</div>
         @if (filled($companyAddress))<div>{{ $companyAddress }}</div>@endif
-        @if (filled($companyId))<div>Įmonės kodas: {{ $companyId }}</div>@endif
+        @if (filled($companyId))<div>{{ $t['company_code'] }}: {{ $companyId }}</div>@endif
     </div>
 
-    <div class="title">Įsakymas</div>
-    <div class="doc-no">Nr. {{ $orderNumber }}</div>
+    <div class="title">Įsakymas<br><span style="font-size:14px;letter-spacing:0.04em;">Order</span></div>
+    <div class="doc-no">Nr. / No. {{ $orderNumber }}</div>
 
     <p class="body-text">
         Vadovaudamasis Lietuvos Respublikos darbo kodeksu, kolektyvine sutartimi (jei taikoma) ir įmonės vidaus tvarka,
@@ -69,31 +69,46 @@
         ir išmokėti kartu su darbo užmokesčiu arba pagal nurodytą mokėjimo datą <strong>{{ $paymentDate }}</strong>.
     </p>
 
+    <p class="body-text">
+        In accordance with the Labour Code of the Republic of Lithuania, the collective agreement (if applicable) and the company's internal rules,
+        <strong>I HEREBY ORDER:</strong>
+    </p>
+
+    <p class="body-text">
+        1. To pay employee <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)) ({{ $employeePosition }})@endif
+        a bonus of <strong>{{ $bonusAmount }}</strong> for {{ $periodLabelEn }}.
+    </p>
+
+    <p class="body-text">
+        2. The HR and accounting departments shall calculate the taxes, include the bonus in the {{ $periodLabelEn }} payroll
+        and pay it together with the salary or on the specified payment date <strong>{{ $paymentDate }}</strong>.
+    </p>
+
     <table class="meta-table">
-        <tr><th>Darbuotojas</th><td>{{ $employeeName }}</td></tr>
-        <tr><th>Laikotarpis</th><td>{{ $periodLabel }}</td></tr>
-        <tr><th>Priedo suma (bruto)</th><td>{{ $bonusAmount }}</td></tr>
-        <tr><th>Mokėjimo data</th><td>{{ $paymentDate }}</td></tr>
+        <tr><th>Darbuotojas / Employee</th><td>{{ $employeeName }}</td></tr>
+        <tr><th>Laikotarpis / Period</th><td>{{ $periodLabel }}</td></tr>
+        <tr><th>Priedo suma (bruto) / Bonus amount (gross)</th><td>{{ $bonusAmount }}</td></tr>
+        <tr><th>Mokėjimo data / Payment date</th><td>{{ $paymentDate }}</td></tr>
         @if (filled($comment))
-            <tr><th>Pastaba</th><td><div class="comment">{{ $comment }}</div></td></tr>
+            <tr><th>Pastaba / Note</th><td><div class="comment">{{ $comment }}</div></td></tr>
         @endif
     </table>
 
     <table class="signatures">
         <tr>
             <td>
-                <div class="sig-label">Generalinis direktorius / įgaliotas asmuo</div>
+                <div class="sig-label">Generalinis direktorius / įgaliotas asmuo / General Manager / authorised person</div>
                 <div class="sig-line">&nbsp;</div>
             </td>
             <td>
-                <div class="sig-label">Data</div>
+                <div class="sig-label">Data / Date</div>
                 <div class="sig-line">&nbsp;</div>
             </td>
         </tr>
     </table>
 
     <div class="footer">
-        Sugeneruota sistemoje · Monthly payment #{{ $paymentId }}
+        {{ $t['footer'] }} · Monthly payment #{{ $paymentId }}
     </div>
 </body>
 </html>

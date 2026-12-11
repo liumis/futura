@@ -87,7 +87,8 @@ class InvoiceAdditionalDocumentsTest extends TestCase
 
         $html = $page->html();
         $this->assertStringContainsString('sharepoint.example/invoices/FTE0203.pdf', $html);
-        $this->assertStringContainsString('Open invoice PDF (LT/EN)', $html);
+        $this->assertStringContainsString('Open invoice PDF on SharePoint', $html);
+        $this->assertDoesNotMatchRegularExpression('#/invoices/\d+/file#', $html);
         $this->assertStringNotContainsString('lang=lt', $html);
         $this->assertStringNotContainsString('lang=en', $html);
     }

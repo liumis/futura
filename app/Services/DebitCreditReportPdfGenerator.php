@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\InvoiceFinanceLine;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 
@@ -70,9 +71,21 @@ class DebitCreditReportPdfGenerator
 
         return [
             'company' => CompanySetting::instance(),
-            'title' => 'Debit/credit report',
-            'periodLabel' => $periodLabel,
-            'supplierLabel' => $supplierLabel,
+            'title' => PdfBilingual::pair('Debeto / kredito ataskaita', 'Debit/credit report'),
+            't' => [
+                ...PdfBilingual::common(),
+                ...PdfBilingual::merge([
+                    'invoice_no' => 'Sąskaitos Nr.',
+                    'supplier' => 'Tiekėjas',
+                    'empty' => 'Šiuo laikotarpiu finansinių įrašų nėra.',
+                ], [
+                    'invoice_no' => 'Invoice no',
+                    'supplier' => 'Supplier',
+                    'empty' => 'No finance lines for this period.',
+                ]),
+            ],
+            'periodLabel' => PdfBilingual::filterLabel($periodLabel),
+            'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),
             'lines' => $rows,
             'debitTotal' => Money::format($debitTotal),
             'creditTotal' => Money::format($creditTotal),

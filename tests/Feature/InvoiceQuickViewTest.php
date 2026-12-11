@@ -78,9 +78,7 @@ class InvoiceQuickViewTest extends TestCase
         $this->assertStringContainsString('Consulting hours', $html);
         $this->assertStringContainsString('Open in Invoices', $html);
         $this->assertStringContainsString('edit_invoice='.$invoice->getKey(), $html);
-        $this->assertStringContainsString('Invoice PDF (LT/EN)', $html);
-        $this->assertMatchesRegularExpression('/\bPDF\b/', $html);
-        $this->assertStringContainsString('/invoices/'.$invoice->getKey().'/file', $html);
+        $this->assertStringNotContainsString('/invoices/'.$invoice->getKey().'/file', $html);
         $this->assertStringNotContainsString('>LT</a>', $html);
         $this->assertStringNotContainsString('>EN</a>', $html);
         $this->assertStringNotContainsString('lang=lt', $html);

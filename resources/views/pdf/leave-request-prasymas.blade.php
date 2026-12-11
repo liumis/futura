@@ -99,11 +99,11 @@
             <div>{{ $companyAddress }}</div>
         @endif
         @if (filled($companyId))
-            <div>Įmonės kodas: {{ $companyId }}</div>
+            <div>{{ $t['company_code'] }}: {{ $companyId }}</div>
         @endif
     </div>
 
-    <div class="title">Prašymas</div>
+    <div class="title">Prašymas<br><span style="font-size:14px;letter-spacing:0.04em;">Request</span></div>
 
     <p class="body-text">
         Aš, <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)), {{ $employeePosition }}@endif,
@@ -111,47 +111,53 @@
         <strong>{{ $leaveTypeName }}</strong>
         nuo <strong>{{ $dateFrom }}</strong> iki <strong>{{ $dateTo }}</strong> (imtinai).
     </p>
+    <p class="body-text">
+        I, <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)), {{ $employeePosition }}@endif,
+        kindly request <strong>{{ $leaveTypeName }}</strong>
+        from <strong>{{ $dateFrom }}</strong> to <strong>{{ $dateTo }}</strong> (inclusive).
+    </p>
 
     <table class="meta-table">
         <tr>
-            <th>Darbuotojas</th>
+            <th>Darbuotojas / Employee</th>
             <td>{{ $employeeName }}</td>
         </tr>
         <tr>
-            <th>Prašymo tipas</th>
+            <th>Prašymo tipas / Request type</th>
             <td>{{ $leaveTypeName }}</td>
         </tr>
         <tr>
-            <th>Laikotarpis</th>
+            <th>Laikotarpis / Period</th>
             <td>{{ $dateFrom }} – {{ $dateTo }}</td>
         </tr>
         @if (filled($comment))
             <tr>
-                <th>Komentaras</th>
+                <th>Komentaras / Comment</th>
                 <td><div class="comment">{{ $comment }}</div></td>
             </tr>
         @endif
     </table>
 
     <p class="body-text">
-        Prašau patvirtinti šį prašymą.
+        Prašau patvirtinti šį prašymą.<br>
+        Please approve this request.
     </p>
 
     <table class="signatures">
         <tr>
             <td>
-                <div class="sig-label">Darbuotojas</div>
+                <div class="sig-label">Darbuotojas / Employee</div>
                 <div class="sig-line">{{ $employeeName }}</div>
             </td>
             <td>
-                <div class="sig-label">Data</div>
+                <div class="sig-label">Data / Date</div>
                 <div class="sig-line">{{ $generatedAt }}</div>
             </td>
         </tr>
     </table>
 
     <div class="footer">
-        Sugeneruota sistemoje · Leave request #{{ $leaveRequestId }}
+        {{ $t['footer'] }} · Leave request #{{ $leaveRequestId }}
     </div>
 </body>
 </html>

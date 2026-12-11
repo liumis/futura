@@ -694,7 +694,7 @@
                                                 href="{{ $invoicePdfUrl }}"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                title="Open invoice PDF (LT/EN)"
+                                                title="Open invoice PDF on SharePoint"
                                                 class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
                                             >
                                                 <x-heroicon-o-document-text class="h-4 w-4" />
@@ -1713,8 +1713,8 @@
                                     <a
                                         href="{{ $primaryPdfUrl }}"
                                         target="_blank"
-                                        rel="noopener"
-                                        title="Open invoice PDF (LT/EN)"
+                                        rel="noopener noreferrer"
+                                        title="Open invoice PDF on SharePoint"
                                         class="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
                                     >
                                         <x-heroicon-o-document-text class="h-4 w-4" />

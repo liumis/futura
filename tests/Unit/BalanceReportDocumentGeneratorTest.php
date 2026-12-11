@@ -42,8 +42,8 @@ class BalanceReportDocumentGeneratorTest extends TestCase
             'supplier_label' => 'Futura Textiles Europe, UAB',
         ]);
 
-        $this->assertSame('Balance', $payload['title']);
-        $this->assertSame('Balansas', $payload['subtitle']);
+        $this->assertSame('Balansas / Balance', $payload['title']);
+        $this->assertSame('Sąskaitų likučiai / Account balances', $payload['subtitle']);
         $this->assertSame('2026-04-03 — 2026-08-31', $payload['periodLabel']);
         $this->assertCount(2, $payload['lines']);
         $this->assertSame('1', $payload['lines'][0]['code']);

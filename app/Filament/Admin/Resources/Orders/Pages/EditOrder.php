@@ -626,7 +626,7 @@ class EditOrder extends EditRecord
             return [];
         }
 
-        $pdfUrl = $invoice->displayFileUrl();
+        $pdfUrl = $invoice->primarySharepointUrl();
         if (! filled($pdfUrl)) {
             return [];
         }
@@ -638,7 +638,7 @@ class EditOrder extends EditRecord
                 ->color('primary')
                 ->url((string) $pdfUrl)
                 ->openUrlInNewTab()
-                ->tooltip('Bilingual invoice PDF (LT/EN) · '.$invoice->displayNumber()),
+                ->tooltip('Open on SharePoint · '.$invoice->displayNumber()),
         ];
     }
 

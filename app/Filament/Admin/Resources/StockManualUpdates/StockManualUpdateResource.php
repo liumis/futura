@@ -68,7 +68,6 @@ class StockManualUpdateResource extends Resource
 
                         return route('write-off-documents.file', [
                             'writeOffDocument' => $record->writeOffDocument,
-                            'lang' => 'en',
                         ]);
                     })
                     ->openUrlInNewTab(),
@@ -164,15 +163,12 @@ class StockManualUpdateResource extends Resource
                         }
 
                         $document = $record->writeOffDocument;
-                        $ltUrl = e(route('write-off-documents.file', ['writeOffDocument' => $document, 'lang' => 'lt']));
-                        $enUrl = e(route('write-off-documents.file', ['writeOffDocument' => $document, 'lang' => 'en']));
+                        $url = e(route('write-off-documents.file', ['writeOffDocument' => $document]));
 
                         return new HtmlString(
                             e($document->document_number).' '
                             .'<span class="whitespace-nowrap">'
-                            .'(<a href="'.$ltUrl.'" target="_blank" class="text-primary-600 hover:underline dark:text-primary-400">LT</a>'
-                            .' / '
-                            .'<a href="'.$enUrl.'" target="_blank" class="text-primary-600 hover:underline dark:text-primary-400">EN</a>)'
+                            .'(<a href="'.$url.'" target="_blank" class="text-primary-600 hover:underline dark:text-primary-400">LT / EN</a>)'
                             .'</span>'
                         );
                     })

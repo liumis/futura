@@ -1910,11 +1910,11 @@ class Invoices extends Page implements HasForms
                 $actions = [];
                 $invoiceId = $this->mountedInvoiceId();
                 $invoice = $invoiceId !== null ? $this->resolveInvoiceRecord($invoiceId) : null;
-                $fileUrl = $invoice?->displayFileUrl();
+                $fileUrl = $invoice?->primarySharepointUrl();
 
                 if (filled($fileUrl)) {
                     $actions[] = Action::make('openSharepointFile')
-                        ->label('Open file')
+                        ->label('Open on SharePoint')
                         ->icon('heroicon-o-document-text')
                         ->url((string) $fileUrl)
                         ->openUrlInNewTab();
@@ -3332,7 +3332,7 @@ class Invoices extends Page implements HasForms
             'hasOrderTotals' => $invoice->order_id !== null,
             'currency' => $invoice->currencyCode(),
             'currencyOptions' => Currency::selectOptions($invoice->currencyCode()),
-            'fileUrl' => $invoice->displayFileUrl(),
+            'fileUrl' => $invoice->primarySharepointUrl(),
             'ltFileUrl' => null,
             'enFileUrl' => null,
             'orderEditUrl' => filled($invoice->order_id)
