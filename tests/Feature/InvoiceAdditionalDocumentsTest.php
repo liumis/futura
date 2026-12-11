@@ -83,12 +83,13 @@ class InvoiceAdditionalDocumentsTest extends TestCase
             ->set('filters.month', 'any')
             ->assertOk()
             ->assertSee('FTE0203')
-            ->assertSee('LT')
-            ->assertSee('EN');
+            ->assertSee('PDF');
 
         $html = $page->html();
-        $this->assertStringContainsString('lang=lt', $html);
-        $this->assertStringContainsString('lang=en', $html);
+        $this->assertStringContainsString('sharepoint.example/invoices/FTE0203.pdf', $html);
+        $this->assertStringContainsString('Open invoice PDF (LT/EN)', $html);
+        $this->assertStringNotContainsString('lang=lt', $html);
+        $this->assertStringNotContainsString('lang=en', $html);
     }
 
     public function test_invoices_list_shows_add_when_invoice_has_no_additional_documents(): void

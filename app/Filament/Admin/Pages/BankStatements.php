@@ -67,6 +67,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Renderless;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -109,6 +110,9 @@ class BankStatements extends Page implements HasForms
     /** Tracks whether a PDF background import was in progress (for finish toast). */
     public bool $watchingPendingPdfImports = false;
 
+    /** Prevents re-entrant auto-import while import() clears the upload field. */
+    public bool $bankStatementImportBusy = false;
+
     /**
      * Selected bank-statement line IDs for bulk delete.
      *
@@ -147,10 +151,14 @@ class BankStatements extends Page implements HasForms
     }
 
     /**
-     * True while files sit in the upload field waiting for the Upload button.
+     * True while files sit in the upload field before auto-import finishes clearing them.
      */
     public function hasStagedUploadFiles(): bool
     {
+        if ($this->bankStatementImportBusy) {
+            return false;
+        }
+
         $paths = $this->data['file_paths'] ?? $this->data['xml_paths'] ?? [];
 
         if (is_string($paths)) {
@@ -168,6 +176,57 @@ class BankStatements extends Page implements HasForms
         }
 
         return false;
+    }
+
+    /**
+     * Import as soon as FilePond finishes staging every selected file on disk.
+     */
+    public function importWhenUploadReady(mixed $state = null): void
+    {
+        if ($this->bankStatementImportBusy) {
+            return;
+        }
+
+        $paths = $state ?? ($this->data['file_paths'] ?? $this->data['xml_paths'] ?? []);
+
+        if (is_string($paths)) {
+            $paths = $paths !== '' ? [$paths] : [];
+        }
+
+        if (! is_array($paths) || $paths === []) {
+            return;
+        }
+
+        $ready = [];
+
+        foreach ($paths as $path) {
+            if ($path instanceof TemporaryUploadedFile) {
+                // Still uploading — wait for the next state update.
+                return;
+            }
+
+            if (! is_string($path) || trim($path) === '') {
+                continue;
+            }
+
+            if (! Storage::disk('local')->exists($path)) {
+                return;
+            }
+
+            $ready[] = $path;
+        }
+
+        if ($ready === []) {
+            return;
+        }
+
+        $this->bankStatementImportBusy = true;
+
+        try {
+            $this->import();
+        } finally {
+            $this->bankStatementImportBusy = false;
+        }
     }
 
     /**
@@ -374,9 +433,17 @@ class BankStatements extends Page implements HasForms
         return $schema
             ->statePath('data')
             ->components([
+                Textarea::make('comment')
+                    ->label('Comment (optional)')
+                    ->helperText('Fill this before dropping files if you want it on the import.')
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->nullable()
+                    ->columnSpanFull(),
+
                 FileUpload::make('file_paths')
                     ->label('Upload bank statements')
-                    ->helperText(UploadLimits::withExistingNote('XML / Excel import immediately. PDF import runs in the background (OCR ~1–2 min) — a yellow banner stays on this page until it finishes, and the bell gets a notification. Multi-account PDFs are split by account; long scans may hit OCR page limits. Duplicates are skipped. Files go to SharePoint as Documents (Banko išrašas).'))
+                    ->helperText(UploadLimits::withExistingNote('Import starts automatically when the upload finishes — no Upload click needed. XML / Excel import immediately. PDF import runs in the background (OCR ~1–2 min) — a yellow banner stays on this page until it finishes, and the bell gets a notification. Multi-account PDFs are split by account; long scans may hit OCR page limits. Duplicates are skipped. Files go to SharePoint as Documents (Banko išrašas).'))
                     ->acceptedFileTypes([
                         'application/xml',
                         'text/xml',
@@ -396,13 +463,12 @@ class BankStatements extends Page implements HasForms
                     ->directory('bank-statements')
                     ->visibility('private')
                     ->required()
-                    ->columnSpanFull(),
-
-                Textarea::make('comment')
-                    ->label('Comment')
-                    ->rows(2)
-                    ->maxLength(1000)
-                    ->nullable()
+                    ->live()
+                    ->afterStateUpdated(function (mixed $state, mixed $livewire): void {
+                        if ($livewire instanceof self) {
+                            $livewire->importWhenUploadReady($state);
+                        }
+                    })
                     ->columnSpanFull(),
             ]);
     }

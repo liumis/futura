@@ -57,10 +57,10 @@ class ImportBankStatementJobTest extends TestCase
 
         $this->actingAs($this->admin);
 
+        // Comment first — live FileUpload auto-imports as soon as paths are set.
         Livewire::test(BankStatements::class)
-            ->set('data.file_paths', [$relative])
             ->set('data.comment', 'async pdf')
-            ->call('import')
+            ->set('data.file_paths', [$relative])
             ->assertNotified('PDF import started')
             ->assertSet('watchingPendingPdfImports', true)
             ->assertSee('PDF import in progress')
@@ -78,6 +78,19 @@ class ImportBankStatementJobTest extends TestCase
         $this->assertSame('async-test.pdf', $pending[0]['filename'] ?? null);
 
         $this->assertSame(0, BankStatementImport::query()->count());
+    }
+
+    public function test_import_when_upload_ready_waits_for_temporary_files(): void
+    {
+        Bus::fake();
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(BankStatements::class)
+            ->call('importWhenUploadReady', [])
+            ->assertNotNotified('PDF import started');
+
+        Bus::assertNotDispatched(ImportBankStatementJob::class);
     }
 
     public function test_job_imports_pdf_via_ocr_and_notifies_user(): void
