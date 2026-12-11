@@ -92,57 +92,63 @@ class FuturaSalesInvoicePdfImporter
                     [$customer, $customerCreated] = $this->resolveCustomer($parsed, $role);
                     unset($customerCreated);
 
-                    $historyName = HistoricalSalesOrderImporter::HISTORY_NAME_PREFIX
-                        .$parsed['customer_code'].'|'
-                        .$parsed['invoice_date'].'|'
-                        .$parsed['invoice_number'];
+                    $orderId = null;
+                    // Line-less FTE docs (e.g. internal write-offs) are standalone invoices — no HIST order shell.
+                    if ($parsed['lines'] !== []) {
+                        $historyName = HistoricalSalesOrderImporter::HISTORY_NAME_PREFIX
+                            .$parsed['customer_code'].'|'
+                            .$parsed['invoice_date'].'|'
+                            .$parsed['invoice_number'];
 
-                    $order = Order::query()->where('name', $historyName)->first();
-                    if ($order !== null) {
-                        $stats['orders_reused']++;
-                    }
-
-                    if ($order === null) {
-                        $order = Order::query()->create([
-                            'name' => $historyName,
-                            'status' => OrderStatus::Completed,
-                            'stock_reserved' => false,
-                            'amount' => $parsed['sum_without_vat'] > 0
-                                ? $parsed['sum_without_vat']
-                                : $parsed['sum_inc_vat'],
-                            'shipping_cost' => 0,
-                            'order_date' => Carbon::parse($parsed['invoice_date'])->setTime(12, 0),
-                            'user_id' => $customer->id,
-                        ]);
-                        $stats['orders_created']++;
-                    }
-
-                    if (! OrderItem::query()->where('order_id', $order->id)->exists()) {
-                        foreach ($parsed['lines'] as $line) {
-                            /** @var Product $product */
-                            $product = $line['product'];
-                            $meters = (int) $line['meters'];
-                            $amount = $product->rollAmountFromMeters($meters);
-
-                            OrderItem::query()->create([
-                                'order_id' => $order->id,
-                                'product_id' => $product->id,
-                                'amount' => max(1, $amount),
-                            ]);
-                            $stats['items_created']++;
+                        $order = Order::query()->where('name', $historyName)->first();
+                        if ($order !== null) {
+                            $stats['orders_reused']++;
                         }
 
-                        $order->forceFill([
-                            'amount' => $parsed['sum_without_vat'] > 0
-                                ? $parsed['sum_without_vat']
-                                : $parsed['sum_inc_vat'],
-                        ])->save();
+                        if ($order === null) {
+                            $order = Order::query()->create([
+                                'name' => $historyName,
+                                'status' => OrderStatus::Completed,
+                                'stock_reserved' => false,
+                                'amount' => $parsed['sum_without_vat'] > 0
+                                    ? $parsed['sum_without_vat']
+                                    : $parsed['sum_inc_vat'],
+                                'shipping_cost' => 0,
+                                'order_date' => Carbon::parse($parsed['invoice_date'])->setTime(12, 0),
+                                'user_id' => $customer->id,
+                            ]);
+                            $stats['orders_created']++;
+                        }
+
+                        if (! OrderItem::query()->where('order_id', $order->id)->exists()) {
+                            foreach ($parsed['lines'] as $line) {
+                                /** @var Product $product */
+                                $product = $line['product'];
+                                $meters = (int) $line['meters'];
+                                $amount = $product->rollAmountFromMeters($meters);
+
+                                OrderItem::query()->create([
+                                    'order_id' => $order->id,
+                                    'product_id' => $product->id,
+                                    'amount' => max(1, $amount),
+                                ]);
+                                $stats['items_created']++;
+                            }
+
+                            $order->forceFill([
+                                'amount' => $parsed['sum_without_vat'] > 0
+                                    ? $parsed['sum_without_vat']
+                                    : $parsed['sum_inc_vat'],
+                            ])->save();
+                        }
+
+                        $orderId = $order->id;
                     }
 
                     $buyerContactId = Contact::syncFromCustomer($customer)->id;
 
                     $invoice = Invoice::query()->create([
-                        'order_id' => $order->id,
+                        'order_id' => $orderId,
                         'contact_id' => $buyerContactId,
                         'invoice_series_id' => null,
                         'series_number' => null,
@@ -451,48 +457,54 @@ class FuturaSalesInvoicePdfImporter
                 DB::transaction(function () use ($parsed, $uploadedBy, $role, &$stats): void {
                     [$customer] = $this->resolveCustomer($parsed, $role);
 
-                    $historyName = HistoricalSalesOrderImporter::HISTORY_NAME_PREFIX
-                        .$parsed['customer_code'].'|'
-                        .$parsed['invoice_date'].'|'
-                        .$parsed['invoice_number'];
+                    $orderId = null;
+                    // Empty-line snapshots (internal write-offs like FTE0202) stay invoice-only.
+                    if ($parsed['lines'] !== []) {
+                        $historyName = HistoricalSalesOrderImporter::HISTORY_NAME_PREFIX
+                            .$parsed['customer_code'].'|'
+                            .$parsed['invoice_date'].'|'
+                            .$parsed['invoice_number'];
 
-                    $order = Order::query()->where('name', $historyName)->first();
-                    if ($order !== null) {
-                        $stats['orders_reused']++;
-                    } else {
-                        $order = Order::query()->create([
-                            'name' => $historyName,
-                            'status' => OrderStatus::Completed,
-                            'stock_reserved' => false,
-                            'amount' => $parsed['sum_without_vat'] > 0
-                                ? $parsed['sum_without_vat']
-                                : $parsed['sum_inc_vat'],
-                            'shipping_cost' => 0,
-                            'order_date' => Carbon::parse($parsed['invoice_date'])->setTime(12, 0),
-                            'user_id' => $customer->id,
-                        ]);
-                        $stats['orders_created']++;
-                    }
-
-                    if (! OrderItem::query()->where('order_id', $order->id)->exists()) {
-                        foreach ($parsed['lines'] as $line) {
-                            $product = $line['product'];
-                            OrderItem::query()->create([
-                                'order_id' => $order->id,
-                                'product_id' => $product->id,
-                                'amount' => self::snapshotLineRollAmount($product, $line),
+                        $order = Order::query()->where('name', $historyName)->first();
+                        if ($order !== null) {
+                            $stats['orders_reused']++;
+                        } else {
+                            $order = Order::query()->create([
+                                'name' => $historyName,
+                                'status' => OrderStatus::Completed,
+                                'stock_reserved' => false,
+                                'amount' => $parsed['sum_without_vat'] > 0
+                                    ? $parsed['sum_without_vat']
+                                    : $parsed['sum_inc_vat'],
+                                'shipping_cost' => 0,
+                                'order_date' => Carbon::parse($parsed['invoice_date'])->setTime(12, 0),
+                                'user_id' => $customer->id,
                             ]);
-                            $stats['items_created']++;
+                            $stats['orders_created']++;
                         }
-                        $order->forceFill([
-                            'amount' => $parsed['sum_without_vat'] > 0
-                                ? $parsed['sum_without_vat']
-                                : $parsed['sum_inc_vat'],
-                        ])->save();
+
+                        if (! OrderItem::query()->where('order_id', $order->id)->exists()) {
+                            foreach ($parsed['lines'] as $line) {
+                                $product = $line['product'];
+                                OrderItem::query()->create([
+                                    'order_id' => $order->id,
+                                    'product_id' => $product->id,
+                                    'amount' => self::snapshotLineRollAmount($product, $line),
+                                ]);
+                                $stats['items_created']++;
+                            }
+                            $order->forceFill([
+                                'amount' => $parsed['sum_without_vat'] > 0
+                                    ? $parsed['sum_without_vat']
+                                    : $parsed['sum_inc_vat'],
+                            ])->save();
+                        }
+
+                        $orderId = $order->id;
                     }
 
                     $invoice = Invoice::query()->create([
-                        'order_id' => $order->id,
+                        'order_id' => $orderId,
                         'contact_id' => Contact::syncFromCustomer($customer)->id,
                         'invoice_series_id' => null,
                         'series_number' => null,

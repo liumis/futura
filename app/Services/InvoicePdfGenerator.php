@@ -170,8 +170,11 @@ class InvoicePdfGenerator
     ): array {
         $invoice->loadMissing(['order.user', 'order.orderItems', 'order.package', 'contact', 'vatRate']);
 
-        if ($invoice->order !== null) {
-            return self::buildOrderInvoiceData($invoice->order, $invoice, $company, $language);
+        $order = $invoice->order;
+        // Only render as an order-backed invoice when the order actually has lines.
+        // Empty linked orders (e.g. FTE import attached to a stub order) must stay invoice-shaped.
+        if ($order !== null && $order->orderItems->isNotEmpty()) {
+            return self::buildOrderInvoiceData($order, $invoice, $company, $language);
         }
 
         return self::buildStandaloneInvoiceData($invoice, $company, $language);

@@ -1926,6 +1926,34 @@ class Invoices extends Page implements HasForms
                         ->icon('heroicon-o-shopping-bag')
                         ->url(OrderResource::getUrl('edit', ['record' => $invoice->order_id]))
                         ->openUrlInNewTab();
+
+                    $actions[] = Action::make('unlinkOrder')
+                        ->label('Unlink order')
+                        ->icon('heroicon-o-link-slash')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Unlink this invoice from the order?')
+                        ->modalDescription('The invoice stays in the list as a standalone sales invoice. The order is kept; only the link is removed. Shopping-bag / Open order will disappear.')
+                        ->modalSubmitActionLabel('Unlink order')
+                        ->action(function (): void {
+                            $invoiceId = $this->mountedInvoiceId();
+                            if ($invoiceId === null) {
+                                return;
+                            }
+
+                            $record = $this->resolveInvoiceRecord($invoiceId);
+                            if (! filled($record->order_id)) {
+                                return;
+                            }
+
+                            $record->forceFill(['order_id' => null])->save();
+
+                            Notification::make()
+                                ->title('Order unlinked')
+                                ->body('Invoice '.$record->displayNumber().' is now a standalone invoice.')
+                                ->success()
+                                ->send();
+                        });
                 }
 
                 $actions[] = Action::make('deleteInvoice')
@@ -3314,6 +3342,11 @@ class Invoices extends Page implements HasForms
             })
             ->all();
 
+        $orderNumber = $data['orderNumber'] ?? null;
+        if ($orderNumber === null && filled($invoice->order_id)) {
+            $orderNumber = (int) $invoice->order_id;
+        }
+
         return [
             'editable' => true,
             'invoiceId' => (int) $invoice->getKey(),
@@ -3321,15 +3354,22 @@ class Invoices extends Page implements HasForms
             'customer' => $data['customer'],
             'invoiceNumber' => $data['invoiceNumber'],
             'invoiceDate' => $data['invoiceDate'],
-            'orderNumber' => $data['orderNumber'],
-            'customerOrderNumber' => $data['customerOrderNumber'] ?? null,
+            'orderNumber' => $orderNumber,
+            'customerOrderNumber' => $data['customerOrderNumber']
+                ?? (filled($invoice->order?->customer_order_number)
+                    ? trim((string) $invoice->order->customer_order_number)
+                    : null),
             'lines' => $lines,
             'subtotal' => $data['subtotal'],
             'shipping' => $data['shipping'],
             'sumWithoutVat' => $data['sumWithoutVat'],
             'vat' => $data['vat'],
             'sumIncVat' => $data['sumIncVat'],
-            'hasOrderTotals' => $invoice->order_id !== null,
+            // Order totals/line editor only when the linked order has real line items.
+            'hasOrderTotals' => $invoice->order_id !== null
+                && $invoice->relationLoaded('order')
+                && $invoice->order?->relationLoaded('orderItems')
+                && $invoice->order->orderItems->isNotEmpty(),
             'currency' => $invoice->currencyCode(),
             'currencyOptions' => Currency::selectOptions($invoice->currencyCode()),
             'fileUrl' => $invoice->primarySharepointUrl(),

@@ -310,6 +310,12 @@ class Invoice extends Model
             }
         }
 
+        // Bank payers are not the sales customer — never use them for FTE / order invoices
+        // (e.g. Uogos paying a Futura→Futura sales invoice must not rename the counterpart).
+        if ($this->looksLikeSalesInvoice() || filled($this->order_id)) {
+            return null;
+        }
+
         foreach ($this->bankPaymentCounterparts() as $name) {
             if ($name !== '' && ! $this->nameLooksLikeOwnCompany($name)) {
                 return $name;
