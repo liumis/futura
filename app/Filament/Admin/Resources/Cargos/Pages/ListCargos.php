@@ -17,6 +17,20 @@ class ListCargos extends ListRecords
     {
         return [
             Actions\CreateAction::make(),
+            Actions\Action::make('quickOrder')
+                ->label('Quick order')
+                ->icon('heroicon-o-bolt')
+                ->color('primary')
+                ->url(fn (): string => CargoResource::getUrl('create').'?'.http_build_query([
+                    'quick_order' => 1,
+                ])),
+            Actions\Action::make('autoOrder')
+                ->label('Auto order')
+                ->icon('heroicon-o-sparkles')
+                ->color('primary')
+                ->url(fn (): string => CargoResource::getUrl('create').'?'.http_build_query([
+                    'auto_order' => 1,
+                ])),
         ];
     }
 }

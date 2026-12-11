@@ -272,15 +272,15 @@ class OrderPackageCalculatorTest extends TestCase
         ];
 
         $this->assertSame(
-            '35 roll. Netto 1190 kg Brutto 1225 kg',
+            '35 rit. / roll. Netto 1190 kg Brutto 1225 kg',
             OrderPackageCalculator::formatTrackingLine($order, $stats),
         );
         $this->assertSame(
-            'WAY-1 35 roll. Netto 1190 kg Brutto 1225 kg',
+            'WAY-1 35 rit. / roll. Netto 1190 kg Brutto 1225 kg',
             OrderPackageCalculator::formatTrackingLine($order, $stats, packingSlipCode: 'WAY-1'),
         );
         $this->assertSame(
-            'Packing: 10,5 kg-plastic; 14 kg-cardboard I; 10,5 kg-cardboard II',
+            'Pakavimas / Packing: 10,5 kg-plastikas / plastic; 14 kg-kartonas I / cardboard I; 10,5 kg-kartonas II / cardboard II',
             OrderPackageCalculator::formatWeightsLine($stats),
         );
     }

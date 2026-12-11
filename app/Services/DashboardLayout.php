@@ -8,6 +8,12 @@ class DashboardLayout
 {
     public const MAX_COLUMNS = 3;
 
+    /**
+     * Bump when the shared starter layout (order / colors / limits) changes.
+     * Users below this version see the new defaults until they customize & save.
+     */
+    public const LAYOUT_VERSION = 2;
+
     public const BLOCK_MISSING_APPROVALS = 'missing_approvals';
 
     public const BLOCK_TASKS = 'tasks';
@@ -38,7 +44,7 @@ class DashboardLayout
 
     public const MAX_LIMIT = 50;
 
-    public const DEFAULT_LIMIT = 10;
+    public const DEFAULT_LIMIT = 8;
 
     /**
      * Soft but readable washes for the color picker (white first, then by hue).
@@ -49,39 +55,39 @@ class DashboardLayout
     {
         return [
             '#FFFFFF',
-            '#F5E6D3', // warm amber
-            '#F5EFDA', // paper
-            '#E6F0E5', // sage
-            '#E3F0EC', // teal
-            '#E4EDF7', // steel blue
-            '#E5EAF5', // indigo
-            '#EDE8F4', // violet
-            '#F3E9E3', // peach
-            '#F5E4E6', // rose
-            '#ECEAF0', // cool gray
+            '#F5E6D3', // warm amber — attention / approvals
+            '#F5EFDA', // paper — notes / stock
+            '#E6F0E5', // sage — CRM follow-up
+            '#E3F0EC', // teal — logistics
+            '#E4EDF7', // steel blue — tasks
+            '#E5EAF5', // indigo — orders
+            '#EDE8F4', // violet — notifications
+            '#F3E9E3', // peach — new leads
+            '#F5E4E6', // rose — money risk
+            '#ECEAF0', // cool gray — history
         ];
     }
 
     /**
-     * Semantic starting colors for the default layout (calm, distinct by purpose).
+     * Semantic starting colors for the shared starter layout.
      *
      * @return array<string, string>
      */
     public static function defaultBackgrounds(): array
     {
         return [
-            self::BLOCK_MISSING_APPROVALS => '#F5E6D3',
-            self::BLOCK_TASKS => '#E4EDF7',
-            self::BLOCK_NOTES => '#F5EFDA',
-            self::BLOCK_CARGOS => '#E3F0EC',
-            self::BLOCK_CONTACTS => '#E6F0E5',
-            self::BLOCK_LAST_CONTACTS => '#ECEAF0',
-            self::BLOCK_NEVER_CONTACTS => '#F3E9E3',
-            self::BLOCK_ORDERS => '#E5EAF5',
-            self::BLOCK_NOTIFICATIONS => '#EDE8F4',
-            self::BLOCK_MY_LATE_PAYMENTS => '#F5E4E6',
-            self::BLOCK_CUSTOMER_LATE_PAYMENTS => '#F5E6D3',
-            self::BLOCK_STOCK_ALERTS => '#F5EFDA',
+            self::BLOCK_MISSING_APPROVALS => '#F5E6D3', // amber — needs attention
+            self::BLOCK_TASKS => '#E4EDF7', // steel — work queue
+            self::BLOCK_NOTES => '#F5EFDA', // paper — scratchpad
+            self::BLOCK_CARGOS => '#E3F0EC', // teal — inbound logistics
+            self::BLOCK_CONTACTS => '#E6F0E5', // sage — due outreach
+            self::BLOCK_NEVER_CONTACTS => '#F3E9E3', // peach — fresh leads
+            self::BLOCK_LAST_CONTACTS => '#ECEAF0', // gray — history
+            self::BLOCK_NOTIFICATIONS => '#EDE8F4', // violet — alerts
+            self::BLOCK_ORDERS => '#E5EAF5', // indigo — sales
+            self::BLOCK_STOCK_ALERTS => '#F5EFDA', // paper — warehouse
+            self::BLOCK_MY_LATE_PAYMENTS => '#F5E4E6', // rose — payables
+            self::BLOCK_CUSTOMER_LATE_PAYMENTS => '#F5E6D3', // amber — receivables
         ];
     }
 
@@ -91,25 +97,25 @@ class DashboardLayout
     }
 
     /**
-     * Default row count per block (before View more).
+     * Default row count per block (tuned for a calm first viewport).
      *
      * @return array<string, int>
      */
     public static function defaultLimits(): array
     {
         return [
-            self::BLOCK_MISSING_APPROVALS => 20,
-            self::BLOCK_TASKS => 20,
-            self::BLOCK_NOTES => 20,
+            self::BLOCK_MISSING_APPROVALS => 5,
+            self::BLOCK_TASKS => 8,
+            self::BLOCK_NOTES => 5,
             self::BLOCK_CARGOS => 5,
-            self::BLOCK_CONTACTS => 10,
-            self::BLOCK_LAST_CONTACTS => 10,
-            self::BLOCK_NEVER_CONTACTS => 10,
-            self::BLOCK_ORDERS => 20,
-            self::BLOCK_NOTIFICATIONS => 20,
-            self::BLOCK_MY_LATE_PAYMENTS => 20,
-            self::BLOCK_CUSTOMER_LATE_PAYMENTS => 20,
-            self::BLOCK_STOCK_ALERTS => 20,
+            self::BLOCK_CONTACTS => 5,
+            self::BLOCK_NEVER_CONTACTS => 6,
+            self::BLOCK_LAST_CONTACTS => 6,
+            self::BLOCK_NOTIFICATIONS => 8,
+            self::BLOCK_ORDERS => 8,
+            self::BLOCK_STOCK_ALERTS => 5,
+            self::BLOCK_MY_LATE_PAYMENTS => 5,
+            self::BLOCK_CUSTOMER_LATE_PAYMENTS => 5,
         ];
     }
 
@@ -128,6 +134,8 @@ class DashboardLayout
     }
 
     /**
+     * Canonical block order (matches the starter layout left → right, top → bottom).
+     *
      * @return list<string>
      */
     public static function blockIds(): array
@@ -138,13 +146,13 @@ class DashboardLayout
             self::BLOCK_NOTES,
             self::BLOCK_CARGOS,
             self::BLOCK_CONTACTS,
-            self::BLOCK_LAST_CONTACTS,
             self::BLOCK_NEVER_CONTACTS,
-            self::BLOCK_ORDERS,
+            self::BLOCK_LAST_CONTACTS,
             self::BLOCK_NOTIFICATIONS,
+            self::BLOCK_ORDERS,
+            self::BLOCK_STOCK_ALERTS,
             self::BLOCK_MY_LATE_PAYMENTS,
             self::BLOCK_CUSTOMER_LATE_PAYMENTS,
-            self::BLOCK_STOCK_ALERTS,
         ];
     }
 
@@ -170,7 +178,8 @@ class DashboardLayout
     }
 
     /**
-     * Default 3-column layout (fits MacBook / ~1280–1440px content widths).
+     * Shared starter layout for every user (3 columns, MacBook / ~1280–1440px).
+     * Left = personal work, center = logistics/CRM, right = sales + alerts.
      *
      * @return list<array{id: string, blocks: list<array{id: string, collapsed: bool, background: ?string, limit: int}>}>
      */
@@ -190,18 +199,18 @@ class DashboardLayout
                 'blocks' => [
                     self::defaultBlock(self::BLOCK_CARGOS, background: self::defaultBackgroundFor(self::BLOCK_CARGOS)),
                     self::defaultBlock(self::BLOCK_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_CONTACTS)),
-                    self::defaultBlock(self::BLOCK_LAST_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_LAST_CONTACTS)),
                     self::defaultBlock(self::BLOCK_NEVER_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_NEVER_CONTACTS)),
+                    self::defaultBlock(self::BLOCK_LAST_CONTACTS, background: self::defaultBackgroundFor(self::BLOCK_LAST_CONTACTS)),
                 ],
             ],
             [
                 'id' => 'activity',
                 'blocks' => [
-                    self::defaultBlock(self::BLOCK_ORDERS, background: self::defaultBackgroundFor(self::BLOCK_ORDERS)),
                     self::defaultBlock(self::BLOCK_NOTIFICATIONS, background: self::defaultBackgroundFor(self::BLOCK_NOTIFICATIONS)),
+                    self::defaultBlock(self::BLOCK_ORDERS, background: self::defaultBackgroundFor(self::BLOCK_ORDERS)),
+                    self::defaultBlock(self::BLOCK_STOCK_ALERTS, background: self::defaultBackgroundFor(self::BLOCK_STOCK_ALERTS)),
                     self::defaultBlock(self::BLOCK_MY_LATE_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_MY_LATE_PAYMENTS)),
                     self::defaultBlock(self::BLOCK_CUSTOMER_LATE_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_CUSTOMER_LATE_PAYMENTS)),
-                    self::defaultBlock(self::BLOCK_STOCK_ALERTS, background: self::defaultBackgroundFor(self::BLOCK_STOCK_ALERTS)),
                 ],
             ],
         ];
@@ -229,7 +238,22 @@ class DashboardLayout
      */
     public static function forUser(User $user): array
     {
-        return self::normalize($user->dashboard_layout);
+        $raw = $user->dashboard_layout;
+
+        if (! self::isCurrentVersion($raw)) {
+            return self::defaults();
+        }
+
+        return self::normalize($raw);
+    }
+
+    public static function isCurrentVersion(mixed $raw): bool
+    {
+        if (! is_array($raw)) {
+            return false;
+        }
+
+        return (int) ($raw['version'] ?? 0) >= self::LAYOUT_VERSION;
     }
 
     /**
@@ -350,7 +374,10 @@ class DashboardLayout
     {
         $normalized = self::normalize(['columns' => $columns]);
         $user->forceFill([
-            'dashboard_layout' => ['columns' => $normalized],
+            'dashboard_layout' => [
+                'version' => self::LAYOUT_VERSION,
+                'columns' => $normalized,
+            ],
         ])->save();
 
         return $normalized;
@@ -360,7 +387,10 @@ class DashboardLayout
     {
         $defaults = self::defaults();
         $user->forceFill([
-            'dashboard_layout' => null,
+            'dashboard_layout' => [
+                'version' => self::LAYOUT_VERSION,
+                'columns' => $defaults,
+            ],
         ])->save();
 
         return $defaults;

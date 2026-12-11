@@ -45,7 +45,69 @@ class DashboardLayoutTest extends TestCase
         $this->assertSame('#E4EDF7', $blocks[DashboardLayout::BLOCK_TASKS]['background']);
         $this->assertSame('#E5EAF5', $blocks[DashboardLayout::BLOCK_ORDERS]['background']);
         $this->assertSame('#EDE8F4', $blocks[DashboardLayout::BLOCK_NOTIFICATIONS]['background']);
+        $this->assertSame('#E3F0EC', $blocks[DashboardLayout::BLOCK_CARGOS]['background']);
         $this->assertContains('#E4EDF7', DashboardLayout::backgroundPresets());
+    }
+
+    public function test_starter_layout_order_and_limits_favour_first_viewport(): void
+    {
+        $defaults = DashboardLayout::defaults();
+
+        $this->assertSame(
+            [
+                DashboardLayout::BLOCK_CARGOS,
+                DashboardLayout::BLOCK_CONTACTS,
+                DashboardLayout::BLOCK_NEVER_CONTACTS,
+                DashboardLayout::BLOCK_LAST_CONTACTS,
+            ],
+            array_column($defaults[1]['blocks'], 'id'),
+        );
+        $this->assertSame(
+            [
+                DashboardLayout::BLOCK_NOTIFICATIONS,
+                DashboardLayout::BLOCK_ORDERS,
+                DashboardLayout::BLOCK_STOCK_ALERTS,
+                DashboardLayout::BLOCK_MY_LATE_PAYMENTS,
+                DashboardLayout::BLOCK_CUSTOMER_LATE_PAYMENTS,
+            ],
+            array_column($defaults[2]['blocks'], 'id'),
+        );
+
+        $limits = collect($defaults)->flatMap(fn (array $col) => $col['blocks'])->keyBy('id');
+        $this->assertSame(8, $limits[DashboardLayout::BLOCK_ORDERS]['limit']);
+        $this->assertSame(8, $limits[DashboardLayout::BLOCK_NOTIFICATIONS]['limit']);
+        $this->assertSame(6, $limits[DashboardLayout::BLOCK_LAST_CONTACTS]['limit']);
+        $this->assertSame(5, $limits[DashboardLayout::BLOCK_CARGOS]['limit']);
+    }
+
+    public function test_outdated_saved_layout_falls_back_to_starter_until_user_saves(): void
+    {
+        $user = $this->staffUser();
+        $user->forceFill([
+            'dashboard_layout' => [
+                'columns' => [
+                    [
+                        'id' => 'old',
+                        'blocks' => [
+                            ['id' => DashboardLayout::BLOCK_ORDERS, 'collapsed' => false, 'background' => null],
+                        ],
+                    ],
+                ],
+            ],
+        ])->save();
+
+        $layout = DashboardLayout::forUser($user->fresh());
+        $this->assertSame(DashboardLayout::defaults(), $layout);
+        $this->assertSame(
+            DashboardLayout::BLOCK_NOTIFICATIONS,
+            $layout[2]['blocks'][0]['id'],
+        );
+
+        DashboardLayout::save($user->fresh(), $layout);
+        $this->assertSame(
+            DashboardLayout::LAYOUT_VERSION,
+            (int) ($user->fresh()->dashboard_layout['version'] ?? 0),
+        );
     }
 
     public function test_toggle_collapsed_persists_per_user(): void
@@ -180,7 +242,7 @@ class DashboardLayoutTest extends TestCase
     {
         $user = $this->staffUser();
 
-        $this->assertSame(20, DashboardLayout::defaultLimitFor(DashboardLayout::BLOCK_ORDERS));
+        $this->assertSame(8, DashboardLayout::defaultLimitFor(DashboardLayout::BLOCK_ORDERS));
         $this->assertSame(3, DashboardLayout::normalizeLimit(1, DashboardLayout::BLOCK_ORDERS));
         $this->assertSame(50, DashboardLayout::normalizeLimit(999, DashboardLayout::BLOCK_ORDERS));
 

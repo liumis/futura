@@ -41,6 +41,22 @@ class InvoicePdfLegalLinesTest extends TestCase
         );
     }
 
+    public function test_bilingual_legal_lines_join_lt_and_en(): void
+    {
+        $vatRate = VatRate::query()->create([
+            'classificator' => 'PVM13',
+            'rate' => 0,
+            'description' => 'Į ES teikiamos prekės 0%',
+        ]);
+
+        $lines = InvoicePdfTranslator::bilingualLegalLines($vatRate);
+
+        $this->assertCount(1, $lines);
+        $this->assertStringContainsString('49 str.', $lines[0]);
+        $this->assertStringContainsString('Directive 2006/112/EC', $lines[0]);
+        $this->assertStringContainsString(' / ', $lines[0]);
+    }
+
     public function test_sales_invoice_with_zero_vat_and_no_rate_still_gets_language_legal_line(): void
     {
         $invoice = new Invoice([

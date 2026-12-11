@@ -34,6 +34,7 @@ class Order extends Model
         'amount',
         'shipping_cost',
         'tracking_number',
+        'customer_order_number',
         'order_date',
         'warehouse_email_sent_at',
         'warehouse_email_sent_to',

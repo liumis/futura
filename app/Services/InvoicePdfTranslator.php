@@ -15,16 +15,17 @@ class InvoicePdfTranslator
     {
         return match ($language) {
             InvoiceLanguage::Lithuanian => [
-                'invoice_title' => 'PVM SĄSKAITA FAKTŪRA',
-                'invoice_no' => 'Sąskaitos Nr.:',
-                'invoice_date' => 'Sąskaitos data:',
+                'invoice_title' => 'PVM sąskaita faktūra',
+                'invoice_no' => 'Serija ir numeris:',
+                'invoice_date' => 'Išrašymo data:',
                 'order_no' => 'Užsakymo Nr.:',
+                'customer_order_no' => 'Kliento užsakymo Nr.:',
                 'tracking' => 'Sekimo Nr.:',
                 'packing_slip_code' => 'Važtaraščio/pakavimo lapo kodas:',
                 'from' => 'Pardavėjas',
                 'bill_to' => 'Pirkėjas',
-                'company_id' => 'Įmonės kodas:',
-                'vat' => 'PVM kodas:',
+                'company_id' => 'Juridinio asmens kodas:',
+                'vat' => 'PVM mokėtojo kodas:',
                 'iban' => 'IBAN:',
                 'bic' => 'BIC:',
                 'collection' => 'Kolekcija',
@@ -32,8 +33,8 @@ class InvoicePdfTranslator
                 'product_code' => 'Prekės kodas',
                 'size_m' => 'Ilgis (m)',
                 'qty' => 'Kiekis',
-                'unit_price' => 'Vieneto kaina',
-                'line_total' => 'Suma',
+                'unit_price' => 'Vieneto kaina be PVM',
+                'line_total' => 'Apmokestinamoji vertė',
                 'no_line_items' => 'Nėra eilučių',
                 'pvm_vat' => 'PVM',
                 'vat_rate_applied' => 'Taikomas PVM tarifas:',
@@ -42,7 +43,7 @@ class InvoicePdfTranslator
                 'shipping' => 'Pristatymas',
                 'amount_excl_vat' => 'Suma be PVM',
                 'vat_amount' => 'PVM',
-                'total_due' => 'Iš viso mokėti',
+                'total_due' => 'Mokėtina suma',
                 'footer_generated' => 'Sugeneruota',
                 'roll_unit' => 'rit.',
                 'netto' => 'Netto',
@@ -53,25 +54,26 @@ class InvoicePdfTranslator
                 'carton_ii' => 'kartonas II',
             ],
             InvoiceLanguage::English => [
-                'invoice_title' => 'VAT INVOICE',
-                'invoice_no' => 'Invoice no:',
-                'invoice_date' => 'Invoice date:',
+                'invoice_title' => 'VAT invoice',
+                'invoice_no' => 'Series and number:',
+                'invoice_date' => 'Date of issue:',
                 'order_no' => 'Order no:',
+                'customer_order_no' => 'Your order / PO:',
                 'tracking' => 'Tracking:',
                 'packing_slip_code' => 'Waybill / packing slip code:',
                 'from' => 'Seller',
                 'bill_to' => 'Buyer',
-                'company_id' => 'Company ID:',
-                'vat' => 'VAT:',
+                'company_id' => 'Company registration number:',
+                'vat' => 'VAT identification number:',
                 'iban' => 'IBAN:',
                 'bic' => 'BIC:',
                 'collection' => 'Collection',
                 'color' => 'Color',
                 'product_code' => 'Product code',
                 'size_m' => 'Size (m)',
-                'qty' => 'Qty',
-                'unit_price' => 'Unit price',
-                'line_total' => 'Line total',
+                'qty' => 'Quantity',
+                'unit_price' => 'Unit price exclusive of VAT',
+                'line_total' => 'Taxable amount',
                 'no_line_items' => 'No line items',
                 'pvm_vat' => 'VAT',
                 'vat_rate_applied' => 'VAT rate applied:',
@@ -80,7 +82,7 @@ class InvoicePdfTranslator
                 'shipping' => 'Shipping',
                 'amount_excl_vat' => 'Amount excl. VAT',
                 'vat_amount' => 'VAT',
-                'total_due' => 'Total due',
+                'total_due' => 'Total payable',
                 'footer_generated' => 'Generated',
                 'roll_unit' => 'roll.',
                 'netto' => 'Netto',
@@ -91,6 +93,27 @@ class InvoicePdfTranslator
                 'carton_ii' => 'cardboard II',
             ],
         };
+    }
+
+    /**
+     * Single sales PDF labels in "Lithuanian / English" form.
+     *
+     * @return array<string, string>
+     */
+    public static function bilingualStrings(): array
+    {
+        $lt = self::strings(InvoiceLanguage::Lithuanian);
+        $en = self::strings(InvoiceLanguage::English);
+        $out = [];
+
+        foreach ($lt as $key => $ltValue) {
+            $enValue = $en[$key] ?? $ltValue;
+            $out[$key] = $ltValue === $enValue
+                ? $ltValue
+                : $ltValue.' / '.$enValue;
+        }
+
+        return $out;
     }
 
     /**
@@ -126,6 +149,39 @@ class InvoicePdfTranslator
         return [];
     }
 
+    /**
+     * Bilingual legal notices for the single LT/EN sales PDF.
+     *
+     * @return list<string>
+     */
+    public static function bilingualLegalLines(?VatRate $vatRate, ?Invoice $invoice = null): array
+    {
+        $lt = self::legalLines($vatRate, InvoiceLanguage::Lithuanian, $invoice);
+        $en = self::legalLines($vatRate, InvoiceLanguage::English, $invoice);
+
+        if ($lt === [] && $en === []) {
+            return [];
+        }
+
+        $lines = [];
+        $count = max(count($lt), count($en));
+
+        for ($i = 0; $i < $count; $i++) {
+            $ltLine = $lt[$i] ?? null;
+            $enLine = $en[$i] ?? null;
+
+            if (filled($ltLine) && filled($enLine) && $ltLine !== $enLine) {
+                $lines[] = $ltLine.' / '.$enLine;
+
+                continue;
+            }
+
+            $lines[] = (string) ($ltLine ?? $enLine);
+        }
+
+        return $lines;
+    }
+
     private static function shouldAttachZeroRateLegalLines(?VatRate $vatRate, ?Invoice $invoice): bool
     {
         if ($vatRate !== null) {
@@ -153,4 +209,4 @@ class InvoicePdfTranslator
 
         return $invoice->looksLikeSalesInvoice() || $invoice->isExportSale();
     }
-}
+};

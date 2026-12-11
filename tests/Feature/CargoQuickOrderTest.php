@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Cargos\Pages\CreateCargo;
+use App\Filament\Admin\Resources\Cargos\Pages\ListCargos;
 use App\Models\Cargo;
 use App\Models\CargoItem;
 use App\Models\Collection;
@@ -30,6 +31,27 @@ class CargoQuickOrderTest extends TestCase
             ->assertActionExists('quickOrder')
             ->assertActionExists('autoOrder')
             ->assertActionExists('expandOrderCart');
+    }
+
+    public function test_list_cargos_header_has_new_quick_and_auto_order_actions(): void
+    {
+        $this->actingAsAdmin();
+
+        Livewire::test(ListCargos::class)
+            ->assertOk()
+            ->assertActionExists('create')
+            ->assertActionExists('quickOrder')
+            ->assertActionExists('autoOrder');
+    }
+
+    public function test_quick_order_query_opens_quick_order_modal(): void
+    {
+        $this->actingAsAdmin();
+
+        Livewire::withQueryParams(['quick_order' => 1])
+            ->test(CreateCargo::class)
+            ->assertOk()
+            ->assertActionMounted('quickOrder');
     }
 
     public function test_quick_order_applies_matched_amounts_to_form(): void

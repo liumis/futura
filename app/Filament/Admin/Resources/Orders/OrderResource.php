@@ -120,6 +120,12 @@ class OrderResource extends Resource
                         return ! ($customer?->hasNoShipping() ?? false);
                     }),
 
+                Forms\Components\TextInput::make('customer_order_number')
+                    ->label('Customer order no.')
+                    ->helperText('Optional — customer’s own system / PO number. Shown on the invoice when filled.')
+                    ->maxLength(255)
+                    ->nullable(),
+
                 DatePicker::make('order_date')
                     ->label('Date')
                     ->default(fn (): string => now()->toDateString())
@@ -1329,6 +1335,13 @@ class OrderResource extends Resource
                         ->sortable(),
                     'tracking_number',
                 ),
+
+                Tables\Columns\TextColumn::make('customer_order_number')
+                    ->label('Customer order no.')
+                    ->placeholder('—')
+                    ->toggleable()
+                    ->searchable()
+                    ->wrap(),
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Total amount')

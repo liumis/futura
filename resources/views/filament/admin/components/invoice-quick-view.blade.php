@@ -5,9 +5,9 @@
     /** @var \App\Models\Invoice $invoice */
     $data = \App\Services\InvoicePdfGenerator::buildInvoiceData($invoice);
     $currency = $invoice->currencyCode();
-    $ltFileUrl = $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('lt') : null;
-    $enFileUrl = $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('en') : null;
     $fileUrl = $invoice->displayFileUrl();
+    $ltFileUrl = null;
+    $enFileUrl = null;
     $editUrl = Invoices::getUrl([
         'edit_invoice' => $invoice->getKey(),
         'filters' => [
@@ -31,28 +31,16 @@
             @endif
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-2">
-            @if (filled($ltFileUrl) && filled($enFileUrl))
-                <a
-                    href="{{ $ltFileUrl }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-                >LT</a>
-                <a
-                    href="{{ $enFileUrl }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-                >EN</a>
-            @elseif (filled($fileUrl))
+            @if (filled($fileUrl))
                 <a
                     href="{{ $fileUrl }}"
                     target="_blank"
                     rel="noopener noreferrer"
+                    title="Invoice PDF (LT/EN)"
                     class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
                 >
                     <x-heroicon-m-arrow-top-right-on-square class="h-3.5 w-3.5" />
-                    Open file
+                    PDF
                 </a>
             @endif
             <a
@@ -73,6 +61,7 @@
         'invoiceNumber' => $data['invoiceNumber'],
         'invoiceDate' => $data['invoiceDate'],
         'orderNumber' => $data['orderNumber'],
+        'customerOrderNumber' => $data['customerOrderNumber'] ?? null,
         'lines' => $data['lines'],
         'subtotal' => $data['subtotal'],
         'shipping' => $data['shipping'],

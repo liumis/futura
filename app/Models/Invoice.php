@@ -1043,6 +1043,12 @@ class Invoice extends Model
                 return $langUrl;
             }
 
+            // New single bilingual PDF — language query still opens the same file.
+            $bilingual = $this->languagePdfUrl('bi') ?? $this->primarySharepointUrl();
+            if ($bilingual !== null) {
+                return $bilingual;
+            }
+
             if ($this->canOpenLanguagePdf()) {
                 return route('invoices.file', [
                     'invoice' => $this->getKey(),
@@ -1061,7 +1067,6 @@ class Invoice extends Model
         if ($this->canOpenLanguagePdf()) {
             return route('invoices.file', [
                 'invoice' => $this->getKey(),
-                'lang' => 'en',
             ]);
         }
 
@@ -1089,21 +1094,13 @@ class Invoice extends Model
         string $linkClass = 'text-primary-600 hover:underline dark:text-primary-400',
     ): string {
         $number = e($this->displayNumber());
-        $ltUrl = $this->languagePdfUrl('lt') ?? $this->displayFileUrl('lt');
-        $enUrl = $this->languagePdfUrl('en') ?? $this->displayFileUrl('en');
+        $pdfUrl = $this->displayFileUrl();
         $editUrl = ReportListLinks::invoiceUrl($this);
 
         $parts = [$number];
 
-        if ($ltUrl !== null || $enUrl !== null) {
-            $langParts = [];
-            if ($ltUrl !== null) {
-                $langParts[] = '<a href="'.e($ltUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Lithuanian invoice PDF">LT</a>';
-            }
-            if ($enUrl !== null) {
-                $langParts[] = '<a href="'.e($enUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="English invoice PDF">EN</a>';
-            }
-            $parts[] = implode(' / ', $langParts);
+        if ($pdfUrl !== null) {
+            $parts[] = '<a href="'.e($pdfUrl).'" target="_blank" rel="noopener" class="'.$linkClass.'" title="Invoice PDF (LT/EN)">PDF</a>';
         }
 
         $pencil = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block h-3.5 w-3.5 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>';
@@ -1145,8 +1142,14 @@ class Invoice extends Model
 
     public function hasBilingualSalesPdfs(): bool
     {
-        return $this->sharepointFileForLanguage('lt') !== null
-            && $this->sharepointFileForLanguage('en') !== null;
+        // Legacy dual LT+EN files, or the new single bilingual PDF (`lang=bi` / primary SharePoint).
+        if ($this->sharepointFileForLanguage('lt') !== null
+            && $this->sharepointFileForLanguage('en') !== null) {
+            return true;
+        }
+
+        return $this->sharepointFileForLanguage('bi') !== null
+            || $this->hasSharepointLink();
     }
 
     public function canOpenLanguagePdf(): bool

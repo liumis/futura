@@ -1980,6 +1980,7 @@ class Invoices extends Page implements HasForms
                                 'invoiceNumber' => '',
                                 'invoiceDate' => '',
                                 'orderNumber' => null,
+                                'customerOrderNumber' => null,
                                 'lines' => [],
                                 'subtotal' => 0,
                                 'shipping' => 0,
@@ -3321,6 +3322,7 @@ class Invoices extends Page implements HasForms
             'invoiceNumber' => $data['invoiceNumber'],
             'invoiceDate' => $data['invoiceDate'],
             'orderNumber' => $data['orderNumber'],
+            'customerOrderNumber' => $data['customerOrderNumber'] ?? null,
             'lines' => $lines,
             'subtotal' => $data['subtotal'],
             'shipping' => $data['shipping'],
@@ -3331,8 +3333,8 @@ class Invoices extends Page implements HasForms
             'currency' => $invoice->currencyCode(),
             'currencyOptions' => Currency::selectOptions($invoice->currencyCode()),
             'fileUrl' => $invoice->displayFileUrl(),
-            'ltFileUrl' => $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('lt') : null,
-            'enFileUrl' => $invoice->canOpenLanguagePdf() ? $invoice->displayFileUrl('en') : null,
+            'ltFileUrl' => null,
+            'enFileUrl' => null,
             'orderEditUrl' => filled($invoice->order_id)
                 ? OrderResource::getUrl('edit', ['record' => $invoice->order_id])
                 : null,

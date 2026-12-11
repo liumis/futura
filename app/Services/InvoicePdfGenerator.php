@@ -34,8 +34,8 @@ class InvoicePdfGenerator
         $order->loadMissing(['user', 'orderItems', 'package']);
         $company ??= CompanySetting::instance();
         $customer = $order->user;
-        $language ??= InvoiceLanguage::normalize($customer?->invoice_language);
-        $t = InvoicePdfTranslator::strings($language);
+        // $language kept for call-site BC; sales PDF labels are always bilingual LT/EN.
+        $t = InvoicePdfTranslator::bilingualStrings();
         $lines = OrderResource::orderLineItemsSummary($order);
         $subtotal = round(collect($lines)->sum('line_total'), 2);
         $shipping = round((float) ($order->shipping_cost ?? 0), 2);
@@ -47,17 +47,23 @@ class InvoicePdfGenerator
         $packageTrackingLine = OrderPackageCalculator::formatTrackingLine(
             $order,
             $packageStats,
-            $language,
+            InvoiceLanguage::English,
             $packingSlipCode,
         );
-        $packageWeightsLine = OrderPackageCalculator::formatWeightsLine($packageStats, $language);
+        $packageWeightsLine = OrderPackageCalculator::formatWeightsLine(
+            $packageStats,
+            InvoiceLanguage::English,
+        );
 
         return [
-            'locale' => $language->value,
+            'locale' => 'lt-en',
             't' => $t,
             'invoiceNumber' => $invoice->invoice_number ?? ('INV-'.$invoice->id),
             'invoiceDate' => optional($invoice->invoice_date)->format('Y-m-d') ?? now()->format('Y-m-d'),
             'orderNumber' => $order->id,
+            'customerOrderNumber' => filled($order->customer_order_number)
+                ? trim((string) $order->customer_order_number)
+                : null,
             'trackingNumber' => $packingSlipCode,
             'packingSlipCode' => $packingSlipCode,
             'issuer' => self::issuerBlock($company),
@@ -70,7 +76,7 @@ class InvoicePdfGenerator
             'sumIncVat' => (float) $invoice->sum_inc_vat,
             'vatRate' => $vatRate,
             'vatClassificator' => VatRateResolver::displayLabel($vatRateModel),
-            'vatLegalLines' => InvoicePdfTranslator::legalLines($vatRateModel, $language, $invoice),
+            'vatLegalLines' => InvoicePdfTranslator::bilingualLegalLines($vatRateModel, $invoice),
             'packageTrackingLine' => $packageTrackingLine,
             'packageWeightsLine' => $packageWeightsLine,
             'logoDataUri' => self::logoDataUri(),
@@ -90,8 +96,8 @@ class InvoicePdfGenerator
     ): array {
         $invoice->loadMissing(['contact', 'vatRate']);
         $company ??= CompanySetting::instance();
-        $language ??= InvoiceLanguage::English;
-        $t = InvoicePdfTranslator::strings($language);
+        // $language kept for call-site BC; sales PDF labels are always bilingual LT/EN.
+        $t = InvoicePdfTranslator::bilingualStrings();
         $vatRateModel = VatRateResolver::forInvoice($invoice, null);
         $vatRate = VatRateResolver::numericRate($vatRateModel);
         $net = round((float) $invoice->sum_without_vat, 2);
@@ -112,8 +118,8 @@ class InvoicePdfGenerator
             $subtotal = round(array_sum(array_column($manualLines, 'line_total')), 2);
         } else {
             $goodsLabel = $invoice->isServiceSalesInvoice()
-                ? ($language === InvoiceLanguage::Lithuanian ? 'Paslaugos' : 'Services')
-                : ($language === InvoiceLanguage::Lithuanian ? 'Prekės' : 'Goods');
+                ? 'Paslaugos / Services'
+                : 'Prekės / Goods';
 
             $lines = [[
                 'collection' => $goodsLabel,
@@ -128,11 +134,12 @@ class InvoicePdfGenerator
         }
 
         return [
-            'locale' => $language->value,
+            'locale' => 'lt-en',
             't' => $t,
             'invoiceNumber' => $invoice->invoice_number ?? ('INV-'.$invoice->id),
             'invoiceDate' => optional($invoice->invoice_date)->format('Y-m-d') ?? now()->format('Y-m-d'),
             'orderNumber' => null,
+            'customerOrderNumber' => null,
             'trackingNumber' => $invoice->packingSlipCode(),
             'packingSlipCode' => $invoice->packingSlipCode(),
             'issuer' => self::issuerBlock($company),
@@ -145,7 +152,7 @@ class InvoicePdfGenerator
             'sumIncVat' => (float) $invoice->sum_inc_vat,
             'vatRate' => $vatRate,
             'vatClassificator' => VatRateResolver::displayLabel($vatRateModel),
-            'vatLegalLines' => InvoicePdfTranslator::legalLines($vatRateModel, $language, $invoice),
+            'vatLegalLines' => InvoicePdfTranslator::bilingualLegalLines($vatRateModel, $invoice),
             'packageTrackingLine' => null,
             'packageWeightsLine' => null,
             'logoDataUri' => self::logoDataUri(),
@@ -185,7 +192,8 @@ class InvoicePdfGenerator
     }
 
     /**
-     * Generate LT + EN sales PDFs and store both on SharePoint (no local copies).
+     * Generate one bilingual (LT/EN) sales PDF and store it on SharePoint (no local copies).
+     * Method name kept for callers; dual-language files are no longer produced.
      */
     public static function generateBothLanguagesOnSharepoint(
         Invoice $invoice,
@@ -197,24 +205,29 @@ class InvoicePdfGenerator
         }
 
         $invoice->loadMissing(['order.user', 'contact', 'vatRate']);
-        $preferred = $preferredLanguage ?? self::preferredLanguageFor($invoice);
+        // $preferredLanguage kept for call-site BC; one bilingual file is stored.
 
-        foreach ([InvoiceLanguage::Lithuanian, InvoiceLanguage::English] as $language) {
-            $data = self::buildInvoiceData($invoice, $company, $language);
-            $binary = self::generateSalesInvoice($data);
-            SharepointInvoiceUploader::ingestLanguageBinary(
-                $invoice->fresh() ?? $invoice,
-                $binary,
-                $language->value,
-                setAsPrimary: $language === $preferred,
-            );
-        }
+        $data = self::buildInvoiceData($invoice, $company);
+        $binary = self::generateSalesInvoice($data);
+        $fileName = ($invoice->invoice_number ?? 'invoice-'.$invoice->id).'.pdf';
+        $stored = SharepointInvoiceUploader::ingestBinary(
+            $invoice->fresh() ?? $invoice,
+            $binary,
+            $fileName,
+        );
 
         $invoice = $invoice->fresh() ?? $invoice;
         $invoice->forceFill([
             'file_mime' => 'application/pdf',
             'pdf_path' => '',
             'file_content' => null,
+            'sharepoint_files' => [[
+                'lang' => 'bi',
+                'name' => $stored['name'],
+                'path' => $stored['path'],
+                'item_id' => $stored['item_id'],
+                'web_url' => $stored['web_url'],
+            ]],
         ])->save();
 
         return $invoice->fresh() ?? $invoice;
@@ -288,28 +301,6 @@ class InvoicePdfGenerator
         }
 
         return self::generateBothLanguagesOnSharepoint($invoice);
-    }
-
-    private static function preferredLanguageFor(Invoice $invoice): InvoiceLanguage
-    {
-        $orderUser = $invoice->order?->user;
-        if ($orderUser instanceof User) {
-            return InvoiceLanguage::normalize($orderUser->invoice_language);
-        }
-
-        $contact = $invoice->contact;
-        $email = '';
-        if ($contact instanceof Contact) {
-            $email = trim((string) ($contact->company_email ?: $contact->contact_email ?: ''));
-        }
-        if ($email !== '') {
-            $language = User::query()->where('email', $email)->value('invoice_language');
-            if (filled($language)) {
-                return InvoiceLanguage::normalize((string) $language);
-            }
-        }
-
-        return InvoiceLanguage::English;
     }
 
     private static function issuerBlock(CompanySetting $company): array

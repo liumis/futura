@@ -635,15 +635,7 @@
                                 </span>
                             @endif
                             @php
-                                $invoiceLtPdfUrl = $invoice->canOpenLanguagePdf()
-                                    ? $invoice->displayFileUrl('lt')
-                                    : $invoice->languagePdfUrl('lt');
-                                $invoiceEnPdfUrl = $invoice->canOpenLanguagePdf()
-                                    ? $invoice->displayFileUrl('en')
-                                    : $invoice->languagePdfUrl('en');
                                 $invoicePdfUrl = $invoice->displayFileUrl();
-                                $showBilingualPdfLinks = filled($invoiceLtPdfUrl) && filled($invoiceEnPdfUrl)
-                                    && $invoice->canOpenLanguagePdf();
                                 $invoiceOrderEditUrl = filled($invoice->order_id)
                                     ? \App\Filament\Admin\Resources\Orders\OrderResource::getUrl('edit', ['record' => $invoice->order_id])
                                     : null;
@@ -697,28 +689,12 @@
                                         <span x-show="! value" class="bs-inline-edit__placeholder">Add number</span>
                                     </button>
                                     <div class="flex flex-nowrap items-center gap-0.5">
-                                        @if ($showBilingualPdfLinks)
-                                            <a
-                                                href="{{ $invoiceLtPdfUrl }}"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                title="Open Lithuanian PDF"
-                                                class="inline-flex items-center rounded-md px-1 py-0.5 text-[11px] font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
-                                            >LT</a>
-                                            <span class="text-[11px] text-gray-300 dark:text-gray-600">/</span>
-                                            <a
-                                                href="{{ $invoiceEnPdfUrl }}"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                title="Open English PDF"
-                                                class="inline-flex items-center rounded-md px-1 py-0.5 text-[11px] font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
-                                            >EN</a>
-                                        @elseif (filled($invoicePdfUrl))
+                                        @if (filled($invoicePdfUrl))
                                             <a
                                                 href="{{ $invoicePdfUrl }}"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                title="Open invoice PDF / SharePoint"
+                                                title="Open invoice PDF (LT/EN)"
                                                 class="inline-flex items-center rounded-md p-0.5 text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
                                             >
                                                 <x-heroicon-o-document-text class="h-4 w-4" />
@@ -1731,52 +1707,14 @@
                         <td class="inv-td inv-td--actions">
                             <div class="flex flex-nowrap items-center gap-0.5">
                                 @php
-                                    $ltPdfUrl = $invoice->canOpenLanguagePdf()
-                                        ? $invoice->displayFileUrl('lt')
-                                        : $invoice->languagePdfUrl('lt');
-                                    $enPdfUrl = $invoice->canOpenLanguagePdf()
-                                        ? $invoice->displayFileUrl('en')
-                                        : $invoice->languagePdfUrl('en');
                                     $primaryPdfUrl = $invoice->displayFileUrl();
                                 @endphp
-                                @if ($ltPdfUrl && $enPdfUrl && $invoice->canOpenLanguagePdf())
-                                    <span class="inline-flex flex-nowrap items-center gap-0.5">
-                                        <a
-                                            href="{{ $ltPdfUrl }}"
-                                            target="_blank"
-                                            rel="noopener"
-                                            title="Open Lithuanian invoice PDF"
-                                            class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
-                                        >
-                                            LT
-                                        </a>
-                                        <span class="text-xs text-gray-400">/</span>
-                                        <a
-                                            href="{{ $enPdfUrl }}"
-                                            target="_blank"
-                                            rel="noopener"
-                                            title="Open English invoice PDF"
-                                            class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
-                                        >
-                                            EN
-                                        </a>
-                                    </span>
-                                @elseif ($ltPdfUrl || $enPdfUrl)
-                                    <a
-                                        href="{{ $ltPdfUrl ?? $enPdfUrl }}"
-                                        target="_blank"
-                                        rel="noopener"
-                                        title="Open invoice PDF on SharePoint"
-                                        class="inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
-                                    >
-                                        {{ $ltPdfUrl ? 'LT' : 'EN' }}
-                                    </a>
-                                @elseif ($primaryPdfUrl)
+                                @if ($primaryPdfUrl)
                                     <a
                                         href="{{ $primaryPdfUrl }}"
                                         target="_blank"
                                         rel="noopener"
-                                        title="Open invoice PDF on SharePoint"
+                                        title="Open invoice PDF (LT/EN)"
                                         class="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary-600 transition hover:bg-gray-100 dark:text-primary-400 dark:hover:bg-gray-800"
                                     >
                                         <x-heroicon-o-document-text class="h-4 w-4" />

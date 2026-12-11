@@ -12,36 +12,18 @@
 @endphp
 
 <div class="invoice-edit-preview">
-    @if (filled($ltFileUrl) || filled($enFileUrl) || filled($fileUrl) || filled($orderEditUrl))
+    @if (filled($fileUrl) || filled($orderEditUrl))
         <div class="mb-3 flex flex-wrap items-center gap-2">
-            @if (filled($ltFileUrl) || filled($enFileUrl))
-                @if (filled($ltFileUrl))
-                    <a
-                        href="{{ $ltFileUrl }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Lithuanian invoice PDF"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-                    >LT</a>
-                @endif
-                @if (filled($enFileUrl))
-                    <a
-                        href="{{ $enFileUrl }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="English invoice PDF"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
-                    >EN</a>
-                @endif
-            @elseif (filled($fileUrl))
+            @if (filled($fileUrl))
                 <a
                     href="{{ $fileUrl }}"
                     target="_blank"
                     rel="noopener noreferrer"
+                    title="Invoice PDF (LT/EN)"
                     class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-500"
                 >
                     <x-heroicon-m-document-text class="h-3.5 w-3.5" />
-                    Open file
+                    PDF
                 </a>
             @endif
             @if (filled($orderEditUrl))
@@ -205,6 +187,12 @@
             <div class="invoice-edit-preview__fact">
                 <span class="invoice-edit-preview__eyebrow">Order</span>
                 <strong>#{{ $orderNumber }}</strong>
+            </div>
+        @endif
+        @if (filled($customerOrderNumber ?? null))
+            <div class="invoice-edit-preview__fact">
+                <span class="invoice-edit-preview__eyebrow">Customer order no.</span>
+                <strong>{{ $customerOrderNumber }}</strong>
             </div>
         @endif
         <div class="invoice-edit-preview__fact invoice-edit-preview__fact--total">

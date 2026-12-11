@@ -180,7 +180,7 @@ class OrderPackageCalculator
             return null;
         }
 
-        $t = InvoicePdfTranslator::strings($language);
+        $t = InvoicePdfTranslator::bilingualStrings();
         $unit = $t['roll_unit'];
         $tracking = trim((string) ($packingSlipCode ?? $order->tracking_number ?? ''));
 
@@ -218,7 +218,7 @@ class OrderPackageCalculator
             return null;
         }
 
-        $t = InvoicePdfTranslator::strings($language);
+        $t = InvoicePdfTranslator::bilingualStrings();
 
         $packingParts = [];
 

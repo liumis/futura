@@ -224,7 +224,9 @@ Route::get('/invoices/{invoice}/file', function (Invoice $invoice, Request $requ
         // Missing on SharePoint: generate LT+EN, store, then open SharePoint.
         try {
             $invoice = InvoicePdfGenerator::generateBothLanguagesOnSharepoint($invoice->fresh() ?? $invoice);
-            $sharepointUrl = $invoice->languagePdfUrl($lang->value);
+            $sharepointUrl = $invoice->displayFileUrl()
+                ?? $invoice->languagePdfUrl('bi')
+                ?? $invoice->languagePdfUrl($lang->value);
 
             if (filled($sharepointUrl)) {
                 ActivityLogger::logFileOpened(

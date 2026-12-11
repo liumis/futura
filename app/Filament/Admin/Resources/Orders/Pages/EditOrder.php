@@ -626,31 +626,20 @@ class EditOrder extends EditRecord
             return [];
         }
 
-        $ltUrl = $invoice->languagePdfUrl('lt') ?? $invoice->displayFileUrl('lt');
-        $enUrl = $invoice->languagePdfUrl('en') ?? $invoice->displayFileUrl('en');
-        $actions = [];
-
-        if (filled($ltUrl)) {
-            $actions[] = Action::make('openInvoiceLt')
-                ->label('LT')
-                ->icon('heroicon-o-document-text')
-                ->color('primary')
-                ->url((string) $ltUrl)
-                ->openUrlInNewTab()
-                ->tooltip('Lithuanian invoice PDF · '.$invoice->displayNumber());
+        $pdfUrl = $invoice->displayFileUrl();
+        if (! filled($pdfUrl)) {
+            return [];
         }
 
-        if (filled($enUrl)) {
-            $actions[] = Action::make('openInvoiceEn')
-                ->label('EN')
+        return [
+            Action::make('openInvoicePdf')
+                ->label('Invoice PDF')
                 ->icon('heroicon-o-document-text')
                 ->color('primary')
-                ->url((string) $enUrl)
+                ->url((string) $pdfUrl)
                 ->openUrlInNewTab()
-                ->tooltip('English invoice PDF · '.$invoice->displayNumber());
-        }
-
-        return $actions;
+                ->tooltip('Bilingual invoice PDF (LT/EN) · '.$invoice->displayNumber()),
+        ];
     }
 
     protected function resolveFormCustomer(): ?User

@@ -31,12 +31,13 @@ class CreateCargo extends CreateRecord
 
         $supplierId = (int) request()->query('supplier_id');
         $autoOrder = request()->boolean('auto_order');
+        $quickOrder = request()->boolean('quick_order');
 
         if ($supplierId <= 0 && $autoOrder) {
             $supplierId = (int) (CargoResource::defaultSupplierId() ?? 0);
         }
 
-        if ($supplierId <= 0 && ! $autoOrder) {
+        if ($supplierId <= 0 && ! $autoOrder && ! $quickOrder) {
             $this->callHook('afterFill');
 
             return;
@@ -81,9 +82,16 @@ class CreateCargo extends CreateRecord
                 ->send();
         }
 
-        // Sidebar Auto order → create?auto_order=1 should land on the expanded cart modal.
+        // List header Auto order → create?auto_order=1 should land on the expanded cart modal.
         if ($openedExpandedCart) {
             $this->mountAction('expandOrderCart');
+
+            return;
+        }
+
+        // List header Quick order → create?quick_order=1 opens the paste modal.
+        if ($quickOrder) {
+            $this->mountAction('quickOrder');
         }
     }
 

@@ -508,6 +508,10 @@
                             <div><strong>{{ $t['order_no'] ?? 'Order no:' }}</strong> #{{ $orderNumber }}</div>
                         @endif
 
+                        @if (filled($customerOrderNumber ?? null))
+                            <div><strong>{{ $t['customer_order_no'] ?? 'Your order / PO:' }}</strong> {{ $customerOrderNumber }}</div>
+                        @endif
+
                         @if (filled($trackingNumber))
 
                             <div><strong>{{ $t['tracking'] ?? 'Tracking:' }}</strong> {{ $trackingNumber }}</div>
