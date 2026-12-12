@@ -119,6 +119,71 @@ class Contact extends Model
     }
 
     /**
+     * Invoices still missing income/expense/own-account (excludes GL carriers).
+     *
+     * @return HasMany<Invoice, $this>
+     */
+    public function uncategorizedInvoices(): HasMany
+    {
+        return $this->invoices()
+            ->whereNull('gl_generated_type')
+            ->where(function ($query): void {
+                $query->where('is_own_account', false)->orWhereNull('is_own_account');
+            })
+            ->whereNull('income_type_id')
+            ->whereNull('expense_type_id');
+    }
+
+    /**
+     * Prefer contact default; otherwise the latest stored sibling category.
+     */
+    public function inferredFinanceCategoryValue(): ?string
+    {
+        $default = $this->defaultFinanceTypeValue();
+        if ($default !== null) {
+            return $default;
+        }
+
+        $sibling = $this->invoices()
+            ->whereNull('gl_generated_type')
+            ->where(function ($query): void {
+                $query->where('is_own_account', true)
+                    ->orWhereNotNull('income_type_id')
+                    ->orWhereNotNull('expense_type_id');
+            })
+            ->orderByDesc('invoice_date')
+            ->orderByDesc('id')
+            ->first();
+
+        return $sibling?->storedFinanceTypeValue();
+    }
+
+    /**
+     * Apply a category to every uncategorized invoice for this contact.
+     *
+     * @return int Number of invoices updated
+     */
+    public function applyFinanceCategoryToUncategorizedInvoices(string $value, ?int $exceptInvoiceId = null): int
+    {
+        if (! Invoice::isValidFinanceCategoryValue($value) || $value === '' || $value === null) {
+            return 0;
+        }
+
+        $updated = 0;
+
+        $this->uncategorizedInvoices()
+            ->when($exceptInvoiceId !== null, fn ($query) => $query->whereKeyNot($exceptInvoiceId))
+            ->orderBy('id')
+            ->each(function (Invoice $invoice) use ($value, &$updated): void {
+                if ($invoice->applyFinanceCategory($value, propagateToContactSiblings: false)) {
+                    $updated++;
+                }
+            });
+
+        return $updated;
+    }
+
+    /**
      * Store the invoice category as this provider's default for future invoices.
      * Explicit category choices (list / create) always update the default.
      */

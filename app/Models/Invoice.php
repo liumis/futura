@@ -832,7 +832,7 @@ class Invoice extends Model
         return false;
     }
 
-    public function applyFinanceCategory(?string $value): bool
+    public function applyFinanceCategory(?string $value, bool $propagateToContactSiblings = false): bool
     {
         $value = filled($value) ? trim((string) $value) : null;
 
@@ -851,9 +851,58 @@ class Invoice extends Model
         }
 
         $this->loadMissing('contact');
-        $this->contact?->rememberDefaultCategoryFromInvoice($this->fresh() ?? $this);
+        $fresh = $this->fresh() ?? $this;
+        $this->contact?->rememberDefaultCategoryFromInvoice($fresh);
+
+        if ($propagateToContactSiblings && $value !== null && $this->contact) {
+            $this->contact->applyFinanceCategoryToUncategorizedInvoices(
+                $value,
+                exceptInvoiceId: (int) $this->getKey(),
+            );
+        }
 
         return ! $unchanged;
+    }
+
+    /**
+     * Fill uncategorized invoices using each contact's default or a stored sibling category.
+     *
+     * @return array{contacts: int, invoices: int}
+     */
+    public static function fillMissingCategoriesFromContactHistory(): array
+    {
+        $contactIds = static::query()
+            ->whereNull('gl_generated_type')
+            ->where(fn ($q) => $q->where('is_own_account', false)->orWhereNull('is_own_account'))
+            ->whereNull('income_type_id')
+            ->whereNull('expense_type_id')
+            ->whereNotNull('contact_id')
+            ->distinct()
+            ->pluck('contact_id');
+
+        $contactsUpdated = 0;
+        $invoicesUpdated = 0;
+
+        Contact::query()
+            ->whereIn('id', $contactIds)
+            ->orderBy('id')
+            ->each(function (Contact $contact) use (&$contactsUpdated, &$invoicesUpdated): void {
+                $value = $contact->inferredFinanceCategoryValue();
+                if ($value === null) {
+                    return;
+                }
+
+                $updated = $contact->applyFinanceCategoryToUncategorizedInvoices($value);
+                if ($updated > 0) {
+                    $contactsUpdated++;
+                    $invoicesUpdated += $updated;
+                }
+            });
+
+        return [
+            'contacts' => $contactsUpdated,
+            'invoices' => $invoicesUpdated,
+        ];
     }
 
     /**

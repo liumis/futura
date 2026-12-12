@@ -233,6 +233,106 @@ class ContactDefaultFinanceTypeTest extends TestCase
         $this->assertNull($contact->fresh()?->default_finance_type);
     }
 
+    public function test_setting_category_propagates_to_uncategorized_sibling_invoices_and_default(): void
+    {
+        $admin = User::factory()->create();
+        $transport = ExpenseType::query()->firstOrCreate(['name' => 'Transportas']);
+        $contact = Contact::query()->create([
+            'company_name' => 'Propagate Co',
+            'company_id' => 'PROP-1',
+            'company_address' => 'Vilnius',
+        ]);
+
+        $first = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-PROP-1',
+            'invoice_date' => '2026-10-01',
+            'upload_date' => '2026-10-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+        $second = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-PROP-2',
+            'invoice_date' => '2026-10-02',
+            'upload_date' => '2026-10-02',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 20,
+            'vat' => 0,
+            'sum_inc_vat' => 20,
+        ]);
+
+        $value = 'expense:'.$transport->getKey();
+        $this->assertTrue($first->applyFinanceCategory($value, propagateToContactSiblings: true));
+
+        $this->assertSame($value, $contact->fresh()?->default_finance_type);
+        $this->assertSame((int) $transport->getKey(), (int) $first->fresh()?->expense_type_id);
+        $this->assertSame((int) $transport->getKey(), (int) $second->fresh()?->expense_type_id);
+    }
+
+    public function test_fill_missing_categories_from_contact_history_uses_sibling(): void
+    {
+        $admin = User::factory()->create();
+        $it = ExpenseType::query()->firstOrCreate(['name' => 'IT']);
+        $contact = Contact::query()->create([
+            'company_name' => 'Sibling Fill Co',
+            'company_id' => 'SIB-1',
+            'company_address' => 'Vilnius',
+        ]);
+        $other = Contact::query()->create([
+            'company_name' => 'No History Co',
+            'company_id' => 'NOH-1',
+            'company_address' => 'Kaunas',
+        ]);
+
+        Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-SIB-OK',
+            'invoice_date' => '2026-10-01',
+            'upload_date' => '2026-10-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+            'expense_type_id' => $it->getKey(),
+        ]);
+        $missing = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-SIB-MISS',
+            'invoice_date' => '2026-10-05',
+            'upload_date' => '2026-10-05',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 15,
+            'vat' => 0,
+            'sum_inc_vat' => 15,
+        ]);
+        $lonely = Invoice::query()->create([
+            'contact_id' => $other->getKey(),
+            'invoice_number' => 'INV-LONELY',
+            'invoice_date' => '2026-10-06',
+            'upload_date' => '2026-10-06',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 5,
+            'vat' => 0,
+            'sum_inc_vat' => 5,
+        ]);
+
+        $result = Invoice::fillMissingCategoriesFromContactHistory();
+
+        $this->assertSame(1, $result['contacts']);
+        $this->assertSame(1, $result['invoices']);
+        $this->assertSame((int) $it->getKey(), (int) $missing->fresh()?->expense_type_id);
+        $this->assertNull($lonely->fresh()?->expense_type_id);
+        $this->assertSame('expense:'.$it->getKey(), $contact->fresh()?->default_finance_type);
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

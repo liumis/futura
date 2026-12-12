@@ -1051,7 +1051,10 @@ class BankStatements extends Page implements HasForms
 
     public function updateFinanceCategory(int $invoiceId, ?string $value): void
     {
-        Invoice::query()->findOrFail($invoiceId)->applyFinanceCategory($value);
+        $value = filled($value) ? trim((string) $value) : null;
+        Invoice::query()
+            ->findOrFail($invoiceId)
+            ->applyFinanceCategory($value, propagateToContactSiblings: $value !== null);
     }
 
     /**

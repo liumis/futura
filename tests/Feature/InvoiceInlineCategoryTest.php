@@ -499,6 +499,91 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame('BO-BK-20', $product->fresh()->product_code);
     }
 
+    public function test_inline_category_propagates_to_sibling_invoices(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Inline Prop Co',
+            'company_id' => 'INL-PROP',
+            'company_address' => 'Vilnius',
+        ]);
+        $expense = ExpenseType::query()->create(['name' => 'Transportas']);
+
+        $a = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-INL-A',
+            'invoice_date' => '2026-11-01',
+            'upload_date' => '2026-11-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+        $b = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-INL-B',
+            'invoice_date' => '2026-11-02',
+            'upload_date' => '2026-11-02',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 20,
+            'vat' => 0,
+            'sum_inc_vat' => 20,
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->call('updateFinanceCategory', $a->getKey(), 'expense:'.$expense->getKey())
+            ->assertOk();
+
+        $this->assertSame((int) $expense->getKey(), (int) $a->fresh()?->expense_type_id);
+        $this->assertSame((int) $expense->getKey(), (int) $b->fresh()?->expense_type_id);
+        $this->assertSame('expense:'.$expense->getKey(), $contact->fresh()?->default_finance_type);
+    }
+
+    public function test_fill_missing_from_suppliers_action_fills_siblings(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Fill Action Co',
+            'company_id' => 'FILL-1',
+            'company_address' => 'Vilnius',
+        ]);
+        $expense = ExpenseType::query()->create(['name' => 'Paslaugos']);
+
+        Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-FILL-OK',
+            'invoice_date' => '2026-11-01',
+            'upload_date' => '2026-11-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+            'expense_type_id' => $expense->getKey(),
+        ]);
+        $missing = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-FILL-MISS',
+            'invoice_date' => '2026-11-02',
+            'upload_date' => '2026-11-02',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 30,
+            'vat' => 0,
+            'sum_inc_vat' => 30,
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->assertActionExists('fillMissingCategoriesFromSuppliers')
+            ->callAction('fillMissingCategoriesFromSuppliers')
+            ->assertOk()
+            ->assertNotified();
+
+        $this->assertSame((int) $expense->getKey(), (int) $missing->fresh()?->expense_type_id);
+    }
+
     public function test_missing_category_filter_lists_uncategorized_invoices_across_months(): void
     {
         $admin = $this->actingAsAdmin();

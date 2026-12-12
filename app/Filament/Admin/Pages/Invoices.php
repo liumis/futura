@@ -386,6 +386,7 @@ class Invoices extends Page implements HasForms
             $this->massMarkAsPaidAction(),
             $this->massSendEmailAction(),
             $this->massChangeCategoryAction(),
+            $this->fillMissingCategoriesFromSuppliersAction(),
         ];
     }
 
@@ -679,12 +680,48 @@ class Invoices extends Page implements HasForms
                 }
 
                 foreach ($invoices as $invoice) {
-                    $invoice->applyFinanceCategory($value);
+                    // Mass apply only selected rows; sibling fill is the dedicated action.
+                    $invoice->applyFinanceCategory($value, propagateToContactSiblings: false);
                 }
 
                 Notification::make()
                     ->title('Category updated')
                     ->body($invoices->count().' invoice(s) updated.')
+                    ->success()
+                    ->send();
+            });
+    }
+
+    public function fillMissingCategoriesFromSuppliersAction(): Action
+    {
+        return Action::make('fillMissingCategoriesFromSuppliers')
+            ->label('Fill missing from suppliers')
+            ->icon('heroicon-o-sparkles')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading('Fill missing categories from suppliers?')
+            ->modalDescription('For each supplier that already has a default category or at least one categorized invoice, apply that category to all their uncategorized invoices.')
+            ->modalSubmitActionLabel('Fill missing')
+            ->action(function (): void {
+                $result = Invoice::fillMissingCategoriesFromContactHistory();
+
+                if ($result['invoices'] === 0) {
+                    Notification::make()
+                        ->title('Nothing to fill')
+                        ->body('No uncategorized invoices had a supplier default or sibling category.')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Missing categories filled')
+                    ->body(sprintf(
+                        '%d invoice(s) across %d supplier(s).',
+                        $result['invoices'],
+                        $result['contacts'],
+                    ))
                     ->success()
                     ->send();
             });
@@ -2694,7 +2731,9 @@ class Invoices extends Page implements HasForms
 
     public function updateFinanceCategory(int $invoiceId, ?string $value): void
     {
-        $this->resolveInvoiceRecord($invoiceId)->applyFinanceCategory($value);
+        $value = filled($value) ? trim((string) $value) : null;
+        $invoice = $this->resolveInvoiceRecord($invoiceId);
+        $invoice->applyFinanceCategory($value, propagateToContactSiblings: $value !== null);
     }
 
     #[Renderless]
