@@ -51,6 +51,9 @@ class Contact extends Model
         return max(0, (int) $this->payment_term);
     }
 
+    /**
+     * @return HasMany<Invoice, $this>
+     */
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
@@ -144,6 +147,7 @@ class Contact extends Model
             return $default;
         }
 
+        /** @var Invoice|null $sibling */
         $sibling = $this->invoices()
             ->whereNull('gl_generated_type')
             ->where(function ($query): void {
@@ -165,7 +169,7 @@ class Contact extends Model
      */
     public function applyFinanceCategoryToUncategorizedInvoices(string $value, ?int $exceptInvoiceId = null): int
     {
-        if (! Invoice::isValidFinanceCategoryValue($value) || $value === '' || $value === null) {
+        if ($value === '' || ! Invoice::isValidFinanceCategoryValue($value)) {
             return 0;
         }
 
