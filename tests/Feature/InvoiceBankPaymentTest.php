@@ -74,6 +74,36 @@ class InvoiceBankPaymentTest extends TestCase
             ->assertActionDisabled('makeBankPayment');
     }
 
+    public function test_selecting_invoice_enables_set_category_in_toolbar(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $contact = Contact::query()->create([
+            'company_name' => 'Supplier UAB',
+            'company_id' => '123',
+            'company_address' => 'Vilnius',
+        ]);
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'SF-CAT-SEL',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+
+        Livewire::test(Invoices::class)
+            ->set('filters.month', 'any')
+            ->assertSee('Select invoices for bulk actions')
+            ->assertActionDisabled('massChangeCategory')
+            ->set('selectedInvoiceIds', [(string) $invoice->getKey()])
+            ->assertSee('1 selected')
+            ->assertSee('Set category (1)')
+            ->assertActionEnabled('massChangeCategory');
+    }
+
     public function test_selecting_invoice_fills_pay_now_amount_for_partial_edit(): void
     {
         $admin = $this->actingAsAdmin();

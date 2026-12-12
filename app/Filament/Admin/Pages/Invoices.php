@@ -381,13 +381,27 @@ class Invoices extends Page implements HasForms
                 ->color('gray')
                 ->tooltip('Upload a supplier / incoming invoice PDF')
                 ->url(NewInvoice::getUrl()),
-            $this->makeBankPaymentAction(),
-            $this->exportSelectedExcelAction(),
-            $this->massMarkAsPaidAction(),
-            $this->massSendEmailAction(),
-            $this->massChangeCategoryAction(),
             $this->fillMissingCategoriesFromSuppliersAction(),
+            // Selection-dependent actions render above the table so Livewire remorphs
+            // disabled/label state with the checkbox selection (page header can stay stale).
         ];
+    }
+
+    /**
+     * @return list<Action>
+     */
+    public function selectionToolbarActions(): array
+    {
+        return array_map(
+            fn (Action $action): Action => $this->cacheAction($action),
+            [
+                $this->makeBankPaymentAction(),
+                $this->exportSelectedExcelAction(),
+                $this->massMarkAsPaidAction(),
+                $this->massSendEmailAction(),
+                $this->massChangeCategoryAction(),
+            ],
+        );
     }
 
     public function exportSelectedExcelAction(): Action

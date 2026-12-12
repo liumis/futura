@@ -290,6 +290,23 @@
                 (cap {{ $this->invoiceListCap() }}). Narrow Month or search — loading everything times out behind Cloudflare.
             </div>
         @endif
+        <div
+            class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            wire:key="invoice-selection-toolbar-{{ $this->selectedInvoiceCount() }}"
+        >
+            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                @if ($this->selectedInvoiceCount() > 0)
+                    {{ $this->selectedInvoiceCount() }} selected
+                @else
+                    Select invoices for bulk actions
+                @endif
+            </span>
+            <div class="ms-auto flex flex-wrap items-center gap-2">
+                @foreach ($this->selectionToolbarActions() as $selectionAction)
+                    {{ $selectionAction }}
+                @endforeach
+            </div>
+        </div>
         <table class="invoice-table invoices-table w-full text-sm">
             <colgroup>
                 <col class="inv-col-check" />
