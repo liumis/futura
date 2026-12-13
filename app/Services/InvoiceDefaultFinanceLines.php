@@ -83,6 +83,45 @@ class InvoiceDefaultFinanceLines
     }
 
     /**
+     * Build default lines from unsaved form amounts / category (does not persist).
+     *
+     * @param  array{sum_without_vat?: mixed, vat?: mixed, sum_inc_vat?: mixed, finance_type?: mixed}  $form
+     * @return array<string, array{name: string, invoice_code_id: int, name_select: int, debit: float, credit: float}>
+     */
+    public static function buildForFormFromState(Invoice $invoice, array $form): array
+    {
+        $working = $invoice->replicate();
+        $working->id = $invoice->getKey();
+        $working->exists = true;
+
+        if (array_key_exists('sum_without_vat', $form)) {
+            $working->sum_without_vat = round((float) $form['sum_without_vat'], 2);
+        }
+        if (array_key_exists('vat', $form)) {
+            $working->vat = round((float) $form['vat'], 2);
+        }
+        if (array_key_exists('sum_inc_vat', $form)) {
+            $working->sum_inc_vat = round((float) $form['sum_inc_vat'], 2);
+        }
+
+        if (isset($form['finance_type']) && is_string($form['finance_type'])) {
+            $working->forceFill(Invoice::parseFinanceTypeFilterValue($form['finance_type']));
+        }
+
+        $working->unsetRelation('expenseType');
+        $working->unsetRelation('incomeType');
+        $working->unsetRelation('order');
+        $working->loadMissing([
+            'expenseType.invoiceCode',
+            'incomeType',
+            'order.orderItems.product.productType',
+            'order.orderItems.product.color.collection',
+        ]);
+
+        return self::buildForForm($working);
+    }
+
+    /**
      * Persist default finance lines. Skips when lines already exist unless $force is true.
      * Skips GL-generated payroll carriers and own-account transfers.
      */
@@ -146,6 +185,7 @@ class InvoiceDefaultFinanceLines
         Invoice::query()
             ->whereNull('gl_generated_type')
             ->where(fn ($q) => $q->where('is_own_account', false)->orWhereNull('is_own_account'))
+            ->where(fn ($q) => $q->whereNotNull('income_type_id')->orWhereNotNull('expense_type_id'))
             ->whereDoesntHave('financeLines')
             ->when($fromDate, fn ($q) => $q->whereDate('invoice_date', '>=', $fromDate))
             ->orderBy('id')

@@ -736,6 +736,82 @@ class BankStatementsInvoiceLinkTest extends TestCase
         $this->assertFalse(Schema::hasColumn('bank_statement_transactions', 'is_own_account'));
     }
 
+    public function test_linked_invoice_date_stack_shows_statement_sharepoint_quick_view_and_edit(): void
+    {
+        $this->seedCompanyAccounts();
+
+        $import = BankStatementImport::query()->create([
+            'original_filename' => 'seb.xml',
+            'transaction_count' => 1,
+            'imported_count' => 1,
+            'skipped_count' => 0,
+            'sharepoint_web_url' => 'https://sharepoint.example/statements/seb.xml',
+            'sharepoint_path' => 'statements/seb.xml',
+        ]);
+        $contact = Contact::query()->create([
+            'company_name' => 'Stack Co',
+            'company_id' => 'STACK-1',
+            'company_address' => 'Vilnius',
+        ]);
+        $invoice = Invoice::query()->create([
+            'contact_id' => $contact->getKey(),
+            'invoice_number' => 'INV-STACK-1',
+            'invoice_date' => '2026-10-31',
+            'upload_date' => '2026-11-01',
+            'uploaded_by' => $this->admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 0,
+            'sum_inc_vat' => 100,
+            'sharepoint_web_url' => 'https://sharepoint.example/invoices/INV-STACK-1.pdf',
+        ]);
+        BankStatementTransaction::query()->create([
+            'bank_statement_import_id' => $import->getKey(),
+            'fingerprint' => bin2hex(random_bytes(16)),
+            'month_key' => '2026-11',
+            'booking_date' => '2026-11-26',
+            'direction' => BankStatementDirection::Debit,
+            'amount' => 100,
+            'currency' => 'EUR',
+            'account_iban' => 'LT117044090110985504',
+            'counterpart_name' => 'Stack Co',
+            'description' => 'INV-STACK-1',
+            'invoice_id' => $invoice->getKey(),
+        ]);
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(BankStatements::class)
+            ->set('filters.month', 'any')
+            ->assertSee('INV-STACK-1')
+            ->assertSeeHtml('https://sharepoint.example/statements/seb.xml')
+            ->assertSeeHtml('title="statements/seb.xml"')
+            ->assertSeeHtml('https://sharepoint.example/invoices/INV-STACK-1.pdf')
+            ->assertSeeHtml('Open invoice INV-STACK-1 on SharePoint')
+            ->assertSeeHtml('wire:click="mountAction(\'invoiceQuickView\', { invoiceId: '.$invoice->getKey().' })')
+            ->assertSeeHtml('wire:click="mountAction(\'invoiceDetails\', { invoiceId: '.$invoice->getKey().' })')
+            ->assertSeeHtml('Edit invoice INV-STACK-1')
+            ->callAction('invoiceDetails', data: [
+                'contact_id' => $contact->getKey(),
+                'invoice_number' => 'INV-STACK-1',
+                'invoice_date' => '2026-10-31',
+                'sum_without_vat' => 100,
+                'vat' => 0,
+                'deductible_vat' => 0,
+                'sum_inc_vat' => 100,
+                'currency' => 'EUR',
+                'payment_term' => 14,
+                'paid_amount' => 100,
+                'paid' => true,
+                'finance_type' => null,
+                'private_provider' => false,
+                'comment' => 'Edited from bank statements',
+            ], arguments: ['invoiceId' => $invoice->getKey()])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('Edited from bank statements', $invoice->fresh()?->comment);
+    }
+
     private function seedCompanyAccounts(): void
     {
         CompanySetting::instance()->update([

@@ -3974,8 +3974,14 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .bank-statements-table .bs-date-stack__file {
     display: inline-flex;
+    align-items: center;
     margin-top: 0.1rem;
+    margin-inline-end: 0.15rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: #94a3b8;
+    cursor: pointer;
 }
 
 .bank-statements-table .bs-date-stack__file:hover {

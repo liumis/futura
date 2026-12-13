@@ -382,6 +382,7 @@ class Invoices extends Page implements HasForms
                 ->tooltip('Upload a supplier / incoming invoice PDF')
                 ->url(NewInvoice::getUrl()),
             $this->fillMissingCategoriesFromSuppliersAction(),
+            $this->prefillLedgerAction(),
             // Selection-dependent actions render above the table so Livewire remorphs
             // disabled/label state with the checkbox selection (page header can stay stale).
         ];
@@ -735,6 +736,41 @@ class Invoices extends Page implements HasForms
                         '%d invoice(s) across %d supplier(s).',
                         $result['invoices'],
                         $result['contacts'],
+                    ))
+                    ->success()
+                    ->send();
+            });
+    }
+
+    public function prefillLedgerAction(): Action
+    {
+        return Action::make('prefillLedger')
+            ->label('Prefill ledger')
+            ->icon('heroicon-o-queue-list')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading('Prefill missing ledger lines?')
+            ->modalDescription('For invoices that already have a category (sales or purchase type) but no ledger lines, generate the default journal. Purchases use the mapped expense account (Transportas, IT, …) plus VAT and suppliers. Existing lines are not changed.')
+            ->modalSubmitActionLabel('Prefill')
+            ->action(function (): void {
+                $result = InvoiceDefaultFinanceLines::applyMissing();
+
+                if ($result['invoices'] === 0) {
+                    Notification::make()
+                        ->title('Nothing to prefill')
+                        ->body('Every categorized invoice already has ledger lines, or still has no category.')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Ledger prefilled')
+                    ->body(sprintf(
+                        '%d invoice(s) · %d line(s).',
+                        $result['invoices'],
+                        $result['lines'],
                     ))
                     ->success()
                     ->send();
@@ -2370,16 +2406,22 @@ class Invoices extends Page implements HasForms
                     ->schema([
                         Actions::make([
                             Action::make('addDefaultLines')
-                                ->label('Add default lines')
+                                ->label('Prefill ledger')
                                 ->icon('heroicon-o-queue-list')
                                 ->color('gray')
                                 ->button()
                                 ->action(function (Get $get, Set $set): void {
                                     $invoice = $this->resolveInvoiceRecord($this->mountedInvoiceId());
-                                    $set('lines', InvoiceDefaultFinanceLines::buildForForm($invoice));
+                                    $set('lines', InvoiceDefaultFinanceLines::buildForFormFromState($invoice, [
+                                        'finance_type' => $get('finance_type'),
+                                        'sum_without_vat' => $get('sum_without_vat'),
+                                        'vat' => $get('vat'),
+                                        'sum_inc_vat' => $get('sum_inc_vat'),
+                                    ]));
 
                                     Notification::make()
-                                        ->title('Default lines added')
+                                        ->title('Ledger prefilled')
+                                        ->body('Based on the current category and amounts. Save the invoice to keep the lines.')
                                         ->success()
                                         ->send();
                                 }),

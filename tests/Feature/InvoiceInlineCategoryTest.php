@@ -539,6 +539,8 @@ class InvoiceInlineCategoryTest extends TestCase
         $this->assertSame((int) $expense->getKey(), (int) $a->fresh()?->expense_type_id);
         $this->assertSame((int) $expense->getKey(), (int) $b->fresh()?->expense_type_id);
         $this->assertSame('expense:'.$expense->getKey(), $contact->fresh()?->default_finance_type);
+        $this->assertGreaterThan(0, $a->fresh()?->financeLines()->count());
+        $this->assertGreaterThan(0, $b->fresh()?->financeLines()->count());
     }
 
     public function test_fill_missing_from_suppliers_action_fills_siblings(): void
@@ -577,6 +579,7 @@ class InvoiceInlineCategoryTest extends TestCase
 
         Livewire::test(Invoices::class)
             ->assertActionExists('fillMissingCategoriesFromSuppliers')
+            ->assertActionExists('prefillLedger')
             ->callAction('fillMissingCategoriesFromSuppliers')
             ->assertOk()
             ->assertNotified();

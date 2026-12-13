@@ -45,6 +45,7 @@ use App\Support\UploadLimits;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -58,9 +59,11 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -2704,11 +2707,14 @@ class BankStatements extends Page implements HasForms
                 $actions = [];
 
                 $actions[] = Action::make('editFromQuickView')
-                    ->label('Open in Invoices')
+                    ->label('Edit')
                     ->icon('heroicon-o-pencil-square')
                     ->color('primary')
-                    ->url($this->invoiceEditUrl($invoice))
-                    ->openUrlInNewTab();
+                    ->action(function () use ($invoice): void {
+                        $this->replaceMountedAction('invoiceDetails', [
+                            'invoiceId' => $invoice->getKey(),
+                        ]);
+                    });
 
                 $pdfUrl = $invoice->primarySharepointUrl();
                 if (filled($pdfUrl)) {
@@ -2726,6 +2732,12 @@ class BankStatements extends Page implements HasForms
                         ->url(OrderResource::getUrl('edit', ['record' => $invoice->order_id]))
                         ->openUrlInNewTab();
                 }
+
+                $actions[] = Action::make('openInInvoicesFromQuickView')
+                    ->label('Open in Invoices')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url($this->invoiceEditUrl($invoice))
+                    ->openUrlInNewTab();
 
                 return $actions;
             })
@@ -2746,6 +2758,260 @@ class BankStatements extends Page implements HasForms
                         'invoice' => $invoice,
                     ])->render()
                 );
+            });
+    }
+
+    public function invoiceDetailsAction(): Action
+    {
+        return Action::make('invoiceDetails')
+            ->modalHeading(function (array $arguments): string {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+
+                return 'Edit invoice'.(filled($invoice->invoice_number) ? ' — '.$invoice->invoice_number : ' #'.$invoice->getKey());
+            })
+            ->modalSubmitActionLabel(function (array $arguments): string {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+
+                return $invoice->isDraft() ? 'Confirm & publish' : 'Save';
+            })
+            ->modalCancelActionLabel('Cancel')
+            ->modalWidth('5xl')
+            ->extraModalFooterActions(function (array $arguments): array {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+                $actions = [];
+
+                $fileUrl = $invoice->primarySharepointUrl();
+                if (filled($fileUrl)) {
+                    $actions[] = Action::make('openSharepointFromEdit')
+                        ->label('Open on SharePoint')
+                        ->icon('heroicon-o-document-text')
+                        ->url((string) $fileUrl)
+                        ->openUrlInNewTab();
+                }
+
+                $actions[] = Action::make('openInInvoicesFromEdit')
+                    ->label('Open in Invoices')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url($this->invoiceEditUrl($invoice))
+                    ->openUrlInNewTab();
+
+                return $actions;
+            })
+            ->schema([
+                Section::make('Assignment')
+                    ->description('Who the invoice belongs to.')
+                    ->schema([
+                        Select::make('contact_id')
+                            ->label('Company / supplier')
+                            ->options(fn (): array => Contact::query()->orderBy('company_name')->pluck('company_name', 'id')->all())
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->native(false)
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state, Set $set): void {
+                                $contact = Contact::query()->find($state);
+                                $set('private_provider', (bool) ($contact?->private_provider));
+                                $defaultCategory = $contact?->defaultFinanceTypeValue();
+                                if ($defaultCategory !== null) {
+                                    $set('finance_type', $defaultCategory);
+                                }
+                            }),
+                    ])
+                    ->columnSpanFull(),
+
+                Section::make('Invoice')
+                    ->description('Number, date, and amounts.')
+                    ->schema([
+                        TextInput::make('invoice_number')
+                            ->label('Invoice no')
+                            ->maxLength(255),
+
+                        DatePicker::make('invoice_date')
+                            ->label('Invoice date')
+                            ->required()
+                            ->native(false),
+
+                        TextInput::make('sum_without_vat')
+                            ->label('Sum without VAT')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->required(),
+
+                        TextInput::make('vat')
+                            ->label('VAT')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->required(),
+
+                        TextInput::make('deductible_vat')
+                            ->label('Deductible VAT')
+                            ->helperText('Defaults to VAT; change for FR0600 atskaitomas PVM.')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->required(),
+
+                        TextInput::make('sum_inc_vat')
+                            ->label('Sum inc. VAT')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->required(),
+
+                        Select::make('currency')
+                            ->label('Currency')
+                            ->options(fn (Get $get): array => Currency::selectOptions(
+                                is_string($get('currency') ?? null) ? (string) $get('currency') : null,
+                            ))
+                            ->required()
+                            ->searchable()
+                            ->preload()
+                            ->native(false),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
+
+                Section::make('Payment')
+                    ->description('Due term and settlement.')
+                    ->schema([
+                        TextInput::make('payment_term')
+                            ->label('Payment term')
+                            ->numeric()
+                            ->minValue(0)
+                            ->suffix('days'),
+
+                        TextInput::make('paid_amount')
+                            ->label('Paid amount')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01),
+
+                        Checkbox::make('paid')
+                            ->label('Paid in full')
+                            ->inline(false),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
+
+                Section::make('Classification')
+                    ->description('Finance category and notes.')
+                    ->schema([
+                        Select::make('finance_type')
+                            ->label('Category')
+                            ->options(fn (): array => Invoice::financeCategorySelectOptions())
+                            ->searchable()
+                            ->preload()
+                            ->native(false),
+
+                        Checkbox::make('private_provider')
+                            ->label('Private provider (GPM312)')
+                            ->inline(false),
+
+                        Textarea::make('comment')
+                            ->label('Comment')
+                            ->rows(2)
+                            ->maxLength(1000)
+                            ->columnSpanFull(),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull(),
+            ])
+            ->fillForm(function (array $arguments): array {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+
+                return [
+                    'contact_id' => $invoice->contact_id,
+                    'invoice_number' => $invoice->invoice_number,
+                    'invoice_date' => optional($invoice->invoice_date)?->toDateString(),
+                    'sum_without_vat' => (float) $invoice->sum_without_vat,
+                    'vat' => (float) $invoice->vat,
+                    'deductible_vat' => $invoice->deductibleVatAmount(),
+                    'sum_inc_vat' => (float) $invoice->sum_inc_vat,
+                    'currency' => $invoice->currencyCode(),
+                    'payment_term' => $invoice->payment_term,
+                    'paid_amount' => (float) $invoice->paid_amount,
+                    'paid' => (bool) $invoice->paid,
+                    'finance_type' => $invoice->storedFinanceTypeValue(),
+                    'private_provider' => (bool) $invoice->private_provider,
+                    'comment' => $invoice->comment,
+                ];
+            })
+            ->action(function (array $data, array $arguments): void {
+                $invoice = $this->resolveInvoiceForQuickView($arguments['invoiceId'] ?? null);
+                $wasDraft = $invoice->isDraft();
+                $published = false;
+
+                $invoiceNumber = filled($data['invoice_number'] ?? null) ? trim((string) $data['invoice_number']) : null;
+                if ($invoiceNumber !== null) {
+                    $duplicate = Invoice::query()
+                        ->where('invoice_number', $invoiceNumber)
+                        ->whereKeyNot($invoice->getKey())
+                        ->exists();
+                    if ($duplicate) {
+                        Notification::make()
+                            ->title('Invoice number already exists')
+                            ->body('Choose a different invoice number.')
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+                }
+
+                $financeType = isset($data['finance_type']) && is_string($data['finance_type'])
+                    ? $data['finance_type']
+                    : null;
+                if ($financeType === '') {
+                    $financeType = null;
+                }
+
+                try {
+                    DB::transaction(function () use ($invoice, $data, $invoiceNumber, $wasDraft, $financeType, &$published): void {
+                        $invoice->forceFill([
+                            'contact_id' => filled($data['contact_id'] ?? null) ? (int) $data['contact_id'] : null,
+                            'invoice_number' => $invoiceNumber,
+                            'invoice_date' => $data['invoice_date'] ?? $invoice->invoice_date,
+                            'sum_without_vat' => round((float) ($data['sum_without_vat'] ?? 0), 2),
+                            'vat' => round((float) ($data['vat'] ?? 0), 2),
+                            'deductible_vat' => round((float) ($data['deductible_vat'] ?? $data['vat'] ?? 0), 2),
+                            'sum_inc_vat' => round((float) ($data['sum_inc_vat'] ?? 0), 2),
+                            'currency' => Currency::normalize(
+                                isset($data['currency']) && is_string($data['currency']) ? $data['currency'] : null,
+                            ),
+                            'payment_term' => Invoice::resolvePaymentTerm($data['payment_term'] ?? null),
+                            'paid_amount' => round((float) ($data['paid_amount'] ?? 0), 2),
+                            'paid' => (bool) ($data['paid'] ?? false),
+                            'private_provider' => (bool) ($data['private_provider'] ?? false),
+                            'comment' => filled($data['comment'] ?? null) ? trim((string) $data['comment']) : null,
+                        ])->save();
+
+                        $invoice->applyFinanceCategory($financeType, propagateToContactSiblings: false);
+
+                        $invoice->refresh();
+                        if ($wasDraft && $invoice->isReadyToPublish()) {
+                            $invoice->forceFill(['is_draft' => false])->save();
+                            $published = true;
+                            if ($invoice->contact_id !== null) {
+                                Contact::query()->find($invoice->contact_id)?->rememberDefaultCategoryFromInvoice($invoice);
+                            }
+                        }
+                    });
+                } catch (UniqueConstraintViolationException) {
+                    Notification::make()
+                        ->title('Invoice number already exists')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title($published ? 'Invoice confirmed' : 'Invoice saved')
+                    ->success()
+                    ->send();
             });
     }
 

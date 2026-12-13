@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Support\ReportListLinks;
+use App\Services\InvoiceDefaultFinanceLines;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -856,6 +857,10 @@ class Invoice extends Model
         $this->loadMissing('contact');
         $fresh = $this->fresh() ?? $this;
         $this->contact?->rememberDefaultCategoryFromInvoice($fresh);
+
+        if ($value !== null && ! $fresh->is_own_account) {
+            InvoiceDefaultFinanceLines::apply($fresh);
+        }
 
         if ($propagateToContactSiblings && $value !== null && $this->contact) {
             $this->contact->applyFinanceCategoryToUncategorizedInvoices(

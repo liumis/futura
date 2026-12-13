@@ -412,14 +412,47 @@
                                             </a>
                                         @endif
                                         @if ($transaction->invoice)
-                                            <a
-                                                href="{{ $this->invoiceEditUrl($transaction->invoice) }}"
+                                            @php($invoiceSharepointUrl = $transaction->invoice->displayFileUrl())
+                                            @if (filled($invoiceSharepointUrl))
+                                                <a
+                                                    href="{{ $invoiceSharepointUrl }}"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    title="Open invoice {{ $transaction->invoice->displayNumber() }} on SharePoint"
+                                                    class="bs-date-stack__file"
+                                                >
+                                                    <x-heroicon-o-arrow-top-right-on-square class="h-3.5 w-3.5" />
+                                                </a>
+                                            @endif
+                                            <button
+                                                type="button"
+                                                wire:click="mountAction('invoiceQuickView', { invoiceId: {{ $transaction->invoice->getKey() }} })"
+                                                title="Quick view invoice {{ $transaction->invoice->displayNumber() }}"
+                                                class="bs-date-stack__file"
+                                            >
+                                                <x-heroicon-o-eye class="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                wire:click="mountAction('invoiceDetails', { invoiceId: {{ $transaction->invoice->getKey() }} })"
                                                 title="Edit invoice {{ $transaction->invoice->displayNumber() }}"
                                                 class="bs-date-stack__file"
                                             >
                                                 <x-heroicon-o-pencil-square class="h-3.5 w-3.5" />
-                                            </a>
+                                            </button>
                                         @elseif ($transaction->document)
+                                            @php($documentSharepointUrl = $transaction->document->displayFileUrl())
+                                            @if (filled($documentSharepointUrl))
+                                                <a
+                                                    href="{{ $documentSharepointUrl }}"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    title="Open document {{ $transaction->document->name }} on SharePoint"
+                                                    class="bs-date-stack__file"
+                                                >
+                                                    <x-heroicon-o-arrow-top-right-on-square class="h-3.5 w-3.5" />
+                                                </a>
+                                            @endif
                                             <a
                                                 href="{{ $this->documentEditUrl($transaction->document) }}"
                                                 title="Edit document {{ $transaction->document->name }}"

@@ -32,7 +32,7 @@ class LedgerMvpTest extends TestCase
         $this->user = User::factory()->create(['email' => 'ledger-mvp@example.com']);
         $this->actingAs($this->user);
 
-        foreach (['2410', '2441', '4430', '4492', '5000', '5001', '2040', '6000', '6304', '4480', '4481', '4482', '6401', '6208'] as $code) {
+        foreach (['2410', '2441', '4430', '4492', '5000', '5001', '2040', '6000', '6304', '4480', '4481', '4482', '6401', '6208', '6312'] as $code) {
             InvoiceCode::query()->create(['code' => $code, 'name' => $code]);
         }
 
@@ -100,6 +100,64 @@ class LedgerMvpTest extends TestCase
         $this->assertSame(100.0, (float) $byCode['6208']->debit);
         $this->assertSame(21.0, (float) $byCode['2441']->debit);
         $this->assertSame(121.0, (float) $byCode['4430']->credit);
+    }
+
+    public function test_purchase_lines_use_it_account_for_it_expense_type(): void
+    {
+        $expense = ExpenseType::query()->create(['name' => 'IT']);
+        ExpenseTypeAccountMapper::syncDefaults();
+        $expense->refresh();
+
+        $invoice = $this->makeInvoice([
+            'contact_id' => $this->makeContact('Anthropic', '9')->id,
+            'invoice_number' => 'IT-1',
+            'invoice_date' => '2026-05-10',
+            'sum_without_vat' => 50,
+            'vat' => 0,
+            'sum_inc_vat' => 50,
+            'sum_inc_vat_eur' => 50,
+            'expense_type_id' => $expense->id,
+        ]);
+
+        InvoiceDefaultFinanceLines::apply($invoice);
+        $invoice->load('financeLines.invoiceCode');
+        $byCode = $invoice->financeLines->keyBy(fn ($line) => $line->invoiceCode->code);
+
+        $this->assertSame(50.0, (float) $byCode['6312']->debit);
+        $this->assertSame(50.0, (float) $byCode['4430']->credit);
+        $this->assertFalse($byCode->has('2441'));
+    }
+
+    public function test_apply_missing_skips_uncategorized_and_fills_categorized(): void
+    {
+        $expense = ExpenseType::query()->create(['name' => 'Transportas']);
+        ExpenseTypeAccountMapper::syncDefaults();
+        $expense->refresh();
+        $contact = $this->makeContact('Fuel UAB', '11');
+
+        $missing = $this->makeInvoice([
+            'contact_id' => $contact->id,
+            'invoice_number' => 'NO-CAT',
+            'invoice_date' => '2026-03-15',
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+        ]);
+        $ready = $this->makeInvoice([
+            'contact_id' => $contact->id,
+            'invoice_number' => 'HAS-CAT',
+            'invoice_date' => '2026-03-16',
+            'sum_without_vat' => 20,
+            'vat' => 0,
+            'sum_inc_vat' => 20,
+            'expense_type_id' => $expense->id,
+        ]);
+
+        $result = InvoiceDefaultFinanceLines::applyMissing();
+
+        $this->assertSame(1, $result['invoices']);
+        $this->assertSame(0, $missing->fresh()?->financeLines()->count());
+        $this->assertSame(2, $ready->fresh()?->financeLines()->count());
     }
 
     public function test_sales_lines_still_use_customers_revenue_vat(): void
