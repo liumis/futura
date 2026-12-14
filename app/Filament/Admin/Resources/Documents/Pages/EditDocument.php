@@ -67,6 +67,7 @@ class EditDocument extends EditRecord
             $this->halt();
         }
 
+        $this->captureDocumentBodyPdf();
         $this->pendingLocalUploads = array_values(array_unique([
             ...$this->normalizeUploadedFilePaths($data['file_path'] ?? null),
             ...$this->generatedPdfPaths,

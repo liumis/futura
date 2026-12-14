@@ -17,6 +17,7 @@ use App\Services\EmployeePaymentReportApprover;
 use App\Services\SharepointDocumentUploader;
 use App\Support\UploadLimits;
 use BackedEnum;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -29,7 +30,6 @@ use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
@@ -273,10 +273,45 @@ class DocumentResource extends Resource
                     ])
                     ->columnSpanFull(),
 
-                Actions::make([
-                    CreatesBrandedDocumentPdf::createPdfFormAction(),
-                ])
+                Forms\Components\RichEditor::make('document_body')
+                    ->label('Text')
+                    ->helperText('Type the document here, or upload a file above. The preview below updates when you leave this field. On save, the text is stored as a branded PDF.')
+                    ->fileAttachments(false)
+                    ->live(onBlur: true)
+                    ->toolbarButtons([
+                        ['bold', 'italic', 'underline'],
+                        ['h2', 'h3'],
+                        ['alignStart', 'alignCenter', 'alignEnd'],
+                        ['bulletList', 'orderedList'],
+                        ['undo', 'redo'],
+                    ])
+                    ->extraInputAttributes([
+                        'class' => 'ss-create-pdf-editor',
+                        'style' => 'min-height: 16rem;',
+                    ])
+                    ->dehydrated(false)
                     ->visible(fn (?Document $record): bool => $record === null || $record->canAttachFiles())
+                    ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false)
+                    ->columnSpanFull(),
+
+                Forms\Components\ViewField::make('document_body_preview')
+                    ->label('Preview')
+                    ->view('filament.admin.components.generated-pdf-preview')
+                    ->viewData(fn (Get $get): array => [
+                        'url' => CreatesBrandedDocumentPdf::previewUrl(
+                            (string) ($get('name') ?? ''),
+                            $get('document_date'),
+                            $get('document_body'),
+                        ),
+                    ])
+                    ->visible(function (Get $get, ?Document $record): bool {
+                        if ($record !== null && ! $record->canAttachFiles()) {
+                            return false;
+                        }
+
+                        return trim(strip_tags(CreatesBrandedDocumentPdf::editorHtml($get('document_body')))) !== '';
+                    })
+                    ->dehydrated(false)
                     ->columnSpanFull(),
 
                 Forms\Components\Placeholder::make('filename')
@@ -385,7 +420,7 @@ class DocumentResource extends Resource
                         $parts = $labels !== [] ? [implode(', ', $labels)] : [];
 
                         $approvalDate = $record->approval_date;
-                        if ($record->isApproved() && $approvalDate instanceof \Carbon\CarbonInterface) {
+                        if ($record->isApproved() && $approvalDate instanceof CarbonInterface) {
                             $parts[] = $approvalDate->format('Y-m-d H:i:s');
                         } elseif ($record->pendingInternalApproverLabels() !== []) {
                             $parts[] = 'Pending confirmation';

@@ -13,6 +13,7 @@ use App\Services\ActivityLogger;
 use App\Services\BusinessTripAllowanceCalculator;
 use App\Services\BusinessTripAllowanceSepaExporter;
 use App\Services\BusinessTripAllowanceTaxCalculator;
+use App\Services\BusinessTripApprovalNotifier;
 use App\Services\BusinessTripDocumentService;
 use App\Services\BusinessTripExpensesExtractor;
 use App\Support\Money;
@@ -287,19 +288,58 @@ class BusinessTripRequestResource extends Resource
                         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                     ])
                     ->maxSize(UploadLimits::MAX_KILOBYTES)
+                    ->live()
+                    ->openable()
+                    ->downloadable()
                     ->dehydrated(false)
+                    ->columnSpanFull(),
+
+                Forms\Components\ViewField::make('document_upload_preview')
+                    ->hiddenLabel()
+                    ->view('filament.admin.components.business-trip-upload-preview')
+                    ->viewData(fn (Get $get): array => [
+                        'files' => BusinessTripDocumentService::uploadPreviewFiles($get('document_uploads')),
+                    ])
+                    ->visible(fn (Get $get): bool => BusinessTripDocumentService::uploadPreviewFiles($get('document_uploads')) !== [])
+                    ->dehydrated(false)
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('order_preview')
+                    ->label('Order')
+                    ->content(function (?BusinessTripRequest $record): HtmlString {
+                        if ($record === null || ! $record->exists) {
+                            return new HtmlString('<span class="text-sm text-gray-500">The order PDF opens after you save, including while the request is still New.</span>');
+                        }
+
+                        $url = e(route('business-trip-requests.order', $record));
+
+                        return new HtmlString(
+                            '<a href="'.$url.'" target="_blank" rel="noopener" class="text-sm font-medium text-primary-600 underline">Open order</a>'
+                            .'<iframe src="'.$url.'" title="Business trip order" class="mt-3 h-[70vh] w-full rounded-lg border border-gray-200 bg-white"></iframe>'
+                        );
+                    })
                     ->columnSpanFull(),
 
                 Forms\Components\Placeholder::make('existing_documents')
                     ->label('Stored documents')
                     ->content(function (?BusinessTripRequest $record): HtmlString {
                         if ($record === null || ! $record->exists) {
-                            return new HtmlString('<span class="text-sm text-gray-500">Save the trip first, then upload documents.</span>');
+                            return new HtmlString('<span class="text-sm text-gray-500">Files selected above can be previewed before you save. They are stored on SharePoint when the trip is created.</span>');
                         }
 
                         return $record->documentsListHtml();
                     })
                     ->columnSpanFull(),
+
+                Forms\Components\Select::make('confirmed_by')
+                    ->label('Approver')
+                    ->options(fn (): array => BusinessTripApprovalNotifier::approverOptions())
+                    ->default(fn (): ?int => BusinessTripApprovalNotifier::defaultApprover()?->getKey())
+                    ->native(false)
+                    ->searchable()
+                    ->placeholder('General manager')
+                    ->helperText('A confirmation request is sent to the general manager unless you choose someone else.')
+                    ->disabled(fn (?BusinessTripRequest $record): bool => $record?->isLocked() ?? false),
 
                 Forms\Components\Select::make('status')
                     ->options(BusinessTripRequestStatus::options())
@@ -433,6 +473,13 @@ class BusinessTripRequestResource extends Resource
                             ->implode('<br>');
                     })
                     ->placeholder('—'),
+
+                Tables\Columns\TextColumn::make('order_pdf')
+                    ->label('Order')
+                    ->state('View')
+                    ->url(fn (BusinessTripRequest $record): string => route('business-trip-requests.order', $record))
+                    ->openUrlInNewTab()
+                    ->color('primary'),
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()

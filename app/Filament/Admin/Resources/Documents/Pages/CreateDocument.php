@@ -49,6 +49,7 @@ class CreateDocument extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $this->captureDocumentBodyPdf();
         $this->pendingLocalUploads = array_values(array_unique([
             ...$this->normalizeUploadedFilePaths($data['file_path'] ?? null),
             ...$this->generatedPdfPaths,
@@ -116,8 +117,6 @@ class CreateDocument extends CreateRecord
     protected function getFormActions(): array
     {
         return [
-            $this->createPdfFormAction(),
-            $this->previewGeneratedPdfAction(),
             $this->getCreateFormAction(),
             $this->getCreateAndApproveFormAction(),
             ...($this->canCreateAnother() ? [$this->getCreateAnotherFormAction()] : []),

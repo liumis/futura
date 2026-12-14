@@ -9,8 +9,11 @@ use App\Filament\Admin\Resources\BusinessTripRequests\Concerns\AttachesBusinessT
 use App\Models\BusinessTripDailyAllowance;
 use App\Models\BusinessTripRequest;
 use App\Models\Employee;
+use App\Models\User;
 use App\Services\BusinessTripAllowanceCalculator;
 use App\Services\BusinessTripAllowanceTaxCalculator;
+use App\Services\BusinessTripApprovalNotifier;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Carbon;
 
@@ -27,6 +30,7 @@ class CreateBusinessTripRequest extends CreateRecord
         $data = [
             'status' => BusinessTripRequestStatus::New->value,
             'payment_status' => BusinessTripPaymentStatus::Unpaid->value,
+            'confirmed_by' => BusinessTripApprovalNotifier::defaultApprover()?->getKey(),
         ];
 
         $employeeId = (int) request()->query('employee_id');
@@ -55,6 +59,7 @@ class CreateBusinessTripRequest extends CreateRecord
         $data = $this->extractDocumentUploads($data);
         $data['status'] = BusinessTripRequestStatus::New->value;
         $data['payment_status'] = BusinessTripPaymentStatus::Unpaid->value;
+        $data['confirmed_by'] = BusinessTripApprovalNotifier::resolveApproverId($data['confirmed_by'] ?? null);
 
         return $this->withCalculatedAmounts($data);
     }
@@ -64,6 +69,27 @@ class CreateBusinessTripRequest extends CreateRecord
         /** @var BusinessTripRequest $record */
         $record = $this->record;
         $this->storeCapturedTripDocuments($record);
+
+        $record = $record->fresh(['employee', 'confirmedBy']);
+        $notified = BusinessTripApprovalNotifier::notify($record);
+
+        if ($notified instanceof User) {
+            Notification::make()
+                ->title('Confirmation requested')
+                ->body('Sent to '.$notified->displayName().'.')
+                ->success()
+                ->send();
+
+            return;
+        }
+
+        if (blank($record?->confirmed_by)) {
+            Notification::make()
+                ->title('No approver to notify')
+                ->body('No general manager user was found. Choose an approver to send a confirmation request.')
+                ->warning()
+                ->send();
+        }
     }
 
     /**

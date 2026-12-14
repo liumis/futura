@@ -8,6 +8,7 @@ use App\Models\DocumentType;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use RuntimeException;
 use Throwable;
 
@@ -99,7 +100,6 @@ final class BusinessTripDocumentService
     }
 
     /**
-     * @param  mixed  $state
      * @return list<string>
      */
     public static function normalizeUploadPaths(mixed $state): array
@@ -121,6 +121,52 @@ final class BusinessTripDocumentService
         return array_values(array_unique($paths));
     }
 
+    /**
+     * Files selected on the create/edit form, before they are stored on SharePoint.
+     *
+     * @return list<array{name: string, url: string, kind: string}>
+     */
+    public static function uploadPreviewFiles(mixed $state): array
+    {
+        $items = is_array($state) ? array_values($state) : (($state === null || $state === '') ? [] : [$state]);
+        $files = [];
+
+        foreach ($items as $item) {
+            if (is_object($item) && method_exists($item, 'temporaryUrl')) {
+                $name = method_exists($item, 'getClientOriginalName')
+                    ? (string) $item->getClientOriginalName()
+                    : 'Document';
+                $mime = method_exists($item, 'getMimeType') ? (string) $item->getMimeType() : '';
+                $files[] = [
+                    'name' => $name !== '' ? $name : 'Document',
+                    'url' => (string) $item->temporaryUrl(),
+                    'kind' => self::previewKind($mime, $name),
+                ];
+
+                continue;
+            }
+
+            if (! is_string($item) || $item === '') {
+                continue;
+            }
+
+            $path = self::normalizeUploadPath($item);
+            if ($path === null || ! Storage::disk('public')->exists($path)) {
+                continue;
+            }
+
+            $name = basename($path);
+            $mime = (string) (Storage::disk('public')->mimeType($path) ?: '');
+            $files[] = [
+                'name' => $name,
+                'url' => Storage::disk('public')->url($path),
+                'kind' => self::previewKind($mime, $name),
+            ];
+        }
+
+        return $files;
+    }
+
     public static function normalizeUploadPath(mixed $state): ?string
     {
         if ($state === null || $state === '') {
@@ -136,7 +182,7 @@ final class BusinessTripDocumentService
         }
 
         if (is_object($state) && method_exists($state, 'getPathname')) {
-            /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile $state */
+            /** @var TemporaryUploadedFile $state */
             $stored = $state->store('business-trip-uploads', 'public');
 
             return is_string($stored) && $stored !== '' ? $stored : null;
@@ -148,5 +194,21 @@ final class BusinessTripDocumentService
         }
 
         return $path !== '' ? $path : null;
+    }
+
+    private static function previewKind(string $mime, string $name): string
+    {
+        $mime = strtolower($mime);
+        $name = strtolower($name);
+
+        if (str_starts_with($mime, 'image/') || preg_match('/\.(jpe?g|png|webp|gif)$/', $name) === 1) {
+            return 'image';
+        }
+
+        if ($mime === 'application/pdf' || str_ends_with($name, '.pdf')) {
+            return 'pdf';
+        }
+
+        return 'file';
     }
 }

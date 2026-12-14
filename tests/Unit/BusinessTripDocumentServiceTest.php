@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\BusinessTripDocumentService;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BusinessTripDocumentServiceTest extends TestCase
@@ -33,6 +34,23 @@ class BusinessTripDocumentServiceTest extends TestCase
             'business-trip-uploads/a.pdf',
             'business-trip-uploads/b.pdf',
         ], $paths);
+    }
+
+    public function test_upload_preview_files_include_pdf_and_image_urls(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('business-trip-uploads/ticket.pdf', '%PDF-1.4');
+        Storage::disk('public')->put('business-trip-uploads/receipt.png', 'png');
+
+        $files = BusinessTripDocumentService::uploadPreviewFiles([
+            'business-trip-uploads/ticket.pdf',
+            'business-trip-uploads/receipt.png',
+            'business-trip-uploads/missing.pdf',
+        ]);
+
+        $this->assertSame(['ticket.pdf', 'receipt.png'], array_column($files, 'name'));
+        $this->assertSame(['pdf', 'image'], array_column($files, 'kind'));
+        $this->assertStringContainsString('ticket.pdf', $files[0]['url']);
     }
 
     private function refreshDatabase(): void

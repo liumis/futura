@@ -30,7 +30,7 @@ trait CreatesBrandedDocumentPdf
 
         $name = trim((string) ($formState['name'] ?? ''));
         $documentDate = $formState['document_date'] ?? null;
-        $body = $this->richEditorHtml($data['body'] ?? null);
+        $body = self::editorHtml($data['body'] ?? null);
 
         if ($name === '') {
             Notification::make()
@@ -160,7 +160,47 @@ trait CreatesBrandedDocumentPdf
             ));
     }
 
-    private function richEditorHtml(mixed $body): string
+    public function captureDocumentBodyPdf(): void
+    {
+        $formState = method_exists($this->form, 'getRawState')
+            ? $this->form->getRawState()
+            : (is_array($this->data ?? null) ? $this->data : []);
+
+        $path = self::storeBrandedPdf(
+            (string) ($formState['name'] ?? ''),
+            $formState['document_date'] ?? null,
+            self::editorHtml($formState['document_body'] ?? null),
+        );
+
+        if ($path !== null) {
+            $this->generatedPdfPaths[] = $path;
+        }
+    }
+
+    public static function previewUrl(string $name, mixed $documentDate, mixed $body): ?string
+    {
+        $path = self::storeBrandedPdf($name, $documentDate, self::editorHtml($body));
+
+        return $path !== null ? Storage::disk('public')->url($path) : null;
+    }
+
+    public static function storeBrandedPdf(string $name, mixed $documentDate, string $bodyHtml): ?string
+    {
+        if (trim(strip_tags($bodyHtml)) === '') {
+            return null;
+        }
+
+        $binary = BrandedDocumentPdfGenerator::generate($name, $documentDate, $bodyHtml);
+        $relativePath = 'documents/tmp/preview-'.hash('sha256', $binary).'.pdf';
+
+        if (! Storage::disk('public')->exists($relativePath)) {
+            Storage::disk('public')->put($relativePath, $binary);
+        }
+
+        return $relativePath;
+    }
+
+    public static function editorHtml(mixed $body): string
     {
         if (is_string($body)) {
             return $body;

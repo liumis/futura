@@ -9,8 +9,10 @@ use App\Filament\Admin\Resources\BusinessTripRequests\Concerns\AttachesBusinessT
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Models\BusinessTripDailyAllowance;
 use App\Models\BusinessTripRequest;
+use App\Models\User;
 use App\Services\BusinessTripAllowanceCalculator;
 use App\Services\BusinessTripAllowanceTaxCalculator;
+use App\Services\BusinessTripApprovalNotifier;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
@@ -23,6 +25,8 @@ class EditBusinessTripRequest extends EditRecord
     use AttachesBusinessTripDocuments;
 
     protected static string $resource = BusinessTripRequestResource::class;
+
+    protected ?int $approverIdBeforeSave = null;
 
     /**
      * @return array<Action>
@@ -104,6 +108,7 @@ class EditBusinessTripRequest extends EditRecord
     {
         /** @var BusinessTripRequest $record */
         $record = $this->record;
+        $this->approverIdBeforeSave = filled($record->confirmed_by) ? (int) $record->confirmed_by : null;
         $data = $this->extractDocumentUploads($data);
 
         if ($record->isLocked()) {
@@ -215,5 +220,21 @@ class EditBusinessTripRequest extends EditRecord
         $record->unsetRelation('bankStatementTransactions');
         $record->syncPaymentStatusFromBankLinks();
         $this->record->refresh();
+
+        $savedApproverId = filled($this->record->confirmed_by) ? (int) $this->record->confirmed_by : null;
+        if ($this->record->status !== BusinessTripRequestStatus::New
+            || $savedApproverId === null
+            || $savedApproverId === $this->approverIdBeforeSave) {
+            return;
+        }
+
+        $notified = BusinessTripApprovalNotifier::notify($this->record->fresh(['employee']), $savedApproverId);
+        if ($notified instanceof User) {
+            Notification::make()
+                ->title('Confirmation requested')
+                ->body('Sent to '.$notified->displayName().'.')
+                ->success()
+                ->send();
+        }
     }
 }

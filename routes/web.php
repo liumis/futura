@@ -12,12 +12,14 @@ use App\Http\Controllers\DokobitPostbackController;
 use App\Http\Controllers\MicrosoftCalendarOAuthController;
 use App\Http\Controllers\MicrosoftCalendarWebhookController;
 use App\Models\BankStatementImport;
+use App\Models\BusinessTripRequest;
 use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\MailTemplate;
 use App\Models\User;
 use App\Models\WriteOffDocument;
 use App\Services\ActivityLogger;
+use App\Services\BusinessTripOrderPdfGenerator;
 use App\Services\DocumentBinaryStore;
 use App\Services\InvoicePdfGenerator;
 use App\Services\SharepointGraphClient;
@@ -81,6 +83,22 @@ Route::middleware('auth')->group(function (): void {
             'Cache-Control' => 'private, no-store',
         ]);
     })->name('absence-calendar.timesheet-preview');
+
+    Route::get('/business-trip-requests/{businessTripRequest}/order', function (BusinessTripRequest $businessTripRequest) {
+        $user = auth()->user();
+        abort_unless(
+            $user instanceof User && $user->canAccessNavigationGroup('Employees & contracts'),
+            403,
+        );
+
+        $binary = BusinessTripOrderPdfGenerator::generate($businessTripRequest);
+        $filename = 'business-trip-order-'.$businessTripRequest->getKey().'.pdf';
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+        ]);
+    })->name('business-trip-requests.order');
 });
 
 Route::get('/email-template-preview', function () {
@@ -143,13 +161,13 @@ Route::get('/documents/{document}/file', function (Document $document, Request $
         if ($itemId !== '' && $selected !== null) {
             $binary = SharepointGraphClient::make()->downloadItemContent($itemId);
             if ($binary === '') {
-                throw new \RuntimeException('SharePoint returned an empty file.');
+                throw new RuntimeException('SharePoint returned an empty file.');
             }
         } else {
             abort_unless(DocumentBinaryStore::hasFile($document), 404);
             $binary = DocumentBinaryStore::getBinary($document);
         }
-    } catch (\Throwable) {
+    } catch (Throwable) {
         $fallbackUrl = filled($selected['web_url'] ?? null)
             ? (string) $selected['web_url']
             : $document->displayFileUrl();
