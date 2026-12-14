@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\InvoiceCode;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Smalot\PdfParser\Parser;
 
 /**
  * Imports Lithuanian trial-balance / balansas detail into Didžioji knyga
@@ -16,6 +18,8 @@ use RuntimeException;
 class OpeningBalanceImporter
 {
     public const SOURCE_TYPE = 'opening';
+
+    public const DOCUMENT_TYPE_NAME = 'Balansas';
 
     /**
      * @return array{
@@ -34,7 +38,7 @@ class OpeningBalanceImporter
             throw new RuntimeException('File not found: '.$path);
         }
 
-        $parser = new \Smalot\PdfParser\Parser();
+        $parser = new Parser;
         $text = $parser->parseFile($path)->getText();
         $rows = self::parseBalansasText($text);
 
@@ -203,6 +207,31 @@ class OpeningBalanceImporter
     }
 
     /**
+     * Stores the source Balansas PDF in Documents and links it to the opening invoice.
+     */
+    public static function attachSourceDocument(int $invoiceId, string $pdfPath, string $asOfDate): Document
+    {
+        $invoice = Invoice::query()->findOrFail($invoiceId);
+        $document = LocalFileDocumentStore::store(
+            $pdfPath,
+            self::DOCUMENT_TYPE_NAME,
+            'Balansas '.$asOfDate,
+            $asOfDate,
+            'balansas-'.$asOfDate.'.pdf',
+        );
+
+        $invoice->forceFill([
+            'sharepoint_web_url' => $document->sharepoint_web_url,
+            'sharepoint_item_id' => $document->sharepoint_item_id,
+            'sharepoint_path' => $document->sharepoint_path,
+            'sharepoint_files' => $document->sharepoint_files,
+            'comment' => 'Opening balances (balansas) '.$asOfDate.' · Document #'.$document->getKey(),
+        ])->saveQuietly();
+
+        return $document;
+    }
+
+    /**
      * @return list<array{code: string, name: string, amount: float}>
      */
     public static function parseBalansasText(string $text): array
@@ -247,13 +276,13 @@ class OpeningBalanceImporter
         // Futura 2026-03-31 export: a few accounts wrap in a way the generic join misses.
         if (str_contains($text, 'BALANSAS_01') || str_contains($text, 'FUTURA TEXTILES')) {
             $fallbacks = [
-                '1247' => ['Kitų įrenginių, prietaisų ir įrankių įsigijimo savikainos nusidėvėjimas (-)', -1000.29],
-                '3411' => ['Pelno (nuostolių) ataskaitoje pripažintas ataskaitinių metų grynasis pelnas (nuostoliai)', -13602.28],
-                '6304' => ['Darbuotojų darbo užmokestis ir su juo susijusios sąnaudos', 78000.00],
-                '6306' => ['Ilgalaikio materialiojo turto vertės nusidėvėjimo sąnaudos', 1000.29],
+                ['1247', 'Kitų įrenginių, prietaisų ir įrankių įsigijimo savikainos nusidėvėjimas (-)', -1000.29],
+                ['3411', 'Pelno (nuostolių) ataskaitoje pripažintas ataskaitinių metų grynasis pelnas (nuostoliai)', -13602.28],
+                ['6304', 'Darbuotojų darbo užmokestis ir su juo susijusios sąnaudos', 78000.00],
+                ['6306', 'Ilgalaikio materialiojo turto vertės nusidėvėjimo sąnaudos', 1000.29],
             ];
-            foreach ($fallbacks as $code => [$name, $amount]) {
-                if (! isset($rows[$code])) {
+            foreach ($fallbacks as [$code, $name, $amount]) {
+                if (! isset($rows[$code]) && preg_match('/^'.preg_quote($code, '/').'\s/mu', $text) === 1) {
                     $rows[$code] = [
                         'code' => $code,
                         'name' => $name,

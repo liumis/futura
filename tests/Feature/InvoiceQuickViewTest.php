@@ -6,6 +6,7 @@ use App\Filament\Admin\Pages\Invoices;
 use App\Models\Contact;
 use App\Models\IncomeType;
 use App\Models\Invoice;
+use App\Models\InvoiceCode;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,11 +56,28 @@ class InvoiceQuickViewTest extends TestCase
             ],
         ]);
 
+        $code = InvoiceCode::query()->create(['code' => '2410', 'name' => 'Pirkėjų skolos']);
+        $invoice->financeLines()->create([
+            'name' => 'Buyer receivable',
+            'invoice_code_id' => $code->getKey(),
+            'debit' => 121,
+            'credit' => 0,
+            'sort_order' => 1,
+        ]);
+
         Livewire::test(Invoices::class)
             ->set('filters.month', 'any')
             ->assertOk()
             ->mountAction('invoiceQuickView', ['invoiceId' => $invoice->getKey()])
             ->assertActionMounted('invoiceQuickView');
+
+        Livewire::test(Invoices::class)
+            ->set('filters.month', 'any')
+            ->callAction([
+                ['name' => 'invoiceQuickView', 'arguments' => ['invoiceId' => $invoice->getKey()]],
+                ['name' => 'editFromQuickView'],
+            ])
+            ->assertActionMounted('invoiceDetails');
 
         $html = view('filament.admin.components.invoice-quick-view', [
             'invoice' => $invoice->fresh([
@@ -76,6 +94,9 @@ class InvoiceQuickViewTest extends TestCase
         $this->assertStringContainsString('FTE0777', $html);
         $this->assertStringContainsString('Quick View Buyer UAB', $html);
         $this->assertStringContainsString('Consulting hours', $html);
+        $this->assertStringContainsString('Ledger', $html);
+        $this->assertStringContainsString('2410', $html);
+        $this->assertStringContainsString('Buyer receivable', $html);
         $this->assertStringContainsString('Open in Invoices', $html);
         $this->assertStringContainsString('edit_invoice='.$invoice->getKey(), $html);
         $this->assertStringNotContainsString('/invoices/'.$invoice->getKey().'/file', $html);

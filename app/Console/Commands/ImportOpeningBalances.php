@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\OpeningBalanceImporter;
 use Illuminate\Console\Command;
+use Smalot\PdfParser\Parser;
 use Throwable;
 
 class ImportOpeningBalances extends Command
@@ -23,7 +24,7 @@ class ImportOpeningBalances extends Command
 
         try {
             if ($this->option('dry-run')) {
-                $parser = new \Smalot\PdfParser\Parser();
+                $parser = new Parser;
                 $text = $parser->parseFile($path)->getText();
                 $rows = OpeningBalanceImporter::parseBalansasText($text);
                 $debit = 0.0;
@@ -62,6 +63,9 @@ class ImportOpeningBalances extends Command
                 number_format($result['debit'], 2, '.', ' '),
                 number_format($result['credit'], 2, '.', ' '),
             ));
+
+            $document = OpeningBalanceImporter::attachSourceDocument($result['invoice_id'], $path, $asOf);
+            $this->info(sprintf('Stored PDF as Document #%d (%s)', $document->getKey(), $document->name));
         } catch (Throwable $e) {
             $this->error($e->getMessage());
 

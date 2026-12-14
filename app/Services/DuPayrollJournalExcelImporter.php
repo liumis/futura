@@ -79,7 +79,15 @@ class DuPayrollJournalExcelImporter
             // Some months put net under AA, others under AB (or leave AA empty when AB has the payout).
             $net = $netPrimary > 0.005 ? $netPrimary : $netAlt;
             $bonus = self::number($row[$cols['bonus']] ?? null);
-            $premiaExtra = max(0, round($gross - $base, 2));
+            $workDaysPay = self::number($row['M'] ?? null);
+            // Vacation / rest-day / sick pay columns are not a bonus.
+            $otherAccruals = self::number($row['L'] ?? null)
+                + self::number($row['N'] ?? null)
+                + self::number($row['P'] ?? null)
+                + self::number($row['Q'] ?? null);
+            $premiaExtra = $workDaysPay > 0.005
+                ? max(0, round($gross - $workDaysPay - $otherAccruals, 2))
+                : max(0, round($gross - $base, 2));
 
             if ($gross < 0.005 && $net < 0.005) {
                 continue;

@@ -18,6 +18,7 @@
         ],
     ]);
     $pvmLabel = \App\Services\PvmReportBuilder::rateLabel($invoice->vatRate);
+    $financeLines = $invoice->loadMissing('financeLines.invoiceCode')->financeLines;
 @endphp
 
 <div class="space-y-4 text-sm text-gray-700 dark:text-gray-200">
@@ -99,5 +100,42 @@
             <p class="font-medium text-gray-500 dark:text-gray-400">Contact</p>
             <p>{{ $invoice->contact?->company_name ?: '—' }}</p>
         </div>
+    </div>
+
+    <div class="border-t border-gray-200 pt-3 dark:border-gray-700">
+        <p class="mb-2 font-medium text-gray-500 dark:text-gray-400">Ledger</p>
+        @if ($financeLines->isEmpty())
+            <p class="text-xs text-gray-500 dark:text-gray-400">No ledger lines yet.</p>
+        @else
+            <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                <table class="w-full text-xs">
+                    <thead class="bg-gray-50 text-left text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                        <tr>
+                            <th class="px-3 py-2 font-medium">Account</th>
+                            <th class="px-3 py-2 font-medium">Name</th>
+                            <th class="px-3 py-2 text-right font-medium">Debit</th>
+                            <th class="px-3 py-2 text-right font-medium">Credit</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @foreach ($financeLines as $line)
+                            <tr>
+                                <td class="px-3 py-1.5 font-mono">{{ $line->invoiceCode?->code ?? '—' }}</td>
+                                <td class="px-3 py-1.5">{{ $line->name ?: ($line->invoiceCode?->name ?? '—') }}</td>
+                                <td class="px-3 py-1.5 text-right tabular-nums">{{ (float) $line->debit !== 0.0 ? number_format((float) $line->debit, 2, '.', ' ') : '' }}</td>
+                                <td class="px-3 py-1.5 text-right tabular-nums">{{ (float) $line->credit !== 0.0 ? number_format((float) $line->credit, 2, '.', ' ') : '' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="bg-gray-50 font-medium dark:bg-gray-800">
+                        <tr>
+                            <td class="px-3 py-1.5" colspan="2">Total</td>
+                            <td class="px-3 py-1.5 text-right tabular-nums">{{ number_format((float) $financeLines->sum('debit'), 2, '.', ' ') }}</td>
+                            <td class="px-3 py-1.5 text-right tabular-nums">{{ number_format((float) $financeLines->sum('credit'), 2, '.', ' ') }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        @endif
     </div>
 </div>

@@ -1992,14 +1992,13 @@ class Invoices extends Page implements HasForms
                     ->label('Full edit')
                     ->icon('heroicon-o-pencil-square')
                     ->color('primary')
-                    ->cancelParentActions()
                     ->action(function () use ($arguments): void {
                         $invoiceId = (int) ($arguments['invoiceId'] ?? 0);
                         if ($invoiceId <= 0) {
                             return;
                         }
 
-                        $this->mountAction('invoiceDetails', ['invoiceId' => $invoiceId]);
+                        $this->replaceMountedAction('invoiceDetails', ['invoiceId' => $invoiceId]);
                     }),
             ])
             ->modalContent(function (array $arguments): HtmlString {
