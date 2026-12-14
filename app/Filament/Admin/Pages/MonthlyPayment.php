@@ -697,6 +697,9 @@ class MonthlyPayment extends Page implements HasForms
                         'payslip_en_url' => $payment->payslipEnDocument?->displayFileUrl(),
                         'payslip_status_label' => $payment->payslipStatusLabel(),
                         'payslip_status_color' => $payment->payslipStatusColor(),
+                        'payslip_generated_at' => filled($payment->payslip_generated_at)
+                            ? Carbon::parse((string) $payment->payslip_generated_at)->format('Y-m-d H:i')
+                            : null,
                         'payslip_sent_at' => filled($payment->payslip_sent_at)
                             ? Carbon::parse((string) $payment->payslip_sent_at)->format('Y-m-d H:i')
                             : null,

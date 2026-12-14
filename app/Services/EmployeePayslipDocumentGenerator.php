@@ -64,6 +64,7 @@ final class EmployeePayslipDocumentGenerator
         $created = false;
 
         $documents = [];
+        $generated = false;
         foreach (self::LANGS as $lang) {
             $existing = self::documentFor($payment, $lang);
             if ($existing instanceof Document && ! $forceRegenerate) {
@@ -74,12 +75,20 @@ final class EmployeePayslipDocumentGenerator
 
             $documents[$lang] = self::storeLanguage($payment, $employee, $lang, $existing, $actor, $allowLocalStorage);
             $created = $created || $existing === null;
+            $generated = true;
         }
 
-        $payment->forceFill([
+        $attributes = [
             'payslip_document_id' => $documents[EmployeePayslipPdfGenerator::LANG_LT]->getKey(),
             'payslip_en_document_id' => $documents[EmployeePayslipPdfGenerator::LANG_EN]->getKey(),
-        ])->saveQuietly();
+        ];
+        if ($generated || blank($payment->payslip_generated_at)) {
+            $stamp = $documents[EmployeePayslipPdfGenerator::LANG_LT]->updated_at
+                ?? $documents[EmployeePayslipPdfGenerator::LANG_LT]->created_at;
+            $attributes['payslip_generated_at'] = $generated || $stamp === null ? now() : $stamp;
+        }
+
+        $payment->forceFill($attributes)->saveQuietly();
         $payment->setRelation('payslipDocument', $documents[EmployeePayslipPdfGenerator::LANG_LT]);
         $payment->setRelation('payslipEnDocument', $documents[EmployeePayslipPdfGenerator::LANG_EN]);
 

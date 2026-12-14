@@ -1841,6 +1841,36 @@ span.ss-cell-edit.ss-cell-edit--armed {
     @apply flex w-full min-w-0 shrink overflow-visible whitespace-normal text-start;
 }
 
+.fi-topbar-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    height: 2rem;
+    margin-right: 0.15rem;
+    padding: 0 0.7rem 0 0.5rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.3125rem;
+    background: #ffffff;
+    color: #222222;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.fi-topbar-back:hover,
+.fi-topbar-back:focus-visible {
+    background: #f4f4f1;
+    color: #222222;
+}
+
+.fi-topbar-back__icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+}
+
 .fi-topbar-notifications {
     @apply relative shrink-0;
 }

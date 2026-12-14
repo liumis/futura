@@ -27,6 +27,7 @@ class EmployeeMonthlyPayment extends Model
         'employee_payment_report_id',
         'payslip_document_id',
         'payslip_en_document_id',
+        'payslip_generated_at',
         'payslip_sent_at',
         'payslip_sent_to',
         'payslip_send_status',
@@ -53,6 +54,7 @@ class EmployeeMonthlyPayment extends Model
             'status' => EmployeeMonthlyPaymentStatus::class,
             'is_paid' => 'boolean',
             'paid_at' => 'datetime',
+            'payslip_generated_at' => 'datetime',
             'payslip_sent_at' => 'datetime',
         ];
     }

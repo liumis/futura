@@ -104,9 +104,18 @@ class EmployeePayslipsTest extends TestCase
         $this->assertStringEndsWith('(EN)', (string) $result['document_en']->name);
         Storage::disk('public')->assertExists((string) $result['document_en']->file_path);
 
+        $generatedAt = $this->payment->fresh()?->payslip_generated_at;
+        $this->assertNotNull($generatedAt);
+
         EmployeePayslipDocumentGenerator::createForPayment($this->payment->fresh(), email: false, allowLocalStorage: true);
-        $this->assertSame(2, $this->payment->fresh()?->payslipDocument()->count() + $this->payment->fresh()?->payslipEnDocument()->count());
-        $this->assertNull($this->payment->fresh()?->payslip_sent_at);
+        $again = $this->payment->fresh();
+        $this->assertSame(2, ($again?->payslipDocument()->count() ?? 0) + ($again?->payslipEnDocument()->count() ?? 0));
+        $this->assertNull($again?->payslip_sent_at);
+        $this->assertTrue($generatedAt->equalTo($again?->payslip_generated_at));
+
+        $this->travel(1)->minutes();
+        EmployeePayslipDocumentGenerator::createForPayment($again, email: false, allowLocalStorage: true, forceRegenerate: true);
+        $this->assertTrue($this->payment->fresh()?->payslip_generated_at?->greaterThan($generatedAt));
     }
 
     public function test_send_to_custom_email_records_status_and_activity_log(): void

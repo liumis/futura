@@ -8,7 +8,6 @@ use App\Filament\Admin\Pages\Calendar;
 use App\Filament\Admin\Pages\Charts;
 use App\Filament\Admin\Pages\ContactsBoard;
 use App\Filament\Admin\Pages\CustomizeMenu;
-use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Pages\EditProfile;
 use App\Filament\Admin\Pages\Kanban;
 use App\Filament\Admin\Pages\OrderCharts;
@@ -21,6 +20,7 @@ use App\Filament\Admin\Pages\ReportsStockChart;
 use App\Services\AdminHomepage;
 use App\Services\AdminNavigation;
 use App\Services\EmailTestMode;
+use App\Support\AdminBackLink;
 use App\Support\PanelHosts;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
@@ -134,9 +134,18 @@ class AdminPanelProvider extends PanelProvider
                 },
             )
             ->renderHook(
+                PanelsRenderHook::PAGE_START,
+                function (): HtmlString {
+                    AdminBackLink::capture();
+
+                    return new HtmlString('');
+                },
+            )
+            ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_AFTER,
                 fn (): HtmlString => new HtmlString(
-                    view('filament.admin.components.topbar-notifications')->render()
+                    view('filament.admin.components.topbar-back')->render()
+                    .view('filament.admin.components.topbar-notifications')->render()
                 ),
             )
             ->renderHook(

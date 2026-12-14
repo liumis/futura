@@ -82,6 +82,11 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                     ->label('EN')
                     ->state(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipEnDocument, 'EN'))
                     ->html(),
+                Tables\Columns\TextColumn::make('payslip_generated_at')
+                    ->label('Generated')
+                    ->dateTime('Y-m-d H:i')
+                    ->placeholder('—')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('payslip_send_status')
                     ->label('Status')
                     ->state(fn (EmployeeMonthlyPayment $record): string => $record->payslipStatusLabel())

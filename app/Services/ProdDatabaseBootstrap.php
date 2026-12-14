@@ -478,6 +478,7 @@ class ProdDatabaseBootstrap
             $table->decimal('sodra_employer_amount', 12, 2)->nullable();
             $table->unsignedBigInteger('payslip_document_id')->nullable();
             $table->unsignedBigInteger('payslip_en_document_id')->nullable();
+            $table->timestamp('payslip_generated_at')->nullable();
             $table->timestamp('payslip_sent_at')->nullable();
             $table->string('payslip_sent_to')->nullable();
             $table->string('payslip_send_status', 32)->nullable();

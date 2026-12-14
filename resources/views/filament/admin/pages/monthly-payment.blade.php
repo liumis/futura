@@ -449,8 +449,11 @@
                                             title="{{ $reportRow['payslip_send_error'] ?? ($reportRow['payslip_sent_to'] ?? 'Open payslips') }}"
                                         >
                                             <span class="rounded-md px-2 py-0.5 font-medium {{ $payslipBadgeClass }}">{{ $reportRow['payslip_status_label'] }}</span>
+                                            @if (filled($reportRow['payslip_generated_at'] ?? null))
+                                                <span>Generated {{ $reportRow['payslip_generated_at'] }}</span>
+                                            @endif
                                             @if (filled($reportRow['payslip_sent_at'] ?? null))
-                                                <span>{{ $reportRow['payslip_sent_at'] }}</span>
+                                                <span>Sent {{ $reportRow['payslip_sent_at'] }}</span>
                                             @endif
                                         </a>
                                     @endif
