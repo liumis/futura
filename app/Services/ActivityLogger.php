@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ActivityLogEvent;
 use App\Models\ActivityLog;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -44,6 +45,7 @@ class ActivityLogger
         }
 
         $request ??= request();
+        $properties = self::withImpersonator($properties);
 
         $eventKey = $event instanceof ActivityLogEvent ? $event->value : $event;
 
@@ -242,6 +244,29 @@ class ActivityLogger
                 ? substr((string) $request->userAgent(), 0, 1000)
                 : null,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     * @return array<string, mixed>
+     */
+    protected static function withImpersonator(array $properties): array
+    {
+        if (array_key_exists('impersonator_id', $properties)) {
+            return $properties;
+        }
+
+        $impersonator = Impersonation::impersonator();
+
+        if (! $impersonator instanceof User) {
+            return $properties;
+        }
+
+        $properties['impersonator_id'] = (int) $impersonator->getKey();
+        $properties['impersonator_name'] = $impersonator->displayName();
+        $properties['impersonator_email'] = $impersonator->email;
+
+        return $properties;
     }
 
     /**

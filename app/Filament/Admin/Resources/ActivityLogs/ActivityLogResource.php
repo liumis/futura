@@ -53,6 +53,26 @@ class ActivityLogResource extends Resource
                     ->sortable()
                     ->placeholder('—'),
 
+                Tables\Columns\TextColumn::make('via')
+                    ->label('Via')
+                    ->getStateUsing(function (ActivityLog $record): ?string {
+                        $properties = is_array($record->properties) ? $record->properties : [];
+                        $name = $properties['impersonator_name'] ?? null;
+                        $email = $properties['impersonator_email'] ?? null;
+
+                        if (filled($name) && filled($email)) {
+                            return $name.' ('.$email.')';
+                        }
+
+                        if (filled($name)) {
+                            return (string) $name;
+                        }
+
+                        return filled($email) ? (string) $email : null;
+                    })
+                    ->placeholder('—')
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('subject_label')
                     ->label('Invoice / subject')
                     ->getStateUsing(fn (ActivityLog $record): ?string => $record->subjectLabel())

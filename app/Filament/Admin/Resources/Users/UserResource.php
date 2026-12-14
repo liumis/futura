@@ -12,12 +12,16 @@ use App\Models\Invoice;
 use App\Models\OriginCountry;
 use App\Models\User;
 use App\Models\VatRate;
+use App\Services\AdminHomepage;
+use App\Services\Impersonation;
 use App\Services\VatRateResolver;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -27,6 +31,8 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+use RuntimeException;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -337,7 +343,7 @@ class UserResource extends Resource
                             ->itemLabel(fn (array $state): string => filled($state['label'] ?? null)
                                 ? (string) $state['label']
                                 : (filled($state['address'] ?? null)
-                                    ? \Illuminate\Support\Str::limit((string) $state['address'], 40)
+                                    ? Str::limit((string) $state['address'], 40)
                                     : 'Shipping address'))
                             ->columnSpanFull(),
                     ])
@@ -613,6 +619,30 @@ class UserResource extends Resource
             ->persistFiltersInSession()
             ->persistSearchInSession()
             ->recordActions([
+                Action::make('impersonate')
+                    ->label('Log in as')
+                    ->icon('heroicon-m-arrow-right-on-rectangle')
+                    ->color('gray')
+                    ->visible(fn (User $record): bool => ! $customersOnly && Impersonation::canImpersonate($record))
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (User $record): string => 'Log in as '.$record->displayName())
+                    ->modalDescription('You will see and use the system as this person. The activity log records when you start and stop, and marks later actions with your administrator account.')
+                    ->modalSubmitActionLabel('Log in as')
+                    ->action(function (User $record) {
+                        try {
+                            Impersonation::start($record);
+                        } catch (RuntimeException $exception) {
+                            Notification::make()
+                                ->title('Cannot log in as this user')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        return redirect()->to(AdminHomepage::urlFor($record));
+                    }),
                 EditAction::make(),
             ])
             ->toolbarActions([

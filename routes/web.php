@@ -19,8 +19,10 @@ use App\Models\MailTemplate;
 use App\Models\User;
 use App\Models\WriteOffDocument;
 use App\Services\ActivityLogger;
+use App\Services\AdminHomepage;
 use App\Services\BusinessTripOrderPdfGenerator;
 use App\Services\DocumentBinaryStore;
+use App\Services\Impersonation;
 use App\Services\InvoicePdfGenerator;
 use App\Services\SharepointGraphClient;
 use App\Services\WriteOffDocumentPdfGenerator;
@@ -35,6 +37,20 @@ Route::post('/webhooks/microsoft/calendar', MicrosoftCalendarWebhookController::
     ->name('webhooks.microsoft.calendar');
 
 Route::middleware('auth')->group(function (): void {
+    Route::post('/impersonation/stop', function () {
+        if (Impersonation::impersonatorId() === null) {
+            return back();
+        }
+
+        $admin = Impersonation::stop();
+
+        if (! $admin instanceof User) {
+            return redirect('/login');
+        }
+
+        return redirect()->to(AdminHomepage::urlFor($admin));
+    })->name('impersonation.stop');
+
     Route::get('/oauth/microsoft/calendar/redirect', [MicrosoftCalendarOAuthController::class, 'redirect'])
         ->name('oauth.microsoft.calendar.redirect');
     Route::get('/oauth/microsoft/calendar/callback', [MicrosoftCalendarOAuthController::class, 'callback'])

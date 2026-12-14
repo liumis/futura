@@ -9,6 +9,8 @@ use App\Filament\Admin\Resources\EmployeeContracts\EmployeeContractEndAction;
 use App\Filament\Admin\Support\EmployeePaymentsList;
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\AdminHomepage;
+use App\Services\Impersonation;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -16,6 +18,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -26,6 +29,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
+use RuntimeException;
 use UnitEnum;
 
 class EmployeeResource extends Resource
@@ -402,6 +406,48 @@ class EmployeeResource extends Resource
                     ->icon('heroicon-m-x-circle')
                     ->iconButton()
                     ->tooltip('End contract'),
+                Action::make('impersonate')
+                    ->label('Log in as')
+                    ->icon('heroicon-m-arrow-right-on-rectangle')
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('Log in as this employee')
+                    ->visible(function (Employee $record): bool {
+                        $user = Impersonation::userForEmployee($record);
+
+                        return $user instanceof User && Impersonation::canImpersonate($user);
+                    })
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (Employee $record): string => 'Log in as '.$record->fullName())
+                    ->modalDescription('You will see and use the system as this employee. The activity log records when you start and stop, and marks later actions with your administrator account.')
+                    ->modalSubmitActionLabel('Log in as')
+                    ->action(function (Employee $record) {
+                        $user = Impersonation::userForEmployee($record);
+
+                        if (! $user instanceof User) {
+                            Notification::make()
+                                ->title('Cannot log in as this employee')
+                                ->body('No single staff account matches this employee.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        try {
+                            Impersonation::start($user);
+                        } catch (RuntimeException $exception) {
+                            Notification::make()
+                                ->title('Cannot log in as this employee')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        return redirect()->to(AdminHomepage::urlFor($user));
+                    }),
                 EditAction::make()
                     ->icon('heroicon-m-pencil-square')
                     ->color('gray')

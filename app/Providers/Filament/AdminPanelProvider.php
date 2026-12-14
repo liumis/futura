@@ -17,9 +17,12 @@ use App\Filament\Admin\Pages\ReportsForecast;
 use App\Filament\Admin\Pages\ReportsInvoicesChart;
 use App\Filament\Admin\Pages\ReportsOrdersChart;
 use App\Filament\Admin\Pages\ReportsStockChart;
+use App\Http\Middleware\EnsureValidImpersonation;
+use App\Models\User;
 use App\Services\AdminHomepage;
 use App\Services\AdminNavigation;
 use App\Services\EmailTestMode;
+use App\Services\Impersonation;
 use App\Support\AdminBackLink;
 use App\Support\PanelHosts;
 use Filament\Actions\Action;
@@ -88,6 +91,21 @@ class AdminPanelProvider extends PanelProvider
                         'class' => 'fi-user-menu-profile',
                     ]),
 
+                Action::make('stopImpersonation')
+                    ->label(function (): string {
+                        $admin = Impersonation::impersonator();
+
+                        return 'Return to '.($admin instanceof User ? $admin->displayName() : 'your account');
+                    })
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->visible(fn (): bool => Impersonation::isImpersonating())
+                    ->action(function () {
+                        $admin = Impersonation::stop();
+
+                        return redirect()->to(AdminHomepage::urlFor($admin));
+                    })
+                    ->sort(5),
+
                 Action::make('customizeMenu')
                     ->label('Customize menu')
                     ->icon(Heroicon::OutlinedBars3BottomLeft)
@@ -120,6 +138,21 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.darbai-fonts')->render(),
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_BEFORE,
+                function (): HtmlString {
+                    if (! Impersonation::isImpersonating()) {
+                        return new HtmlString('');
+                    }
+
+                    $current = auth()->user();
+
+                    return new HtmlString(view('filament.admin.components.impersonation-banner', [
+                        'name' => $current instanceof User ? $current->displayName() : '',
+                        'email' => $current instanceof User ? (string) $current->email : '',
+                    ])->render());
+                },
             )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_BEFORE,
@@ -209,6 +242,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                EnsureValidImpersonation::class,
             ]);
     }
 }
