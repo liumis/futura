@@ -8,6 +8,7 @@ use App\Models\BusinessTripRequest;
 use App\Models\Employee;
 use App\Models\User;
 use App\Notifications\BusinessTripApprovalNotification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -154,13 +155,27 @@ final class BusinessTripApprovalNotifier
 
     private static function summary(BusinessTripRequest $trip): string
     {
-        $employee = $trip->employee?->fullName() ?: 'Employee';
+        $employeeModel = $trip->employee;
+        $employee = $employeeModel instanceof Employee ? $employeeModel->fullName() : 'Employee';
         $country = trim((string) ($trip->country_name ?? ''));
-        $from = $trip->date_from?->toDateString() ?? '—';
-        $to = $trip->date_to?->toDateString() ?? '—';
+        $from = self::dateLabel($trip->date_from);
+        $to = self::dateLabel($trip->date_to);
         $place = $country !== '' ? " ({$country})" : '';
 
         return "{$employee}{$place}: {$from} → {$to}";
+    }
+
+    private static function dateLabel(mixed $value): string
+    {
+        if ($value instanceof Carbon) {
+            return $value->toDateString();
+        }
+
+        if (is_string($value) && $value !== '') {
+            return Carbon::parse($value)->toDateString();
+        }
+
+        return '—';
     }
 
     private static function sendEmail(User $approver, BusinessTripRequest $trip, string $summary, string $url): void

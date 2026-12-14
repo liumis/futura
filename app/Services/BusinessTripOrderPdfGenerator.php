@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Enums\BusinessTripRequestStatus;
+use App\Models\BusinessTripDailyAllowance;
 use App\Models\BusinessTripRequest;
 use App\Models\CompanySetting;
 use App\Models\Employee;
+use App\Models\User;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 
 class BusinessTripOrderPdfGenerator
 {
@@ -15,10 +18,16 @@ class BusinessTripOrderPdfGenerator
     {
         $trip->loadMissing(['employee', 'dailyAllowance', 'confirmedBy']);
         $company = CompanySetting::instance();
-        $employee = $trip->employee instanceof Employee ? $trip->employee : null;
-        $approver = $trip->confirmedBy;
-        $approverName = $approver?->fullName() ?: (string) ($approver?->email ?? '');
-        $country = $trip->dailyAllowance?->bilingualCountry() ?: (string) ($trip->country_name ?? '');
+        $employeeModel = $trip->employee;
+        $employee = $employeeModel instanceof Employee ? $employeeModel : null;
+        $approver = $trip->confirmedBy instanceof User ? $trip->confirmedBy : null;
+        $approverName = $approver instanceof User
+            ? ($approver->fullName() ?: (string) $approver->email)
+            : '';
+        $allowance = $trip->dailyAllowance;
+        $country = $allowance instanceof BusinessTripDailyAllowance
+            ? $allowance->bilingualCountry()
+            : (string) ($trip->country_name ?? '');
         $status = $trip->status instanceof BusinessTripRequestStatus
             ? $trip->status
             : BusinessTripRequestStatus::tryFrom((string) $trip->status);
@@ -32,12 +41,12 @@ class BusinessTripOrderPdfGenerator
             'companyName' => filled($company->company_name) ? (string) $company->company_name : 'Darbdavys',
             'companyId' => (string) ($company->company_id ?? ''),
             'companyVat' => (string) ($company->company_vat ?? ''),
-            'orderDate' => $trip->date_from?->format('Y-m-d') ?? now()->format('Y-m-d'),
+            'orderDate' => self::dateLabel($trip->date_from, now()->format('Y-m-d')),
             'employeeName' => $employee?->fullName() ?: '—',
             'employeePosition' => $employee?->positionLabel() ?: '',
             'country' => $country !== '' ? $country : '—',
-            'dateFrom' => $trip->date_from?->format('Y-m-d') ?? '—',
-            'dateTo' => $trip->date_to?->format('Y-m-d') ?? '—',
+            'dateFrom' => self::dateLabel($trip->date_from, '—'),
+            'dateTo' => self::dateLabel($trip->date_to, '—'),
             'calendarDays' => (int) ($trip->calendar_days ?? 0),
             'payableUnits' => $units !== '' ? $units : '0',
             'dailyRate' => $rate,
@@ -106,5 +115,18 @@ class BusinessTripOrderPdfGenerator
         ])
             ->setPaper('a4', 'portrait')
             ->output();
+    }
+
+    private static function dateLabel(mixed $value, string $empty): string
+    {
+        if ($value instanceof Carbon) {
+            return $value->format('Y-m-d');
+        }
+
+        if (is_string($value) && $value !== '') {
+            return Carbon::parse($value)->format('Y-m-d');
+        }
+
+        return $empty;
     }
 }

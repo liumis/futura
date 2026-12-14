@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Employee;
 use App\Models\LtHoliday;
+use App\Models\WorkSchedule;
 use App\Models\WorkScheduleEntry;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -93,10 +94,11 @@ class WorkScheduleGenerator
                         continue;
                     }
 
-                    $employee = $entry->workSchedule?->employee;
+                    $schedule = $entry->workSchedule;
+                    $employee = $schedule instanceof WorkSchedule ? $schedule->employee : null;
                     $workDate = $entry->work_date;
 
-                    if ($employee === null || ! $workDate instanceof CarbonInterface) {
+                    if (! $employee instanceof Employee || ! $workDate instanceof CarbonInterface) {
                         continue;
                     }
 

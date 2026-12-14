@@ -219,16 +219,21 @@ class EditBusinessTripRequest extends EditRecord
         $this->storeCapturedTripDocuments($record);
         $record->unsetRelation('bankStatementTransactions');
         $record->syncPaymentStatusFromBankLinks();
-        $this->record->refresh();
+        $record->refresh();
 
-        $savedApproverId = filled($this->record->confirmed_by) ? (int) $this->record->confirmed_by : null;
-        if ($this->record->status !== BusinessTripRequestStatus::New
+        $savedApproverId = filled($record->confirmed_by) ? (int) $record->confirmed_by : null;
+        if ($record->status !== BusinessTripRequestStatus::New
             || $savedApproverId === null
             || $savedApproverId === $this->approverIdBeforeSave) {
             return;
         }
 
-        $notified = BusinessTripApprovalNotifier::notify($this->record->fresh(['employee']), $savedApproverId);
+        $fresh = $record->fresh(['employee']);
+        if (! $fresh instanceof BusinessTripRequest) {
+            return;
+        }
+
+        $notified = BusinessTripApprovalNotifier::notify($fresh, $savedApproverId);
         if ($notified instanceof User) {
             Notification::make()
                 ->title('Confirmation requested')
