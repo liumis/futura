@@ -14,6 +14,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class ShareholderResource extends Resource
@@ -103,7 +105,7 @@ class ShareholderResource extends Resource
 
                 Forms\Components\Placeholder::make('certificate_link')
                     ->label('Current certificate')
-                    ->content(function (?Shareholder $record): \Illuminate\Support\HtmlString|string {
+                    ->content(function (?Shareholder $record): HtmlString|string {
                         if ($record === null) {
                             return '—';
                         }
@@ -120,7 +122,7 @@ class ShareholderResource extends Resource
                             return $document->name ?: 'Share certificate';
                         }
 
-                        return new \Illuminate\Support\HtmlString(
+                        return new HtmlString(
                             '<a href="'.e($url).'" target="_blank" rel="noopener" class="text-primary-600 underline">'.$label.'</a>'
                         );
                     })
@@ -171,7 +173,20 @@ class ShareholderResource extends Resource
                     ->trueIcon('heroicon-o-document-check')
                     ->falseIcon('heroicon-o-document')
                     ->trueColor('success')
-                    ->falseColor('gray'),
+                    ->falseColor('gray')
+                    ->url(function (Shareholder $record): ?string {
+                        $document = $record->shareCertificateDocument;
+
+                        return $document instanceof Document ? $document->displayFileUrl() : null;
+                    })
+                    ->openUrlInNewTab()
+                    ->tooltip(function (Shareholder $record): ?string {
+                        $document = $record->shareCertificateDocument;
+
+                        return $document instanceof Document && filled($document->displayFileUrl())
+                            ? 'Open certificate'
+                            : null;
+                    }),
 
                 Tables\Columns\TextColumn::make('email')
                     ->searchable()
@@ -196,6 +211,11 @@ class ShareholderResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with('shareCertificateDocument');
     }
 
     public static function canViewAny(): bool

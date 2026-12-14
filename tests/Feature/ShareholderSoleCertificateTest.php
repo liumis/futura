@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Admin\Resources\Shareholders\Pages\ListShareholders;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\Shareholder;
 use App\Models\User;
 use App\Services\ShareholderCertificateDocumentService;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ShareholderSoleCertificateTest extends TestCase
@@ -73,6 +77,36 @@ class ShareholderSoleCertificateTest extends TestCase
         $this->assertStringContainsString('Mayur Uniquoters Corp', (string) $document->name);
         $this->assertStringContainsString('#002', (string) $document->name);
         $this->assertSame('2024-10-01', optional($document->document_date)?->toDateString());
+    }
+
+    public function test_certificate_icon_links_to_the_sharepoint_file(): void
+    {
+        Role::findOrCreate('admin');
+        $admin = User::factory()->create(['email' => 'admin-shareholders@example.com']);
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        $shareholder = Shareholder::query()->create([
+            'name' => 'Mayur Uniquoters Corp',
+            'shareholder_percentage' => 100,
+        ]);
+        $type = DocumentType::query()->create(['name' => 'Akcijų sertifikatas']);
+        $document = Document::query()->create([
+            'document_date' => '2024-10-01',
+            'name' => 'Akcijų sertifikatas — Mayur Uniquoters Corp #002',
+            'document_type_id' => $type->getKey(),
+            'flag_approved' => true,
+            'sharepoint_web_url' => 'https://contoso.sharepoint.com/sites/futura/cert-002.pdf',
+        ]);
+        $shareholder->forceFill([
+            'share_certificate_document_id' => $document->getKey(),
+        ])->save();
+
+        Livewire::test(ListShareholders::class)
+            ->assertOk()
+            ->assertSee('https://contoso.sharepoint.com/sites/futura/cert-002.pdf')
+            ->assertSeeHtml('target="_blank"');
     }
 
     public function test_seed_pdf_snapshot_exists_for_migration(): void
