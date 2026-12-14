@@ -20,6 +20,7 @@ use Filament\Forms;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -99,13 +100,23 @@ class EmployeeResource extends Resource
                     ->label('Bank account')
                     ->maxLength(255),
 
-                Forms\Components\DatePicker::make('contract_signed_date')
-                    ->label('Contract signed date')
-                    ->native(false),
+                Grid::make(3)
+                    ->schema([
+                        Forms\Components\DatePicker::make('contract_start_date')
+                            ->label('Contract start date')
+                            ->native(false),
 
-                Forms\Components\DatePicker::make('contract_end_date')
-                    ->label('Contract end date')
-                    ->native(false),
+                        Forms\Components\DatePicker::make('contract_end_date')
+                            ->label('End date')
+                            ->helperText('Only for a fixed-term contract.')
+                            ->native(false),
+
+                        Forms\Components\DatePicker::make('contract_signed_date')
+                            ->label('Signed date')
+                            ->helperText('Date the contract was signed.')
+                            ->native(false),
+                    ])
+                    ->columnSpanFull(),
 
                 Forms\Components\Textarea::make('address')
                     ->label('Residential address')

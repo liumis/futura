@@ -22,6 +22,7 @@ class Employee extends Model
         'position_en',
         'bank_account',
         'contract_signed_date',
+        'contract_start_date',
         'contract_end_date',
         'phone',
         'address',
@@ -45,6 +46,7 @@ class Employee extends Model
         return [
             'birthdate' => 'date',
             'contract_signed_date' => 'date',
+            'contract_start_date' => 'date',
             'contract_end_date' => 'date',
             'status' => EmployeeStatus::class,
             'working_time_percentage' => 'decimal:2',
