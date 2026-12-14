@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\SchemaForeignKeys;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -368,7 +369,7 @@ class ProdDatabaseBootstrap
 
         if (Schema::hasColumn('employee_monthly_payments', 'payment_date') && ! $hasPaymentDateUnique) {
             try {
-                Schema::table('employee_monthly_payments', function (\Illuminate\Database\Schema\Blueprint $table): void {
+                Schema::table('employee_monthly_payments', function (Blueprint $table): void {
                     $table->unique(['employee_id', 'payment_date']);
                 });
             } catch (Throwable) {
@@ -377,7 +378,7 @@ class ProdDatabaseBootstrap
         }
 
         if (! SchemaForeignKeys::hasOnColumn('employee_monthly_payments', 'employee_id')) {
-            Schema::table('employee_monthly_payments', function (\Illuminate\Database\Schema\Blueprint $table): void {
+            Schema::table('employee_monthly_payments', function (Blueprint $table): void {
                 $table->foreign('employee_id')
                     ->references('id')
                     ->on('employees')
@@ -386,9 +387,6 @@ class ProdDatabaseBootstrap
         }
     }
 
-    /**
-     * @return void
-     */
     private static function dropAllForeignKeysOnTable(string $table): void
     {
         $schema = Schema::getConnection()->getDatabaseName();
@@ -461,7 +459,7 @@ class ProdDatabaseBootstrap
         DB::statement('DROP TABLE IF EXISTS `employee_monthly_payments`');
 
         // Create without FKs first so a missing related table cannot abort bootstrap.
-        Schema::create('employee_monthly_payments', function (\Illuminate\Database\Schema\Blueprint $table): void {
+        Schema::create('employee_monthly_payments', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('employee_id');
             $table->date('payment_date')->nullable();
@@ -479,6 +477,12 @@ class ProdDatabaseBootstrap
             $table->decimal('net_amount', 12, 2)->nullable();
             $table->decimal('sodra_employer_amount', 12, 2)->nullable();
             $table->unsignedBigInteger('payslip_document_id')->nullable();
+            $table->unsignedBigInteger('payslip_en_document_id')->nullable();
+            $table->timestamp('payslip_sent_at')->nullable();
+            $table->string('payslip_sent_to')->nullable();
+            $table->string('payslip_send_status', 32)->nullable();
+            $table->text('payslip_send_error')->nullable();
+            $table->unsignedBigInteger('payslip_sent_by')->nullable();
             $table->unsignedBigInteger('bonus_order_document_id')->nullable();
             $table->unsignedBigInteger('shareholder_decision_document_id')->nullable();
             $table->timestamps();
@@ -491,6 +495,8 @@ class ProdDatabaseBootstrap
             ['employee_id', 'employees', 'emp_mp_employee_fk', 'cascade'],
             ['employee_payment_report_id', 'employee_payment_reports', 'emp_payments_report_fk', 'null'],
             ['payslip_document_id', 'documents', 'emp_mp_payslip_doc_fk', 'null'],
+            ['payslip_en_document_id', 'documents', 'emp_mp_payslip_en_doc_fk', 'null'],
+            ['payslip_sent_by', 'users', 'emp_mp_payslip_sent_by_fk', 'null'],
             ['bonus_order_document_id', 'documents', 'emp_mp_bonus_order_doc_fk', 'null'],
             ['shareholder_decision_document_id', 'documents', 'emp_mp_shareholder_doc_fk', 'null'],
         ];
@@ -915,7 +921,7 @@ class ProdDatabaseBootstrap
         $string = (string) $value;
 
         return "'".str_replace(
-            ["\\", "\0", "\n", "\r", "'", '"', "\x1a"],
+            ['\\', "\0", "\n", "\r", "'", '"', "\x1a"],
             ['\\\\', '\\0', '\\n', '\\r', "\\'", '\\"', '\\Z'],
             $string,
         )."'";

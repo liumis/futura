@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Support;
 
 use App\Filament\Admin\Resources\BusinessTripRequests\BusinessTripRequestResource;
 use App\Filament\Admin\Resources\EmployeeContracts\EmployeeContractResource;
+use App\Filament\Admin\Resources\Employees\EmployeeResource;
 use App\Filament\Admin\Resources\LeaveRequests\LeaveRequestResource;
 use App\Filament\Admin\Resources\OvertimeRequests\OvertimeRequestResource;
 use App\Filament\Admin\Resources\WorkSchedules\WorkScheduleResource;
@@ -113,6 +114,17 @@ final class EmployeeRelatedLinks
                         'variant' => 'add',
                         'url' => OvertimeRequestResource::getUrl('create', ['employee_id' => $employeeId]),
                         'title' => "Add overtime request for {$name}",
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Payslips',
+                'links' => [
+                    [
+                        'label' => 'View',
+                        'variant' => 'view',
+                        'url' => EmployeeResource::getUrl('payslips', ['record' => $employee]),
+                        'title' => "View payslips for {$name}",
                     ],
                 ],
             ],

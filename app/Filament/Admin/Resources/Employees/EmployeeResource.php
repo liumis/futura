@@ -70,6 +70,27 @@ class EmployeeResource extends Resource
                     ->label('Position (EN)')
                     ->maxLength(255),
 
+                Forms\Components\Select::make('status')
+                    ->label('Status')
+                    ->options(EmployeeStatus::options())
+                    ->default(EmployeeStatus::Active->value)
+                    ->required()
+                    ->native(false),
+
+                Forms\Components\TextInput::make('email')
+                    ->label('Personal email')
+                    ->email()
+                    ->maxLength(255),
+
+                Forms\Components\TextInput::make('company_email')
+                    ->label('Company email')
+                    ->email()
+                    ->maxLength(255),
+
+                Forms\Components\TextInput::make('phone')
+                    ->tel()
+                    ->maxLength(50),
+
                 Forms\Components\TextInput::make('bank_account')
                     ->label('Bank account')
                     ->maxLength(255),
@@ -82,27 +103,11 @@ class EmployeeResource extends Resource
                     ->label('Contract end date')
                     ->native(false),
 
-                Forms\Components\TextInput::make('phone')
-                    ->tel()
-                    ->maxLength(50),
-
                 Forms\Components\Textarea::make('address')
                     ->label('Residential address')
                     ->rows(2)
                     ->maxLength(2000)
                     ->columnSpanFull(),
-
-                Forms\Components\TextInput::make('email')
-                    ->label('Personal email')
-                    ->email()
-                    ->maxLength(255),
-
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options(EmployeeStatus::options())
-                    ->default(EmployeeStatus::Active->value)
-                    ->required()
-                    ->native(false),
 
                 Forms\Components\Select::make('user_id')
                     ->label('Login user')
@@ -136,7 +141,8 @@ class EmployeeResource extends Resource
 
                 Forms\Components\Checkbox::make('is_general_manager')
                     ->label('General manager')
-                    ->default(false),
+                    ->default(false)
+                    ->columnSpanFull(),
 
                 Section::make('VMI')
                     ->description('Payroll tax flags used for NPD / GPM and II pillar when calculating net pay.')
@@ -173,7 +179,7 @@ class EmployeeResource extends Resource
                                 return number_format((float) $state, 4, '.', '');
                             }),
                     ])
-                    ->columns(2)
+                    ->columns(['default' => 1, 'md' => 3])
                     ->columnSpanFull(),
 
                 Section::make('Children')
@@ -203,7 +209,7 @@ class EmployeeResource extends Resource
                     ])
                     ->columnSpanFull(),
             ])
-            ->columns(2);
+            ->columns(['default' => 1, 'md' => 2, 'lg' => 3]);
     }
 
     public static function table(Table $table): Table
@@ -308,10 +314,18 @@ class EmployeeResource extends Resource
                     })
                     ->placeholder('—'),
 
-                Tables\Columns\TextColumn::make('email')
+                Tables\Columns\ViewColumn::make('email')
                     ->label('Personal email')
+                    ->view('filament.admin.components.employee-inline-email')
+                    ->viewData(['field' => 'email'])
                     ->searchable()
-                    ->placeholder('—')
+                    ->toggleable(),
+
+                Tables\Columns\ViewColumn::make('company_email')
+                    ->label('Company email')
+                    ->view('filament.admin.components.employee-inline-email')
+                    ->viewData(['field' => 'company_email'])
+                    ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('address')
@@ -354,7 +368,7 @@ class EmployeeResource extends Resource
             ->recordActions([
                 Action::make('calendar')
                     ->label('Calendar')
-                    ->icon('heroicon-o-calendar-days')
+                    ->icon('heroicon-m-calendar-days')
                     ->color('gray')
                     ->iconButton()
                     ->tooltip('Calendar')
@@ -364,7 +378,7 @@ class EmployeeResource extends Resource
                     ->visible(fn (): bool => AbsenceCalendar::canAccess()),
                 Action::make('payments')
                     ->label('Payments')
-                    ->icon('heroicon-o-banknotes')
+                    ->icon('heroicon-m-banknotes')
                     ->color('gray')
                     ->iconButton()
                     ->tooltip('Payments')
@@ -377,10 +391,20 @@ class EmployeeResource extends Resource
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
                     ->modalWidth('5xl'),
+                Action::make('payslips')
+                    ->label('Payslips')
+                    ->icon('heroicon-m-document-text')
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('Payslips')
+                    ->url(fn (Employee $record): string => static::getUrl('payslips', ['record' => $record])),
                 EmployeeContractEndAction::make()
+                    ->icon('heroicon-m-x-circle')
                     ->iconButton()
                     ->tooltip('End contract'),
                 EditAction::make()
+                    ->icon('heroicon-m-pencil-square')
+                    ->color('gray')
                     ->iconButton()
                     ->tooltip('Edit'),
             ])
@@ -419,6 +443,7 @@ class EmployeeResource extends Resource
             'index' => Pages\ListEmployees::route('/'),
             'create' => Pages\CreateEmployee::route('/create'),
             'edit' => Pages\EditEmployee::route('/{record}/edit'),
+            'payslips' => Pages\ManageEmployeePayslips::route('/{record}/payslips'),
         ];
     }
 }

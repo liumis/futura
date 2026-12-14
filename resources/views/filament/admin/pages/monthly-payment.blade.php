@@ -421,6 +421,38 @@
                                         >
                                             {{ $reportRow['payslip_label'] ?? 'Payslip' }}
                                         </a>
+                                        @if (filled($reportRow['payslip_en_url'] ?? null))
+                                            <a
+                                                href="{{ $reportRow['payslip_en_url'] }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="ms-2 inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-500 hover:underline dark:text-primary-400"
+                                            >
+                                                EN
+                                            </a>
+                                        @endif
+                                    @endif
+
+                                    @if (filled($reportRow['payslip_url'] ?? null) || filled($reportRow['payslip_sent_at'] ?? null))
+                                        @php
+                                            $payslipBadgeClass = match ($reportRow['payslip_status_color'] ?? 'gray') {
+                                                'success' => 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400',
+                                                'danger' => 'bg-danger-50 text-danger-700 dark:bg-danger-500/10 dark:text-danger-400',
+                                                'warning' => 'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',
+                                                'info' => 'bg-info-50 text-info-700 dark:bg-info-500/10 dark:text-info-400',
+                                                default => 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+                                            };
+                                        @endphp
+                                        <a
+                                            href="{{ $reportRow['payslips_url'] }}"
+                                            class="flex flex-wrap items-center gap-1 text-xs text-gray-500 hover:underline dark:text-gray-400"
+                                            title="{{ $reportRow['payslip_send_error'] ?? ($reportRow['payslip_sent_to'] ?? 'Open payslips') }}"
+                                        >
+                                            <span class="rounded-md px-2 py-0.5 font-medium {{ $payslipBadgeClass }}">{{ $reportRow['payslip_status_label'] }}</span>
+                                            @if (filled($reportRow['payslip_sent_at'] ?? null))
+                                                <span>{{ $reportRow['payslip_sent_at'] }}</span>
+                                            @endif
+                                        </a>
                                     @endif
 
                                     @if ($reportStatus === 'confirmed')

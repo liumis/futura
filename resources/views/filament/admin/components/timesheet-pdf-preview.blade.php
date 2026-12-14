@@ -1,5 +1,6 @@
 @php
     $previewUrl = $url ?? null;
+    $previewHtml = $html ?? null;
     $periodLabel = $periodLabel ?? null;
     $employeeCount = $employeeCount ?? null;
 @endphp
@@ -40,7 +41,15 @@
     </div>
 
     <div class="timesheet-preview__stage">
-        @if (filled($previewUrl))
+        @if (filled($previewHtml))
+            <div class="timesheet-preview__paper">
+                <iframe
+                    srcdoc="{{ $previewHtml }}"
+                    title="Timesheet preview"
+                    class="timesheet-preview__frame timesheet-preview__frame--html"
+                ></iframe>
+            </div>
+        @elseif (filled($previewUrl))
             <iframe
                 src="{{ $previewUrl }}"
                 title="Timesheet PDF preview"
@@ -144,6 +153,18 @@
         border: 1px solid #222222;
         background: #ffffff;
         box-shadow: 0 10px 28px rgba(34, 34, 34, 0.12);
+    }
+
+    .timesheet-preview__paper {
+        overflow-x: auto;
+    }
+
+    /* A4 landscape sheet: 297mm wide, 6mm @page margins applied as padding inside the frame. */
+    .timesheet-preview__frame--html {
+        width: 297mm;
+        max-width: none;
+        min-height: 210mm;
+        margin: 0 auto;
     }
 
     .timesheet-preview__empty {

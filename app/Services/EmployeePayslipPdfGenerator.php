@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\LeaveRequestStatus;
 use App\Models\CompanySetting;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
+use App\Models\LeaveRequest;
+use App\Models\LeaveRequestType;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
@@ -14,9 +17,15 @@ class EmployeePayslipPdfGenerator
     /** @var array<int, string> */
     public const MONTH_NAMES_GENITIVE_LT = PayrollAccrualJournalPdfGenerator::MONTH_NAMES_GENITIVE_LT;
 
-    public static function generate(EmployeeMonthlyPayment $payment): string
+    public const LANG_LT = 'lt';
+
+    public const LANG_EN = 'en';
+
+    public const LANG_BILINGUAL = 'lt_en';
+
+    public static function generate(EmployeeMonthlyPayment $payment, string $lang = self::LANG_LT): string
     {
-        $payload = self::build($payment);
+        $payload = self::build($payment, $lang);
 
         return Pdf::loadView('pdf.employee-payslip', $payload)
             ->setPaper('a4', 'portrait')
@@ -26,8 +35,10 @@ class EmployeePayslipPdfGenerator
     /**
      * @return array<string, mixed>
      */
-    public static function build(EmployeeMonthlyPayment $payment): array
+    public static function build(EmployeeMonthlyPayment $payment, string $lang = self::LANG_LT): array
     {
+        $text = static fn (string $lt, string $en): string => self::text($lt, $en, $lang);
+
         $payment->loadMissing('employee');
         $employee = $payment->employee;
 
@@ -76,12 +87,20 @@ class EmployeePayslipPdfGenerator
             }
         }
 
+        $leavePay = self::leavePayForMonth($employee, $year, $month);
+        $salary = round($gross - $bonus - $leavePay['holiday'] - $leavePay['rest_days'] - $leavePay['sick'], 2);
+        if ($salary < 0) {
+            $salary = $base;
+            $leavePay = ['holiday' => 0.0, 'rest_days' => 0.0, 'sick' => 0.0];
+        }
+
         $earnings = [
-            ['label' => PdfBilingual::pair('Darbo užmokestis', 'Salary'), 'amount' => $base],
-            ['label' => PdfBilingual::pair('Atostoginiai', 'Holiday pay'), 'amount' => 0.0],
-            ['label' => PdfBilingual::pair('Kompensacija', 'Compensation'), 'amount' => 0.0],
-            ['label' => PdfBilingual::pair('Liga', 'Sick leave'), 'amount' => 0.0],
-            ['label' => PdfBilingual::pair('Priedai', 'Bonuses'), 'amount' => $bonus],
+            ['label' => $text('Darbo užmokestis', 'Salary'), 'amount' => $salary],
+            ['label' => $text('Atostoginiai', 'Holiday pay'), 'amount' => $leavePay['holiday']],
+            ['label' => $text('Papildomos poilsio dienos', 'Additional days off'), 'amount' => $leavePay['rest_days']],
+            ['label' => $text('Kompensacija', 'Compensation'), 'amount' => 0.0],
+            ['label' => $text('Liga', 'Sick leave'), 'amount' => $leavePay['sick']],
+            ['label' => $text('Priedai', 'Bonuses'), 'amount' => $bonus],
         ];
         $earningsTotal = round(array_sum(array_column($earnings, 'amount')), 2);
         if (abs($earningsTotal - $gross) > 0.009) {
@@ -90,10 +109,10 @@ class EmployeePayslipPdfGenerator
         }
 
         $deductions = [
-            ['label' => PdfBilingual::pair('Pajamų mokestis (GPM) 20%', 'Personal income tax (GPM) 20%'), 'amount' => $gpm],
-            ['label' => PdfBilingual::pair('Valstyb. Soc. Draud. (VSD)', 'State social insurance (VSD)'), 'amount' => $vsd],
-            ['label' => PdfBilingual::pair('Prival. Sveik. Draud. (PSD)', 'Compulsory health insurance (PSD)'), 'amount' => $psd],
-            ['label' => PdfBilingual::pair('Pens. kaupimas 3%', 'Pension accumulation 3%'), 'amount' => $pillar],
+            ['label' => $text('Pajamų mokestis (GPM) 20%', 'Personal income tax (GPM) 20%'), 'amount' => $gpm],
+            ['label' => $text('Valstyb. Soc. Draud. (VSD)', 'State social insurance (VSD)'), 'amount' => $vsd],
+            ['label' => $text('Prival. Sveik. Draud. (PSD)', 'Compulsory health insurance (PSD)'), 'amount' => $psd],
+            ['label' => $text('Pens. kaupimas 3%', 'Pension accumulation 3%'), 'amount' => $pillar],
         ];
         $deductionsTotal = round(array_sum(array_column($deductions, 'amount')), 2);
 
@@ -101,7 +120,8 @@ class EmployeePayslipPdfGenerator
         $employerRatePct = rtrim(rtrim(number_format($tax['employer_sodra_rate'] * 100, 2, '.', ''), '0'), '.');
 
         return [
-            't' => self::labels(),
+            'lang' => $lang === self::LANG_EN ? 'en' : 'lt',
+            't' => self::labels($lang),
             'logoDataUri' => self::logoDataUri(),
             'companyName' => (string) ($company->company_name ?: 'Įmonė'),
             'companyId' => (string) ($company->company_id ?? ''),
@@ -109,7 +129,7 @@ class EmployeePayslipPdfGenerator
             'companyEmail' => (string) ($company->company_email ?? ''),
             'companyPhone' => (string) ($company->company_phone ?? ''),
             'employeeName' => $employee->fullName(),
-            'periodLabel' => PdfBilingual::pair(
+            'periodLabel' => $text(
                 sprintf('Už %d m. %s mėn.', $year, $monthGenitive),
                 'For '.$paymentDate->format('F Y')
             ),
@@ -121,7 +141,7 @@ class EmployeePayslipPdfGenerator
             'deductionsTotal' => $deductionsTotal,
             'netAmount' => $net,
             'sodraEmployer' => $sodraEmployer,
-            'sodraEmployerLabel' => PdfBilingual::pair('SODRA ('.$employerRatePct.'%)', 'Employer Sodra ('.$employerRatePct.'%)'),
+            'sodraEmployerLabel' => $text('SODRA ('.$employerRatePct.'%)', 'Employer Sodra ('.$employerRatePct.'%)'),
             'paymentId' => (int) $payment->getKey(),
             'generatedAt' => now()->format('Y-m-d H:i'),
         ];
@@ -130,9 +150,9 @@ class EmployeePayslipPdfGenerator
     /**
      * @return array<string, string>
      */
-    public static function labels(): array
+    public static function labels(string $lang = self::LANG_BILINGUAL): array
     {
-        return PdfBilingual::merge([
+        $lt = [
             'title' => 'Atsiskaitymo lapelis',
             'company_code' => 'įm. k.',
             'base_salary' => 'Etatinis atlyginimas',
@@ -143,7 +163,8 @@ class EmployeePayslipPdfGenerator
             'total' => 'Viso:',
             'payout' => 'Išmokėti:',
             'generated' => 'Sugeneruota sistemoje',
-        ], [
+        ];
+        $en = [
             'title' => 'Payslip',
             'company_code' => 'company code',
             'base_salary' => 'Base salary',
@@ -154,7 +175,57 @@ class EmployeePayslipPdfGenerator
             'total' => 'Total:',
             'payout' => 'Net pay:',
             'generated' => 'Generated in system',
-        ]);
+        ];
+
+        return match ($lang) {
+            self::LANG_LT => $lt,
+            self::LANG_EN => $en,
+            default => PdfBilingual::merge($lt, $en),
+        };
+    }
+
+    public static function text(string $lt, string $en, string $lang): string
+    {
+        return match ($lang) {
+            self::LANG_LT => $lt,
+            self::LANG_EN => $en,
+            default => PdfBilingual::pair($lt, $en),
+        };
+    }
+
+    /**
+     * Confirmed leave pay accrued in the month (by leave start date), split the way the DU journal does.
+     *
+     * @return array{holiday: float, rest_days: float, sick: float}
+     */
+    public static function leavePayForMonth(Employee $employee, int $year, int $month): array
+    {
+        $totals = ['holiday' => 0.0, 'rest_days' => 0.0, 'sick' => 0.0];
+
+        $leaves = LeaveRequest::query()
+            ->with('leaveRequestType')
+            ->where('employee_id', $employee->getKey())
+            ->where('status', LeaveRequestStatus::Confirmed)
+            ->whereNotNull('payment_gross')
+            ->whereYear('date_from', $year)
+            ->whereMonth('date_from', $month)
+            ->get();
+
+        foreach ($leaves as $leave) {
+            $type = $leave->leaveRequestType;
+            $name = $type instanceof LeaveRequestType ? mb_strtolower((string) $type->name) : '';
+            $bucket = match (true) {
+                str_contains($name, 'mamadien'), str_contains($name, 'tėvadien'), str_contains($name, 'poilsio') => 'rest_days',
+                str_contains($name, 'nedarbing'), str_contains($name, 'liga') => 'sick',
+                str_contains($name, 'kasmetin') => 'holiday',
+                default => null,
+            };
+            if ($bucket !== null) {
+                $totals[$bucket] = round($totals[$bucket] + (float) $leave->payment_gross, 2);
+            }
+        }
+
+        return $totals;
     }
 
     public static function formatEur(float $amount): string

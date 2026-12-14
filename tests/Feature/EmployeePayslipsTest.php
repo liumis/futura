@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ActivityLogEvent;
+use App\Enums\EmployeeNpdType;
+use App\Enums\LeaveRequestStatus;
+use App\Filament\Admin\Resources\Employees\Pages\ManageEmployeePayslips;
+use App\Models\ActivityLog;
+use App\Models\CompanySetting;
+use App\Models\Employee;
+use App\Models\EmployeeMonthlyPayment;
+use App\Models\LeaveRequest;
+use App\Models\LeaveRequestType;
+use App\Models\PayrollTaxSetting;
+use App\Models\SystemSetting;
+use App\Models\User;
+use App\Services\EmailTestMode;
+use App\Services\EmployeePayslipDocumentGenerator;
+use App\Services\EmployeePayslipPdfGenerator;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class EmployeePayslipsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Employee $employee;
+
+    private EmployeeMonthlyPayment $payment;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('public');
+        PayrollTaxSetting::forYear(2026);
+        CompanySetting::query()->create([
+            'company_name' => 'Futura Textiles Europe, UAB',
+            'company_id' => '3067400042',
+        ]);
+
+        $this->employee = Employee::query()->create([
+            'name' => 'Deividas',
+            'surname' => 'Arman',
+            'email' => 'deividas@example.com',
+            'working_time_percentage' => 100,
+            'npd_type' => EmployeeNpdType::Standard,
+            'second_pillar_enrolled' => false,
+        ]);
+
+        $this->payment = EmployeeMonthlyPayment::query()->create([
+            'employee_id' => $this->employee->getKey(),
+            'payment_date' => '2026-10-31',
+            'base_salary' => 4000,
+            'gross_amount' => 3997.40,
+            'npd_amount' => 0,
+            'sodra_employee_amount' => 783.49,
+            'sodra_employer_amount' => 69.95,
+            'gpm_amount' => 795.48,
+            'net_amount' => 2418.43,
+            'status' => 'open',
+        ]);
+
+        $annual = LeaveRequestType::query()->firstOrCreate(['name' => 'Kasmetinės atostogos']);
+        LeaveRequest::query()->create([
+            'employee_id' => $this->employee->getKey(),
+            'date_from' => '2026-10-12',
+            'date_to' => '2026-10-14',
+            'leave_request_type_id' => $annual->getKey(),
+            'payment_gross' => 542.85,
+            'status' => LeaveRequestStatus::Confirmed,
+        ]);
+    }
+
+    public function test_lt_and_en_payslips_split_holiday_pay_from_salary(): void
+    {
+        $lt = EmployeePayslipPdfGenerator::build($this->payment, EmployeePayslipPdfGenerator::LANG_LT);
+        $en = EmployeePayslipPdfGenerator::build($this->payment, EmployeePayslipPdfGenerator::LANG_EN);
+
+        $this->assertSame('Atsiskaitymo lapelis', $lt['t']['title']);
+        $this->assertSame('Payslip', $en['t']['title']);
+        $this->assertSame('Darbo užmokestis', $lt['earnings'][0]['label']);
+        $this->assertSame('Holiday pay', $en['earnings'][1]['label']);
+        $this->assertEqualsWithDelta(3454.55, $lt['earnings'][0]['amount'], 0.001);
+        $this->assertEqualsWithDelta(542.85, $lt['earnings'][1]['amount'], 0.001);
+        $this->assertEqualsWithDelta(3997.40, $lt['earningsTotal'], 0.001);
+        $this->assertStringNotContainsString(' / ', $en['periodLabel']);
+    }
+
+    public function test_create_stores_separate_lt_and_en_documents(): void
+    {
+        $result = EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
+
+        $this->payment->refresh();
+        $this->assertSame($result['document']->getKey(), (int) $this->payment->payslip_document_id);
+        $this->assertSame($result['document_en']->getKey(), (int) $this->payment->payslip_en_document_id);
+        $this->assertStringEndsWith('(LT)', (string) $result['document']->name);
+        $this->assertStringEndsWith('(EN)', (string) $result['document_en']->name);
+        Storage::disk('public')->assertExists((string) $result['document_en']->file_path);
+
+        EmployeePayslipDocumentGenerator::createForPayment($this->payment->fresh(), email: false, allowLocalStorage: true);
+        $this->assertSame(2, $this->payment->fresh()?->payslipDocument()->count() + $this->payment->fresh()?->payslipEnDocument()->count());
+        $this->assertNull($this->payment->fresh()?->payslip_sent_at);
+    }
+
+    public function test_send_to_custom_email_records_status_and_activity_log(): void
+    {
+        Mail::fake();
+        EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
+
+        $result = EmployeePayslipDocumentGenerator::send($this->payment->fresh(), 'other@example.com', ['en']);
+
+        $this->assertTrue($result['sent']);
+        $payment = $this->payment->fresh();
+        $this->assertSame('sent', $payment?->payslip_send_status);
+        $this->assertSame('other@example.com', $payment?->payslip_sent_to);
+        $this->assertNotNull($payment?->payslip_sent_at);
+        $this->assertSame('Sent', $payment?->payslipStatusLabel());
+
+        $log = ActivityLog::query()->where('event_key', ActivityLogEvent::PayslipSent->value)->latest('id')->first();
+        $this->assertNotNull($log);
+        $this->assertStringContainsString('other@example.com', (string) $log->description);
+    }
+
+    public function test_send_blocked_by_email_test_mode_is_recorded(): void
+    {
+        SystemSetting::query()->updateOrCreate([], ['email_test_mode' => true]);
+        EmailTestMode::clearCache();
+        EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
+
+        $result = EmployeePayslipDocumentGenerator::send($this->payment->fresh());
+
+        $this->assertFalse($result['sent']);
+        $this->assertSame('blocked', $this->payment->fresh()?->payslip_send_status);
+        $this->assertSame('deividas@example.com', $this->payment->fresh()?->payslip_sent_to);
+        $this->assertTrue(ActivityLog::query()->where('event_key', ActivityLogEvent::PayslipSendFailed->value)->exists());
+    }
+
+    public function test_payslips_page_lists_months_and_sends_with_default_email(): void
+    {
+        Mail::fake();
+        Role::findOrCreate('admin');
+        $admin = User::factory()->create(['email' => 'admin-payslips@example.com']);
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
+
+        Livewire::test(ManageEmployeePayslips::class, ['record' => $this->employee->getKey()])
+            ->assertOk()
+            ->assertCanSeeTableRecords([$this->payment])
+            ->mountTableAction('sendPayslip', $this->payment)
+            ->assertTableActionDataSet(['email' => 'deividas@example.com'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $payment = $this->payment->fresh();
+        $this->assertSame('sent', $payment?->payslip_send_status);
+        $this->assertSame((int) $admin->getKey(), (int) $payment?->payslip_sent_by);
+    }
+}

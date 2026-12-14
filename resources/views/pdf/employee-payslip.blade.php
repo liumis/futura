@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="lt">
+<html lang="{{ $lang ?? 'lt' }}">
 <head>
     <meta charset="utf-8">
     <title>{{ $t['title'] }}</title>

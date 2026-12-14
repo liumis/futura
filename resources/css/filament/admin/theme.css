@@ -3561,6 +3561,48 @@ span.ss-cell-edit.ss-cell-edit--armed {
     vertical-align: middle;
 }
 
+/* Employees list — record actions styled like the Related "View" buttons. */
+.fi-resource-employees-index-page .fi-ta-actions {
+    gap: 0.25rem;
+}
+
+.fi-resource-employees-index-page .fi-ta-actions .fi-icon-btn {
+    width: 1.6rem;
+    height: 1.6rem;
+    margin: 0;
+    color: #222222;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.3125rem;
+    box-shadow: 0 1px 0 rgb(15 23 42 / 0.02);
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.fi-resource-employees-index-page .fi-ta-actions .fi-icon-btn:hover {
+    background-color: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.fi-resource-employees-index-page .fi-ta-actions .fi-icon-btn .fi-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: inherit;
+}
+
+.dark .fi-resource-employees-index-page .fi-ta-actions .fi-icon-btn {
+    color: #e5e7eb;
+    background-color: rgb(255 255 255 / 0.04);
+    border-color: #4b5563;
+}
+
+.dark .fi-resource-employees-index-page .fi-ta-actions .fi-icon-btn:hover {
+    color: #ffffff;
+    background-color: rgb(255 255 255 / 0.08);
+    border-color: #6b7280;
+}
+
 .ss-create-pdf-editor.fi-fo-rich-editor-main,
 .ss-create-pdf-editor {
     min-height: 28rem;

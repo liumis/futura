@@ -59,4 +59,6 @@ enum ActivityLogEvent: string
     case FileUploaded = 'file.uploaded';
     case FileOpened = 'file.opened';
     case StockImportedFromExcel = 'stock.imported_from_excel';
+    case PayslipSent = 'payslip.sent';
+    case PayslipSendFailed = 'payslip.send_failed';
 }

@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 use UnitEnum;
@@ -86,9 +87,9 @@ class BusinessTripRequestResource extends Resource
                         fn (Builder $query) => $query->orderBy('sort_order')->orderBy('country'),
                     )
                     ->getOptionLabelFromRecordUsing(
-                        fn (BusinessTripDailyAllowance $row): string => $row->country.' · '.Money::format((float) $row->daily_rate).'/day',
+                        fn (BusinessTripDailyAllowance $row): string => $row->bilingualCountry().' · '.Money::format((float) $row->daily_rate).'/day',
                     )
-                    ->searchable()
+                    ->searchable(['country', 'country_en'])
                     ->preload()
                     ->required()
                     ->native(false)
@@ -110,16 +111,8 @@ class BusinessTripRequestResource extends Resource
                         $set('country_name', $allowance->country);
                         $set('daily_rate', (float) $allowance->daily_rate);
                         self::recalculateFormAmounts($set, $get);
-                    }),
-
-                Forms\Components\Hidden::make('country_name'),
-
-                Forms\Components\TextInput::make('daily_rate')
-                    ->label('Daily rate (EUR)')
-                    ->numeric()
-                    ->prefix('€')
-                    ->disabled()
-                    ->dehydrated(),
+                    })
+                    ->columnSpan(['md' => 2]),
 
                 Forms\Components\DatePicker::make('date_from')
                     ->label('From')
@@ -134,6 +127,13 @@ class BusinessTripRequestResource extends Resource
                     ->native(false)
                     ->live()
                     ->afterStateUpdated(fn (Set $set, Get $get) => self::recalculateFormAmounts($set, $get)),
+
+                Forms\Components\TextInput::make('daily_rate')
+                    ->label('Daily rate (EUR)')
+                    ->numeric()
+                    ->prefix('€')
+                    ->disabled()
+                    ->dehydrated(),
 
                 Forms\Components\TextInput::make('first_day_hours')
                     ->label('First day hours')
@@ -262,11 +262,6 @@ class BusinessTripRequestResource extends Resource
                             .' (allowance + expenses)';
                     }),
 
-                Forms\Components\Hidden::make('tax_year'),
-                Forms\Components\Hidden::make('tax_month'),
-                Forms\Components\Hidden::make('salary_threshold_snapshot'),
-                Forms\Components\Hidden::make('is_low_salary_case'),
-
                 Forms\Components\TextInput::make('purpose')
                     ->label('Purpose')
                     ->maxLength(255)
@@ -316,8 +311,14 @@ class BusinessTripRequestResource extends Resource
                     ->options(BusinessTripPaymentStatus::options())
                     ->disabled()
                     ->dehydrated(),
+
+                Forms\Components\Hidden::make('country_name'),
+                Forms\Components\Hidden::make('tax_year'),
+                Forms\Components\Hidden::make('tax_month'),
+                Forms\Components\Hidden::make('salary_threshold_snapshot'),
+                Forms\Components\Hidden::make('is_low_salary_case'),
             ])
-            ->columns(2);
+            ->columns(['default' => 1, 'md' => 2, 'lg' => 3]);
     }
 
     public static function table(Table $table): Table
@@ -425,7 +426,7 @@ class BusinessTripRequestResource extends Resource
 
                         return $links
                             ->map(function (array $file): string {
-                                $label = e(\Illuminate\Support\Str::limit((string) $file['name'], 42));
+                                $label = e(Str::limit((string) $file['name'], 42));
 
                                 return '<a href="'.e($file['url']).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline dark:text-primary-400" title="'.e($file['name']).'">'.$label.'</a>';
                             })

@@ -9,6 +9,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use ReflectionMethod;
 use Spatie\Permission\Models\Role;
@@ -107,13 +108,17 @@ class AbsenceCalendarTimesheetTest extends TestCase
         $this->assertNotNull($path);
         $this->assertTrue(Storage::disk('local')->exists((string) $path));
         $this->assertStringStartsWith('%PDF', (string) Storage::disk('local')->get((string) $path));
+
+        $html = (string) $component->instance()->timesheetPreviewHtml();
+        $this->assertStringContainsString('Monthly working time record sheet', $html);
+        $this->assertStringContainsString('body { padding: 6mm; }', $html);
     }
 
     public function test_signed_timesheet_preview_route_serves_pdf(): void
     {
         Storage::disk('local')->put('tmp/timesheets/test-preview.pdf', '%PDF-1.4 test');
 
-        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+        $url = URL::temporarySignedRoute(
             'absence-calendar.timesheet-preview',
             now()->addMinutes(5),
             ['path' => 'tmp/timesheets/test-preview.pdf'],

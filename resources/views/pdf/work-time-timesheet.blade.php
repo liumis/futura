@@ -8,16 +8,16 @@
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            color: #222222;
+            color: #000000;
             font-family: DejaVu Sans, sans-serif;
-            font-size: 7px;
+            font-size: 8px;
             line-height: 1.2;
         }
         .branding {
             width: 100%;
             margin-bottom: 3px;
             table-layout: fixed;
-            border-bottom: 1.6pt solid #222222;
+            border-bottom: 1.2pt solid #000000;
             padding-bottom: 3px;
         }
         .branding td {
@@ -39,30 +39,31 @@
             text-align: center;
         }
         .company {
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 700;
             margin: 0 0 1px;
-            color: #222222;
+            color: #000000;
         }
         .company-meta {
-            font-size: 6px;
-            color: #6B6B6B;
+            font-size: 7px;
+            color: #333333;
             margin: 0;
         }
         .period-mark {
-            color: #EB8027;
+            color: #000000;
+            font-size: 9px;
             font-weight: 700;
             letter-spacing: 0.04em;
             text-transform: uppercase;
         }
         .title {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 700;
             text-align: center;
             text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin: 5px 0 5px;
-            color: #222222;
+            letter-spacing: 0.06em;
+            margin: 6px 0 6px;
+            color: #000000;
         }
         .period {
             width: 100%;
@@ -74,88 +75,82 @@
             padding: 0 4px 3px 0;
         }
         table.sheet {
-            width: auto; /* keep real column widths effective */
+            width: 277.8mm; /* sum of $columnWidths */
             border-collapse: collapse;
-            table-layout: fixed;
         }
         .sheet th,
         .sheet td {
-            border: 0.35pt solid #222222;
+            border: 0.5pt solid #000000;
             vertical-align: middle;
             text-align: center;
-            padding: 1px 1px;
+            padding: 1px;
+            color: #000000;
         }
         .sheet th {
-            font-size: 4px;
+            font-size: 6px;
             font-weight: 700;
-            background: #222222;
-            color: #ffffff;
-            line-height: 1.1;
-        }
-        .sheet thead th {
-            /* extra breathing room for multi-line header labels */
-            padding: 2px 1px;
+            background: #E6E6E6;
             line-height: 1.15;
         }
+        .sheet thead th {
+            padding: 2px 1px;
+        }
+        .sheet tr.sizer td {
+            border: none;
+            height: 0;
+            padding: 0;
+            font-size: 0;
+            line-height: 0;
+        }
+        .sheet thead th.day-number {
+            font-size: 7.5px;
+        }
         .sheet td.cell-text {
-            font-size: 6px;
+            font-size: 7.5px;
             line-height: 1.2;
             text-align: left;
-            vertical-align: middle;
-            padding: 1px 1px;
+            padding: 2px 3px;
         }
-        .sheet td.cell-name {
-            /* keep first-name/surname visible and prevent squeezing */
-            min-width: 32mm;
-            padding: 2px 2px;
-        }
-        .sheet td.cell-position {
-            /* keep position visible and prevent squeezing */
-            min-width: 34mm;
-            padding: 2px 2px;
-        }
-        .sheet td.cell-text .line {
+        .sheet td.cell-name .line {
             display: block;
             white-space: nowrap;
         }
-        .sheet td.cell-day {
-            font-size: 3.2px;
-            padding: 1px 1px;
-            min-width: 3.0mm;
-            line-height: 1;
-        }
+        .sheet td.cell-day,
         .sheet td.cell-num {
-            font-size: 3.2px;
-            padding: 1px 1px;
+            font-size: 7.5px;
+            line-height: 1;
+            height: 7mm;
+            padding: 0;
         }
-        .weekend { background: #E8EEF5; }
-        .holiday { background: #F6E4DF; }
-        th.weekend { background: #3A4554; color: #ffffff; }
-        th.holiday { background: #8C4A3A; color: #ffffff; }
+        /* Greyscale so weekends / holidays stay distinguishable on a black & white printer. */
+        .weekend { background: #F0F0F0; }
+        .holiday { background: #D6D6D6; }
+        th.weekend { background: #D6D6D6; }
+        th.holiday { background: #BDBDBD; }
         .legend-wrap {
-            margin-top: 5px;
+            margin-top: 8px;
         }
         .legend-title {
-            font-size: 7px;
+            font-size: 8px;
             font-weight: 700;
-            margin: 0 0 2px;
-            color: #222222;
-            letter-spacing: 0.02em;
+            margin: 0 0 3px;
+            color: #000000;
         }
         table.legend {
-            width: 100%;
             border-collapse: collapse;
-            table-layout: fixed;
         }
         .legend th,
         .legend td {
-            border: 0.35pt solid #222222;
+            border: 0.5pt solid #000000;
             text-align: center;
-            padding: 1px;
-            font-size: 5.5px;
+            vertical-align: middle;
+            height: 7mm;
+            padding: 0;
+            font-size: 7.5px;
+            color: #000000;
         }
-        .legend th { background: #222222; color: #ffffff; font-weight: 700; }
-        .legend .label { text-align: left; padding-left: 3px; width: 30mm; background: #F7F5F2; color: #222222; }
+        .legend th { background: #E6E6E6; font-weight: 700; }
+        .legend .label { width: 24mm; text-align: left; padding: 0 3px; background: #E6E6E6; font-weight: 700; font-size: 7px; }
     </style>
 </head>
 <body>
@@ -180,7 +175,7 @@
                     </div>
                 @endif
             </td>
-            <td style="width: 28mm; text-align: right; font-size: 7px; vertical-align: bottom;">
+            <td style="width: 40mm; text-align: right; vertical-align: bottom;">
                 <span class="period-mark">{{ $year }} m. {{ $monthName }}</span>
             </td>
         </tr>
@@ -195,28 +190,23 @@
         </tr>
     </table>
 
+    @php
+        $columnWidths = array_merge([5, 6, 24, 28, 8, 9], array_fill(0, 31, 4.0), array_fill(0, 9, 8.2));
+    @endphp
     <table class="sheet">
         <colgroup>
-            <col style="width: 6mm">    {{-- Eil. Nr. --}}
-            <col style="width: 7mm">    {{-- Tabelio Nr. --}}
-            <col style="width: 32mm">   {{-- Vardas, pavardė --}}
-            <col style="width: 34mm">   {{-- Profesija --}}
-            <col style="width: 7mm">    {{-- Grafiko Nr. --}}
-            <col style="width: 8mm">    {{-- Plan valandos --}}
-            @for ($i = 0; $i < 31; $i++)
-                <col style="width: 3.0mm"> {{-- Dienos --}}
-            @endfor
-            <col style="width: 8.8mm">  {{-- dienų --}}
-            <col style="width: 8.8mm">  {{-- valandų --}}
-            <col style="width: 8.8mm">  {{-- naktį --}}
-            <col style="width: 8.8mm">  {{-- viršvalandžių --}}
-            <col style="width: 8.8mm">  {{-- budėjimas --}}
-            <col style="width: 8.8mm">  {{-- poilsio --}}
-            <col style="width: 8.8mm">  {{-- švenčių --}}
-            <col style="width: 8.8mm">  {{-- neatv. dienų --}}
-            <col style="width: 8.8mm">  {{-- neatv. val. --}}
+            {{-- A4 landscape printable width is ~285mm. --}}
+            @foreach ($columnWidths as $width)
+                <col style="width: {{ $width }}mm">
+            @endforeach
         </colgroup>
         <thead>
+            {{-- dompdf ignores colgroup widths when the header uses rowspan/colspan; this row fixes them. --}}
+            <tr class="sizer">
+                @foreach ($columnWidths as $width)
+                    <td style="width: {{ $width }}mm"></td>
+                @endforeach
+            </tr>
             <tr>
                 <th rowspan="2">{{ $t['row_no'] }}</th>
                 <th rowspan="2">{{ $t['table_no'] }}</th>
@@ -230,7 +220,7 @@
             </tr>
             <tr>
                 @foreach ($days as $day)
-                    <th class="@if ($day['is_holiday']) holiday @elseif ($day['is_weekend']) weekend @endif">
+                    <th class="day-number @if ($day['is_holiday']) holiday @elseif ($day['is_weekend']) weekend @endif">
                         {{ $day['number'] }}
                     </th>
                 @endforeach
@@ -251,7 +241,7 @@
                     <td class="cell-num">{{ $row['row_number'] }}</td>
                     <td class="cell-num">{{ $row['table_number'] }}</td>
                     <td class="cell-text cell-name"><span class="line">{{ $row['name'] }}</span><span class="line">{{ $row['surname'] }}</span></td>
-                    <td class="cell-text cell-position"><span class="line">{{ $row['position'] }}</span></td>
+                    <td class="cell-text cell-position">{{ $row['position'] }}</td>
                     <td class="cell-num">{{ $row['schedule_number'] }}</td>
                     <td class="cell-num">{{ $row['planned_hours'] }}</td>
                     @foreach ($row['cells'] as $index => $cell)
@@ -280,11 +270,17 @@
 
     <div class="legend-wrap">
         <div class="legend-title">{{ $t['legend_title'] }}</div>
-        <table class="legend">
-            <tr>
-                <th class="label"></th>
+        <table class="legend" style="width: {{ 24 + 7 * count($legendCodes) }}mm">
+            <colgroup>
+                <col style="width: 24mm">
                 @foreach ($legendCodes as $code)
-                    <th>{{ $code }}</th>
+                    <col style="width: 7mm">
+                @endforeach
+            </colgroup>
+            <tr>
+                <th class="label" style="width: 24mm"></th>
+                @foreach ($legendCodes as $code)
+                    <th style="width: 7mm">{{ $code }}</th>
                 @endforeach
             </tr>
             <tr>

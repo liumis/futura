@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\EmployeeMonthlyPaymentStatus;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Filament\Admin\Resources\Employees\EmployeeResource;
 use App\Models\CompanySetting;
 use App\Models\Document;
 use App\Models\Employee;
@@ -568,6 +569,7 @@ class MonthlyPayment extends Page implements HasForms
                 'paymentReport.approvers',
                 'paymentReport.document',
                 'payslipDocument',
+                'payslipEnDocument',
                 'bonusOrderDocument.approvers',
                 'shareholderDecisionDocument',
             ])
@@ -691,7 +693,16 @@ class MonthlyPayment extends Page implements HasForms
                         'can_confirm' => $canConfirm,
                         'payslip_document_id' => $payslip?->getKey() ? (int) $payslip->getKey() : null,
                         'payslip_url' => $payslipUrl,
-                        'payslip_label' => $payslip !== null ? 'Payslip' : null,
+                        'payslip_label' => $payslip !== null ? ($payment->payslipEnDocument !== null ? 'Payslip LT' : 'Payslip') : null,
+                        'payslip_en_url' => $payment->payslipEnDocument?->displayFileUrl(),
+                        'payslip_status_label' => $payment->payslipStatusLabel(),
+                        'payslip_status_color' => $payment->payslipStatusColor(),
+                        'payslip_sent_at' => filled($payment->payslip_sent_at)
+                            ? Carbon::parse((string) $payment->payslip_sent_at)->format('Y-m-d H:i')
+                            : null,
+                        'payslip_sent_to' => $payment->payslip_sent_to,
+                        'payslip_send_error' => $payment->payslip_send_error,
+                        'payslips_url' => EmployeeResource::getUrl('payslips', ['record' => $payment->employee_id]),
                         'bonus_order_document_id' => $bonusOrder?->getKey() ? (int) $bonusOrder->getKey() : null,
                         'bonus_order_url' => $bonusOrderUrl,
                         'bonus_order_approved' => $bonusOrder?->isApproved() ?? false,

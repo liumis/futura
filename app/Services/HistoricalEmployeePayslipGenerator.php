@@ -313,11 +313,11 @@ class HistoricalEmployeePayslipGenerator
         $payslipCreated = false;
         if ($force || blank($payment->payslip_document_id) || $payment->payslipDocument === null) {
             if ($force) {
-                $payment->forceFill(['payslip_document_id' => null])->saveQuietly();
+                $payment->forceFill(['payslip_document_id' => null, 'payslip_en_document_id' => null])->saveQuietly();
             }
 
             EmployeePayslipDocumentGenerator::createForPayment(
-                $payment->fresh(['employee', 'payslipDocument']) ?? $payment,
+                $payment->fresh(['employee', 'payslipDocument', 'payslipEnDocument']) ?? $payment,
                 $actor,
                 email: $email,
                 allowLocalStorage: $allowLocal,

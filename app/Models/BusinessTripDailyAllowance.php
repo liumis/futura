@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PdfBilingual;
 use Illuminate\Database\Eloquent\Model;
 
 class BusinessTripDailyAllowance extends Model
@@ -13,8 +14,17 @@ class BusinessTripDailyAllowance extends Model
         'list_number',
         'sort_order',
         'country',
+        'country_en',
         'daily_rate',
     ];
+
+    public function bilingualCountry(): string
+    {
+        $lt = (string) $this->country;
+        $en = trim((string) $this->country_en);
+
+        return $en !== '' && $en !== $lt ? PdfBilingual::pair($lt, $en) : $lt;
+    }
 
     protected function casts(): array
     {

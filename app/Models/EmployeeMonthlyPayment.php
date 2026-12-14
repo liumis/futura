@@ -26,6 +26,12 @@ class EmployeeMonthlyPayment extends Model
         'status',
         'employee_payment_report_id',
         'payslip_document_id',
+        'payslip_en_document_id',
+        'payslip_sent_at',
+        'payslip_sent_to',
+        'payslip_send_status',
+        'payslip_send_error',
+        'payslip_sent_by',
         'bonus_order_document_id',
         'shareholder_decision_document_id',
         'is_paid',
@@ -47,6 +53,7 @@ class EmployeeMonthlyPayment extends Model
             'status' => EmployeeMonthlyPaymentStatus::class,
             'is_paid' => 'boolean',
             'paid_at' => 'datetime',
+            'payslip_sent_at' => 'datetime',
         ];
     }
 
@@ -60,9 +67,50 @@ class EmployeeMonthlyPayment extends Model
         return $this->belongsTo(EmployeePaymentReport::class, 'employee_payment_report_id');
     }
 
+    /**
+     * Lithuanian payslip (older rows may still hold the former bilingual PDF).
+     *
+     * @return BelongsTo<Document, $this>
+     */
     public function payslipDocument(): BelongsTo
     {
         return $this->belongsTo(Document::class, 'payslip_document_id');
+    }
+
+    /**
+     * @return BelongsTo<Document, $this>
+     */
+    public function payslipEnDocument(): BelongsTo
+    {
+        return $this->belongsTo(Document::class, 'payslip_en_document_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function payslipSentBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'payslip_sent_by');
+    }
+
+    public function payslipStatusLabel(): string
+    {
+        return match ($this->payslip_send_status) {
+            'sent' => 'Sent',
+            'failed' => 'Send failed',
+            'blocked' => 'Not sent (email disabled)',
+            default => filled($this->payslip_document_id) ? 'Generated' : 'Not generated',
+        };
+    }
+
+    public function payslipStatusColor(): string
+    {
+        return match ($this->payslip_send_status) {
+            'sent' => 'success',
+            'failed' => 'danger',
+            'blocked' => 'warning',
+            default => filled($this->payslip_document_id) ? 'info' : 'gray',
+        };
     }
 
     public function bankStatementTransactions(): HasMany

@@ -66,6 +66,11 @@ class AbsenceCalendar extends Page
 
     public ?int $timesheetPreviewEmployeeCount = null;
 
+    /**
+     * @var array{year: int, month: int, employee_ids: list<int>}|null
+     */
+    public ?array $timesheetPreviewParams = null;
+
     public ?string $annualLeaveAsOf = null;
 
     /**
@@ -195,6 +200,7 @@ class AbsenceCalendar extends Page
                 ->modalContent(fn (): HtmlString => new HtmlString(
                     view('filament.admin.components.timesheet-pdf-preview', [
                         'url' => $this->timesheetPreviewUrl(),
+                        'html' => $this->timesheetPreviewHtml(),
                         'periodLabel' => $this->timesheetPreviewPeriodLabel,
                         'employeeCount' => $this->timesheetPreviewEmployeeCount,
                     ])->render()
@@ -266,6 +272,7 @@ class AbsenceCalendar extends Page
             WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month],
         );
         $this->timesheetPreviewEmployeeCount = count($employeeIds);
+        $this->timesheetPreviewParams = ['year' => $year, 'month' => $month, 'employee_ids' => $employeeIds];
 
         ActivityLogger::logReportDownloaded('Work time timesheet PDF preview', 'pdf', null, [
             'year' => $year,
@@ -296,6 +303,25 @@ class AbsenceCalendar extends Page
             now()->addMinutes(30),
             ['path' => $path],
         );
+    }
+
+    /**
+     * Same Blade view as the PDF, shown as HTML so the preview does not depend on the browser's PDF viewer.
+     */
+    public function timesheetPreviewHtml(): ?string
+    {
+        $params = $this->timesheetPreviewParams;
+        if ($params === null) {
+            return null;
+        }
+
+        $html = view(
+            'pdf.work-time-timesheet',
+            WorkTimeTimesheetPdfGenerator::build($params['year'], $params['month'], $params['employee_ids']),
+        )->render();
+
+        // Screen has no @page margins; mirror them so the preview matches the printed sheet.
+        return str_replace('</head>', '<style>html { background: #ffffff; } body { padding: 6mm; }</style></head>', $html);
     }
 
     public function downloadTimesheetPreview(): ?StreamedResponse

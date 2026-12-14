@@ -26,6 +26,7 @@ class Employee extends Model
         'phone',
         'address',
         'email',
+        'company_email',
         'status',
         'user_id',
         'working_time_percentage',
