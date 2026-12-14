@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Models\Employee;
 use App\Models\LtHoliday;
+use App\Models\WorkScheduleEntry;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class WorkScheduleGenerator
 {
@@ -18,20 +21,33 @@ class WorkScheduleGenerator
     }
 
     /**
+     * Hours for a day that is being marked as a working day.
+     * The day before a public holiday is one hour shorter. Weekends are not treated as that holiday.
+     */
+    public static function workingHoursForDate(Employee $employee, Carbon|string $date): float
+    {
+        $date = Carbon::parse($date)->startOfDay();
+        $holidayDates = LtHoliday::datesBetween($date, $date->copy()->addDay());
+
+        return self::hoursWhenWorking($employee, $date, $holidayDates);
+    }
+
+    /**
      * @return list<array{work_date: string, hours: float, actual_hours: float, is_not_working_day: bool}>
      */
     public static function forEmployeeMonth(Employee $employee, int $year, int $month): array
     {
-        $defaultHours = self::defaultHoursFor($employee);
         $start = Carbon::create($year, $month, 1)->startOfDay();
         $end = $start->copy()->endOfMonth();
-        $holidayDates = LtHoliday::datesBetween($start, $end);
+        $holidayDates = LtHoliday::datesBetween($start, $end->copy()->addDay());
         $entries = [];
 
         for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
             $dateKey = $date->toDateString();
             $isNotWorkingDay = $date->isWeekend() || array_key_exists($dateKey, $holidayDates);
-            $hours = $isNotWorkingDay ? 0.0 : $defaultHours;
+            $hours = $isNotWorkingDay
+                ? 0.0
+                : self::hoursWhenWorking($employee, $date, $holidayDates);
 
             $entries[] = [
                 'work_date' => $dateKey,
@@ -42,5 +58,98 @@ class WorkScheduleGenerator
         }
 
         return $entries;
+    }
+
+    /**
+     * Shorten stored full working days that fall immediately before an LT public holiday.
+     * Days already edited away from the normal day length are left as they are.
+     */
+    public static function shortenStoredDaysBeforeHolidays(): int
+    {
+        if (! Schema::hasTable('work_schedule_entries') || ! Schema::hasTable('lt_holidays')) {
+            return 0;
+        }
+
+        $min = WorkScheduleEntry::query()->min('work_date');
+        $max = WorkScheduleEntry::query()->max('work_date');
+
+        if ($min === null || $max === null) {
+            return 0;
+        }
+
+        $holidayDates = LtHoliday::datesBetween(
+            Carbon::parse((string) $min)->startOfDay(),
+            Carbon::parse((string) $max)->addDay()->startOfDay(),
+        );
+
+        $updated = 0;
+
+        WorkScheduleEntry::query()
+            ->with('workSchedule.employee')
+            ->orderBy('id')
+            ->chunkById(200, function ($entries) use ($holidayDates, &$updated): void {
+                foreach ($entries as $entry) {
+                    if (! $entry instanceof WorkScheduleEntry || $entry->is_not_working_day) {
+                        continue;
+                    }
+
+                    $employee = $entry->workSchedule?->employee;
+                    $workDate = $entry->work_date;
+
+                    if ($employee === null || ! $workDate instanceof CarbonInterface) {
+                        continue;
+                    }
+
+                    $date = $workDate->copy()->startOfDay();
+
+                    if ($date->isWeekend() || array_key_exists($date->toDateString(), $holidayDates)) {
+                        continue;
+                    }
+
+                    if (! array_key_exists($date->copy()->addDay()->toDateString(), $holidayDates)) {
+                        continue;
+                    }
+
+                    $full = self::defaultHoursFor($employee);
+                    $short = self::hoursWhenWorking($employee, $date, $holidayDates);
+                    $changes = [];
+
+                    if (self::sameHours((float) $entry->hours, $full)) {
+                        $changes['hours'] = $short;
+                    }
+
+                    if (self::sameHours((float) $entry->actual_hours, $full)) {
+                        $changes['actual_hours'] = $short;
+                    }
+
+                    if ($changes === []) {
+                        continue;
+                    }
+
+                    $entry->update($changes);
+                    $updated++;
+                }
+            });
+
+        return $updated;
+    }
+
+    /**
+     * @param  array<string, string>  $holidayDates
+     */
+    private static function hoursWhenWorking(Employee $employee, Carbon $date, array $holidayDates): float
+    {
+        $hours = self::defaultHoursFor($employee);
+
+        if (array_key_exists($date->copy()->addDay()->toDateString(), $holidayDates)) {
+            $hours = max(0.0, round($hours - 1, 2));
+        }
+
+        return $hours;
+    }
+
+    private static function sameHours(float $left, float $right): bool
+    {
+        return abs($left - $right) < 0.001;
     }
 }

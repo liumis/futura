@@ -24,9 +24,6 @@ trait TogglesWorkScheduleWeekdays
         }
 
         $employee = Employee::query()->find($state['employee_id'] ?? null);
-        $defaultHours = $employee !== null
-            ? WorkScheduleGenerator::defaultHoursFor($employee)
-            : WorkScheduleGenerator::BASE_HOURS_PER_DAY;
 
         $anyOn = false;
 
@@ -58,9 +55,13 @@ trait TogglesWorkScheduleWeekdays
             }
 
             if ($turnOn) {
+                $workDate = (string) $entry['work_date'];
+                $hours = $employee !== null
+                    ? WorkScheduleGenerator::workingHoursForDate($employee, $workDate)
+                    : WorkScheduleGenerator::BASE_HOURS_PER_DAY;
                 $entries[$index]['is_not_working_day'] = false;
-                $entries[$index]['hours'] = $defaultHours;
-                $entries[$index]['actual_hours'] = $defaultHours;
+                $entries[$index]['hours'] = $hours;
+                $entries[$index]['actual_hours'] = $hours;
 
                 continue;
             }

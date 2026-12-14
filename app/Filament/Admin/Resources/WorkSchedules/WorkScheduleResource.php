@@ -242,7 +242,10 @@ class WorkScheduleResource extends Resource
                                                     return;
                                                 }
 
-                                                $hours = WorkScheduleGenerator::defaultHoursFor($employee);
+                                                $workDate = $get('work_date');
+                                                $hours = filled($workDate)
+                                                    ? WorkScheduleGenerator::workingHoursForDate($employee, (string) $workDate)
+                                                    : WorkScheduleGenerator::defaultHoursFor($employee);
                                                 $set('hours', $hours);
                                                 $set('actual_hours', $hours);
                                             }),

@@ -23,6 +23,7 @@ use App\Services\WorkScheduleGenerator;
 use App\Services\WorkTimeTimesheetPdfGenerator;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -560,8 +561,11 @@ class AbsenceCalendar extends Page
             ->fillForm(function (array $arguments): array {
                 $entry = $this->findWorkDayEntry((string) ($arguments['date'] ?? ''));
 
+                $date = (string) ($arguments['date'] ?? '');
+
                 if ($entry === null) {
                     return [
+                        'work_date' => $date,
                         'hours' => 0,
                         'actual_hours' => 0,
                         'is_not_working_day' => false,
@@ -569,12 +573,15 @@ class AbsenceCalendar extends Page
                 }
 
                 return [
+                    'work_date' => $date,
                     'hours' => (float) $entry->hours,
                     'actual_hours' => (float) $entry->actual_hours,
                     'is_not_working_day' => (bool) $entry->is_not_working_day,
                 ];
             })
             ->form([
+                Hidden::make('work_date'),
+
                 Checkbox::make('is_not_working_day')
                     ->label('Not working day')
                     ->live()
@@ -591,9 +598,15 @@ class AbsenceCalendar extends Page
                         }
 
                         $employee = Employee::query()->find($this->employeeId);
-                        $hours = $employee !== null
-                            ? WorkScheduleGenerator::defaultHoursFor($employee)
-                            : WorkScheduleGenerator::BASE_HOURS_PER_DAY;
+                        $workDate = $get('work_date');
+
+                        if (! $employee instanceof Employee) {
+                            $hours = WorkScheduleGenerator::BASE_HOURS_PER_DAY;
+                        } elseif (filled($workDate)) {
+                            $hours = WorkScheduleGenerator::workingHoursForDate($employee, (string) $workDate);
+                        } else {
+                            $hours = WorkScheduleGenerator::defaultHoursFor($employee);
+                        }
 
                         $set('hours', $hours);
                         $set('actual_hours', $hours);
