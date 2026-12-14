@@ -52,6 +52,7 @@ class EmployeePayslipPdfGeneratorTest extends TestCase
 
         $payload = EmployeePayslipPdfGenerator::build($payment->fresh('employee'));
 
+        $this->assertSame('Atsiskaitymo lapelis / Payslip', $payload['t']['title']);
         $this->assertSame('Deividas Arman', $payload['employeeName']);
         $this->assertStringContainsString('2026', $payload['periodLabel']);
         $this->assertSame(2000.0, $payload['baseSalary']);

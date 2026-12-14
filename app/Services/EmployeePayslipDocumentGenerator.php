@@ -29,9 +29,6 @@ final class EmployeePayslipDocumentGenerator
 
     public const STATUS_BLOCKED = 'blocked';
 
-    /** @var list<string> */
-    public const LANGS = [EmployeePayslipPdfGenerator::LANG_LT, EmployeePayslipPdfGenerator::LANG_EN];
-
     public static function ensureDocumentTypeExists(): DocumentType
     {
         return DocumentType::query()->firstOrCreate(
@@ -41,10 +38,12 @@ final class EmployeePayslipDocumentGenerator
     }
 
     /**
-     * Generate LT and EN payslip PDFs, store them in SharePoint/Documents, link them on the payment
-     * and optionally email the employee's personal address.
+     * Generate one bilingual LT/EN payslip PDF, store it in SharePoint/Documents, link it on the
+     * payment and optionally email the employee's personal address.
      *
-     * @return array{document: Document, document_en: Document, emailed: bool, email_message: string|null}
+     * A separate English copy, if one is still linked, is removed.
+     *
+     * @return array{document: Document, emailed: bool, email_message: string|null}
      */
     public static function createForPayment(
         EmployeeMonthlyPayment $payment,
@@ -61,40 +60,38 @@ final class EmployeePayslipDocumentGenerator
         }
 
         $actor ??= auth()->user();
-        $created = false;
+        $existing = $payment->payslipDocument instanceof Document ? $payment->payslipDocument : null;
+        $english = $payment->payslipEnDocument instanceof Document ? $payment->payslipEnDocument : null;
+        $created = ! $existing instanceof Document;
+        $rebuild = $forceRegenerate || $created || $english instanceof Document;
 
-        $documents = [];
-        $generated = false;
-        foreach (self::LANGS as $lang) {
-            $existing = self::documentFor($payment, $lang);
-            if ($existing instanceof Document && ! $forceRegenerate) {
-                $documents[$lang] = $existing;
-
-                continue;
-            }
-
-            $documents[$lang] = self::storeLanguage($payment, $employee, $lang, $existing, $actor, $allowLocalStorage);
-            $created = $created || $existing === null;
-            $generated = true;
+        if ($rebuild) {
+            $previousItemId = $existing instanceof Document ? (string) ($existing->sharepoint_item_id ?? '') : '';
+            $document = self::storeBilingual($payment, $employee, $existing, $actor, $allowLocalStorage, $previousItemId);
+        } elseif ($existing instanceof Document) {
+            $document = $existing;
+        } else {
+            throw new RuntimeException('Payslip document is missing.');
         }
 
         $attributes = [
-            'payslip_document_id' => $documents[EmployeePayslipPdfGenerator::LANG_LT]->getKey(),
-            'payslip_en_document_id' => $documents[EmployeePayslipPdfGenerator::LANG_EN]->getKey(),
+            'payslip_document_id' => $document->getKey(),
+            'payslip_en_document_id' => null,
         ];
-        if ($generated || blank($payment->payslip_generated_at)) {
-            $stamp = $documents[EmployeePayslipPdfGenerator::LANG_LT]->updated_at
-                ?? $documents[EmployeePayslipPdfGenerator::LANG_LT]->created_at;
-            $attributes['payslip_generated_at'] = $generated || $stamp === null ? now() : $stamp;
+        if ($rebuild || blank($payment->payslip_generated_at)) {
+            $attributes['payslip_generated_at'] = $rebuild ? now() : ($document->updated_at ?? $document->created_at ?? now());
         }
 
         $payment->forceFill($attributes)->saveQuietly();
-        $payment->setRelation('payslipDocument', $documents[EmployeePayslipPdfGenerator::LANG_LT]);
-        $payment->setRelation('payslipEnDocument', $documents[EmployeePayslipPdfGenerator::LANG_EN]);
+        $payment->setRelation('payslipDocument', $document);
+        $payment->unsetRelation('payslipEnDocument');
+
+        if ($english instanceof Document && (int) $english->getKey() !== (int) $document->getKey()) {
+            self::discardEnglishCopy($english);
+        }
 
         $result = [
-            'document' => $documents[EmployeePayslipPdfGenerator::LANG_LT],
-            'document_en' => $documents[EmployeePayslipPdfGenerator::LANG_EN],
+            'document' => $document,
             'emailed' => false,
             'email_message' => null,
         ];
@@ -104,14 +101,14 @@ final class EmployeePayslipDocumentGenerator
         }
 
         if (! $created) {
-            $result['email_message'] = $forceRegenerate
+            $result['email_message'] = $rebuild
                 ? 'Payslip regenerated (email not re-sent).'
                 : 'Payslip already exists.';
 
             return $result;
         }
 
-        $send = self::send($payment, null, self::LANGS, $actor);
+        $send = self::send($payment, null, $actor);
         $result['emailed'] = $send['sent'];
         $result['email_message'] = $send['message'];
 
@@ -119,16 +116,14 @@ final class EmployeePayslipDocumentGenerator
     }
 
     /**
-     * Email the payslip PDFs. Defaults to the employee's personal email; the outcome is stored on the
-     * payment (sent at / to / status) and in the activity log.
+     * Email the bilingual payslip PDF. Defaults to the employee's personal email; the outcome is stored
+     * on the payment (sent at / to / status) and in the activity log.
      *
-     * @param  list<string>  $langs
      * @return array{sent: bool, status: string, message: string|null}
      */
     public static function send(
         EmployeeMonthlyPayment $payment,
         ?string $to = null,
-        array $langs = self::LANGS,
         ?User $actor = null,
     ): array {
         $payment->loadMissing('employee');
@@ -138,33 +133,24 @@ final class EmployeePayslipDocumentGenerator
         }
 
         $actor ??= auth()->user();
-        $langs = array_values(array_intersect(self::LANGS, $langs));
-        if ($langs === []) {
-            $langs = self::LANGS;
-        }
 
         $to = trim((string) ($to ?? self::defaultRecipient($employee) ?? ''));
         if ($to === '' || filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
-            return self::recordSend($payment, $to, $langs, self::STATUS_FAILED, $to === '' ? 'Employee has no email address.' : 'Invalid email address: '.$to, $actor);
+            return self::recordSend($payment, $to, self::STATUS_FAILED, $to === '' ? 'Employee has no email address.' : 'Invalid email address: '.$to, $actor);
         }
 
-        $documents = self::createForPayment($payment, $actor, email: false);
-        $attachments = [];
-        foreach ($langs as $lang) {
-            $attachments[] = [
-                'binary' => EmployeePayslipPdfGenerator::generate($payment, $lang),
-                'file_name' => self::fileName($payment, $employee, $lang),
-                'document_id' => (int) $documents[$lang === EmployeePayslipPdfGenerator::LANG_EN ? 'document_en' : 'document']->getKey(),
-            ];
-        }
+        $stored = self::createForPayment($payment, $actor, email: false);
+        $attachment = [
+            'binary' => EmployeePayslipPdfGenerator::generate($payment),
+            'file_name' => self::fileName($payment, $employee),
+            'document_id' => (int) $stored['document']->getKey(),
+        ];
 
         $employeeName = $employee->fullName() ?: 'employee';
         $period = self::period($payment);
-        $subject = $langs === [EmployeePayslipPdfGenerator::LANG_EN]
-            ? trim('Payslip'.($period !== '' ? ' '.$period : '').' — '.$employeeName)
-            : trim('Atsiskaitymo lapelis'.($period !== '' ? ' '.$period : '').' — '.$employeeName);
-        $body = self::emailBody($employeeName, $period, $langs);
-        $documentRef = 'Payslip document #'.implode(', #', array_column($attachments, 'document_id'));
+        $subject = trim('Atsiskaitymo lapelis / Payslip'.($period !== '' ? ' '.$period : '').' — '.$employeeName);
+        $body = self::emailBody($employeeName, $period);
+        $documentRef = 'Payslip document #'.$attachment['document_id'];
 
         $from = SystemMail::resolveFrom();
         $fromAddress = $from['address'];
@@ -183,17 +169,15 @@ final class EmployeePayslipDocumentGenerator
                 bodyAppendix: $blocked.' ('.$documentRef.')',
             );
 
-            return self::recordSend($payment, $to, $langs, self::STATUS_BLOCKED, $blocked, $actor);
+            return self::recordSend($payment, $to, self::STATUS_BLOCKED, $blocked, $actor);
         }
 
         try {
-            $sentMessage = Mail::raw($body, function ($message) use ($to, $subject, $fromAddress, $fromName, $attachments): void {
+            $sentMessage = Mail::raw($body, function ($message) use ($to, $subject, $fromAddress, $fromName, $attachment): void {
                 $message->getHeaders()->addTextHeader('X-Futura-Email-Log', 'handled');
                 $message->to($to)->subject($subject);
                 $message->from($fromAddress, $fromName);
-                foreach ($attachments as $attachment) {
-                    $message->attachData($attachment['binary'], $attachment['file_name'], ['mime' => 'application/pdf']);
-                }
+                $message->attachData($attachment['binary'], $attachment['file_name'], ['mime' => 'application/pdf']);
             });
 
             if ($sentMessage !== null) {
@@ -207,37 +191,26 @@ final class EmployeePayslipDocumentGenerator
         } catch (Throwable $e) {
             report($e);
 
-            return self::recordSend($payment, $to, $langs, self::STATUS_FAILED, 'Payslip email failed: '.$e->getMessage(), $actor);
+            return self::recordSend($payment, $to, self::STATUS_FAILED, 'Payslip email failed: '.$e->getMessage(), $actor);
         }
 
-        return self::recordSend($payment, $to, $langs, self::STATUS_SENT, null, $actor);
+        return self::recordSend($payment, $to, self::STATUS_SENT, null, $actor);
     }
 
-    public static function documentFor(EmployeeMonthlyPayment $payment, string $lang): ?Document
-    {
-        $payment->loadMissing(['payslipDocument', 'payslipEnDocument']);
-
-        return $lang === EmployeePayslipPdfGenerator::LANG_EN
-            ? $payment->payslipEnDocument
-            : $payment->payslipDocument;
-    }
-
-    private static function storeLanguage(
+    private static function storeBilingual(
         EmployeeMonthlyPayment $payment,
         Employee $employee,
-        string $lang,
         ?Document $existing,
         mixed $actor,
         bool $allowLocalStorage,
+        string $previousItemId,
     ): Document {
-        $binary = EmployeePayslipPdfGenerator::generate($payment, $lang);
+        $binary = EmployeePayslipPdfGenerator::generate($payment);
         $type = self::ensureDocumentTypeExists();
         $employeeName = $employee->fullName() ?: ('#'.$employee->getKey());
         $period = self::period($payment) ?: now()->format('Y-m');
-        $documentName = $lang === EmployeePayslipPdfGenerator::LANG_EN
-            ? sprintf('Payslip — %s — %s (EN)', $employeeName, $period)
-            : sprintf('Atsiskaitymo lapelis — %s — %s (LT)', $employeeName, $period);
-        $fileName = self::fileName($payment, $employee, $lang);
+        $documentName = sprintf('Atsiskaitymo lapelis / Payslip — %s — %s', $employeeName, $period);
+        $fileName = self::fileName($payment, $employee);
         $hash = hash('sha256', $binary);
 
         if ($existing instanceof Document) {
@@ -265,15 +238,58 @@ final class EmployeePayslipDocumentGenerator
         }
 
         self::persistPdf($document, $binary, $fileName, $allowLocalStorage);
+        self::deleteReplacedSharepointItem($document, $previousItemId);
 
-        ActivityLogger::logReportGenerated('Employee payslip PDF ('.strtoupper($lang).')', 'pdf', $payment, [
+        ActivityLogger::logReportGenerated('Employee payslip PDF (LT/EN)', 'pdf', $payment, [
             'document_id' => $document->getKey(),
             'employee_id' => $employee->getKey(),
-            'lang' => $lang,
+            'lang' => EmployeePayslipPdfGenerator::LANG_BILINGUAL,
             'mode' => $existing instanceof Document ? 'regenerated' : 'created',
         ]);
 
         return $document->fresh(['documentType']) ?? $document;
+    }
+
+    private static function discardEnglishCopy(Document $english): void
+    {
+        try {
+            $english->forceDelete();
+        } catch (Throwable $exception) {
+            report($exception);
+            Log::warning('Separate English payslip could not be deleted', [
+                'document_id' => $english->getKey(),
+                'message' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private static function deleteReplacedSharepointItem(Document $document, string $previousItemId): void
+    {
+        $previousItemId = trim($previousItemId);
+        if ($previousItemId === '') {
+            return;
+        }
+
+        $document->refresh();
+        $current = trim((string) ($document->sharepoint_item_id ?? ''));
+        if ($current === $previousItemId) {
+            return;
+        }
+
+        $settings = SharepointSetting::instance();
+        if (! $settings->isReady()) {
+            return;
+        }
+
+        try {
+            SharepointGraphClient::make($settings)->deleteItem($previousItemId);
+        } catch (Throwable $exception) {
+            Log::warning('Previous payslip SharePoint file was not deleted', [
+                'document_id' => $document->getKey(),
+                'item_id' => $previousItemId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 
     public static function defaultRecipient(Employee $employee): ?string
@@ -294,59 +310,47 @@ final class EmployeePayslipDocumentGenerator
             : '';
     }
 
-    private static function fileName(EmployeeMonthlyPayment $payment, Employee $employee, string $lang): string
+    private static function fileName(EmployeeMonthlyPayment $payment, Employee $employee): string
     {
         return sprintf(
-            'payslip-%s-%s-%s.pdf',
+            'payslip-%s-%s.pdf',
             Str::slug($employee->fullName() ?: '', '-') ?: 'employee',
             $payment->getKey(),
-            $lang,
         );
     }
 
-    /**
-     * @param  list<string>  $langs
-     */
-    private static function emailBody(string $employeeName, string $period, array $langs): string
+    private static function emailBody(string $employeeName, string $period): string
     {
         $companyName = trim((string) (CompanySetting::instance()->company_name ?? '')) ?: 'Futura';
         $name = $employeeName !== 'employee' ? ', '.$employeeName : '';
+        $ltPeriod = $period !== '' ? ' už laikotarpį '.$period : '';
+        $enPeriod = $period !== '' ? ' for '.$period : '';
 
-        $lt = [
+        return implode("\n", [
             'Sveiki'.$name.',',
             '',
-            'Siunčiame Jūsų atsiskaitymo lapelį'.($period !== '' ? ' už laikotarpį '.$period : '').'.',
+            'Siunčiame Jūsų atsiskaitymo lapelį'.$ltPeriod.' (LT / EN).',
             '',
             'Pagarbiai,',
             $companyName,
-        ];
-        $en = [
+            '',
+            '---',
+            '',
             'Hello'.$name.',',
             '',
-            'Please find attached your payslip'.($period !== '' ? ' for '.$period : '').'.',
+            'Please find attached your payslip'.$enPeriod.' (LT / EN).',
             '',
             'Kind regards,',
             $companyName,
-        ];
-
-        if ($langs === [EmployeePayslipPdfGenerator::LANG_EN]) {
-            return implode("\n", $en);
-        }
-        if ($langs === [EmployeePayslipPdfGenerator::LANG_LT]) {
-            return implode("\n", $lt);
-        }
-
-        return implode("\n", [...$lt, '', '---', '', ...$en]);
+        ]);
     }
 
     /**
-     * @param  list<string>  $langs
      * @return array{sent: bool, status: string, message: string|null}
      */
     private static function recordSend(
         EmployeeMonthlyPayment $payment,
         string $to,
-        array $langs,
         string $status,
         ?string $error,
         mixed $actor,
@@ -365,17 +369,16 @@ final class EmployeePayslipDocumentGenerator
         ActivityLogger::log(
             $sent ? ActivityLogEvent::PayslipSent : ActivityLogEvent::PayslipSendFailed,
             sprintf(
-                'Payslip %s %s %s (%s)',
+                'Payslip %s %s %s',
                 self::period($payment),
                 $sent ? 'sent to' : 'not sent to',
                 $to !== '' ? $to : '—',
-                strtoupper(implode('+', $langs)),
             ),
             $payment,
             [
                 'employee_id' => $payment->employee_id,
                 'to' => $to,
-                'langs' => $langs,
+                'lang' => EmployeePayslipPdfGenerator::LANG_BILINGUAL,
                 'status' => $status,
                 'error' => $error,
                 'payslip_document_id' => $payment->payslip_document_id,

@@ -421,16 +421,6 @@
                                         >
                                             {{ $reportRow['payslip_label'] ?? 'Payslip' }}
                                         </a>
-                                        @if (filled($reportRow['payslip_en_url'] ?? null))
-                                            <a
-                                                href="{{ $reportRow['payslip_en_url'] }}"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                class="ms-2 inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-500 hover:underline dark:text-primary-400"
-                                            >
-                                                EN
-                                            </a>
-                                        @endif
                                     @endif
 
                                     @if (filled($reportRow['payslip_url'] ?? null) || filled($reportRow['payslip_sent_at'] ?? null))

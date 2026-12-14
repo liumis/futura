@@ -23,7 +23,7 @@ class EmployeePayslipPdfGenerator
 
     public const LANG_BILINGUAL = 'lt_en';
 
-    public static function generate(EmployeeMonthlyPayment $payment, string $lang = self::LANG_LT): string
+    public static function generate(EmployeeMonthlyPayment $payment, string $lang = self::LANG_BILINGUAL): string
     {
         $payload = self::build($payment, $lang);
 
@@ -35,7 +35,7 @@ class EmployeePayslipPdfGenerator
     /**
      * @return array<string, mixed>
      */
-    public static function build(EmployeeMonthlyPayment $payment, string $lang = self::LANG_LT): array
+    public static function build(EmployeeMonthlyPayment $payment, string $lang = self::LANG_BILINGUAL): array
     {
         $text = static fn (string $lt, string $en): string => self::text($lt, $en, $lang);
 

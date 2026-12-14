@@ -7,10 +7,8 @@ use App\Models\Document;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
 use App\Services\EmployeePayslipDocumentGenerator;
-use App\Services\EmployeePayslipPdfGenerator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
@@ -57,7 +55,7 @@ class ManageEmployeePayslips extends ManageRelatedRecords
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['payslipDocument', 'payslipEnDocument', 'payslipSentBy']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['payslipDocument', 'payslipSentBy']))
             ->defaultSort('payment_date', 'desc')
             ->paginated([12, 24, 'all'])
             ->defaultPaginationPageOption(12)
@@ -74,13 +72,9 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                     ->label('Net')
                     ->numeric(2)
                     ->alignEnd(),
-                Tables\Columns\TextColumn::make('payslip_lt')
-                    ->label('LT')
-                    ->state(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipDocument, 'LT'))
-                    ->html(),
-                Tables\Columns\TextColumn::make('payslip_en')
-                    ->label('EN')
-                    ->state(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipEnDocument, 'EN'))
+                Tables\Columns\TextColumn::make('payslip')
+                    ->label('PDF')
+                    ->state(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipDocument, 'PDF'))
                     ->html(),
                 Tables\Columns\TextColumn::make('payslip_generated_at')
                     ->label('Generated')
@@ -112,29 +106,19 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                     ->modalSubmitActionLabel('Send')
                     ->fillForm(fn (): array => [
                         'email' => EmployeePayslipDocumentGenerator::defaultRecipient($this->employee()),
-                        'langs' => EmployeePayslipDocumentGenerator::LANGS,
                     ])
                     ->schema([
                         TextInput::make('email')
                             ->label('Email')
                             ->email()
                             ->required()
-                            ->helperText('Defaults to the personal email (company email if personal is empty).'),
-                        CheckboxList::make('langs')
-                            ->label('Attach')
-                            ->options([
-                                EmployeePayslipPdfGenerator::LANG_LT => 'Lithuanian (LT)',
-                                EmployeePayslipPdfGenerator::LANG_EN => 'English (EN)',
-                            ])
-                            ->required()
-                            ->columns(2),
+                            ->helperText('Defaults to the personal email (company email if personal is empty). The attached PDF is bilingual (LT / EN).'),
                     ])
                     ->action(function (EmployeeMonthlyPayment $record, array $data): void {
                         try {
                             $result = EmployeePayslipDocumentGenerator::send(
                                 $record,
                                 (string) $data['email'],
-                                array_values((array) $data['langs']),
                             );
                         } catch (Throwable $e) {
                             report($e);
@@ -150,18 +134,18 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                     }),
                 ActionGroup::make([
                     Action::make('generatePayslip')
-                        ->label(fn (EmployeeMonthlyPayment $record): string => filled($record->payslip_document_id) && filled($record->payslip_en_document_id)
-                            ? 'Regenerate LT + EN'
-                            : 'Generate LT + EN')
+                        ->label(fn (EmployeeMonthlyPayment $record): string => filled($record->payslip_document_id)
+                            ? 'Regenerate'
+                            : 'Generate')
                         ->icon('heroicon-o-arrow-path')
                         ->requiresConfirmation()
-                        ->modalDescription('The PDFs are rebuilt from the payment and stored in Documents / SharePoint. Nothing is emailed.')
+                        ->modalDescription('Rebuilds this month as one bilingual LT/EN PDF and removes a separate English file if it is still linked. Nothing is emailed.')
                         ->action(function (EmployeeMonthlyPayment $record): void {
                             try {
                                 EmployeePayslipDocumentGenerator::createForPayment(
                                     $record,
                                     email: false,
-                                    forceRegenerate: filled($record->payslip_document_id) && filled($record->payslip_en_document_id),
+                                    forceRegenerate: filled($record->payslip_document_id),
                                 );
                             } catch (Throwable $e) {
                                 report($e);
@@ -170,30 +154,29 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                                 return;
                             }
 
-                            Notification::make()->title('Payslip PDFs saved (LT + EN)')->success()->send();
+                            Notification::make()->title('Bilingual payslip saved')->success()->send();
                         }),
                 ]),
             ])
             ->toolbarActions([
-                Action::make('generateMissing')
-                    ->label('Generate missing')
-                    ->icon('heroicon-o-document-plus')
+                Action::make('regenerateAll')
+                    ->label('Regenerate all')
+                    ->icon('heroicon-o-arrow-path')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->modalDescription('Creates LT and EN payslips for every month that is missing one. Nothing is emailed.')
+                    ->modalDescription('Rebuilds every month as one bilingual LT/EN PDF and removes separate English files. Nothing is emailed.')
                     ->action(function (): void {
                         $ok = 0;
                         $failed = [];
 
                         $payments = EmployeeMonthlyPayment::query()
                             ->where('employee_id', $this->employee()->getKey())
-                            ->where(fn (Builder $query): Builder => $query->whereNull('payslip_document_id')->orWhereNull('payslip_en_document_id'))
                             ->orderBy('payment_date')
                             ->get();
 
                         foreach ($payments as $payment) {
                             try {
-                                EmployeePayslipDocumentGenerator::createForPayment($payment, email: false);
+                                EmployeePayslipDocumentGenerator::createForPayment($payment, email: false, forceRegenerate: true);
                                 $ok++;
                             } catch (Throwable $e) {
                                 report($e);
@@ -223,7 +206,7 @@ class ManageEmployeePayslips extends ManageRelatedRecords
 
         return new HtmlString(
             '<a href="'.e($url).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline dark:text-primary-400">'
-            .e($label).' PDF</a>'
+            .e($label).'</a>'
         );
     }
 }

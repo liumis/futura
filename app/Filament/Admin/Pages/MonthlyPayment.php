@@ -569,7 +569,6 @@ class MonthlyPayment extends Page implements HasForms
                 'paymentReport.approvers',
                 'paymentReport.document',
                 'payslipDocument',
-                'payslipEnDocument',
                 'bonusOrderDocument.approvers',
                 'shareholderDecisionDocument',
             ])
@@ -693,8 +692,7 @@ class MonthlyPayment extends Page implements HasForms
                         'can_confirm' => $canConfirm,
                         'payslip_document_id' => $payslip?->getKey() ? (int) $payslip->getKey() : null,
                         'payslip_url' => $payslipUrl,
-                        'payslip_label' => $payslip !== null ? ($payment->payslipEnDocument !== null ? 'Payslip LT' : 'Payslip') : null,
-                        'payslip_en_url' => $payment->payslipEnDocument?->displayFileUrl(),
+                        'payslip_label' => $payslip !== null ? 'Payslip' : null,
                         'payslip_status_label' => $payment->payslipStatusLabel(),
                         'payslip_status_color' => $payment->payslipStatusColor(),
                         'payslip_generated_at' => filled($payment->payslip_generated_at)

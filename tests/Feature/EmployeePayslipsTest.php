@@ -8,6 +8,7 @@ use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\Employees\Pages\ManageEmployeePayslips;
 use App\Models\ActivityLog;
 use App\Models\CompanySetting;
+use App\Models\Document;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
 use App\Models\LeaveRequest;
@@ -91,25 +92,40 @@ class EmployeePayslipsTest extends TestCase
         $this->assertEqualsWithDelta(542.85, $lt['earnings'][1]['amount'], 0.001);
         $this->assertEqualsWithDelta(3997.40, $lt['earningsTotal'], 0.001);
         $this->assertStringNotContainsString(' / ', $en['periodLabel']);
+
+        $both = EmployeePayslipPdfGenerator::build($this->payment);
+        $this->assertSame('Atsiskaitymo lapelis / Payslip', $both['t']['title']);
+        $this->assertSame('Darbo užmokestis / Salary', $both['earnings'][0]['label']);
+        $this->assertStringContainsString(' / ', $both['periodLabel']);
     }
 
-    public function test_create_stores_separate_lt_and_en_documents(): void
+    public function test_create_stores_one_bilingual_document_and_drops_the_english_copy(): void
     {
-        $result = EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
+        $type = EmployeePayslipDocumentGenerator::ensureDocumentTypeExists();
+        $english = Document::query()->create([
+            'document_date' => '2026-10-31',
+            'name' => 'Payslip — Deividas Arman — 2026-10 (EN)',
+            'document_type_id' => $type->getKey(),
+            'flag_approved' => true,
+        ]);
+        $this->payment->forceFill(['payslip_en_document_id' => $english->getKey()])->save();
+
+        $result = EmployeePayslipDocumentGenerator::createForPayment($this->payment->fresh(), email: false, allowLocalStorage: true);
 
         $this->payment->refresh();
         $this->assertSame($result['document']->getKey(), (int) $this->payment->payslip_document_id);
-        $this->assertSame($result['document_en']->getKey(), (int) $this->payment->payslip_en_document_id);
-        $this->assertStringEndsWith('(LT)', (string) $result['document']->name);
-        $this->assertStringEndsWith('(EN)', (string) $result['document_en']->name);
-        Storage::disk('public')->assertExists((string) $result['document_en']->file_path);
+        $this->assertNull($this->payment->payslip_en_document_id);
+        $this->assertNull(Document::withTrashed()->find($english->getKey()));
+        $this->assertStringContainsString('Atsiskaitymo lapelis / Payslip', (string) $result['document']->name);
+        $this->assertStringNotContainsString('(EN)', (string) $result['document']->name);
+        Storage::disk('public')->assertExists((string) $result['document']->file_path);
 
         $generatedAt = $this->payment->fresh()?->payslip_generated_at;
         $this->assertNotNull($generatedAt);
 
         EmployeePayslipDocumentGenerator::createForPayment($this->payment->fresh(), email: false, allowLocalStorage: true);
         $again = $this->payment->fresh();
-        $this->assertSame(2, ($again?->payslipDocument()->count() ?? 0) + ($again?->payslipEnDocument()->count() ?? 0));
+        $this->assertSame(1, $again?->payslipDocument()->count());
         $this->assertNull($again?->payslip_sent_at);
         $this->assertTrue($generatedAt->equalTo($again?->payslip_generated_at));
 
@@ -123,7 +139,7 @@ class EmployeePayslipsTest extends TestCase
         Mail::fake();
         EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
 
-        $result = EmployeePayslipDocumentGenerator::send($this->payment->fresh(), 'other@example.com', ['en']);
+        $result = EmployeePayslipDocumentGenerator::send($this->payment->fresh(), 'other@example.com');
 
         $this->assertTrue($result['sent']);
         $payment = $this->payment->fresh();
