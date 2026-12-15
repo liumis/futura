@@ -18,6 +18,10 @@ final class LeaveRequestCatalog
             'color' => '#ef4444',
             'timesheet_code' => 'L',
         ],
+        'Nedarbingumas ligoniui slaugyti' => [
+            'color' => '#f43f5e',
+            'timesheet_code' => 'NS',
+        ],
         'Neapmokamos atostogos' => [
             'color' => '#f97316',
             'timesheet_code' => 'NA',

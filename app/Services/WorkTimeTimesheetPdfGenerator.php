@@ -406,6 +406,7 @@ class WorkTimeTimesheetPdfGenerator
 
         return match (true) {
             str_contains($normalized, 'kasmetin') => 'A',
+            str_contains($normalized, 'slaug') => 'NS',
             str_contains($normalized, 'nedarbing') => 'L',
             str_contains($normalized, 'neapmokam') || str_contains($normalized, 'nemokam') => 'NA',
             str_contains($normalized, 'tėvadien') || str_contains($normalized, 'mamadien') => 'M',

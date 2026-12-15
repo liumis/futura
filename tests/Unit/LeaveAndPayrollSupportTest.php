@@ -141,6 +141,7 @@ class LeaveAndPayrollSupportTest extends TestCase
         $this->assertArrayNotHasKey('P', TimesheetCode::assignableOptions());
         $this->assertSame('A', WorkTimeTimesheetPdfGenerator::codeForLeaveType('Kasmetinės atostogos'));
         $this->assertSame('L', WorkTimeTimesheetPdfGenerator::codeForLeaveType('Nedarbingumas'));
+        $this->assertSame('NS', WorkTimeTimesheetPdfGenerator::codeForLeaveType('Nedarbingumas ligoniui slaugyti'));
         $this->assertSame('NA', WorkTimeTimesheetPdfGenerator::codeForLeaveType('Neapmokamos atostogos'));
         $this->assertSame('M', WorkTimeTimesheetPdfGenerator::codeForLeaveType('Tėvadienis / Mamadienis'));
     }
