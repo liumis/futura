@@ -3,13 +3,16 @@
 namespace App\Filament\Admin\Concerns;
 
 use App\Models\Document;
+use App\Models\DocumentSigning;
 use App\Models\DokobitSetting;
+use App\Models\EmployeeContractSigning;
 use App\Services\DocumentDokobitSigner;
 use App\Services\EmployeeContractSigner;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
 
 trait HasDokobitSigningModal
 {
@@ -71,14 +74,22 @@ trait HasDokobitSigningModal
 
         for ($attempt = 0; $attempt < 4; $attempt++) {
             try {
-                if ($document->documentSigning?->isPending()) {
-                    DocumentDokobitSigner::syncStatus($document->documentSigning->fresh(['signers']));
-                    $synced = true;
+                $documentSigning = $document->documentSigning;
+                if ($documentSigning instanceof DocumentSigning && $documentSigning->isPending()) {
+                    $freshSigning = $documentSigning->fresh(['signers']);
+                    if ($freshSigning instanceof DocumentSigning) {
+                        DocumentDokobitSigner::syncStatus($freshSigning);
+                        $synced = true;
+                    }
                 }
 
-                if ($document->contractSigning?->isPending()) {
-                    EmployeeContractSigner::syncStatus($document->contractSigning->fresh(['signers', 'contract']));
-                    $synced = true;
+                $contractSigning = $document->contractSigning;
+                if ($contractSigning instanceof EmployeeContractSigning && $contractSigning->isPending()) {
+                    $freshContract = $contractSigning->fresh(['signers', 'contract']);
+                    if ($freshContract instanceof EmployeeContractSigning) {
+                        EmployeeContractSigner::syncStatus($freshContract);
+                        $synced = true;
+                    }
                 }
 
                 $document->refresh();
@@ -128,12 +139,13 @@ trait HasDokobitSigningModal
                 ->send();
         }
 
-        if (method_exists($this, 'resetTable')) {
-            $this->resetTable();
+        $resetTable = 'resetTable';
+        if (method_exists($this, $resetTable)) {
+            $this->{$resetTable}();
         }
 
-        if (method_exists($this, 'fillForm') && isset($this->record)) {
-            $this->record?->refresh();
+        if (method_exists($this, 'fillForm') && isset($this->record) && $this->record instanceof Model) {
+            $this->record->refresh();
             $this->fillForm();
         }
     }
