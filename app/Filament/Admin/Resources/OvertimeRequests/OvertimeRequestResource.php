@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\OvertimeRequests;
 
 use App\Enums\OvertimeRequestStatus;
+use App\Filament\Admin\Support\ConfirmationTooltip;
 use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use App\Models\User;
@@ -212,6 +213,11 @@ class OvertimeRequestResource extends Resource
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (?OvertimeRequestStatus $state): string => $state?->label() ?? '—')
+                    ->tooltip(function (OvertimeRequest $record): ?string {
+                        $user = $record->confirmedBy;
+
+                        return ConfirmationTooltip::text($user instanceof User ? $user : null, $record->confirmed_at);
+                    })
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('confirmedBy.fullName')

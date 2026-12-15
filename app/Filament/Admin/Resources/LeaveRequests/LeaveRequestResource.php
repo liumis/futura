@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\LeaveRequests;
 
 use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Filament\Admin\Support\ConfirmationTooltip;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
@@ -383,6 +384,11 @@ class LeaveRequestResource extends Resource
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (?LeaveRequestStatus $state): string => $state?->label() ?? '—')
+                    ->tooltip(function (LeaveRequest $record): ?string {
+                        $user = $record->confirmedBy;
+
+                        return ConfirmationTooltip::text($user instanceof User ? $user : null, $record->confirmed_at);
+                    })
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('confirmedBy.fullName')

@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\BusinessTripRequests;
 
 use App\Enums\BusinessTripPaymentStatus;
 use App\Enums\BusinessTripRequestStatus;
+use App\Filament\Admin\Support\ConfirmationTooltip;
 use App\Models\BusinessTripDailyAllowance;
 use App\Models\BusinessTripRequest;
 use App\Models\Document;
@@ -490,6 +491,11 @@ class BusinessTripRequestResource extends Resource
                         BusinessTripRequestStatus::Confirmed => 'success',
                         BusinessTripRequestStatus::Canceled => 'danger',
                         default => 'gray',
+                    })
+                    ->tooltip(function (BusinessTripRequest $record): ?string {
+                        $user = $record->confirmedBy;
+
+                        return ConfirmationTooltip::text($user instanceof User ? $user : null, $record->confirmed_at);
                     }),
 
                 Tables\Columns\TextColumn::make('payment_status')
