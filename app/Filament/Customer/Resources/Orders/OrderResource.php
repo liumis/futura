@@ -4,15 +4,22 @@ namespace App\Filament\Customer\Resources\Orders;
 
 use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource as AdminOrderResource;
+use App\Models\Invoice;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,8 +84,71 @@ class OrderResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->filters([
+                Filter::make('order_date')
+                    ->label('Date')
+                    ->schema([
+                        DatePicker::make('from')
+                            ->label('From')
+                            ->native(false),
+                        DatePicker::make('until')
+                            ->label('Until')
+                            ->native(false),
+                    ])
+                    ->columns(2)
+                    ->query(function (Builder $query, array $data): void {
+                        $from = $data['from'] ?? null;
+                        $until = $data['until'] ?? null;
+
+                        if (blank($from) && blank($until)) {
+                            return;
+                        }
+
+                        $date = 'COALESCE(DATE(order_date), DATE(created_at))';
+
+                        if (filled($from)) {
+                            $query->whereRaw($date.' >= ?', [$from]);
+                        }
+
+                        if (filled($until)) {
+                            $query->whereRaw($date.' <= ?', [$until]);
+                        }
+                    }),
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options(collect(OrderStatus::cases())->mapWithKeys(
+                        fn (OrderStatus $status): array => [$status->value => $status->getLabel() ?? $status->value],
+                    )->all())
+                    ->native(false),
+                SelectFilter::make('product')
+                    ->label('Product')
+                    ->options(fn (): array => self::orderedProductOptions())
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): void {
+                        $productId = $data['value'] ?? null;
+
+                        if (blank($productId)) {
+                            return;
+                        }
+
+                        $query->whereHas(
+                            'orderItems',
+                            fn (Builder $items): Builder => $items->where('product_id', $productId),
+                        );
+                    }),
+            ])
+            ->filtersLayout(FiltersLayout::AboveContent)
+            ->filtersFormColumns(3)
+            ->deferFilters(false)
             ->defaultSort('id', 'desc')
             ->recordActions([
+                Action::make('downloadInvoice')
+                    ->label('Invoice')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->visible(fn (Order $record): bool => $record->customerInvoice() instanceof Invoice)
+                    ->url(fn (Order $record): string => route('customer-orders.invoice', $record)),
                 Action::make('quick_view')
                     ->label('Quick view')
                     ->icon('heroicon-o-eye')
@@ -121,6 +191,7 @@ class OrderResource extends Resource
             ->with([
                 'user',
                 'orderItems.product.color.collection',
+                'invoices',
             ]);
     }
 
@@ -147,6 +218,31 @@ class OrderResource extends Resource
     public static function canDelete($record): bool
     {
         return false;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function orderedProductOptions(): array
+    {
+        $userId = auth()->id();
+
+        if ($userId === null) {
+            return [];
+        }
+
+        return Product::query()
+            ->whereIn('id', OrderItem::query()
+                ->whereIn('order_id', Order::query()->where('user_id', $userId)->select('id'))
+                ->select('product_id'))
+            ->orderBy('product_code')
+            ->get(['id', 'product_code', 'name'])
+            ->mapWithKeys(fn (Product $product): array => [
+                (int) $product->id => filled($product->product_code)
+                    ? (string) $product->product_code
+                    : (string) $product->name,
+            ])
+            ->all();
     }
 
     public static function getPages(): array

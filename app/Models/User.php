@@ -13,6 +13,7 @@ use Filament\Models\Contracts\HasName;
 use Filament\Panel;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -374,6 +375,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         'password',
         'customer_level_id',
         'is_stable_forecast',
+        'restrict_collections',
         'vat_rate_id',
         'invoice_language',
         'payment_term',
@@ -416,6 +418,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             'export' => 'boolean',
             'no_shipping' => 'boolean',
             'is_stable_forecast' => 'boolean',
+            'restrict_collections' => 'boolean',
             'payment_term' => 'integer',
             'notification_overrides' => 'array',
             'modules' => 'array',
@@ -459,6 +462,45 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         return $this->belongsToMany(Document::class, 'document_customers');
     }
 
+    /**
+     * Collections this customer may see when visibility is restricted.
+     * When restrict_collections is false, the customer sees every collection.
+     *
+     * @return BelongsToMany<Collection, $this>
+     */
+    public function visibleCollections(): BelongsToMany
+    {
+        return $this->belongsToMany(Collection::class, 'collection_user');
+    }
+
+    public function canSeeCollection(Collection|int $collection): bool
+    {
+        if (! $this->hasRole(self::ROLE_CUSTOMER) || ! $this->restrict_collections) {
+            return true;
+        }
+
+        $id = $collection instanceof Collection ? (int) $collection->getKey() : $collection;
+
+        return $this->visibleCollections()->whereKey($id)->exists();
+    }
+
+    /**
+     * @param  list<int|string>  $selectedIds
+     */
+    public function syncVisibleCollections(array $selectedIds): void
+    {
+        $selected = collect($selectedIds)
+            ->map(fn (int|string $id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique();
+        $all = Collection::query()->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id);
+        $chosen = $all->intersect($selected)->values();
+        $restrict = $chosen->all() !== $all->all();
+
+        $this->forceFill(['restrict_collections' => $restrict])->save();
+        $this->visibleCollections()->sync($restrict ? $chosen->all() : []);
+    }
+
     public function customerLevel(): BelongsTo
     {
         return $this->belongsTo(CustomerLevel::class);
@@ -492,8 +534,8 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
     /**
      * Lithuania domestic customers (export=false, or country/VAT LT when export unset).
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<static>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<static>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeLithuaniaMarket($query)
     {
@@ -515,8 +557,8 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
     /**
      * Export / abroad customers (export=true, or non-LT country when export unset).
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<static>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<static>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeExportMarket($query)
     {

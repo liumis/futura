@@ -7,17 +7,20 @@ use App\Models\Collection;
 use App\Models\OriginCountry;
 use App\Models\Warehouse;
 use App\Support\Money;
+use App\Support\UploadLimits;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class CollectionResource extends Resource
@@ -90,6 +93,48 @@ class CollectionResource extends Resource
                     ->rows(3)
                     ->columnSpanFull()
                     ->helperText('Included in warehouse / fulfillment emails when this collection is ordered.'),
+
+                Section::make('Product documents')
+                    ->description('Files about this collection. Stored on SharePoint in collections/{id}-{name}.')
+                    ->columnSpanFull()
+                    ->schema([
+                        Forms\Components\Placeholder::make('existing_collection_files')
+                            ->label('Uploaded documents')
+                            ->content(function (?Collection $record): HtmlString {
+                                if ($record === null || ! $record->hasSharepointFiles()) {
+                                    return new HtmlString('<span class="text-sm text-gray-500">No documents on SharePoint yet.</span>');
+                                }
+
+                                $items = [];
+                                foreach ($record->sharepointFileLinks() as $file) {
+                                    $name = e($file['name']);
+                                    $url = filled($file['url'] ?? null) ? e((string) $file['url']) : null;
+                                    $items[] = $url
+                                        ? '<li><a href="'.$url.'" target="_blank" rel="noopener" class="text-primary-600 hover:underline dark:text-primary-400">'.$name.'</a></li>'
+                                        : '<li>'.$name.'</li>';
+                                }
+
+                                return new HtmlString(
+                                    '<ul class="list-disc space-y-1 ps-5 text-sm text-gray-700 dark:text-gray-200">'.implode('', $items).'</ul>'
+                                );
+                            })
+                            ->visible(fn (?Collection $record): bool => $record !== null),
+
+                        Forms\Components\FileUpload::make('documents')
+                            ->label(fn (?Collection $record): string => ($record?->hasSharepointFiles() ?? false)
+                                ? 'Add documents'
+                                : 'Documents')
+                            ->disk('public')
+                            ->directory('collections/tmp')
+                            ->visibility('public')
+                            ->multiple()
+                            ->maxSize(UploadLimits::MAX_KILOBYTES)
+                            ->helperText(UploadLimits::withExistingNote(
+                                'Stored on SharePoint under collections/{id}-{name}. The temporary upload is removed after save.',
+                            ))
+                            ->downloadable(false)
+                            ->openable(false),
+                    ]),
             ]);
     }
 
@@ -160,6 +205,14 @@ class CollectionResource extends Resource
                         ->toggleable(),
                     'warehouse_note',
                 ),
+
+                Tables\Columns\TextColumn::make('sharepoint_files')
+                    ->label('Documents')
+                    ->getStateUsing(fn (Collection $record): string => $record->hasSharepointFiles()
+                        ? (string) count($record->sharepointFileLinks())
+                        : '—')
+                    ->alignCenter()
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

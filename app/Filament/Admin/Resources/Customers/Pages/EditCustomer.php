@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Customers\Pages;
 
+use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Customers\CustomerResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Models\User;
@@ -10,6 +11,8 @@ use Spatie\Permission\Models\Role;
 
 class EditCustomer extends EditRecord
 {
+    use SavesCustomerCollectionVisibility;
+
     protected static string $resource = CustomerResource::class;
 
     /**
@@ -24,6 +27,11 @@ class EditCustomer extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         unset($data['password']);
+
+        $record = $this->getRecord();
+        if ($record instanceof User) {
+            $data['visible_collection_ids'] = $this->visibleCollectionIdsForForm($record);
+        }
 
         return $data;
     }
@@ -66,7 +74,7 @@ class EditCustomer extends EditRecord
         $data['modules'] = null;
         $data['homepage_module'] = null;
 
-        return $data;
+        return $this->pullVisibleCollectionIds($data);
     }
 
     /**
@@ -88,5 +96,6 @@ class EditCustomer extends EditRecord
         }
 
         $this->record->roles()->sync($this->pendingRoleIds);
+        $this->saveVisibleCollections();
     }
 }

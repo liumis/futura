@@ -4,9 +4,11 @@ namespace App\Models;
 
 use App\Services\CollectionPricing;
 use Database\Factories\CollectionFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
@@ -30,6 +32,7 @@ class Collection extends Model
         'markup_percent',
         'country_of_origin',
         'warehouse_note',
+        'sharepoint_files',
     ];
 
     /**
@@ -44,7 +47,105 @@ class Collection extends Model
             'agent_fee' => 'decimal:4',
             'other_cost' => 'decimal:4',
             'markup_percent' => 'decimal:2',
+            'sharepoint_files' => 'array',
         ];
+    }
+
+    /**
+     * Customers with restrict_collections see only their pivot rows.
+     * Everyone else, including customers who still have all collections, is unchanged.
+     *
+     * @param  Builder<Collection>  $query
+     * @return Builder<Collection>
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        if (! $user instanceof User || ! $user->hasRole(User::ROLE_CUSTOMER) || ! $user->restrict_collections) {
+            return $query;
+        }
+
+        $ids = $user->visibleCollections()->pluck('collections.id');
+        if ($ids->isEmpty()) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->whereIn($query->qualifyColumn('id'), $ids);
+    }
+
+    /**
+     * @return BelongsToMany<User, $this>
+     */
+    public function visibleToCustomers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'collection_user');
+    }
+
+    public function hasSharepointFiles(): bool
+    {
+        return $this->storedSharepointFiles() !== [];
+    }
+
+    /**
+     * @return list<array{name: string, path: string, item_id: ?string, web_url: ?string, uploaded_at: ?string}>
+     */
+    public function storedSharepointFiles(): array
+    {
+        if (! is_array($this->sharepoint_files)) {
+            return [];
+        }
+
+        $files = [];
+        foreach ($this->sharepoint_files as $file) {
+            if (! is_array($file) || ! filled($file['path'] ?? null)) {
+                continue;
+            }
+
+            $files[] = [
+                'name' => filled($file['name'] ?? null)
+                    ? (string) $file['name']
+                    : basename(str_replace('\\', '/', (string) $file['path'])),
+                'path' => (string) $file['path'],
+                'item_id' => filled($file['item_id'] ?? null) ? (string) $file['item_id'] : null,
+                'web_url' => filled($file['web_url'] ?? null) ? (string) $file['web_url'] : null,
+                'uploaded_at' => filled($file['uploaded_at'] ?? null) ? (string) $file['uploaded_at'] : null,
+            ];
+        }
+
+        return $files;
+    }
+
+    /**
+     * @return list<array{name: string, url: ?string}>
+     */
+    public function sharepointFileLinks(): array
+    {
+        return array_map(
+            fn (array $file): array => [
+                'name' => $file['name'],
+                'url' => $file['web_url'],
+            ],
+            $this->storedSharepointFiles(),
+        );
+    }
+
+    /**
+     * @return list<array{name: string, url: string}>
+     */
+    public function customerFileLinks(): array
+    {
+        $links = [];
+        foreach ($this->storedSharepointFiles() as $index => $file) {
+            if ($file['item_id'] === null) {
+                continue;
+            }
+
+            $links[] = [
+                'name' => $file['name'],
+                'url' => route('collection-documents.file', ['collection' => $this, 'index' => $index]),
+            ];
+        }
+
+        return $links;
     }
 
     public function applyPricingBreakdown(): void

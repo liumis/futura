@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Users\Pages;
 
+use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\User;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditUser extends EditRecord
 {
+    use SavesCustomerCollectionVisibility;
+
     protected static string $resource = UserResource::class;
 
     /**
@@ -25,6 +28,11 @@ class EditUser extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         unset($data['password']);
+
+        $record = $this->getRecord();
+        if ($record instanceof User) {
+            $data['visible_collection_ids'] = $this->visibleCollectionIdsForForm($record);
+        }
 
         $overrides = is_array($data['notification_overrides'] ?? null)
             ? $data['notification_overrides']
@@ -119,7 +127,7 @@ class EditUser extends EditRecord
             }
         }
 
-        return $data;
+        return $this->pullVisibleCollectionIds($data);
     }
 
     /**
@@ -141,5 +149,6 @@ class EditUser extends EditRecord
         }
 
         $this->record->roles()->sync($this->pendingRoleIds);
+        $this->saveVisibleCollections();
     }
 }

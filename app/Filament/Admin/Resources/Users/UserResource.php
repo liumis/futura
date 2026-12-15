@@ -7,6 +7,7 @@ use App\Enums\InvoiceLanguage;
 use App\Enums\NotificationType;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
+use App\Models\Collection;
 use App\Models\CustomerLevel;
 use App\Models\Invoice;
 use App\Models\OriginCountry;
@@ -190,6 +191,17 @@ class UserResource extends Resource
                     ->helperText('Demand floor never drops below their typical order rhythm (e.g. BIKINIS BROS).')
                     ->visible($isCustomerContext)
                     ->dehydrated($isCustomerContext),
+
+                Forms\Components\CheckboxList::make('visible_collection_ids')
+                    ->label('Visible collections')
+                    ->options(fn (): array => Collection::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->default(fn (): array => Collection::query()->orderBy('id')->pluck('id')->all())
+                    ->columns(2)
+                    ->bulkToggleable()
+                    ->helperText('Checked collections are shown to this customer, including product documents. Everyone starts with all collections.')
+                    ->visible($isCustomerContext)
+                    ->dehydrated($isCustomerContext)
+                    ->columnSpanFull(),
 
                 Forms\Components\Select::make('vat_rate_id')
                     ->label('PVM/VAT classificator')

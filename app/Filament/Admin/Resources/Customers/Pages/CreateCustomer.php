@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Customers\Pages;
 
+use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Customers\CustomerResource;
 use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
@@ -9,6 +10,8 @@ use Spatie\Permission\Models\Role;
 
 class CreateCustomer extends CreateRecord
 {
+    use SavesCustomerCollectionVisibility;
+
     protected static string $resource = CustomerResource::class;
 
     /**
@@ -40,7 +43,7 @@ class CreateCustomer extends CreateRecord
         $data['modules'] = null;
         $data['homepage_module'] = null;
 
-        return $data;
+        return $this->pullVisibleCollectionIds($data);
     }
 
     protected function afterCreate(): void
@@ -50,5 +53,6 @@ class CreateCustomer extends CreateRecord
         }
 
         $this->record->roles()->sync($this->pendingRoleIds);
+        $this->saveVisibleCollections();
     }
 }

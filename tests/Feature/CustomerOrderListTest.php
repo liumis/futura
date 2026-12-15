@@ -1,0 +1,151 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\OrderStatus;
+use App\Filament\Customer\Resources\Orders\Pages\ListOrders;
+use App\Models\Invoice;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class CustomerOrderListTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_customer_filters_orders_by_date_status_and_product(): void
+    {
+        $customer = $this->customer();
+        $agnona = Product::factory()->create(['product_code' => 'AGN-20']);
+        $paloma = Product::factory()->create(['product_code' => 'PAL-20']);
+
+        $january = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Shipped,
+            'order_date' => '2026-01-10',
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $january->id,
+            'product_id' => $agnona->id,
+            'amount' => 2,
+        ]);
+
+        $march = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending,
+            'order_date' => '2026-03-15',
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $march->id,
+            'product_id' => $paloma->id,
+            'amount' => 1,
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(ListOrders::class)
+            ->assertCanSeeTableRecords([$january, $march])
+            ->filterTable('status', OrderStatus::Shipped->value)
+            ->assertCanSeeTableRecords([$january])
+            ->assertCanNotSeeTableRecords([$march])
+            ->filterTable('status', null)
+            ->filterTable('order_date', [
+                'from' => '2026-03-01',
+                'until' => '2026-03-31',
+            ])
+            ->assertCanSeeTableRecords([$march])
+            ->assertCanNotSeeTableRecords([$january])
+            ->filterTable('order_date', [
+                'from' => null,
+                'until' => null,
+            ])
+            ->filterTable('product', $agnona->id)
+            ->assertCanSeeTableRecords([$january])
+            ->assertCanNotSeeTableRecords([$march]);
+    }
+
+    public function test_customer_downloads_a_generated_invoice_without_sharepoint(): void
+    {
+        $customer = $this->customer();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Completed,
+            'order_date' => '2026-12-01',
+        ]);
+        $withoutInvoice = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Draft,
+        ]);
+
+        Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-9001',
+            'invoice_date' => '2026-12-02',
+            'upload_date' => '2026-12-02',
+            'uploaded_by' => $customer->id,
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'sum_inc_vat' => 121,
+            'paid_amount' => 0,
+            'paid' => false,
+            'sharepoint_web_url' => 'https://futuratextiles.sharepoint.com/sites/dvs/invoice.pdf',
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(ListOrders::class)
+            ->assertTableActionVisible('downloadInvoice', $order)
+            ->assertTableActionHidden('downloadInvoice', $withoutInvoice);
+
+        $response = $this->actingAs($customer)->get(route('customer-orders.invoice', $order));
+
+        $response->assertOk();
+        $response->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $response->getContent());
+        $this->assertStringContainsString('attachment', (string) $response->headers->get('content-disposition'));
+        $this->assertStringNotContainsString('sharepoint.com', (string) $response->getContent());
+        $response->assertHeaderMissing('location');
+    }
+
+    public function test_another_customer_cannot_download_the_invoice(): void
+    {
+        $owner = $this->customer();
+        $other = User::factory()->create();
+        $other->assignRole(User::ROLE_CUSTOMER);
+
+        $order = Order::factory()->create([
+            'user_id' => $owner->id,
+            'status' => OrderStatus::Completed,
+        ]);
+        Invoice::query()->create([
+            'order_id' => $order->id,
+            'invoice_number' => 'FTE-9002',
+            'invoice_date' => now()->toDateString(),
+            'upload_date' => now()->toDateString(),
+            'uploaded_by' => $owner->id,
+            'sum_without_vat' => 10,
+            'vat' => 0,
+            'sum_inc_vat' => 10,
+            'paid_amount' => 0,
+            'paid' => false,
+        ]);
+
+        $this->actingAs($other)
+            ->get(route('customer-orders.invoice', $order))
+            ->assertForbidden();
+    }
+
+    private function customer(): User
+    {
+        Role::findOrCreate(User::ROLE_CUSTOMER, 'web');
+        $customer = User::factory()->create();
+        $customer->assignRole(User::ROLE_CUSTOMER);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+
+        return $customer;
+    }
+}

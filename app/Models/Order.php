@@ -134,6 +134,19 @@ class Order extends Model
     }
 
     /**
+     * Latest sales invoice the customer may download. Generated on demand, never a SharePoint link.
+     */
+    public function customerInvoice(): ?Invoice
+    {
+        $invoice = $this->invoiceCollection()
+            ->filter(fn (Invoice $row): bool => ! $row->is_own_account && $row->looksLikeSalesInvoice())
+            ->sortByDesc(fn (Invoice $row): int => (int) $row->getKey())
+            ->first();
+
+        return $invoice instanceof Invoice ? $invoice : null;
+    }
+
+    /**
      * Aggregated invoice settlement for this order.
      *
      * @return 'paid'|'partly_paid'|'unpaid'|null null when the order has no invoice yet

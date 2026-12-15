@@ -34,7 +34,6 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -105,7 +104,9 @@ class OrderResource extends Resource
                     ->step(0.01)
                     ->prefix(Money::prefix())
                     ->label('Shipping cost')
-                    ->readOnly(fn (): bool => auth()->user()?->hasRole('customer') ?? false),
+                    ->readOnly(fn (): bool => self::isCustomerUser())
+                    ->dehydrated(fn (): bool => ! self::isCustomerUser())
+                    ->visible(fn (Get $get): bool => ! self::isCustomerUser() || (float) ($get('shipping_cost') ?? 0) > 0),
 
                 Forms\Components\TextInput::make('tracking_number')
                     ->maxLength(255)
@@ -122,14 +123,20 @@ class OrderResource extends Resource
 
                 Forms\Components\TextInput::make('customer_order_number')
                     ->label('Customer order no.')
-                    ->helperText('Optional — customer’s own system / PO number. Shown on the invoice when filled.')
+                    ->helperText(fn (): ?string => self::isCustomerUser()
+                        ? null
+                        : 'Optional — customer’s own system / PO number. Shown on the invoice when filled.')
                     ->maxLength(255)
-                    ->nullable(),
+                    ->nullable()
+                    ->readOnly(fn (): bool => self::isCustomerUser())
+                    ->dehydrated(fn (): bool => ! self::isCustomerUser())
+                    ->visible(fn (Get $get): bool => ! self::isCustomerUser() || filled($get('customer_order_number'))),
 
                 DatePicker::make('order_date')
                     ->label('Date')
                     ->default(fn (): string => now()->toDateString())
-                    ->visible(fn (): bool => SchemaFacade::hasColumn('orders', 'order_date')),
+                    ->dehydrated(fn (): bool => ! self::isCustomerUser())
+                    ->visible(fn (): bool => SchemaFacade::hasColumn('orders', 'order_date') && ! self::isCustomerUser()),
 
                 ...(($packageOptions !== [] && ! self::isCustomerUser())
                     ? [
@@ -166,6 +173,7 @@ class OrderResource extends Resource
                         'initialPackageId' => self::defaultPackageProfileId(),
                         'productPackageIds' => self::productPackageIds(),
                         'resolvePackageFromProducts' => self::isCustomerUser(),
+                        'customerView' => self::isCustomerUser(),
                     ])
                     ->columnSpanFull()
                     ->visible(fn (): bool => self::packageProfiles() !== []),
@@ -368,9 +376,14 @@ class OrderResource extends Resource
     {
         $groups = [];
 
+        $viewer = auth()->user();
+        $collections = CollectionModel::query()->orderBy('name');
+        if ($viewer instanceof User && $viewer->hasRole(User::ROLE_CUSTOMER)) {
+            $collections->visibleTo($viewer);
+        }
+
         foreach (
-            CollectionModel::query()
-            ->orderBy('name')
+            $collections
                 ->with(['products' => fn ($query) => $query->with(['productType', 'color.collection'])->orderBy('color_id')])
                 ->get() as $collection
         ) {
@@ -853,7 +866,7 @@ class OrderResource extends Resource
                 $sizeLabel = $product?->name ?? '—';
 
                 return [
-                        'product_id' => (int) ($item->product_id ?? ($product !== null ? $product->id : 0)),
+                    'product_id' => (int) ($item->product_id ?? ($product !== null ? $product->id : 0)),
                     'collection' => $collection?->name ?? '—',
                     'color' => $product?->color
                         ? sprintf('%s (%s)', $product->color->color_name, $product->color->color_code)
@@ -1541,7 +1554,7 @@ class OrderResource extends Resource
                     ->columnSpan(2)
                     ->query(function (Builder $query, array $data): void {
                         if (filled($data['from'] ?? null)) {
-                        $query->whereHas(
+                            $query->whereHas(
                                 'invoices',
                                 fn (Builder $invoiceQuery) => $invoiceQuery->whereDate('invoice_date', '>=', $data['from']),
                             );
@@ -1602,10 +1615,10 @@ class OrderResource extends Resource
                         Select::make('finance_type')
                             ->label('Category')
                             ->options(fn (): array => Invoice::financeCategorySelectOptions())
-                    ->searchable()
-                    ->preload()
+                            ->searchable()
+                            ->preload()
                             ->placeholder('All')
-                    ->native(false)
+                            ->native(false)
                             ->live()
                             ->visible(fn (Get $get): bool => ($get('finance_kind') ?? null) !== 'missing')
                             ->afterStateUpdated(function (?string $state, Set $set): void {

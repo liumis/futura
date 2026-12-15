@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Users\Pages;
 
+use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\AdminHomepage;
@@ -11,6 +12,8 @@ use Spatie\Permission\Models\Role;
 
 class CreateUser extends CreateRecord
 {
+    use SavesCustomerCollectionVisibility;
+
     protected static string $resource = UserResource::class;
 
     /**
@@ -89,7 +92,7 @@ class CreateUser extends CreateRecord
             }
         }
 
-        return $data;
+        return $this->pullVisibleCollectionIds($data);
     }
 
     protected function afterCreate(): void
@@ -99,5 +102,6 @@ class CreateUser extends CreateRecord
         }
 
         $this->record->roles()->sync($this->pendingRoleIds);
+        $this->saveVisibleCollections();
     }
 }

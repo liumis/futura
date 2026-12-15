@@ -8,6 +8,7 @@
         packageProfiles: @js($packageProfiles),
         productPackageIds: @js($productPackageIds ?? []),
         resolvePackageFromProducts: @js($resolvePackageFromProducts ?? false),
+        customerView: @js((bool) ($customerView ?? false)),
         maxRollsPerPallet: {{ (int) $maxRollsPerPallet }},
         itemsOnEuroaluse: {{ max(0, $itemsOnEuroaluse) }},
         packageCount: 0,
@@ -234,7 +235,8 @@
             const items = this.totalItems();
 
             // Quantities changed after a calculation → drop manual override and recalc.
-            if (! options.skipAmountReset && this.amountsFingerprint !== '' && fingerprint !== this.amountsFingerprint) {
+            // Customers never store a pallet override; they only see the calculated count.
+            if (! this.customerView && ! options.skipAmountReset && this.amountsFingerprint !== '' && fingerprint !== this.amountsFingerprint) {
                 if (this.readManualOverride() !== null) {
                     this.clearManualOverride();
                 }
@@ -266,7 +268,7 @@
             this.packageCount = items;
             this.autoPaletteCount = items > 0 ? Math.max(1, Math.ceil(items / itemsOnPalette)) : 0;
 
-            const manual = this.readManualOverride();
+            const manual = this.customerView ? null : this.readManualOverride();
             this.isManualPalette = manual !== null;
             this.paletteCount = manual ?? this.autoPaletteCount;
             this.draftPalette = this.paletteCount > 0 ? String(this.paletteCount) : '';
@@ -287,8 +289,45 @@
         $wire.$watch('data.package_id', () => update());
         $wire.$watch('data.pallet_count', () => update({ skipAmountReset: true }));
     "
-    class="fi-order-package-summary rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900"
+    @class([
+        'fi-order-package-summary',
+        'max-w-xl rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 dark:border-gray-700 dark:bg-gray-800' => (bool) ($customerView ?? false),
+        'rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900' => ! (bool) ($customerView ?? false),
+    ])
 >
+    @if ((bool) ($customerView ?? false))
+        <div class="text-xs font-medium text-gray-500 dark:text-gray-400">Package</div>
+        <dl class="mt-1.5 grid grid-cols-3 gap-x-3 gap-y-1.5 text-xs">
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Number of packages</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="packageCount"></dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Palletes</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="paletteCount"></dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Total package weight</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="formatKg(totals.totalWeight)"></dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Plastic</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="formatKg(totals.plastic)"></dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Cardboard I</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="formatKg(totals.cardboardI)"></dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Cardboard II</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="formatKg(totals.cardboardII)"></dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Wood (palletes)</dt>
+                <dd class="font-medium text-gray-900 dark:text-white" x-text="formatKg(totals.wood)"></dd>
+            </div>
+        </dl>
+    @else
     <div class="mb-3 flex items-center justify-between gap-3">
         <div class="text-sm font-semibold text-gray-900 dark:text-white">Package</div>
         <button
@@ -409,4 +448,5 @@
             <div class="mt-1 font-semibold text-gray-900 dark:text-white" x-text="formatKg(totals.wood)"></div>
         </div>
     </div>
+    @endif
 </div>

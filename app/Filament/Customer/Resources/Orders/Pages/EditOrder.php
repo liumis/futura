@@ -78,7 +78,7 @@ class EditOrder extends EditRecord
         $this->pendingOrderNotes = is_array($this->data['order_notes'] ?? null)
             ? $this->data['order_notes']
             : ($data['order_notes'] ?? []);
-        unset($data['order_amounts'], $data['order_notes'], $data['status'], $data['tracking_number']);
+        unset($data['order_amounts'], $data['order_notes'], $data['status'], $data['tracking_number'], $data['pallet_count']);
         $data['user_id'] = auth()->id();
         $data['package_id'] = AdminOrderResource::packageIdFromAmounts(
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],

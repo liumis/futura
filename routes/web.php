@@ -13,9 +13,11 @@ use App\Http\Controllers\MicrosoftCalendarOAuthController;
 use App\Http\Controllers\MicrosoftCalendarWebhookController;
 use App\Models\BankStatementImport;
 use App\Models\BusinessTripRequest;
+use App\Models\Collection;
 use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\MailTemplate;
+use App\Models\Order;
 use App\Models\User;
 use App\Models\WriteOffDocument;
 use App\Services\ActivityLogger;
@@ -222,6 +224,76 @@ Route::get('/documents/{document}/file', function (Document $document, Request $
         'Cache-Control' => 'private, no-store',
     ]);
 })->middleware('auth')->name('documents.file');
+
+Route::get('/collection-documents/{collection}/{index}', function (Collection $collection, int $index) {
+    abort_unless(auth()->check(), 403);
+
+    $user = auth()->user();
+    abort_unless(
+        $user instanceof User
+            && $user->hasRole(User::ROLE_CUSTOMER)
+            && $user->canSeeCollection($collection),
+        403,
+    );
+
+    $files = $collection->storedSharepointFiles();
+    $selected = $files[$index] ?? null;
+    $itemId = is_array($selected) && filled($selected['item_id'] ?? null)
+        ? (string) $selected['item_id']
+        : '';
+    abort_if($itemId === '', 404);
+
+    try {
+        $binary = SharepointGraphClient::make()->downloadItemContent($itemId);
+    } catch (Throwable) {
+        abort(404);
+    }
+
+    abort_if($binary === '', 404);
+
+    $fileName = (string) ($selected['name'] ?? 'document');
+    $mime = match (strtolower(pathinfo($fileName, PATHINFO_EXTENSION))) {
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'png' => 'image/png',
+        'jpg', 'jpeg' => 'image/jpeg',
+        default => 'application/octet-stream',
+    };
+
+    return response($binary, 200, [
+        'Content-Type' => $mime,
+        'Content-Disposition' => 'inline; filename="'.$fileName.'"',
+        'Cache-Control' => 'private, no-store',
+    ]);
+})->middleware('auth')->whereNumber('index')->name('collection-documents.file');
+
+Route::get('/customer-orders/{order}/invoice', function (Order $order) {
+    abort_unless(auth()->check(), 403);
+
+    $user = auth()->user();
+    abort_unless(
+        $user instanceof User
+            && $user->hasRole(User::ROLE_CUSTOMER)
+            && (int) $order->user_id === (int) $user->id,
+        403,
+    );
+
+    $invoice = $order->customerInvoice();
+    abort_unless($invoice instanceof Invoice, 404);
+
+    $pdf = InvoicePdfGenerator::generateForInvoice($invoice, InvoiceLanguage::English);
+    $safeName = preg_replace('/[^\w.\-]+/', '-', $invoice->displayNumber()) ?: 'invoice';
+    $fileName = trim((string) $safeName, '-').'.pdf';
+
+    return response($pdf, 200, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'attachment; filename="'.$fileName.'"',
+        'Cache-Control' => 'private, no-store',
+    ]);
+})->middleware('auth')->whereNumber('order')->name('customer-orders.invoice');
 
 Route::get('/invoices/{invoice}/file', function (Invoice $invoice, Request $request) {
     abort_unless(auth()->check() && (auth()->user()?->hasRole('admin') ?? false), 403);

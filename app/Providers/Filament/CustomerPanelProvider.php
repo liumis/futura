@@ -93,6 +93,7 @@ class CustomerPanelProvider extends PanelProvider
             )
             ->navigationGroups([
                 'Orders',
+                'Documents',
             ])
             ->navigationItems([
                 NavigationItem::make('New order')
