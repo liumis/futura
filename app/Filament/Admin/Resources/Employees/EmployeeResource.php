@@ -10,6 +10,8 @@ use App\Filament\Admin\Support\EmployeePaymentsList;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\AnnualLeaveBalance;
+use App\Services\AnnualLeaveCalculator;
+use App\Services\ParentalLeaveCalculator;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -119,7 +121,14 @@ class EmployeeResource extends Resource
                 Forms\Components\Placeholder::make('annual_leave_balance')
                     ->label('Annual leave')
                     ->content(fn (?Employee $record): string => $record instanceof Employee
-                        ? AnnualLeaveBalance::summary($record)
+                        ? self::annualLeaveSummary($record)
+                        : 'Save the employee to see the balance.')
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('parental_leave_balance')
+                    ->label('Tėvadienis / Mamadienis')
+                    ->content(fn (?Employee $record): string => $record instanceof Employee
+                        ? self::parentalLeaveSummary($record)
                         : 'Save the employee to see the balance.')
                     ->columnSpanFull(),
 
@@ -263,6 +272,54 @@ class EmployeeResource extends Resource
             ->columns(['default' => 1, 'md' => 2, 'lg' => 3]);
     }
 
+    public static function annualLeaveLabel(Employee $employee): string
+    {
+        $balance = AnnualLeaveCalculator::calculate($employee, today());
+
+        return $balance['ok'] ? self::formatDayCount((float) $balance['available_days']) : '—';
+    }
+
+    public static function annualLeaveSummary(Employee $employee): string
+    {
+        $balance = AnnualLeaveCalculator::calculate($employee, today());
+        if (! $balance['ok']) {
+            return (string) ($balance['message'] ?? 'Set a contract start date to calculate annual leave.');
+        }
+
+        return self::formatDayCount((float) $balance['available_days']).' available ('
+            .self::formatDayCount((float) $balance['accrued_days']).' accrued, '
+            .self::formatDayCount((float) $balance['used_days']).' used) as of '.$balance['as_of'].'.';
+    }
+
+    public static function parentalLeaveLabel(Employee $employee): string
+    {
+        $balance = ParentalLeaveCalculator::calculate($employee, today());
+
+        return $balance['ok'] ? self::formatDayCount((float) $balance['available_days']) : '—';
+    }
+
+    public static function parentalLeaveSummary(Employee $employee): string
+    {
+        $balance = ParentalLeaveCalculator::calculate($employee, today());
+        if (! $balance['ok']) {
+            return (string) ($balance['message'] ?? 'No parental rest days.');
+        }
+
+        return self::formatDayCount((float) $balance['available_days']).' available in '
+            .$balance['period_label'].' ('.$balance['period_from'].' – '.$balance['period_to'].'). '
+            .$balance['rule_label'].'.';
+    }
+
+    private static function formatDayCount(float $days): string
+    {
+        $rounded = round($days, 2);
+        $text = abs($rounded - round($rounded)) < 0.001
+            ? (string) (int) round($rounded)
+            : number_format($rounded, 2, '.', '');
+
+        return $text.' d.';
+    }
+
     public static function documentsAction(): Action
     {
         return Action::make('documents')
@@ -275,6 +332,7 @@ class EmployeeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('children'))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Name')
@@ -333,11 +391,7 @@ class EmployeeResource extends Resource
 
                 Tables\Columns\TextColumn::make('annual_leave_remaining')
                     ->label('Leave left')
-                    ->getStateUsing(function (Employee $record): string {
-                        $balance = AnnualLeaveBalance::for($record);
-
-                        return $balance['ok'] ? $balance['remaining_days'].' d.' : '—';
-                    })
+                    ->getStateUsing(fn (Employee $record): string => self::annualLeaveLabel($record))
                     ->description(function (Employee $record): ?string {
                         if (! AnnualLeaveBalance::shouldWarn($record)) {
                             return null;
@@ -348,7 +402,27 @@ class EmployeeResource extends Resource
                         return $balance['used_this_calendar_year'].'/'.AnnualLeaveBalance::MINIMUM_DAYS_PER_CALENDAR_YEAR.' this year';
                     })
                     ->color(fn (Employee $record): ?string => AnnualLeaveBalance::shouldWarn($record) ? 'warning' : null)
-                    ->tooltip(fn (Employee $record): string => AnnualLeaveBalance::summary($record)),
+                    ->tooltip(fn (Employee $record): string => self::annualLeaveSummary($record)),
+
+                Tables\Columns\TextColumn::make('parental_leave_remaining')
+                    ->label('Parent days')
+                    ->getStateUsing(fn (Employee $record): string => self::parentalLeaveLabel($record))
+                    ->description(function (Employee $record): ?string {
+                        $balance = ParentalLeaveCalculator::calculate($record, today());
+
+                        return $balance['ok'] ? (string) $balance['period_label'] : null;
+                    })
+                    ->tooltip(function (Employee $record): ?string {
+                        $balance = ParentalLeaveCalculator::calculate($record, today());
+
+                        if (! $balance['ok']) {
+                            return null;
+                        }
+
+                        return (string) $balance['rule_label'].' · '
+                            .self::formatDayCount((float) $balance['used_days']).' used of '
+                            .self::formatDayCount((float) $balance['entitlement_days']);
+                    }),
 
                 Tables\Columns\TextColumn::make('termination_date')
                     ->label('Termination date')
