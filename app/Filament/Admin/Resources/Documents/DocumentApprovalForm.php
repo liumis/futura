@@ -122,54 +122,69 @@ class DocumentApprovalForm
         );
 
         return [
-            Fieldset::make('Internal approval')
-                ->schema([
-                    Select::make(self::APPROVER_IDS)
-                        ->label('Approvers')
-                        ->multiple()
-                        ->searchable()
-                        ->preload()
-                        ->options($select['options'])
-                        ->helperText('Optional. Selected users must confirm inside this system.'),
-                ]),
-
-            Fieldset::make('Dokobit signing')
-                ->schema([
-                    Select::make(self::SIGNER_IDS)
-                        ->label('Internal signers')
-                        ->multiple()
-                        ->searchable()
-                        ->preload()
-                        ->options($select['options'])
-                        ->helperText('Sandbox rejects real Mobile-ID data — use Dokobit test identities.'),
-
-                    Repeater::make(self::EXTERNAL_INVITEES)
-                        ->label('External invitees')
-                        ->helperText('People outside this system. They sign directly on Dokobit via email link.')
-                        ->schema([
-                            TextInput::make('name')
-                                ->label('First name')
-                                ->required()
-                                ->maxLength(100),
-                            TextInput::make('surname')
-                                ->label('Surname')
-                                ->required()
-                                ->maxLength(100),
-                            TextInput::make('email')
-                                ->label('Email')
-                                ->email()
-                                ->required()
-                                ->maxLength(255),
-                        ])
-                        ->columns(3)
-                        ->defaultItems(0)
-                        ->addActionLabel('Add external invitee')
-                        ->collapsible()
-                        ->itemLabel(fn (array $state): ?string => filled($state['email'] ?? null)
-                            ? trim(($state['name'] ?? '').' '.($state['surname'] ?? '')).' <'.$state['email'].'>'
-                            : null),
-                ]),
+            self::approverFieldset($select['options']),
+            self::signerFieldset($select['options']),
         ];
+    }
+
+    /**
+     * @param  array<int|string, string>  $options
+     */
+    public static function approverFieldset(array $options): Fieldset
+    {
+        return Fieldset::make('Internal approval')
+            ->schema([
+                Select::make(self::APPROVER_IDS)
+                    ->label('Approvers')
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->options($options)
+                    ->helperText('Selected users must confirm inside this system.'),
+            ]);
+    }
+
+    /**
+     * @param  array<int|string, string>  $options
+     */
+    public static function signerFieldset(array $options): Fieldset
+    {
+        return Fieldset::make('Dokobit signing')
+            ->schema([
+                Select::make(self::SIGNER_IDS)
+                    ->label('Internal signers')
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->options($options)
+                    ->helperText('Sandbox rejects real Mobile-ID data — use Dokobit test identities.'),
+
+                Repeater::make(self::EXTERNAL_INVITEES)
+                    ->label('External invitees')
+                    ->helperText('People outside this system. They sign directly on Dokobit via email link.')
+                    ->schema([
+                        TextInput::make('name')
+                            ->label('First name')
+                            ->required()
+                            ->maxLength(100),
+                        TextInput::make('surname')
+                            ->label('Surname')
+                            ->required()
+                            ->maxLength(100),
+                        TextInput::make('email')
+                            ->label('Email')
+                            ->email()
+                            ->required()
+                            ->maxLength(255),
+                    ])
+                    ->columns(3)
+                    ->defaultItems(0)
+                    ->addActionLabel('Add external invitee')
+                    ->collapsible()
+                    ->itemLabel(fn (array $state): ?string => filled($state['email'] ?? null)
+                        ? trim(($state['name'] ?? '').' '.($state['surname'] ?? '')).' <'.$state['email'].'>'
+                        : null),
+            ]);
     }
 
     /**

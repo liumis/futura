@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ActivityLogEvent;
 use App\Enums\DocumentSigningStatus;
 use App\Enums\EmployeeContractStatus;
 use App\Enums\EmployeeStatus;
@@ -11,9 +12,11 @@ use App\Filament\Admin\Resources\Employees\EmployeeResource;
 use App\Filament\Admin\Resources\Employees\Pages\ListEmployees;
 use App\Filament\Admin\Resources\Employees\Pages\ManageEmployeeDocuments;
 use App\Filament\Admin\Support\EmployeeDocumentsList;
+use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\DocumentSigning;
 use App\Models\DocumentType;
+use App\Models\EmailLog;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Models\EmployeeMonthlyPayment;
@@ -22,6 +25,8 @@ use App\Models\LeaveRequestType;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -175,12 +180,22 @@ class EmployeeDocumentsListTest extends TestCase
 
         Livewire::test(ManageEmployeeDocuments::class, ['record' => $employee->getKey()])
             ->assertOk()
+            ->assertSeeHtml('--cols-lg: repeat(3, minmax(0, 1fr))')
+            ->assertSeeHtml('--col-span-lg: span 2 / span 2')
+            ->assertSeeHtml('--cols-lg: repeat(2, minmax(0, 1fr))')
             ->assertCanSeeTableRecords([$contractFile, $payslip, $order])
             ->assertSee('Physical signature')
             ->assertSee('Electronic signature')
             ->assertSee('Unsigned')
             ->assertSee('https://contoso.sharepoint.com/sites/futura/payslip.pdf')
             ->assertSee(DocumentResource::getUrl('edit', ['record' => $contractFile]), false)
+            ->assertTableActionVisible('approve', $payslip)
+            ->assertTableActionVisible('sign', $payslip)
+            ->assertTableActionVisible('requestApproval', $payslip)
+            ->assertTableActionVisible('requestSignature', $payslip)
+            ->assertTableActionHidden('sign', $contractFile)
+            ->assertTableActionHidden('requestApproval', $contractFile)
+            ->assertTableActionHidden('requestSignature', $contractFile)
             ->filterTable('link_type', 'Payslip')
             ->assertCanSeeTableRecords([$payslip])
             ->assertCanNotSeeTableRecords([$contractFile, $order])
@@ -191,6 +206,81 @@ class EmployeeDocumentsListTest extends TestCase
             ])
             ->assertCanSeeTableRecords([$order])
             ->assertCanNotSeeTableRecords([$contractFile, $payslip]);
+    }
+
+    public function test_request_approval_assigns_a_colleague_without_locking_the_document(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $colleague = User::factory()->create(['name' => 'Deividas', 'surname' => 'Arman']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        $type = DocumentType::query()->create(['name' => 'Prašymas']);
+        $employee = Employee::query()->create([
+            'name' => 'Žaneta',
+            'surname' => 'Jocienė',
+            'status' => EmployeeStatus::Active,
+        ]);
+        $document = $this->document($type, 'Prašymas priimti į darbą — Žaneta Jocienė', '2026-05-08');
+        $employee->requestDocuments()->attach($document->getKey(), ['kind' => 'employment']);
+
+        Livewire::test(ManageEmployeeDocuments::class, ['record' => $employee->getKey()])
+            ->callTableAction('requestApproval', $document, [
+                'approver_user_ids' => [$colleague->getKey()],
+            ])
+            ->assertNotified();
+
+        $document->refresh();
+        $this->assertFalse($document->isApproved());
+        $this->assertTrue($document->approvers()->where('users.id', $colleague->getKey())->wherePivotNull('approved_at')->exists());
+    }
+
+    public function test_send_emails_the_file_and_writes_email_and_activity_logs(): void
+    {
+        Mail::fake();
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        $type = DocumentType::query()->create(['name' => 'Sutartis']);
+        $employee = Employee::query()->create([
+            'name' => 'Žaneta',
+            'surname' => 'Jocienė',
+            'status' => EmployeeStatus::Active,
+            'company_email' => 'zaneta@futuratextiles.eu',
+        ]);
+        $document = $this->document($type, 'Employment contract — Žaneta Jocienė', '2026-04-09');
+        $document->forceFill(['file_path' => 'documents/zaneta-contract.pdf'])->save();
+        Storage::disk('public')->put('documents/zaneta-contract.pdf', '%PDF-1.4 contract');
+        $employee->requestDocuments()->attach($document->getKey(), ['kind' => 'employment']);
+
+        Livewire::test(ManageEmployeeDocuments::class, ['record' => $employee->getKey()])
+            ->assertTableActionVisible('send', $document)
+            ->mountTableAction('send', $document)
+            ->assertTableActionDataSet([
+                'email' => 'zaneta@futuratextiles.eu',
+            ])
+            ->setTableActionData([
+                'email' => 'other@example.com',
+                'body' => 'Please sign the attached contract.',
+            ])
+            ->callMountedTableAction()
+            ->assertNotified();
+
+        $emailLog = EmailLog::query()->latest('id')->first();
+        $this->assertNotNull($emailLog);
+        $this->assertSame(['other@example.com'], $emailLog->to);
+        $this->assertSame('Employment contract — Žaneta Jocienė', $emailLog->subject);
+        $this->assertStringContainsString('Please sign the attached contract.', (string) $emailLog->body);
+        $this->assertStringContainsString('zaneta-contract.pdf', (string) $emailLog->body);
+
+        $activity = ActivityLog::query()->where('event_key', ActivityLogEvent::DocumentEmailed->value)->latest('id')->first();
+        $this->assertNotNull($activity);
+        $this->assertSame($document->getKey(), $activity->subject_id);
+        $this->assertStringContainsString('other@example.com', (string) $activity->description);
+        $this->assertSame('sent', $activity->properties['status'] ?? null);
     }
 
     private function document(DocumentType $type, string $name, string $date): Document

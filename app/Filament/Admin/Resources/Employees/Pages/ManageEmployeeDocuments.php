@@ -2,13 +2,23 @@
 
 namespace App\Filament\Admin\Resources\Employees\Pages;
 
+use App\Filament\Admin\Concerns\HasDokobitSigningModal;
+use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Employees\EmployeeResource;
+use App\Filament\Admin\Support\DokobitSigningUi;
 use App\Filament\Admin\Support\EmployeeDocumentsList;
 use App\Models\Document;
 use App\Models\Employee;
+use App\Models\User;
+use App\Services\DocumentDokobitSigner;
+use App\Services\DocumentWorkflow;
+use App\Services\EmployeeDocumentMailer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -23,6 +33,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ManageEmployeeDocuments extends Page implements HasTable
 {
+    use HasDokobitSigningModal;
     use InteractsWithRecord;
     use InteractsWithTable;
 
@@ -133,6 +144,8 @@ class ManageEmployeeDocuments extends Page implements HasTable
                             ->label('Until')
                             ->native(false),
                     ])
+                    ->columns(2)
+                    ->columnSpan(2)
                     ->query(function (Builder $query, array $data): void {
                         $from = $data['from'] ?? null;
                         $until = $data['until'] ?? null;
@@ -152,10 +165,123 @@ class ManageEmployeeDocuments extends Page implements HasTable
                         }
                     }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(2)
+            ->filtersFormColumns(3)
             ->recordUrl(null)
             ->recordAction(null)
             ->recordActions([
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve document')
+                    ->modalDescription(fn (Document $record): string => $record->currentUserHasPendingApproval()
+                        || $record->hasDocumentApprovers()
+                        ? 'Confirm your approval for "'.$record->name.'"? Other pending approvals or signatures may still be required.'
+                        : 'Approve and lock "'.$record->name.'"?')
+                    ->modalSubmitActionLabel('Approve')
+                    ->visible(fn (Document $record): bool => $record->currentUserCanApprove())
+                    ->action(function (Document $record): void {
+                        if ($record->paymentReport !== null) {
+                            DocumentResource::confirmPaymentReportDocument($record);
+                        } elseif ($record->dividendPaymentReport !== null) {
+                            DocumentResource::confirmDividendPaymentReportDocument($record);
+                        } elseif ($record->currentUserHasPendingApproval() || $record->hasDocumentApprovers()) {
+                            DocumentResource::confirmOrJoinDocumentApproval($record);
+                        } else {
+                            DocumentResource::approveDocument($record);
+                        }
+                    }),
+                Action::make('sign')
+                    ->label('Sign')
+                    ->icon('heroicon-o-finger-print')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Sign document')
+                    ->modalDescription(fn (Document $record): string => $record->awaitsDokobitSignature()
+                        ? 'Open Dokobit to complete your digital signature for "'.$record->name.'".'
+                        : 'Start Dokobit digital signing for "'.$record->name.'"? You will be the signer.')
+                    ->modalSubmitActionLabel('Sign')
+                    ->visible(fn (Document $record): bool => $record->currentUserCanSign())
+                    ->action(fn (Document $record) => DocumentResource::signDocument($record, $this)),
+                Action::make('requestApproval')
+                    ->label('Request approval')
+                    ->icon('heroicon-o-user-plus')
+                    ->modalHeading('Request approval')
+                    ->modalDescription(fn (Document $record): string => 'Ask colleagues to approve "'.$record->name.'" inside this system.')
+                    ->modalSubmitActionLabel('Send request')
+                    ->visible(fn (Document $record): bool => $this->canRequestWorkflow($record))
+                    ->form(fn (): array => [
+                        DocumentApprovalForm::approverFieldset($this->staffOptions()),
+                    ])
+                    ->action(function (Document $record, array $data): void {
+                        $this->startWorkflow($record, $data[DocumentApprovalForm::APPROVER_IDS] ?? [], [], []);
+                    }),
+                Action::make('requestSignature')
+                    ->label('Request signature')
+                    ->icon('heroicon-o-pencil-square')
+                    ->modalHeading('Request signature')
+                    ->modalDescription(fn (Document $record): string => 'Ask people to sign "'.$record->name.'" on Dokobit.')
+                    ->modalSubmitActionLabel('Send request')
+                    ->visible(fn (Document $record): bool => $this->canRequestSignature($record))
+                    ->form(fn (): array => [
+                        DocumentApprovalForm::signerFieldset($this->staffOptions()),
+                    ])
+                    ->action(function (Document $record, array $data): void {
+                        $this->startWorkflow(
+                            $record,
+                            [],
+                            $data[DocumentApprovalForm::SIGNER_IDS] ?? [],
+                            $data[DocumentApprovalForm::EXTERNAL_INVITEES] ?? [],
+                        );
+                    }),
+                Action::make('send')
+                    ->label('Send')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->modalHeading(fn (Document $record): string => 'Send '.$record->name)
+                    ->modalDescription('The file is attached. The address, text, and result are stored in the email log and the activity log.')
+                    ->modalSubmitActionLabel('Send')
+                    ->visible(fn (Document $record): bool => $record->hasStoredFile())
+                    ->fillForm(fn (Document $record): array => [
+                        'email' => $this->defaultRecipientEmail(),
+                        'body' => EmployeeDocumentMailer::defaultBody($record, $this->employee()),
+                    ])
+                    ->form([
+                        TextInput::make('email')
+                            ->label('Email')
+                            ->email()
+                            ->required()
+                            ->maxLength(255),
+                        Textarea::make('body')
+                            ->label('Text')
+                            ->required()
+                            ->rows(8)
+                            ->columnSpanFull(),
+                    ])
+                    ->action(function (Document $record, array $data): void {
+                        try {
+                            EmployeeDocumentMailer::send(
+                                $record,
+                                (string) ($data['email'] ?? ''),
+                                (string) ($data['body'] ?? ''),
+                                auth()->user() instanceof User ? auth()->user() : null,
+                            );
+                        } catch (\Throwable $exception) {
+                            Notification::make()
+                                ->title('Email was not sent')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('Document sent')
+                            ->body('Sent to '.($data['email'] ?? ''))
+                            ->success()
+                            ->send();
+                    }),
                 Action::make('open')
                     ->label('Open')
                     ->icon('heroicon-o-arrow-top-right-on-square')
@@ -169,6 +295,82 @@ class ManageEmployeeDocuments extends Page implements HasTable
             ])
             ->defaultSort('document_date', 'desc')
             ->emptyStateHeading('No documents found for this employee');
+    }
+
+    private function canRequestWorkflow(Document $record): bool
+    {
+        return $record->canManageApprovalOrSigningWorkflow()
+            && ! $record->isApproved()
+            && ! $record->hasCompletedSignature();
+    }
+
+    private function canRequestSignature(Document $record): bool
+    {
+        return $this->canRequestWorkflow($record)
+            && ! $record->awaitsDokobitSignature()
+            && $record->hasStoredFile();
+    }
+
+    /**
+     * @param  list<int|string>  $approverIds
+     * @param  list<int|string>  $signerIds
+     * @param  list<array{name?: string, surname?: string, email?: string}>  $externalInvitees
+     */
+    private function startWorkflow(Document $record, array $approverIds, array $signerIds, array $externalInvitees): void
+    {
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        try {
+            $result = DocumentWorkflow::start($record, $user, $approverIds, $signerIds, $externalInvitees);
+        } catch (\Throwable $exception) {
+            Notification::make()
+                ->title('Could not send the request')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $signing = $result['signing'];
+        Notification::make()
+            ->title($signing !== null ? 'Signature requested' : 'Approval requested')
+            ->success()
+            ->send();
+
+        if (
+            $signing !== null
+            && $result['document']->awaitsDokobitSignature()
+            && $signing->signerForUser($user)
+        ) {
+            DokobitSigningUi::openForDocument($this, $result['document'], $user);
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function staffOptions(): array
+    {
+        $select = DocumentDokobitSigner::signerSelectOptions(
+            auth()->user() instanceof User ? auth()->user() : null,
+        );
+
+        return $select['options'];
+    }
+
+    private function defaultRecipientEmail(): string
+    {
+        $employee = $this->employee();
+        $company = trim((string) $employee->company_email);
+        if ($company !== '') {
+            return $company;
+        }
+
+        return trim((string) $employee->email);
     }
 
     private function employee(): Employee
@@ -186,7 +388,13 @@ class ManageEmployeeDocuments extends Page implements HasTable
         $ids = array_column($this->rows(), 'document_id');
 
         return Document::query()
-            ->with(['documentSigning', 'contractSigning'])
+            ->with([
+                'documentSigning.signers',
+                'contractSigning.signers',
+                'approvers',
+                'paymentReport',
+                'dividendPaymentReport',
+            ])
             ->when(
                 $ids === [],
                 fn (Builder $query): Builder => $query->whereRaw('0 = 1'),

@@ -60,6 +60,7 @@ enum ActivityLogEvent: string
     case ReportDownloaded = 'report.downloaded';
     case FileUploaded = 'file.uploaded';
     case FileOpened = 'file.opened';
+    case DocumentEmailed = 'document.emailed';
     case StockImportedFromExcel = 'stock.imported_from_excel';
     case PayslipSent = 'payslip.sent';
     case PayslipSendFailed = 'payslip.send_failed';
