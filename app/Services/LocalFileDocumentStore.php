@@ -23,6 +23,7 @@ final class LocalFileDocumentStore
         string $name,
         string $documentDate,
         string $fileName,
+        bool $replaceExisting = false,
     ): Document {
         $binary = is_file($absolutePath) ? (string) file_get_contents($absolutePath) : '';
         if ($binary === '') {
@@ -54,6 +55,7 @@ final class LocalFileDocumentStore
             'flag_approved' => false,
             'content_hash' => $hash,
             'pdf_hash' => $hash,
+            ...($replaceExisting ? ['sharepoint_files' => []] : []),
         ])->save();
 
         if (SharepointSetting::instance()->isReady()) {
