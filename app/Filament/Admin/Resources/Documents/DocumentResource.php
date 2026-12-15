@@ -400,11 +400,6 @@ class DocumentResource extends Resource
                         );
                     }),
 
-                Tables\Columns\ViewColumn::make('view_file')
-                    ->label('View file')
-                    ->view('filament.admin.tables.columns.document-view-file')
-                    ->toggleable(),
-
                 Tables\Columns\TextColumn::make('approver_full_name')
                     ->label('Approved')
                     ->getStateUsing(function (Document $record): string {

@@ -13,7 +13,7 @@ class LocalFileDocumentStoreTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_stores_work_schedule_workbook_once_as_approved_document(): void
+    public function test_stores_work_schedule_workbook_once_without_approving_it(): void
     {
         Storage::fake('public');
         $this->actingAs(User::factory()->create());
@@ -33,7 +33,8 @@ class LocalFileDocumentStoreTest extends TestCase
         $this->assertSame($document->getKey(), $again->getKey());
         $this->assertSame(1, Document::query()->where('name', 'Nuolatiniai darbo grafikai — Futura')->count());
         $this->assertSame('Darbo grafikas', $document->documentType?->name);
-        $this->assertTrue($document->isApproved());
+        $this->assertFalse($document->isApproved());
+        $this->assertNull($document->user_approved_id);
         $this->assertSame('2026-12-14', $document->document_date?->toDateString());
         Storage::disk('public')->assertExists('documents/imports/Nuolatiniai_darbo_grafikai_Futura.xlsx');
     }

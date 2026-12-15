@@ -62,16 +62,12 @@ final class BankStatementDocumentGenerator
             'sharepoint_path' => $import->sharepoint_path,
             'sharepoint_files' => $files,
             'content_hash' => $import->content_hash,
-            'flag_approved' => true,
-            'approval_date' => now(),
         ];
 
         if ($actor instanceof User) {
             $payload['user_uploaded_id'] = $actor->getKey();
-            $payload['user_approved_id'] = $actor->getKey();
         } elseif (filled($import->uploaded_by)) {
             $payload['user_uploaded_id'] = $import->uploaded_by;
-            $payload['user_approved_id'] = $import->uploaded_by;
         }
 
         $document = $import->document;

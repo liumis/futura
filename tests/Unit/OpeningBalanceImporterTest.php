@@ -115,7 +115,7 @@ TXT;
         $this->assertSame($document->getKey(), $again->getKey());
         $this->assertSame(1, Document::query()->where('name', 'Balansas 2026-03-31')->count());
         $this->assertSame('Balansas', $document->documentType?->name);
-        $this->assertTrue($document->isApproved());
+        $this->assertFalse($document->isApproved());
         Storage::disk('public')->assertExists('documents/imports/balansas-2026-03-31.pdf');
         $this->assertStringContainsString(
             'Document #'.$document->getKey(),

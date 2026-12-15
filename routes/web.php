@@ -185,7 +185,15 @@ Route::get('/documents/{document}/file', function (Document $document, Request $
             abort_unless(DocumentBinaryStore::hasFile($document), 404);
             $binary = DocumentBinaryStore::getBinary($document);
         }
-    } catch (Throwable) {
+    } catch (Throwable $exception) {
+        if (! $isAdmin) {
+            if ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                throw $exception;
+            }
+
+            abort(404);
+        }
+
         $fallbackUrl = filled($selected['web_url'] ?? null)
             ? (string) $selected['web_url']
             : $document->displayFileUrl();
@@ -452,6 +460,8 @@ Route::get('/write-off-documents/{writeOffDocument}/file', function (WriteOffDoc
 
 Route::get('/bank-statement-imports/{import}/file', function (BankStatementImport $import) {
     abort_unless(auth()->check(), 403);
+    $user = auth()->user();
+    abort_unless($user instanceof User && ! $user->hasRole(User::ROLE_CUSTOMER), 403);
     abort_unless(filled($import->sharepoint_web_url), 404);
 
     $format = strtolower((string) pathinfo(

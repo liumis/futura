@@ -102,6 +102,6 @@ class CreateUser extends CreateRecord
         }
 
         $this->record->roles()->sync($this->pendingRoleIds);
-        $this->saveVisibleCollections(inviteToCatalog: true);
+        $this->saveVisibleCollections();
     }
 }

@@ -6,10 +6,6 @@ use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Customers\CustomerResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Models\User;
-use App\Services\SharepointCollectionCatalog;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Permission\Models\Role;
 
@@ -18,37 +14,6 @@ class EditCustomer extends EditRecord
     use SavesCustomerCollectionVisibility;
 
     protected static string $resource = CustomerResource::class;
-
-    /**
-     * @return array<Action | ActionGroup>
-     */
-    protected function buildHeaderActions(): array
-    {
-        return [
-            Action::make('inviteToSharepoint')
-                ->label('Send SharePoint invitation')
-                ->icon('heroicon-o-envelope')
-                ->requiresConfirmation()
-                ->modalHeading('Send a SharePoint invitation?')
-                ->modalDescription('The customer receives an email invitation to the product documents catalog. Files on the customer site stay as portal downloads.')
-                ->modalSubmitActionLabel('Send invitation')
-                ->action(function (): void {
-                    $customer = $this->getRecord();
-                    if (! $customer instanceof User) {
-                        return;
-                    }
-
-                    if (SharepointCollectionCatalog::invite($customer, force: true)) {
-                        Notification::make()
-                            ->title('SharePoint invitation sent')
-                            ->body('Sent to '.$customer->email)
-                            ->success()
-                            ->send();
-                    }
-                }),
-            ...parent::buildHeaderActions(),
-        ];
-    }
 
     /**
      * @var list<int>|null
