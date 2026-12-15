@@ -87,13 +87,7 @@ class ShareholderCertificateDocumentService
             ]);
         }
 
-        if (SharepointSetting::instance()->isReady()) {
-            try {
-                SharepointDocumentUploader::uploadIfReady($document->fresh(['documentType']));
-            } catch (\Throwable) {
-                // Keep local file; SharePoint can be retried later from Documents.
-            }
-        }
+        self::publishToSharepoint($document);
 
         $shareholder->forceFill([
             'share_certificate_document_id' => $document->getKey(),
@@ -105,5 +99,31 @@ class ShareholderCertificateDocumentService
         ]);
 
         return $document->fresh(['documentType']);
+    }
+
+    /**
+     * Certificates are stored as approved documents, so the normal upload path refuses them.
+     * Upload anyway and keep the SharePoint preview URL.
+     */
+    public static function publishToSharepoint(Document $document): void
+    {
+        if ($document->sharepointViewUrl() !== null || ! SharepointSetting::instance()->isReady()) {
+            return;
+        }
+
+        $relative = (string) ($document->file_path ?: '');
+
+        if ($relative === '' || ! Storage::disk('public')->exists($relative)) {
+            $snapshot = database_path('data/akciju-sertifikatas-002.pdf');
+            if (! is_file($snapshot)) {
+                return;
+            }
+
+            $relative = 'documents/shareholder-certificates/'.$document->getKey().'/akciju-sertifikatas-002.pdf';
+            Storage::disk('public')->put($relative, (string) file_get_contents($snapshot));
+            $document->forceFill(['file_path' => $relative])->save();
+        }
+
+        DocumentBinaryStore::ingestLocalUploads($document->fresh(['documentType']), [$relative], allowWhenLocked: true);
     }
 }

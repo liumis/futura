@@ -975,6 +975,36 @@ class Document extends Model
         return $links;
     }
 
+    /**
+     * Browser URL that opens this file on SharePoint. Local and in-app download links are not included.
+     */
+    public function sharepointViewUrl(): ?string
+    {
+        $candidates = [];
+
+        if (filled($this->sharepoint_web_url)) {
+            $candidates[] = (string) $this->sharepoint_web_url;
+        }
+
+        if (is_array($this->sharepoint_files)) {
+            foreach ($this->sharepoint_files as $file) {
+                if (is_array($file) && filled($file['web_url'] ?? null)) {
+                    $candidates[] = (string) $file['web_url'];
+                }
+            }
+        }
+
+        foreach ($candidates as $url) {
+            $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+            if (preg_match('#^https://#i', $url) === 1 && str_contains($host, 'sharepoint.')) {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
     public function hasSharepointLink(): bool
     {
         return filled($this->sharepoint_web_url) || filled($this->sharepoint_item_id);

@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Admin\Resources\Shareholders\Pages\EditShareholder;
 use App\Filament\Admin\Resources\Shareholders\Pages\ListShareholders;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\Shareholder;
+use App\Models\SharepointSetting;
 use App\Models\User;
 use App\Services\ShareholderCertificateDocumentService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -115,6 +118,11 @@ class ShareholderSoleCertificateTest extends TestCase
         $this->assertStringContainsString('data-ss-cell-field="certificate_number"', $html);
         $this->assertStringContainsString('data-ss-cell-field="email"', $html);
 
+        Livewire::test(EditShareholder::class, ['record' => $shareholder->getKey()])
+            ->assertOk()
+            ->assertSee('https://contoso.sharepoint.com/sites/futura/cert-002.pdf')
+            ->assertSeeHtml('target="_blank"');
+
         Livewire::test(ListShareholders::class)
             ->callAction('doubleClickCellEdit', data: ['value' => 'Mayur Updated'], arguments: [
                 'recordKey' => (string) $shareholder->getKey(),
@@ -123,6 +131,49 @@ class ShareholderSoleCertificateTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('Mayur Updated', $shareholder->fresh()?->name);
+    }
+
+    public function test_an_approved_certificate_is_still_published_to_sharepoint(): void
+    {
+        Storage::fake('public');
+        SharepointSetting::instance()->update([
+            'is_enabled' => true,
+            'tenant_id' => 'tenant',
+            'client_id' => 'client',
+            'client_secret' => 'secret',
+            'site_id' => 'site-1',
+            'drive_id' => 'drive-1',
+            'site_url' => 'https://contoso.sharepoint.com/sites/docs',
+            'root_folder_path' => 'SS Documents',
+        ]);
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response([
+                'access_token' => 'token',
+                'expires_in' => 3600,
+            ], 200),
+            'graph.microsoft.com/*' => Http::response([
+                'id' => 'item-1',
+                'webUrl' => 'https://contoso.sharepoint.com/sites/docs/cert-002.pdf',
+            ], 200),
+        ]);
+
+        $shareholder = Shareholder::query()->create([
+            'name' => 'Mayur Uniquoters Corp',
+            'certificate_number' => '002',
+            'shareholder_percentage' => 100,
+        ]);
+        $tmp = tempnam(sys_get_temp_dir(), 'cert');
+        $this->assertNotFalse($tmp);
+        file_put_contents($tmp, '%PDF-1.4 fake certificate');
+
+        $document = ShareholderCertificateDocumentService::attachFromLocalPath($shareholder, $tmp);
+        @unlink($tmp);
+
+        $this->assertTrue($document->flag_approved);
+        $this->assertSame(
+            'https://contoso.sharepoint.com/sites/docs/cert-002.pdf',
+            $document->fresh()->sharepointViewUrl(),
+        );
     }
 
     public function test_seed_pdf_snapshot_exists_for_migration(): void

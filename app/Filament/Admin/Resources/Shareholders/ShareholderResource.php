@@ -117,7 +117,7 @@ class ShareholderResource extends Resource
                         }
 
                         $label = e($document->name ?: 'Share certificate');
-                        $url = $document->displayFileUrl();
+                        $url = $document->sharepointViewUrl();
 
                         if (! filled($url)) {
                             return $document->name ?: 'Share certificate';
@@ -176,27 +176,23 @@ class ShareholderResource extends Resource
                     ->suffix('%')
                     ->sortable(),
 
-                Tables\Columns\IconColumn::make('share_certificate_document_id')
+                Tables\Columns\TextColumn::make('share_certificate_document_id')
                     ->label('Certificate')
-                    ->boolean()
-                    ->getStateUsing(fn (Shareholder $record): bool => $record->share_certificate_document_id !== null)
-                    ->trueIcon('heroicon-o-document-check')
-                    ->falseIcon('heroicon-o-document')
-                    ->trueColor('success')
-                    ->falseColor('gray')
+                    ->state(function (Shareholder $record): string {
+                        $document = $record->shareCertificateDocument;
+
+                        return $document instanceof Document && filled($document->sharepointViewUrl())
+                            ? 'View'
+                            : '—';
+                    })
                     ->url(function (Shareholder $record): ?string {
                         $document = $record->shareCertificateDocument;
 
-                        return $document instanceof Document ? $document->displayFileUrl() : null;
+                        return $document instanceof Document ? $document->sharepointViewUrl() : null;
                     })
                     ->openUrlInNewTab()
-                    ->tooltip(function (Shareholder $record): ?string {
-                        $document = $record->shareCertificateDocument;
-
-                        return $document instanceof Document && filled($document->displayFileUrl())
-                            ? 'Open certificate'
-                            : null;
-                    }),
+                    ->color('primary')
+                    ->tooltip('View on SharePoint'),
 
                 DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('email')
