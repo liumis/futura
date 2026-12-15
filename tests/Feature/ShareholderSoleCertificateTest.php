@@ -103,10 +103,26 @@ class ShareholderSoleCertificateTest extends TestCase
             'share_certificate_document_id' => $document->getKey(),
         ])->save();
 
-        Livewire::test(ListShareholders::class)
+        $html = Livewire::test(ListShareholders::class)
             ->assertOk()
             ->assertSee('https://contoso.sharepoint.com/sites/futura/cert-002.pdf')
-            ->assertSeeHtml('target="_blank"');
+            ->assertSeeHtml('target="_blank"')
+            ->html();
+
+        $this->assertStringNotContainsString('fi-clickable', $html);
+        $this->assertStringContainsString('data-ss-cell-field="name"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="company_code"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="certificate_number"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="email"', $html);
+
+        Livewire::test(ListShareholders::class)
+            ->callAction('doubleClickCellEdit', data: ['value' => 'Mayur Updated'], arguments: [
+                'recordKey' => (string) $shareholder->getKey(),
+                'field' => 'name',
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('Mayur Updated', $shareholder->fresh()?->name);
     }
 
     public function test_seed_pdf_snapshot_exists_for_migration(): void

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Shareholders;
 
+use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\Document;
 use App\Models\Shareholder;
 use App\Support\UploadLimits;
@@ -135,20 +136,29 @@ class ShareholderResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name')
-                    ->label('Name / company')
-                    ->searchable()
-                    ->sortable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('name')
+                        ->label('Name / company')
+                        ->searchable()
+                        ->sortable(),
+                    'name',
+                ),
 
-                Tables\Columns\TextColumn::make('company_code')
-                    ->label('Company code')
-                    ->placeholder('—')
-                    ->toggleable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('company_code')
+                        ->label('Company code')
+                        ->placeholder('—')
+                        ->toggleable(),
+                    'company_code',
+                ),
 
-                Tables\Columns\TextColumn::make('certificate_number')
-                    ->label('Certificate #')
-                    ->placeholder('—')
-                    ->toggleable(),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('certificate_number')
+                        ->label('Certificate #')
+                        ->placeholder('—')
+                        ->toggleable(),
+                    'certificate_number',
+                ),
 
                 Tables\Columns\TextColumn::make('certificate_issued_at')
                     ->label('Issued')
@@ -188,9 +198,12 @@ class ShareholderResource extends Resource
                             : null;
                     }),
 
-                Tables\Columns\TextColumn::make('email')
-                    ->searchable()
-                    ->placeholder('—'),
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('email')
+                        ->searchable()
+                        ->placeholder('—'),
+                    'email',
+                ),
 
                 Tables\Columns\TextColumn::make('phone')
                     ->searchable()
@@ -203,6 +216,8 @@ class ShareholderResource extends Resource
                     ->toggleable(),
             ])
             ->defaultSort('name')
+            ->recordUrl(null)
+            ->recordAction(null)
             ->recordActions([
                 EditAction::make(),
             ])
