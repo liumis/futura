@@ -67,6 +67,12 @@ final class LtOfficialHolidays
                 'name' => 'Visų šventųjų diena',
             ],
             [
+                'recurrence_key' => 'fixed:11:2',
+                'month' => 11,
+                'day' => 2,
+                'name' => 'Vėlinės',
+            ],
+            [
                 'recurrence_key' => 'fixed:12:24',
                 'month' => 12,
                 'day' => 24,
@@ -83,6 +89,11 @@ final class LtOfficialHolidays
                 'month' => 12,
                 'day' => 26,
                 'name' => 'Kalėdų antra diena',
+            ],
+            [
+                'recurrence_key' => 'easter:0',
+                'easter_offset' => 0,
+                'name' => 'Velykos',
             ],
             [
                 'recurrence_key' => 'easter:1',

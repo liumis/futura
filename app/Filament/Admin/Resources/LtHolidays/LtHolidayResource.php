@@ -77,6 +77,7 @@ class LtHolidayResource extends Resource
                 Forms\Components\Select::make('easter_offset')
                     ->label('Easter rule')
                     ->options([
+                        0 => 'Easter Sunday',
                         1 => 'Easter Monday',
                     ])
                     ->default(1)

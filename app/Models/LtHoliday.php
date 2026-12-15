@@ -55,9 +55,10 @@ class LtHoliday extends Model
     public function dateForYear(int $year): Carbon
     {
         if ($this->isEasterBased()) {
-            return Carbon::createFromTimestamp(easter_date($year))
-                ->startOfDay()
-                ->addDays((int) $this->easter_offset);
+            // easter_days() is a day count after March 21. easter_date() is a UTC
+            // timestamp and shifts the calendar day on timezones other than UTC.
+            return Carbon::create($year, 3, 21)->startOfDay()
+                ->addDays(easter_days($year) + (int) $this->easter_offset);
         }
 
         return Carbon::create($year, (int) $this->month, (int) $this->day)->startOfDay();

@@ -137,6 +137,79 @@ class WorkScheduleGenerator
     }
 
     /**
+     * Public holidays are days off. Clear a stored working day when it falls on one.
+     * Actual hours are cleared only when they still match the plan, so a manually
+     * entered different actual stays.
+     */
+    public static function clearStoredHolidayWorkDays(): int
+    {
+        if (! Schema::hasTable('work_schedule_entries') || ! Schema::hasTable('lt_holidays')) {
+            return 0;
+        }
+
+        $min = WorkScheduleEntry::query()->min('work_date');
+        $max = WorkScheduleEntry::query()->max('work_date');
+
+        if ($min === null || $max === null) {
+            return 0;
+        }
+
+        $holidayDates = LtHoliday::datesBetween(
+            Carbon::parse((string) $min)->startOfDay(),
+            Carbon::parse((string) $max)->startOfDay(),
+        );
+
+        $updated = 0;
+
+        WorkScheduleEntry::query()
+            ->orderBy('id')
+            ->chunkById(200, function ($entries) use ($holidayDates, &$updated): void {
+                foreach ($entries as $entry) {
+                    if (! $entry instanceof WorkScheduleEntry) {
+                        continue;
+                    }
+
+                    $workDate = $entry->work_date;
+
+                    if (! $workDate instanceof CarbonInterface) {
+                        continue;
+                    }
+
+                    $dateKey = $workDate->copy()->startOfDay()->toDateString();
+
+                    if (! array_key_exists($dateKey, $holidayDates)) {
+                        continue;
+                    }
+
+                    $plan = (float) $entry->hours;
+                    $actual = (float) $entry->actual_hours;
+                    $changes = [];
+
+                    if ($plan > 0) {
+                        $changes['hours'] = 0;
+                    }
+
+                    if ($plan > 0 && self::sameHours($actual, $plan)) {
+                        $changes['actual_hours'] = 0;
+                    }
+
+                    if (! $entry->is_not_working_day) {
+                        $changes['is_not_working_day'] = true;
+                    }
+
+                    if ($changes === []) {
+                        continue;
+                    }
+
+                    $entry->update($changes);
+                    $updated++;
+                }
+            });
+
+        return $updated;
+    }
+
+    /**
      * @param  array<string, string>  $holidayDates
      */
     private static function hoursWhenWorking(Employee $employee, Carbon $date, array $holidayDates): float
