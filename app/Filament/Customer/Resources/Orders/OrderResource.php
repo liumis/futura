@@ -145,7 +145,8 @@ class OrderResource extends Resource
             ->defaultSort('id', 'desc')
             ->recordActions([
                 Action::make('downloadInvoice')
-                    ->label('Invoice')
+                    ->label(fn (Order $record): string => self::invoiceDownloadLabel($record))
+                    ->tooltip('Download invoice')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->visible(fn (Order $record): bool => $record->customerInvoice() instanceof Invoice)
                     ->url(fn (Order $record): string => route('customer-orders.invoice', $record)),
@@ -218,6 +219,20 @@ class OrderResource extends Resource
     public static function canDelete($record): bool
     {
         return false;
+    }
+
+    private static function invoiceDownloadLabel(Order $record): string
+    {
+        $invoice = $record->customerInvoice();
+        if ($invoice instanceof Invoice && filled($invoice->invoice_number)) {
+            return trim((string) $invoice->invoice_number);
+        }
+
+        if (filled($record->customer_order_number)) {
+            return trim((string) $record->customer_order_number);
+        }
+
+        return '#'.$record->getKey();
     }
 
     /**

@@ -67,8 +67,13 @@ class DocumentWorkflow
                 'signed_at' => now(),
             ]);
 
+            $chosen = DocumentSignatureMark::tryFrom((string) $document->signature_mark);
+            if ($chosen !== DocumentSignatureMark::Physical && $chosen !== DocumentSignatureMark::Electronic) {
+                $chosen = DocumentSignatureMark::Physical;
+            }
+
             $payload = [
-                'signature_mark' => DocumentSignatureMark::Physical->value,
+                'signature_mark' => $chosen->value,
                 'flag_approved' => true,
                 'user_approved_id' => $user->getKey(),
                 'approval_date' => now(),

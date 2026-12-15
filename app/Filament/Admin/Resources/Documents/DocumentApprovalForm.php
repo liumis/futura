@@ -99,13 +99,7 @@ class DocumentApprovalForm
                                 ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false),
                         ]),
                 ])
-                ->visible(function (Get $get, ?Document $record): bool {
-                    if ((bool) $get('mark_as_signed')) {
-                        return false;
-                    }
-
-                    return $record === null || $record->canStartApprovalOrSigningWorkflow();
-                })
+                ->visible(fn (?Document $record): bool => $record === null || $record->canStartApprovalOrSigningWorkflow())
                 ->columnSpanFull(),
         ];
     }
@@ -379,37 +373,6 @@ class DocumentApprovalForm
         return $result;
     }
 
-    public static function validateMarkAsSigned(Get $get, ?Document $record, \Closure $fail): void
-    {
-        if (! (bool) $get('mark_as_signed')) {
-            return;
-        }
-
-        $workflow = [
-            self::APPROVER_IDS => (array) ($get(self::APPROVER_IDS) ?? []),
-            self::SIGNER_IDS => (array) ($get(self::SIGNER_IDS) ?? []),
-            self::EXTERNAL_INVITEES => (array) ($get(self::EXTERNAL_INVITEES) ?? []),
-        ];
-
-        if (self::hasSelection($workflow)) {
-            $fail('Remove selected approvers/signers before marking the document as already signed.');
-
-            return;
-        }
-
-        $files = $get('file_path');
-        $uploadCount = 0;
-        if (is_array($files)) {
-            $uploadCount = count(array_filter($files, fn ($path): bool => filled($path)));
-        } elseif (filled($files)) {
-            $uploadCount = 1;
-        }
-
-        if ($uploadCount === 0 && ! ($record?->hasStoredFile() ?? false)) {
-            $fail('Attach the signed file before marking the document as signed.');
-        }
-    }
-
     public static function markUploadedAsSignedAfterSave(?Document $document): ?Document
     {
         if ($document === null) {
@@ -446,12 +409,6 @@ class DocumentApprovalForm
             self::SIGNER_IDS => (array) ($get(self::SIGNER_IDS) ?? []),
             self::EXTERNAL_INVITEES => (array) ($get(self::EXTERNAL_INVITEES) ?? []),
         ];
-
-        if ((bool) $get('mark_as_signed') && self::hasSelection($workflow)) {
-            $fail('Remove selected approvers/signers before marking the document as already signed.');
-
-            return;
-        }
 
         if (! self::hasSelection($workflow)) {
             return;

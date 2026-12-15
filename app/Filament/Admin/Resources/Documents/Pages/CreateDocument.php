@@ -57,9 +57,6 @@ class CreateDocument extends CreateRecord
         ]));
         unset($data['file_path']);
 
-        $this->shouldMarkAsSigned = (bool) ($data['mark_as_signed'] ?? false);
-        unset($data['mark_as_signed']);
-
         $this->pendingWorkflow = DocumentApprovalForm::extractFromFormData($data);
 
         try {
@@ -119,7 +116,6 @@ class CreateDocument extends CreateRecord
             ->modalHeading('Save and approve')
             ->modalDescription('Save this document and approve it now? The document will be locked after approval. Do not select other approvers/signers for this action.')
             ->modalSubmitActionLabel('Save and approve')
-            ->hidden(fn (): bool => (bool) ($this->data['mark_as_signed'] ?? false))
             ->action('createAndApprove');
     }
 

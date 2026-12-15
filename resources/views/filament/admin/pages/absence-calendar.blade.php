@@ -134,6 +134,39 @@
 
                             return year + '-' + month + '-' + day;
                         },
+                        absenceCovering(dateKey) {
+                            const events = this.payload.leaveEvents ?? [];
+
+                            for (let index = 0; index < events.length; index++) {
+                                const event = events[index];
+                                const start = (event.start || '').slice(0, 10);
+                                if (start === '') {
+                                    continue;
+                                }
+
+                                const end = (event.end || '').slice(0, 10);
+                                if (end !== '' && dateKey >= start && dateKey < end) {
+                                    return event;
+                                }
+
+                                if (end === '' && dateKey === start) {
+                                    return event;
+                                }
+                            }
+
+                            return null;
+                        },
+                        markAbsenceDay(dayEl, dateKey) {
+                            const event = this.absenceCovering(dateKey);
+                            if (! event) {
+                                dayEl.classList.remove('absence-calendar-day--away');
+                                dayEl.style.removeProperty('--absence-color');
+                                return;
+                            }
+
+                            dayEl.classList.add('absence-calendar-day--away');
+                            dayEl.style.setProperty('--absence-color', event.backgroundColor || event.color || '#3b82f6');
+                        },
                         buildWorkHoursHtml(workDay) {
                             if (workDay.is_not_working_day && Number(workDay.hours) === 0 && Number(workDay.actual_hours) === 0) {
                                 return '<div class="absence-calendar-hours__row absence-calendar-hours__row--off">'
@@ -218,6 +251,8 @@
                             const dateKey = info.el.getAttribute('data-date') ?? this.localDateKey(info.date);
                             const workDay = this.payload.workDays?.[dateKey];
 
+                            this.markAbsenceDay(info.el, dateKey);
+
                             info.el.classList.add('absence-calendar-day--addable');
                             info.el.title = 'Click empty area to add leave, trip, or overtime';
 
@@ -242,6 +277,17 @@
 
                             if (! workDay) {
                                 info.el.classList.remove('absence-calendar-day--editable');
+
+                                const spacer = document.createElement('div');
+                                spacer.className = 'absence-calendar-hours absence-calendar-hours--spacer';
+                                spacer.setAttribute('aria-hidden', 'true');
+
+                                if (dayTop) {
+                                    dayTop.insertAdjacentElement('afterend', spacer);
+                                } else {
+                                    addBtn.insertAdjacentElement('afterend', spacer);
+                                }
+
                                 return;
                             }
 

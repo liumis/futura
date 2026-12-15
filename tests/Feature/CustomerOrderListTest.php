@@ -99,7 +99,9 @@ class CustomerOrderListTest extends TestCase
         Livewire::actingAs($customer)
             ->test(ListOrders::class)
             ->assertTableActionVisible('downloadInvoice', $order)
-            ->assertTableActionHidden('downloadInvoice', $withoutInvoice);
+            ->assertTableActionHidden('downloadInvoice', $withoutInvoice)
+            ->assertSee('FTE-9001')
+            ->assertDontSee('>Invoice<');
 
         $response = $this->actingAs($customer)->get(route('customer-orders.invoice', $order));
 

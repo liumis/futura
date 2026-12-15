@@ -34,7 +34,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -256,15 +255,7 @@ class DocumentResource extends Resource
                     ->downloadable(false)
                     ->openable(false)
                     ->live()
-                    ->helperText(function (Get $get, ?Document $record): string {
-                        if ((bool) $get('mark_as_signed')) {
-                            return UploadLimits::withExistingNote(
-                                $record?->hasStoredFile()
-                                    ? 'Required. Keep the existing file or upload the signed scan/PDF. The file is stored as-is (no approval stamp, no Dokobit).'
-                                    : 'Required. Upload the signed scan or PDF. The file is stored as-is (no approval stamp, no Dokobit).',
-                            );
-                        }
-
+                    ->helperText(function (?Document $record): string {
                         return UploadLimits::withExistingNote(
                             match (true) {
                                 $record === null => 'Optional on save. Required to approve or sign. Files are stored on SharePoint only (temporary local upload is removed after save).',
@@ -275,25 +266,9 @@ class DocumentResource extends Resource
                     })
                     ->visible(fn (?Document $record): bool => $record === null || $record->canAttachFiles())
                     ->dehydrated(fn (?Document $record): bool => $record === null || $record->canAttachFiles())
-                    ->required(fn (Get $get, ?Document $record): bool => (bool) $get('mark_as_signed') && ! ($record?->hasStoredFile() ?? false))
                     ->rules([
                         fn (Get $get, ?Document $record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
                             DocumentApprovalForm::validateWorkflowSelection($get, $record, $fail);
-                        },
-                    ])
-                    ->columnSpanFull(),
-
-                Forms\Components\Toggle::make('mark_as_signed')
-                    ->label('Mark as signed')
-                    ->helperText('Turn on if you are uploading a paper-signed or already-signed file. The original file is kept (no approval stamp, no Dokobit). The document will be locked.')
-                    ->default(false)
-                    ->live()
-                    ->dehydrated()
-                    ->visible(fn (?Document $record): bool => $record === null || $record->canAttachFiles())
-                    ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false)
-                    ->rules([
-                        fn (Get $get, ?Document $record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
-                            DocumentApprovalForm::validateMarkAsSigned($get, $record, $fail);
                         },
                     ])
                     ->columnSpanFull(),
@@ -374,12 +349,6 @@ class DocumentResource extends Resource
                     ->url(fn (Document $record): ?string => $record->displayFileUrl())
                     ->openUrlInNewTab()
                     ->placeholder('—'),
-
-                Tables\Columns\TextColumn::make('customers_count')
-                    ->label('Customers')
-                    ->counts('customers')
-                    ->sortable()
-                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('documentType.name')
                     ->label('Document type')
@@ -489,57 +458,11 @@ class DocumentResource extends Resource
                         : 'gray'),
             ])
             ->filters([
-                Filter::make('document_date')
-                    ->label('Date')
-                    ->schema([
-                        DatePicker::make('from')
-                            ->label('From')
-                            ->native(false),
-                        DatePicker::make('until')
-                            ->label('Until')
-                            ->native(false),
-                    ])
-                    ->query(function (Builder $query, array $data): void {
-                        $from = $data['from'] ?? null;
-                        $until = $data['until'] ?? null;
-
-                        if (blank($from) && blank($until)) {
-                            return;
-                        }
-
-                        $column = $query->getModel()->qualifyColumn('document_date');
-
-                        if (filled($from)) {
-                            $query->whereDate($column, '>=', $from);
-                        }
-
-                        if (filled($until)) {
-                            $query->whereDate($column, '<=', $until);
-                        }
-                    }),
-
-                SelectFilter::make('document_type_id')
-                    ->label('Document type')
-                    ->relationship('documentType', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->native(false),
-
                 SelectFilter::make('project_id')
                     ->label('Project')
                     ->relationship('project', 'name')
                     ->getOptionLabelFromRecordUsing(fn (Project $record): string => $record->label())
                     ->searchable(['name', 'code'])
-                    ->preload()
-                    ->native(false),
-
-                SelectFilter::make('user_uploaded_id')
-                    ->label('Owner')
-                    ->relationship('uploadedBy', 'name')
-                    ->getOptionLabelFromRecordUsing(fn (User $record): string => filled(trim($record->fullName()))
-                        ? $record->fullName()
-                        : (string) ($record->email ?? 'User #'.$record->getKey()))
-                    ->searchable()
                     ->preload()
                     ->native(false),
 

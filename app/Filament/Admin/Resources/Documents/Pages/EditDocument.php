@@ -107,8 +107,6 @@ class EditDocument extends EditRecord
             ...$this->generatedPdfPaths,
         ]));
         $this->sharepointFileWasUploaded = $this->pendingLocalUploads !== [];
-        $this->shouldMarkAsSigned = (bool) ($data['mark_as_signed'] ?? false);
-        unset($data['mark_as_signed']);
         $this->pendingWorkflow = DocumentApprovalForm::extractFromFormData($data);
 
         try {
@@ -289,7 +287,7 @@ class EditDocument extends EditRecord
             ->modalDescription(fn (): string => 'Save "'.$this->record->name.'" and approve it now? The document will be locked after approval. Do not select other approvers/signers for this action.')
             ->modalSubmitActionLabel('Save and approve')
             ->action('saveAndApprove')
-            ->visible(fn (): bool => $this->canSaveAndApprove() && ! (bool) ($this->data['mark_as_signed'] ?? false));
+            ->visible(fn (): bool => $this->canSaveAndApprove());
     }
 
     protected function canSaveAndApprove(): bool

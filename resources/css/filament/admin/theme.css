@@ -2793,7 +2793,34 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .absence-calendar-hours {
-    @apply relative z-10 mx-1 mb-1 cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] leading-tight transition hover:border-primary-400 hover:bg-primary-50 dark:border-slate-600 dark:bg-slate-800/80 dark:hover:border-primary-500 dark:hover:bg-primary-950/30;
+    /* Same height in every cell so a multi-day bar, drawn from the first day, lines up under the cards instead of through them. */
+    @apply relative z-[1] mx-1 mb-1 flex min-h-[3.75rem] flex-col justify-center cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] leading-tight transition hover:border-primary-400 hover:bg-primary-50 dark:border-slate-600 dark:bg-slate-800/80 dark:hover:border-primary-500 dark:hover:bg-primary-950/30;
+}
+
+.absence-calendar-hours--spacer,
+.absence-calendar-hours--spacer:hover {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* The bar overflows from the first cell of the week. Keep it above the hours cards. */
+.absence-calendar-mount .fc-daygrid-event-harness {
+    z-index: 5;
+}
+
+.absence-calendar-mount .fc-daygrid-event {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
+}
+
+.fc-daygrid-day.absence-calendar-day--away {
+    background-color: color-mix(in srgb, var(--absence-color, #3b82f6) 16%, transparent);
+}
+
+.dark .fc-daygrid-day.absence-calendar-day--away {
+    background-color: color-mix(in srgb, var(--absence-color, #3b82f6) 30%, transparent);
 }
 
 .absence-calendar-day--editable {

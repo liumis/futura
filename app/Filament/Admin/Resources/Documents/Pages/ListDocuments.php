@@ -4,8 +4,19 @@ namespace App\Filament\Admin\Resources\Documents\Pages;
 
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Models\Document;
+use App\Models\DocumentType;
+use App\Models\User;
 use Filament\Actions;
 use App\Filament\Admin\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Livewire\Attributes\Url;
 
 class ListDocuments extends ListRecords
 {
@@ -13,10 +24,106 @@ class ListDocuments extends ListRecords
 
     protected static string $resource = DocumentResource::class;
 
+    #[Url(as: 'author', except: '', history: true)]
+    public string $authorId = '';
+
+    #[Url(as: 'type', except: '', history: true)]
+    public string $documentTypeId = '';
+
+    #[Url(as: 'from', except: '', history: true)]
+    public string $dateFrom = '';
+
+    #[Url(as: 'until', except: '', history: true)]
+    public string $dateUntil = '';
+
     protected function getHeaderActions(): array
     {
         return [
             Actions\CreateAction::make(),
         ];
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            $this->getTabsContentComponent(),
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+            View::make('filament.admin.resources.documents.list-filters')
+                ->viewData(fn (): array => [
+                    'authors' => $this->authorFilterOptions(),
+                    'types' => $this->typeFilterOptions(),
+                ]),
+            EmbeddedTable::make(),
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+        ]);
+    }
+
+    protected function getTableQuery(): Builder|Relation|null
+    {
+        $query = parent::getTableQuery();
+
+        if (! $query instanceof Builder) {
+            return $query;
+        }
+
+        if (ctype_digit($this->authorId)) {
+            $query->where($query->getModel()->qualifyColumn('user_uploaded_id'), (int) $this->authorId);
+        }
+
+        if (ctype_digit($this->documentTypeId)) {
+            $query->where($query->getModel()->qualifyColumn('document_type_id'), (int) $this->documentTypeId);
+        }
+
+        $from = $this->dateBoundary($this->dateFrom);
+        $until = $this->dateBoundary($this->dateUntil);
+        $dateColumn = $query->getModel()->qualifyColumn('document_date');
+
+        if ($from !== null) {
+            $query->whereDate($dateColumn, '>=', $from);
+        }
+
+        if ($until !== null) {
+            $query->whereDate($dateColumn, '<=', $until);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function authorFilterOptions(): array
+    {
+        $ids = Document::withTrashed()
+            ->whereNotNull('user_uploaded_id')
+            ->distinct()
+            ->pluck('user_uploaded_id');
+
+        return User::query()
+            ->whereKey($ids)
+            ->orderBy('name')
+            ->orderBy('surname')
+            ->get()
+            ->mapWithKeys(fn (User $user): array => [
+                (int) $user->getKey() => $user->fullName() !== '' ? $user->fullName() : (string) $user->email,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function typeFilterOptions(): array
+    {
+        return DocumentType::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->mapWithKeys(fn (string $name, int|string $id): array => [(int) $id => $name])
+            ->all();
+    }
+
+    private function dateBoundary(string $value): ?string
+    {
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : null;
     }
 }

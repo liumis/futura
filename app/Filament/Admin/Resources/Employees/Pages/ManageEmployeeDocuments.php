@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Employees\Pages;
 
+use App\Enums\DocumentSignatureMark;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
@@ -144,8 +145,8 @@ class ManageEmployeeDocuments extends Page implements HasTable
                             ->label('Until')
                             ->native(false),
                     ])
-                    ->columns(2)
-                    ->columnSpan(2)
+                    ->columns(['default' => 2])
+                    ->columnSpan(['default' => 2])
                     ->query(function (Builder $query, array $data): void {
                         $from = $data['from'] ?? null;
                         $until = $data['until'] ?? null;
@@ -164,8 +165,43 @@ class ManageEmployeeDocuments extends Page implements HasTable
                             $query->whereDate($column, '<=', $until);
                         }
                     }),
+                Tables\Filters\SelectFilter::make('signature')
+                    ->label('Signature')
+                    ->options([
+                        'signed' => 'Signed',
+                        'unsigned' => 'Unsigned',
+                    ])
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): void {
+                        $value = $data['value'] ?? null;
+                        if (! is_string($value) || $value === '') {
+                            return;
+                        }
+
+                        $signedIds = [];
+                        $unsignedIds = [];
+                        $documents = Document::query()
+                            ->with(['documentSigning', 'contractSigning'])
+                            ->whereIn('id', array_column($this->rows(), 'document_id') ?: [0])
+                            ->get();
+
+                        foreach ($documents as $document) {
+                            $mark = $document->signatureMark();
+                            $isSigned = $mark === DocumentSignatureMark::Physical
+                                || $mark === DocumentSignatureMark::Electronic;
+
+                            if ($isSigned) {
+                                $signedIds[] = (int) $document->getKey();
+                            } else {
+                                $unsignedIds[] = (int) $document->getKey();
+                            }
+                        }
+
+                        $ids = $value === 'signed' ? $signedIds : $unsignedIds;
+                        $query->whereIn('id', $ids !== [] ? $ids : [0]);
+                    }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(3)
+            ->filtersFormColumns(['default' => 4])
             ->recordUrl(null)
             ->recordAction(null)
             ->recordActions([

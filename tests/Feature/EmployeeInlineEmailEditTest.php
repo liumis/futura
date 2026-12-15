@@ -35,6 +35,7 @@ class EmployeeInlineEmailEditTest extends TestCase
         Livewire::test(ListEmployees::class)
             ->assertOk()
             ->assertSee('Company email')
+            ->assertDontSeeHtml('fi-clickable')
             ->call('updateEmployeeEmail', $employee->getKey(), 'company_email', ' zaneta@futuratextiles.eu ')
             ->call('updateEmployeeEmail', $employee->getKey(), 'email', 'zaneta.personal@example.com')
             ->call('updateEmployeeEmail', $employee->getKey(), 'email', 'not-an-email')

@@ -513,6 +513,8 @@ class EmployeeResource extends Resource
             ->recordClasses(fn (Employee $record): ?string => $record->status === EmployeeStatus::Inactive
                 ? 'ss-employee-row--inactive'
                 : null)
+            ->recordUrl(null)
+            ->recordAction(null)
             ->filters([
                 Tables\Filters\Filter::make('show_archived')
                     ->label('Show archived')
