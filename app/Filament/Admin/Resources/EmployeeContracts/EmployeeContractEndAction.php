@@ -7,18 +7,21 @@ use App\Filament\Admin\Support\DokobitSigningUi;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Models\User;
+use App\Services\AnnualLeaveBalance;
 use App\Services\EmployeeContractSigner;
 use App\Services\EmployeeContractTerminator;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 
 class EmployeeContractEndAction
@@ -56,7 +59,33 @@ class EmployeeContractEndAction
                     DatePicker::make('termination_date')
                         ->label('Termination date')
                         ->required()
-                        ->native(false),
+                        ->native(false)
+                        ->live(),
+                    Placeholder::make('unused_annual_leave')
+                        ->label('Unused annual leave')
+                        ->content(function (Get $get, Model $record): HtmlString {
+                            $employee = self::employeeFrom($record);
+                            $date = $get('termination_date');
+                            if (! $employee instanceof Employee || blank($date)) {
+                                return new HtmlString('—');
+                            }
+
+                            $snapshot = AnnualLeaveBalance::unusedAtTermination($employee, (string) $date);
+                            if (! $snapshot['ok']) {
+                                return new HtmlString('Set the contract start date to calculate unused annual leave.');
+                            }
+
+                            $text = e(AnnualLeaveBalance::formatUnusedDays(
+                                $snapshot['unused_days'],
+                                $snapshot['accrued_days'],
+                                $snapshot['used_days'],
+                            ));
+
+                            return new HtmlString(
+                                $text.'<br><span class="text-sm text-gray-500">20 working days for each finished leave year, plus a share of the unfinished year. Confirmed annual leave up to this date is subtracted.</span>',
+                            );
+                        })
+                        ->columnSpanFull(),
                     Textarea::make('termination_reason')
                         ->label('Reason')
                         ->required()
@@ -205,6 +234,21 @@ class EmployeeContractEndAction
 
         if ($record instanceof Employee) {
             return $record->endableContract();
+        }
+
+        return null;
+    }
+
+    private static function employeeFrom(Model $record): ?Employee
+    {
+        if ($record instanceof Employee) {
+            return $record;
+        }
+
+        if ($record instanceof EmployeeContract) {
+            $record->loadMissing('employee');
+
+            return $record->employee instanceof Employee ? $record->employee : null;
         }
 
         return null;

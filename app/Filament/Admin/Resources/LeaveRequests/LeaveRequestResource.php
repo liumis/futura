@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Models\User;
+use App\Services\AnnualLeaveBalance;
 use App\Services\LithuanianLeavePaymentCalculator;
 use App\Services\ParentalLeaveCalculator;
 use App\Support\Money;
@@ -132,6 +133,30 @@ class LeaveRequestResource extends Resource
                         $type = LeaveRequestType::query()->find($typeId);
 
                         return ParentalLeaveCalculator::isParentalType($type);
+                    })
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('annual_leave_balance')
+                    ->label('Annual leave balance')
+                    ->content(function (Get $get): string {
+                        $employeeId = (int) ($get('employee_id') ?? 0);
+                        $employee = $employeeId > 0 ? Employee::query()->find($employeeId) : null;
+
+                        if (! $employee instanceof Employee) {
+                            return 'Select an employee to see the balance.';
+                        }
+
+                        return AnnualLeaveBalance::summary($employee);
+                    })
+                    ->visible(function (Get $get): bool {
+                        $typeId = (int) ($get('leave_request_type_id') ?? 0);
+                        if ($typeId <= 0) {
+                            return false;
+                        }
+
+                        $type = LeaveRequestType::query()->find($typeId);
+
+                        return $type instanceof LeaveRequestType && AnnualLeaveBalance::isAnnualType($type);
                     })
                     ->columnSpanFull(),
 

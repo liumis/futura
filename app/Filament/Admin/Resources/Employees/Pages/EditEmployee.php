@@ -35,6 +35,8 @@ class EditEmployee extends EditRecord
     protected function buildHeaderActions(): array
     {
         return [
+            EmployeeResource::documentsAction()
+                ->record($this->getRecord()),
             EmployeeContractEndAction::make()
                 ->record($this->getRecord()),
             DeleteAction::make(),

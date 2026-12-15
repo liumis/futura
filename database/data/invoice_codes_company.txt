@@ -1,0 +1,42 @@
+# Company accounts from the Rivile chart that are not in the standard plan.
+# code, name, parent code. Parent is explicit.
+0	TURTAS
+8	KT.TEISĖS & ĮSIPAREIGOJ.
+800	VIDINIAI NURAŠYMAI	8
+8000	Vdiniai nurašymai	800
+20401	Inventorius	204
+2040G	Pirktų prekių, skirtų perparduoti, grąžinimo skirtumas	204
+24411	Gautinas pridėtinės vertės mokestis IMPORTO	244
+24451	Deividas Arman	2445
+24452	Kristina Arman	2445
+27101	SEB AB (5504) EUR	271
+27102	SEB AB (7970) EUR	271
+27103	SEB AB (9371) EUR	271
+27111	Sąskaita banke USD	271
+27201	Kasa 1 EUR	272
+2911	Ateinančių laikotarpių komandiruočių sąnaudos	29
+2912	Ateinančių laikotarpių reklamos sąnaudos	29
+2913	Ateinančių laikotarpių kitos sąnaudos	29
+3999999999	Skirtumu saskaita	3
+42401	Skolos tiekėjams 1	424
+42402	Skolos tiekėjams 2	424
+4483	Mokėtinos garantinio fondo įmokos	448
+44921	Mokėtinas pridėtinės vertės mokestis IMPORTO	449
+6007	Pirkimai prie prekių savikainos	600
+6205	Transporto sąnaudos	62
+63011	Komunalinių paslaugų išlaidos	6301
+63012	Ryšių paslaugų sąnaudos	6301
+63013	Kuro sąnaudos	6301
+63014	IT paslaugos ir prekės	6301
+63041	Darbuotojų Sodra mokama darbdavio 1,77 proc.	63
+63042	Darbuotojų Sodra mokama darbdavio 2,49 proc.	63
+63111	Baudų ir delspinigių sąnaudos	6311
+63119	Kiti neleidžiami atskaitymai	6311
+63121	Komisinių sąnaudos	6312
+63122	Juridinių paslaugų sąnaudos	6312
+63123	Kanceliarinių prekių sąnaudos	6312
+63124	Komandiruočių sąnaudos	6312
+63125	Reprezentacinės sąnaudos	6312
+63126	Transporto sąnaudos	6312
+63129	Kitos bendrosios sąnaudos	6312
+6402	Suteikta parama ir labdara	64

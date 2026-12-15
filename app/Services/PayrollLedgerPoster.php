@@ -8,6 +8,7 @@ use App\Models\ExpenseType;
 use App\Models\Invoice;
 use App\Models\InvoiceCode;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -15,7 +16,9 @@ use RuntimeException;
 /**
  * Posts monthly payroll (DU) accruals into Didžioji knyga via GL carrier invoices.
  *
- * Dr 6304 wage expense (gross + employer Sodra)
+ * Dr 6304  gross pay
+ * Dr 63041 employer Sodra at 1.77%
+ * Dr 63042 employer Sodra at 2.49%
  * Cr 4480 net pay
  * Cr 4481 GPM
  * Cr 4482 Sodra (employee + employer)
@@ -26,11 +29,20 @@ class PayrollLedgerPoster
 
     public const WAGE_EXPENSE = '6304';
 
+    /** Employer Sodra at the ordinary 1.77% rate. */
+    public const EMPLOYER_SODRA_177 = '63041';
+
+    /** Employer Sodra at the 2.49% rate (general manager). */
+    public const EMPLOYER_SODRA_249 = '63042';
+
     public const NET_PAYABLE = '4480';
 
     public const GPM_PAYABLE = '4481';
 
     public const SODRA_PAYABLE = '4482';
+
+    /** Payments at or above this employer/gross rate go to the 2.49% account. */
+    private const DIRECTOR_RATE_FROM = 0.0213;
 
     /**
      * @return array{months: int, invoices: int, lines: int}
@@ -93,7 +105,8 @@ class PayrollLedgerPoster
         $net = round((float) $payments->sum('net_amount'), 2);
         $gpm = round((float) $payments->sum('gpm_amount'), 2);
         $sodraEe = round((float) $payments->sum('sodra_employee_amount'), 2);
-        $sodraEr = round((float) $payments->sum('sodra_employer_amount'), 2);
+        [$sodraEr177, $sodraEr249] = self::splitEmployerSodra($payments);
+        $sodraEr = round($sodraEr177 + $sodraEr249, 2);
         $sodra = round($sodraEe + $sodraEr, 2);
         $expense = round($gross + $sodraEr, 2);
 
@@ -121,6 +134,8 @@ class PayrollLedgerPoster
             $sodra,
             $gross,
             $sodraEr,
+            $sodraEr177,
+            $sodraEr249,
             $payments,
         ): array {
             Invoice::withTrashed()
@@ -159,7 +174,7 @@ class PayrollLedgerPoster
                     $key,
                     $payments->count(),
                     number_format($gross, 2, '.', ''),
-                    number_format($sodraEr, 2, '.', ''),
+                    number_format($sodraEr, 2, '.', '').' (1.77% '.number_format($sodraEr177, 2, '.', '').', 2.49% '.number_format($sodraEr249, 2, '.', '').')',
                 ),
                 'upload_date' => now()->toDateString(),
                 'uploaded_by' => $actorId,
@@ -178,7 +193,9 @@ class PayrollLedgerPoster
             }
 
             $template = [
-                [self::WAGE_EXPENSE, $expense, 0.0],
+                [self::WAGE_EXPENSE, $gross, 0.0],
+                [self::EMPLOYER_SODRA_177, $sodraEr177, 0.0],
+                [self::EMPLOYER_SODRA_249, $sodraEr249, 0.0],
                 [self::NET_PAYABLE, 0.0, $net],
                 [self::GPM_PAYABLE, 0.0, $gpm],
                 [self::SODRA_PAYABLE, 0.0, $sodraAdjusted],
@@ -232,6 +249,8 @@ class PayrollLedgerPoster
     {
         $map = [
             self::WAGE_EXPENSE => 'Darbuotojų darbo užmokestis ir su juo susijusios sąnaudos',
+            self::EMPLOYER_SODRA_177 => 'Darbdavio VSD įmokos 1,77%',
+            self::EMPLOYER_SODRA_249 => 'Darbdavio VSD įmokos 2,49%',
             self::NET_PAYABLE => 'Mokėtinas darbo užmokestis',
             self::GPM_PAYABLE => 'Mokėtinas gyventojų pajamų mokestis',
             self::SODRA_PAYABLE => 'Mokėtinos socialinio draudimo įmokos',
@@ -243,5 +262,32 @@ class PayrollLedgerPoster
         }
 
         return $codes;
+    }
+
+    /**
+     * @param  Collection<int, EmployeeMonthlyPayment>  $payments
+     * @return array{0: float, 1: float}
+     */
+    private static function splitEmployerSodra(Collection $payments): array
+    {
+        $ordinary = 0.0;
+        $director = 0.0;
+
+        foreach ($payments as $payment) {
+            $amount = round((float) $payment->sodra_employer_amount, 2);
+            if ($amount < 0.005) {
+                continue;
+            }
+
+            $gross = (float) $payment->gross_amount;
+            $rate = $gross >= 0.005 ? $amount / $gross : 0.0;
+            if ($rate >= self::DIRECTOR_RATE_FROM) {
+                $director += $amount;
+            } else {
+                $ordinary += $amount;
+            }
+        }
+
+        return [round($ordinary, 2), round($director, 2)];
     }
 }

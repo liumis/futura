@@ -28,6 +28,9 @@ class EmployeeContract extends Model
         'document_id',
         'termination_date',
         'termination_reason',
+        'annual_leave_accrued_days',
+        'annual_leave_used_days',
+        'unused_annual_leave_days',
         'termination_document_id',
     ];
 
@@ -49,6 +52,9 @@ class EmployeeContract extends Model
             'effective_date_from' => 'date',
             'valid_to' => 'date',
             'termination_date' => 'date',
+            'annual_leave_accrued_days' => 'decimal:2',
+            'annual_leave_used_days' => 'decimal:2',
+            'unused_annual_leave_days' => 'decimal:2',
             'base_salary' => 'decimal:2',
             'default_bonus' => 'decimal:2',
             'status' => EmployeeContractStatus::class,

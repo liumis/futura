@@ -39,6 +39,22 @@ class Impersonation
         return $user instanceof User ? $user : null;
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public static function targetOptions(): array
+    {
+        return User::query()
+            ->orderBy('surname')
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (User $user): bool => self::canImpersonate($user))
+            ->mapWithKeys(fn (User $user): array => [
+                (int) $user->getKey() => trim($user->displayName().' ('.$user->email.')'),
+            ])
+            ->all();
+    }
+
     public static function canImpersonate(User $target): bool
     {
         if (self::impersonatorId() !== null) {

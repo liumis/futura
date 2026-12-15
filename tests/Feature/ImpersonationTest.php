@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Impersonation;
 use Filament\Facades\Filament;
+use Filament\Livewire\Topbar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Livewire\Livewire;
@@ -218,8 +219,17 @@ class ImpersonationTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(ListEmployees::class)
-            ->assertTableActionVisible('impersonate', $byAccount)
-            ->assertTableActionHidden('impersonate', $duplicate);
+            ->assertTableActionDoesNotExist('impersonate');
+
+        Livewire::test(Topbar::class)
+            ->assertActionVisible('impersonate')
+            ->callAction('impersonate', data: [
+                'user_id' => $staff->getKey(),
+            ])
+            ->assertRedirect();
+
+        $this->assertAuthenticatedAs($staff);
+        $this->assertSame((int) $admin->getKey(), Impersonation::impersonatorId());
     }
 
     /**

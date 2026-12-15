@@ -6,11 +6,11 @@ use App\Enums\EmployeeNpdType;
 use App\Enums\EmployeeStatus;
 use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Filament\Admin\Resources\EmployeeContracts\EmployeeContractEndAction;
+use App\Filament\Admin\Support\EmployeeDocumentsList;
 use App\Filament\Admin\Support\EmployeePaymentsList;
 use App\Models\Employee;
 use App\Models\User;
-use App\Services\AdminHomepage;
-use App\Services\Impersonation;
+use App\Services\AnnualLeaveBalance;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -18,7 +18,6 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Forms\Components\Repeater\TableColumn;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -29,8 +28,8 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
-use RuntimeException;
 use UnitEnum;
 
 class EmployeeResource extends Resource
@@ -116,6 +115,34 @@ class EmployeeResource extends Resource
                             ->helperText('Date the contract was signed.')
                             ->native(false),
                     ])
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('annual_leave_balance')
+                    ->label('Annual leave')
+                    ->content(fn (?Employee $record): string => $record instanceof Employee
+                        ? AnnualLeaveBalance::summary($record)
+                        : 'Save the employee to see the balance.')
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('unused_annual_leave_recorded')
+                    ->label('Unused leave at termination')
+                    ->visible(fn (?Employee $record): bool => $record?->recordedUnusedLeaveContract() !== null)
+                    ->content(function (?Employee $record): string {
+                        $contract = $record?->recordedUnusedLeaveContract();
+                        if ($contract === null) {
+                            return '—';
+                        }
+
+                        $date = filled($contract->termination_date)
+                            ? Carbon::parse($contract->termination_date)->toDateString()
+                            : '—';
+
+                        return AnnualLeaveBalance::formatUnusedDays(
+                            (float) $contract->unused_annual_leave_days,
+                            (float) $contract->annual_leave_accrued_days,
+                            (float) $contract->annual_leave_used_days,
+                        ).' as of '.$date.'.';
+                    })
                     ->columnSpanFull(),
 
                 Forms\Components\Textarea::make('address')
@@ -237,6 +264,23 @@ class EmployeeResource extends Resource
             ->columns(['default' => 1, 'md' => 2, 'lg' => 3]);
     }
 
+    public static function documentsAction(): Action
+    {
+        return Action::make('documents')
+            ->label('Documents')
+            ->icon('heroicon-m-folder')
+            ->color('gray')
+            ->modalHeading(fn (Employee $record): string => 'Documents — '.$record->fullName())
+            ->modalContent(fn (Employee $record): Htmlable => new HtmlString(
+                view('filament.admin.components.employee-documents-modal', [
+                    'rows' => EmployeeDocumentsList::rowsFor($record),
+                ])->render()
+            ))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalWidth('5xl');
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -295,6 +339,25 @@ class EmployeeResource extends Resource
                         return $date !== null ? 'Terminated '.$date.' (no document linked)' : null;
                     })
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('annual_leave_remaining')
+                    ->label('Leave left')
+                    ->getStateUsing(function (Employee $record): string {
+                        $balance = AnnualLeaveBalance::for($record);
+
+                        return $balance['ok'] ? $balance['remaining_days'].' d.' : '—';
+                    })
+                    ->description(function (Employee $record): ?string {
+                        if (! AnnualLeaveBalance::shouldWarn($record)) {
+                            return null;
+                        }
+
+                        $balance = AnnualLeaveBalance::for($record);
+
+                        return $balance['used_this_calendar_year'].'/'.AnnualLeaveBalance::MINIMUM_DAYS_PER_CALENDAR_YEAR.' this year';
+                    })
+                    ->color(fn (Employee $record): ?string => AnnualLeaveBalance::shouldWarn($record) ? 'warning' : null)
+                    ->tooltip(fn (Employee $record): string => AnnualLeaveBalance::summary($record)),
 
                 Tables\Columns\TextColumn::make('termination_date')
                     ->label('Termination date')
@@ -401,6 +464,9 @@ class EmployeeResource extends Resource
                         'employee_id' => $record->getKey(),
                     ]))
                     ->visible(fn (): bool => AbsenceCalendar::canAccess()),
+                static::documentsAction()
+                    ->iconButton()
+                    ->tooltip('Documents'),
                 Action::make('payments')
                     ->label('Payments')
                     ->icon('heroicon-m-banknotes')
@@ -427,48 +493,6 @@ class EmployeeResource extends Resource
                     ->icon('heroicon-m-x-circle')
                     ->iconButton()
                     ->tooltip('End contract'),
-                Action::make('impersonate')
-                    ->label('Log in as')
-                    ->icon('heroicon-m-arrow-right-on-rectangle')
-                    ->color('gray')
-                    ->iconButton()
-                    ->tooltip('Log in as this employee')
-                    ->visible(function (Employee $record): bool {
-                        $user = Impersonation::userForEmployee($record);
-
-                        return $user instanceof User && Impersonation::canImpersonate($user);
-                    })
-                    ->requiresConfirmation()
-                    ->modalHeading(fn (Employee $record): string => 'Log in as '.$record->fullName())
-                    ->modalDescription('You will see and use the system as this employee. The activity log records when you start and stop, and marks later actions with your administrator account.')
-                    ->modalSubmitActionLabel('Log in as')
-                    ->action(function (Employee $record) {
-                        $user = Impersonation::userForEmployee($record);
-
-                        if (! $user instanceof User) {
-                            Notification::make()
-                                ->title('Cannot log in as this employee')
-                                ->body('No single staff account matches this employee.')
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        try {
-                            Impersonation::start($user);
-                        } catch (RuntimeException $exception) {
-                            Notification::make()
-                                ->title('Cannot log in as this employee')
-                                ->body($exception->getMessage())
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        return redirect()->to(AdminHomepage::urlFor($user));
-                    }),
                 EditAction::make()
                     ->icon('heroicon-m-pencil-square')
                     ->color('gray')

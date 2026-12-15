@@ -38,6 +38,7 @@ class EmployeeContractTerminator
             'termination_reason' => $reason,
         ]);
         $contract->refresh()->loadMissing(['employee', 'terminationDocument.documentType']);
+        self::recordUnusedAnnualLeave($contract);
 
         $binary = EmployeeContractTerminationPdfGenerator::generate($contract);
         $document = self::storeTerminationDocument($contract, $binary, $creator, approved: false);
@@ -111,6 +112,7 @@ class EmployeeContractTerminator
             'termination_reason' => $reason,
         ]);
         $contract->refresh()->loadMissing(['employee', 'terminationDocument.documentType']);
+        self::recordUnusedAnnualLeave($contract);
 
         $document = $contract->terminationDocument;
         if (! $document instanceof Document || $document->isApproved()) {
@@ -170,6 +172,23 @@ class EmployeeContractTerminator
         EmployeeContractSigner::persistDocumentFiles($document, $localPaths, allowWhenLocked: true);
 
         return $document->fresh(['documentType']);
+    }
+
+    public static function recordUnusedAnnualLeave(EmployeeContract $contract): void
+    {
+        $contract->loadMissing('employee');
+        $employee = $contract->employee;
+        $date = $contract->termination_date;
+        if (! $employee instanceof Employee || $date === null) {
+            return;
+        }
+
+        $snapshot = AnnualLeaveBalance::unusedAtTermination($employee, $date);
+        $contract->update([
+            'annual_leave_accrued_days' => $snapshot['ok'] ? $snapshot['accrued_days'] : null,
+            'annual_leave_used_days' => $snapshot['ok'] ? $snapshot['used_days'] : null,
+            'unused_annual_leave_days' => $snapshot['ok'] ? $snapshot['unused_days'] : null,
+        ]);
     }
 
     public static function applyTermination(EmployeeContract $contract): void

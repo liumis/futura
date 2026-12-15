@@ -55,7 +55,7 @@ class ListEmployees extends ListRecords
     protected function getTableQuery(): ?Builder
     {
         return parent::getTableQuery()
-            ?->with(['user', 'employeeContracts.terminationDocument'])
+            ?->with(['user', 'employeeContracts.terminationDocument', 'leaveRequests.leaveRequestType'])
             ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [EmployeeStatus::Active->value])
             ->orderBy('surname')
             ->orderBy('name');

@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Enums\EmployeeStatus;
+use App\Enums\LeaveRequestStatus;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
+use App\Models\LeaveRequestType;
+use App\Services\AnnualLeaveBalance;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AnnualLeaveBalanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        AnnualLeaveBalance::flush();
+    }
+
+    public function test_register_balances_and_the_yearly_ten_day_reminder(): void
+    {
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+        $parent = LeaveRequestType::query()->create([
+            'name' => 'Tėvadienis / Mamadienis',
+            'timesheet_code' => 'M',
+        ]);
+
+        $deividas = $this->employee('Deividas', 'Arman', '2025-03-03');
+        $this->leave($deividas, $annual, '2026-06-02', '2026-06-21');
+        $this->leave($deividas, $annual, '2026-08-07', '2026-08-14');
+        $this->leave($deividas, $annual, '2026-10-12', '2026-10-14');
+        $this->leave($deividas, $annual, '2026-11-16', '2026-11-18');
+
+        $balance = AnnualLeaveBalance::for($deividas, '2026-12-15');
+        $this->assertSame(40, $balance['entitlement_days']);
+        $this->assertSame(26, $balance['used_days']);
+        $this->assertSame(14, $balance['remaining_days']);
+        $this->assertSame(26, $balance['used_this_calendar_year']);
+        $this->assertTrue($balance['year_requirement_met']);
+        $this->assertFalse(AnnualLeaveBalance::shouldWarn($deividas, '2026-12-15'));
+
+        $zaneta = $this->employee('Žaneta', 'Jocienė', '2026-05-09');
+        $this->leave($zaneta, $annual, '2026-08-10', '2026-08-13');
+        $this->leave($zaneta, $annual, '2026-10-06', '2026-10-06');
+        $this->leave($zaneta, $parent, '2026-08-14', '2026-08-14');
+
+        $zanetaBalance = AnnualLeaveBalance::for($zaneta, '2026-12-15');
+        $this->assertSame(20, $zanetaBalance['entitlement_days']);
+        $this->assertSame(5, $zanetaBalance['used_days']);
+        $this->assertSame(15, $zanetaBalance['remaining_days']);
+        $this->assertSame(5, $zanetaBalance['used_this_calendar_year']);
+        $this->assertTrue(AnnualLeaveBalance::shouldWarn($zaneta, '2026-12-15'));
+
+        $this->leave($zaneta, $annual, '2026-12-01', '2026-12-07');
+        AnnualLeaveBalance::flush();
+        $zaneta->unsetRelation('leaveRequests');
+        $this->assertFalse(AnnualLeaveBalance::shouldWarn($zaneta->fresh(), '2026-12-15'));
+        $this->assertTrue(AnnualLeaveBalance::shouldWarn($zaneta->fresh(), '2027-01-15'));
+    }
+
+    public function test_a_public_holiday_inside_leave_is_not_a_used_working_day(): void
+    {
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+        $employee = $this->employee('Kristina', 'Arman', '2026-05-20');
+        $this->leave($employee, $annual, '2026-06-22', '2026-06-26');
+
+        $balance = AnnualLeaveBalance::for($employee, '2026-12-15');
+        $this->assertSame(4, $balance['used_days']);
+        $this->assertSame(16, $balance['remaining_days']);
+    }
+
+    public function test_termination_records_proportional_unused_leave(): void
+    {
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+        $zaneta = $this->employee('Žaneta', 'Jocienė', '2026-05-09');
+        $this->leave($zaneta, $annual, '2026-08-10', '2026-08-13');
+        $this->leave($zaneta, $annual, '2026-10-06', '2026-10-06');
+        $this->leave($zaneta, $annual, '2026-12-16', '2026-12-18');
+
+        $snapshot = AnnualLeaveBalance::unusedAtTermination($zaneta, '2026-12-15');
+        $this->assertTrue($snapshot['ok']);
+        $this->assertEqualsWithDelta(12.11, $snapshot['accrued_days'], 0.001);
+        $this->assertEqualsWithDelta(5.0, $snapshot['used_days'], 0.001);
+        $this->assertEqualsWithDelta(7.11, $snapshot['unused_days'], 0.001);
+
+        $finishedYear = $this->employee('Deividas', 'Arman', '2025-03-03');
+        $full = AnnualLeaveBalance::unusedAtTermination($finishedYear, '2026-03-02');
+        $this->assertEqualsWithDelta(20.0, $full['unused_days'], 0.001);
+
+        $nextDay = AnnualLeaveBalance::unusedAtTermination($finishedYear, '2026-03-03');
+        $this->assertEqualsWithDelta(20.05, $nextDay['accrued_days'], 0.001);
+
+        $leapStart = $this->employee('Kristina', 'Arman', '2023-03-01');
+        $oneDay = AnnualLeaveBalance::unusedAtTermination($leapStart, '2023-03-01');
+        $this->assertEqualsWithDelta(round(20 / 366, 2), $oneDay['accrued_days'], 0.001);
+    }
+
+    public function test_archived_employees_keep_the_balance_without_the_yearly_reminder(): void
+    {
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+        $employee = $this->employee('Loreta', 'Arman', '2025-03-03', EmployeeStatus::Inactive);
+        $this->leave($employee, $annual, '2026-06-02', '2026-06-04');
+
+        $balance = AnnualLeaveBalance::for($employee, '2026-12-15');
+        $this->assertSame(3, $balance['used_days']);
+        $this->assertFalse(AnnualLeaveBalance::shouldWarn($employee, '2026-12-15'));
+    }
+
+    private function employee(
+        string $name,
+        string $surname,
+        string $start,
+        EmployeeStatus $status = EmployeeStatus::Active,
+    ): Employee {
+        return Employee::query()->create([
+            'name' => $name,
+            'surname' => $surname,
+            'status' => $status,
+            'contract_start_date' => $start,
+        ]);
+    }
+
+    private function leave(Employee $employee, LeaveRequestType $type, string $from, string $to): void
+    {
+        LeaveRequest::query()->create([
+            'employee_id' => $employee->getKey(),
+            'leave_request_type_id' => $type->getKey(),
+            'date_from' => $from,
+            'date_to' => $to,
+            'status' => LeaveRequestStatus::Confirmed,
+        ]);
+    }
+}

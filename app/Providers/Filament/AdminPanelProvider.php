@@ -26,12 +26,14 @@ use App\Services\Impersonation;
 use App\Support\AdminBackLink;
 use App\Support\PanelHosts;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationGroup;
+use Filament\Notifications\Notification;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -49,6 +51,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use RuntimeException;
 
 use function Filament\Support\generate_icon_html;
 
@@ -90,6 +93,56 @@ class AdminPanelProvider extends PanelProvider
                     ->extraAttributes([
                         'class' => 'fi-user-menu-profile',
                     ]),
+
+                Action::make('impersonate')
+                    ->label('Log in as…')
+                    ->icon('heroicon-o-arrow-right-on-rectangle')
+                    ->visible(function (): bool {
+                        $user = auth()->user();
+
+                        return $user instanceof User
+                            && $user->isActive()
+                            && $user->isAdmin()
+                            && ! Impersonation::isImpersonating();
+                    })
+                    ->schema([
+                        Select::make('user_id')
+                            ->label('User')
+                            ->options(fn (): array => Impersonation::targetOptions())
+                            ->searchable()
+                            ->required()
+                            ->native(false),
+                    ])
+                    ->modalHeading('Log in as')
+                    ->modalDescription('You will see and use the system as this person. The activity log records when you start and stop, and marks later actions with your administrator account.')
+                    ->modalSubmitActionLabel('Log in as')
+                    ->action(function (array $data) {
+                        $user = User::query()->find($data['user_id'] ?? null);
+
+                        if (! $user instanceof User) {
+                            Notification::make()
+                                ->title('Cannot log in as this user')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        try {
+                            Impersonation::start($user);
+                        } catch (RuntimeException $exception) {
+                            Notification::make()
+                                ->title('Cannot log in as this user')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        return redirect()->to(AdminHomepage::urlFor($user));
+                    })
+                    ->sort(4),
 
                 Action::make('stopImpersonation')
                     ->label(function (): string {

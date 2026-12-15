@@ -119,6 +119,18 @@
                 <td>{{ optional($contract->termination_date)->format('Y-m-d') ?? '—' }}</td>
             </tr>
             <tr>
+                <th>{{ $t['unused_leave'] }}</th>
+                <td>
+                    @if ($contract->unused_annual_leave_days === null)
+                        —
+                    @else
+                        {{ number_format((float) $contract->unused_annual_leave_days, 2, '.', '') }}
+                        ({{ $t['accrued'] }} {{ number_format((float) $contract->annual_leave_accrued_days, 2, '.', '') }},
+                        {{ $t['used'] }} {{ number_format((float) $contract->annual_leave_used_days, 2, '.', '') }})
+                    @endif
+                </td>
+            </tr>
+            <tr>
                 <th>{{ $t['reason'] }}</th>
                 <td class="reason">{{ $contract->termination_reason ?: '—' }}</td>
             </tr>

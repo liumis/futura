@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\EmployeeContractStatus;
 use App\Enums\EmployeeStatus;
 use App\Enums\LeaveRequestStatus;
 use App\Models\Document;
@@ -307,7 +308,7 @@ class HistoricalCompanyOrderImporter
             'termination_date' => $termination['date'],
             'termination_reason' => $termination['reason'],
             'valid_to' => $termination['date'],
-            'status' => \App\Enums\EmployeeContractStatus::Inactive,
+            'status' => EmployeeContractStatus::Inactive,
         ])->save();
 
         // Keep an existing signed scan if present; also point at the Word įsakymas when none set.
@@ -321,6 +322,9 @@ class HistoricalCompanyOrderImporter
             'status' => EmployeeStatus::Inactive,
             'contract_end_date' => $termination['date'],
         ])->save();
+
+        $contract->setRelation('employee', $employee->fresh() ?? $employee);
+        EmployeeContractTerminator::recordUnusedAnnualLeave($contract);
 
         return [
             'employee_id' => (int) $employee->getKey(),

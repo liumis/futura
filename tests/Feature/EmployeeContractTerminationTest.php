@@ -5,19 +5,24 @@ namespace Tests\Feature;
 use App\Enums\EmployeeContractSigningStatus;
 use App\Enums\EmployeeContractStatus;
 use App\Enums\EmployeeStatus;
+use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\EmployeeContracts\Pages\ListEmployeeContracts;
+use App\Filament\Admin\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Admin\Resources\Employees\Pages\ListEmployees;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Models\EmployeeContractSigning;
+use App\Models\LeaveRequest;
+use App\Models\LeaveRequestType;
 use App\Models\User;
 use App\Services\EmployeeContractSigner;
 use App\Services\EmployeeContractTerminationPdfGenerator;
 use App\Services\EmployeeContractTerminator;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -256,6 +261,60 @@ class EmployeeContractTerminationTest extends TestCase
             EmployeeContractStatus::Inactive,
             EmployeeContract::query()->where('employee_id', $employee->getKey())->first()?->status,
         );
+    }
+
+    public function test_ending_a_contract_records_unused_annual_leave(): void
+    {
+        Storage::fake('public');
+
+        $employee = $this->makeEmployee([
+            'contract_start_date' => '2026-05-09',
+        ]);
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+        LeaveRequest::query()->create([
+            'employee_id' => $employee->getKey(),
+            'leave_request_type_id' => $annual->getKey(),
+            'date_from' => '2026-08-10',
+            'date_to' => '2026-08-13',
+            'status' => LeaveRequestStatus::Confirmed,
+        ]);
+        LeaveRequest::query()->create([
+            'employee_id' => $employee->getKey(),
+            'leave_request_type_id' => $annual->getKey(),
+            'date_from' => '2026-10-06',
+            'date_to' => '2026-10-06',
+            'status' => LeaveRequestStatus::Confirmed,
+        ]);
+
+        $contract = $this->makeSignedContract($employee, '2026-05-09');
+
+        Carbon::setTestNow('2026-12-15 12:00:00');
+        $this->actingAs($this->admin);
+        Livewire::test(EditEmployee::class, ['record' => $employee->getKey()])
+            ->assertOk()
+            ->mountAction('endContract')
+            ->assertMountedActionModalSee('7.11 working days')
+            ->assertMountedActionModalSee('12.11 accrued');
+        Carbon::setTestNow();
+
+        $path = $this->putSignedFile('employee-contracts/termination-leave.pdf', 'ended');
+
+        EmployeeContractTerminator::attachSignedUpload(
+            $contract,
+            '2026-12-15',
+            'Mutual agreement',
+            $path,
+            $this->admin,
+        );
+
+        $contract->refresh();
+        $this->assertEqualsWithDelta(12.11, (float) $contract->annual_leave_accrued_days, 0.001);
+        $this->assertEqualsWithDelta(5.0, (float) $contract->annual_leave_used_days, 0.001);
+        $this->assertEqualsWithDelta(7.11, (float) $contract->unused_annual_leave_days, 0.001);
+        $this->assertSame(EmployeeStatus::Inactive, $employee->fresh()?->status);
     }
 
     public function test_termination_pdf_contains_date_and_reason(): void

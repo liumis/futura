@@ -188,6 +188,17 @@ class Employee extends Model
             ->first();
     }
 
+    public function recordedUnusedLeaveContract(): ?EmployeeContract
+    {
+        $contract = $this->employeeContracts()
+            ->whereNotNull('unused_annual_leave_days')
+            ->orderByDesc('termination_date')
+            ->orderByDesc('id')
+            ->first();
+
+        return $contract instanceof EmployeeContract ? $contract : null;
+    }
+
     public function displayedTerminationDate(): ?string
     {
         return $this->latestTerminatedContract()?->termination_date?->toDateString()
