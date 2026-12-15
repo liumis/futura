@@ -333,7 +333,7 @@ class DocumentResource extends Resource
                     ->label('Uploaded')
                     ->date()
                     ->sortable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('document_date')
                     ->label('Date')
@@ -344,6 +344,10 @@ class DocumentResource extends Resource
                     ->label('Document name')
                     ->searchable()
                     ->sortable()
+                    ->wrap()
+                    ->extraCellAttributes([
+                        'class' => 'max-w-[18rem] break-words',
+                    ])
                     ->description(fn (Document $record): ?string => $record->trashed() ? 'Deleted' : null)
                     ->color(fn (Document $record): ?string => $record->trashed() ? 'danger' : null)
                     ->url(fn (Document $record): ?string => $record->displayFileUrl())
@@ -353,7 +357,8 @@ class DocumentResource extends Resource
                 Tables\Columns\TextColumn::make('documentType.name')
                     ->label('Document type')
                     ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->wrap(),
 
                 Tables\Columns\TextColumn::make('project.name')
                     ->label('Project')
@@ -367,7 +372,7 @@ class DocumentResource extends Resource
                             });
                         });
                     })
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('uploadedBy.name')
                     ->label('Owner')
