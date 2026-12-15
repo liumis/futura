@@ -16,6 +16,7 @@ final class EmployeeDocumentsList
 {
     /**
      * @return list<array{
+     *     document_id: int,
      *     type_label: string,
      *     date: string,
      *     name: string,
@@ -38,7 +39,7 @@ final class EmployeeDocumentsList
             'businessTripRequests.documents',
         ]);
 
-        /** @var Collection<int, array{type_label: string, date: string, sort: string, name: string, url: ?string}> $rows */
+        /** @var Collection<int, array{document_id: int, type_label: string, date: string, sort: string, name: string, url: ?string}> $rows */
         $rows = collect();
         $seen = [];
 
@@ -116,6 +117,7 @@ final class EmployeeDocumentsList
                 return $byDate !== 0 ? $byDate : strcmp($left['name'], $right['name']);
             })
             ->map(fn (array $row): array => [
+                'document_id' => $row['document_id'],
                 'type_label' => $row['type_label'],
                 'date' => $row['date'],
                 'name' => $row['name'],
@@ -131,7 +133,7 @@ final class EmployeeDocumentsList
     }
 
     /**
-     * @param  Collection<int, array{type_label: string, date: string, sort: string, name: string, url: ?string}>  $rows
+     * @param  Collection<int, array{document_id: int, type_label: string, date: string, sort: string, name: string, url: ?string}>  $rows
      * @param  array<int, true>  $seen
      */
     private static function add(Collection $rows, array &$seen, ?Document $document, string $typeLabel): void
@@ -151,6 +153,7 @@ final class EmployeeDocumentsList
             : '';
 
         $rows->push([
+            'document_id' => $id,
             'type_label' => $typeLabel,
             'date' => $date !== '' ? $date : '—',
             'sort' => $date,

@@ -6,7 +6,6 @@ use App\Enums\EmployeeNpdType;
 use App\Enums\EmployeeStatus;
 use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Filament\Admin\Resources\EmployeeContracts\EmployeeContractEndAction;
-use App\Filament\Admin\Support\EmployeeDocumentsList;
 use App\Filament\Admin\Support\EmployeePaymentsList;
 use App\Models\Employee;
 use App\Models\User;
@@ -270,15 +269,7 @@ class EmployeeResource extends Resource
             ->label('Documents')
             ->icon('heroicon-m-folder')
             ->color('gray')
-            ->modalHeading(fn (Employee $record): string => 'Documents — '.$record->fullName())
-            ->modalContent(fn (Employee $record): Htmlable => new HtmlString(
-                view('filament.admin.components.employee-documents-modal', [
-                    'rows' => EmployeeDocumentsList::rowsFor($record),
-                ])->render()
-            ))
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel('Close')
-            ->modalWidth('5xl');
+            ->url(fn (Employee $record): string => static::getUrl('documents', ['record' => $record]));
     }
 
     public static function table(Table $table): Table
@@ -535,6 +526,7 @@ class EmployeeResource extends Resource
             'create' => Pages\CreateEmployee::route('/create'),
             'edit' => Pages\EditEmployee::route('/{record}/edit'),
             'payslips' => Pages\ManageEmployeePayslips::route('/{record}/payslips'),
+            'documents' => Pages\ManageEmployeeDocuments::route('/{record}/documents'),
         ];
     }
 }

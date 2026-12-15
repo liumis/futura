@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DocumentConfirmationAudience;
+use App\Enums\DocumentSignatureMark;
 use App\Enums\DocumentSigningStatus;
 use App\Enums\EmployeeContractSigningStatus;
 use App\Services\DocumentBinaryStore;
@@ -257,6 +258,45 @@ class Document extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Signed on paper (uploaded copy), with an electronic signature, still waiting, or not signed.
+     */
+    public function signatureMark(): DocumentSignatureMark
+    {
+        $physical = false;
+        $awaiting = false;
+
+        foreach ([$this->documentSigning, $this->contractSigning] as $signing) {
+            if (! $signing instanceof DocumentSigning && ! $signing instanceof EmployeeContractSigning) {
+                continue;
+            }
+
+            if ($signing->isCompleted()) {
+                if (filled($signing->dokobit_token)) {
+                    return DocumentSignatureMark::Electronic;
+                }
+
+                $physical = true;
+
+                continue;
+            }
+
+            if ($signing->isPending()) {
+                $awaiting = true;
+            }
+        }
+
+        if ($physical) {
+            return DocumentSignatureMark::Physical;
+        }
+
+        if ($awaiting) {
+            return DocumentSignatureMark::Awaiting;
+        }
+
+        return DocumentSignatureMark::Unsigned;
     }
 
     public function scopeSigned(Builder $query): Builder

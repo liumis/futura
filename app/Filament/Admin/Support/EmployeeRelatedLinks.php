@@ -118,6 +118,17 @@ final class EmployeeRelatedLinks
                 ],
             ],
             [
+                'label' => 'Documents',
+                'links' => [
+                    [
+                        'label' => 'View',
+                        'variant' => 'view',
+                        'url' => EmployeeResource::getUrl('documents', ['record' => $employee]),
+                        'title' => "View documents for {$name}",
+                    ],
+                ],
+            ],
+            [
                 'label' => 'Payslips',
                 'links' => [
                     [
