@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -348,15 +349,25 @@ class WorkScheduleResource extends Resource
                     )
                     ->searchable()
                     ->preload(),
-                Tables\Filters\SelectFilter::make('year')
-                    ->label('Year')
-                    ->options(fn (): array => self::yearOptions())
-                    ->placeholder('All years'),
-                Tables\Filters\SelectFilter::make('month')
+                Tables\Filters\SelectFilter::make('period')
                     ->label('Month')
-                    ->options(fn (): array => self::monthOptions())
-                    ->placeholder('All months'),
-            ])
+                    ->options(fn (): array => self::scheduleMonthOptions())
+                    ->searchable()
+                    ->placeholder('All months')
+                    ->query(function (Builder $query, array $data): void {
+                        $value = $data['value'] ?? null;
+
+                        if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{2})$/', $value, $matches)) {
+                            return;
+                        }
+
+                        $query
+                            ->where('year', (int) $matches[1])
+                            ->where('month', (int) $matches[2]);
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(2)
+            ->deferFilters(false)
             ->recordActions([
                 EditAction::make(),
             ])
@@ -435,6 +446,27 @@ class WorkScheduleResource extends Resource
         }
 
         return $active;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function scheduleMonthOptions(): array
+    {
+        return WorkSchedule::query()
+            ->select('year', 'month')
+            ->distinct()
+            ->orderByDesc('year')
+            ->orderByDesc('month')
+            ->get()
+            ->mapWithKeys(fn (WorkSchedule $schedule): array => [
+                sprintf('%04d-%02d', $schedule->year, $schedule->month) => Carbon::create(
+                    (int) $schedule->year,
+                    (int) $schedule->month,
+                    1,
+                )->format('F Y'),
+            ])
+            ->all();
     }
 
     /**
