@@ -419,6 +419,7 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             'no_shipping' => 'boolean',
             'is_stable_forecast' => 'boolean',
             'restrict_collections' => 'boolean',
+            'collection_catalog_invited_at' => 'datetime',
             'payment_term' => 'integer',
             'notification_overrides' => 'array',
             'modules' => 'array',

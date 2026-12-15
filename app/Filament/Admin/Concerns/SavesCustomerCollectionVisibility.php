@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Concerns;
 
 use App\Models\Collection;
 use App\Models\User;
+use App\Services\SharepointCollectionCatalog;
 
 trait SavesCustomerCollectionVisibility
 {
@@ -49,7 +50,7 @@ trait SavesCustomerCollectionVisibility
             ->all();
     }
 
-    protected function saveVisibleCollections(): void
+    protected function saveVisibleCollections(bool $inviteToCatalog = false): void
     {
         if ($this->pendingVisibleCollectionIds === null || ! $this->record instanceof User) {
             return;
@@ -60,5 +61,9 @@ trait SavesCustomerCollectionVisibility
         }
 
         $this->record->syncVisibleCollections($this->pendingVisibleCollectionIds);
+
+        if ($inviteToCatalog) {
+            SharepointCollectionCatalog::invite($this->record);
+        }
     }
 }

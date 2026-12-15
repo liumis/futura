@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\VatRate;
 use App\Services\AdminHomepage;
 use App\Services\Impersonation;
+use App\Services\SharepointCollectionCatalog;
 use App\Services\VatRateResolver;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -654,6 +655,23 @@ class UserResource extends Resource
                         }
 
                         return redirect()->to(AdminHomepage::urlFor($record));
+                    }),
+                Action::make('inviteToSharepoint')
+                    ->label('SharePoint invite')
+                    ->icon('heroicon-o-envelope')
+                    ->visible(fn (User $record): bool => $customersOnly || $record->hasRole(User::ROLE_CUSTOMER))
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (User $record): string => 'Invite '.$record->displayName().' to SharePoint?')
+                    ->modalDescription('Sends an email invitation to the product documents catalog. Portal download links are unchanged.')
+                    ->modalSubmitActionLabel('Send invitation')
+                    ->action(function (User $record): void {
+                        if (SharepointCollectionCatalog::invite($record, force: true)) {
+                            Notification::make()
+                                ->title('SharePoint invitation sent')
+                                ->body('Sent to '.$record->email)
+                                ->success()
+                                ->send();
+                        }
                     }),
                 EditAction::make(),
             ])

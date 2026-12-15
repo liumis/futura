@@ -4,7 +4,10 @@ namespace App\Filament\Customer\Pages;
 
 use App\Models\Collection;
 use App\Models\User;
+use App\Services\SharepointCollectionCatalog;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use UnitEnum;
 
@@ -23,6 +26,38 @@ class CollectionDocuments extends Page
     protected static ?string $slug = 'product-documents';
 
     protected string $view = 'filament.customer.pages.collection-documents';
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('requestAccess')
+                ->label('Request access')
+                ->icon('heroicon-o-envelope')
+                ->requiresConfirmation()
+                ->modalHeading('Request SharePoint access')
+                ->modalDescription('Ask Futura to email you an invitation to the product documents on SharePoint. Downloads on this page stay in the customer portal.')
+                ->modalSubmitActionLabel('Request access')
+                ->action(function (): void {
+                    $user = auth()->user();
+                    if (! $user instanceof User) {
+                        return;
+                    }
+
+                    $sent = SharepointCollectionCatalog::requestAccess($user);
+
+                    Notification::make()
+                        ->title($sent > 0 ? 'Access requested' : 'Request was not sent')
+                        ->body($sent > 0
+                            ? 'Futura will email a SharePoint invitation to '.$user->email.'.'
+                            : 'No administrator could be notified.')
+                        ->color($sent > 0 ? 'success' : 'warning')
+                        ->send();
+                }),
+        ];
+    }
 
     public static function canAccess(): bool
     {

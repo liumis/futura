@@ -281,6 +281,59 @@ class SharepointGraphClient
         return is_array($result) ? $result : [];
     }
 
+    /**
+     * @return array{id: string, webUrl: ?string}
+     */
+    public function folderItem(string $folderPath): array
+    {
+        $driveId = $this->resolveDriveId();
+        $folderPath = $this->normalizePath($folderPath);
+        $this->ensureFolderPath($driveId, $folderPath);
+
+        $url = $folderPath === ''
+            ? self::GRAPH_BASE.'/drives/'.$driveId.'/root?$select=id,webUrl'
+            : self::GRAPH_BASE.'/drives/'.$driveId.'/root:/'.$this->encodePath($folderPath).'?$select=id,webUrl';
+
+        $response = $this->http()->get($url);
+        if (! $response->successful() || blank($response->json('id'))) {
+            throw new RuntimeException($this->errorMessage(
+                $response->json(),
+                $response->status(),
+                'SharePoint folder "'.$folderPath.'" was not found.',
+            ));
+        }
+
+        return [
+            'id' => (string) $response->json('id'),
+            'webUrl' => filled($response->json('webUrl')) ? (string) $response->json('webUrl') : null,
+        ];
+    }
+
+    public function inviteReader(string $itemId, string $email, string $message): void
+    {
+        $driveId = $this->resolveDriveId();
+        $response = $this->http()->post(
+            self::GRAPH_BASE.'/drives/'.$driveId.'/items/'.$itemId.'/invite',
+            [
+                'recipients' => [
+                    ['email' => $email],
+                ],
+                'message' => $message,
+                'requireSignIn' => true,
+                'sendInvitation' => true,
+                'roles' => ['read'],
+            ],
+        );
+
+        if (! $response->successful()) {
+            throw new RuntimeException($this->errorMessage(
+                $response->json(),
+                $response->status(),
+                'SharePoint invitation was not sent.',
+            ));
+        }
+    }
+
     public function ensureFolderPath(string $driveId, string $folderPath): void
     {
         $folderPath = $this->normalizePath($folderPath);
@@ -469,7 +522,7 @@ class SharepointGraphClient
     {
         $name = trim($name);
         $name = preg_replace('/[\\\\\/:\*\?"<>\|]+/u', '-', $name) ?? $name;
-        $name = trim($name, " .");
+        $name = trim($name, ' .');
 
         return $name !== '' ? $name : 'Untitled';
     }
