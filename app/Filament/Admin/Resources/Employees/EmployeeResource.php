@@ -223,6 +223,16 @@ class EmployeeResource extends Resource
                             ->columnSpanFull(),
                     ])
                     ->columnSpanFull(),
+
+                Section::make('Requests')
+                    ->description('Hiring, salary payment and NPD requests stored with this employee.')
+                    ->schema([
+                        Forms\Components\Placeholder::make('request_documents')
+                            ->hiddenLabel()
+                            ->content(fn (Employee $record): HtmlString => $record->requestDocumentsHtml()),
+                    ])
+                    ->visible(fn (?Employee $record): bool => $record instanceof Employee && $record->requestDocuments()->exists())
+                    ->columnSpanFull(),
             ])
             ->columns(['default' => 1, 'md' => 2, 'lg' => 3]);
     }

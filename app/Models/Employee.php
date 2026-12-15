@@ -7,7 +7,9 @@ use App\Enums\EmployeeStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\HtmlString;
 
 class Employee extends Model
 {
@@ -61,6 +63,36 @@ class Employee extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function requestDocuments(): BelongsToMany
+    {
+        return $this->belongsToMany(Document::class, 'employee_documents')
+            ->withPivot('kind')
+            ->withTimestamps()
+            ->orderBy('employee_documents.id');
+    }
+
+    public function requestDocumentsHtml(): HtmlString
+    {
+        $items = '';
+        foreach ($this->requestDocuments()->orderByRaw("case employee_documents.kind when 'employment' then 0 when 'salary' then 1 when 'npd' then 2 else 9 end")->get() as $document) {
+            if (! $document instanceof Document) {
+                continue;
+            }
+
+            $url = $document->displayFileUrl() ?: $document->sharepoint_web_url;
+            $label = e($document->name ?: 'Request');
+            $items .= filled($url)
+                ? '<li><a href="'.e($url).'" target="_blank" rel="noopener" class="text-primary-600 underline">'.$label.'</a></li>'
+                : '<li>'.$label.'</li>';
+        }
+
+        if ($items === '') {
+            return new HtmlString('');
+        }
+
+        return new HtmlString('<ul class="list-disc space-y-1 pl-5 text-sm">'.$items.'</ul>');
     }
 
     public function isActive(): bool
