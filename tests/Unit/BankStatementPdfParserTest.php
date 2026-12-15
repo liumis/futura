@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\BankStatementDirection;
+use App\Exceptions\BankStatementXmlException;
 use App\Services\BankStatements\BankStatementImporter;
 use App\Services\BankStatements\BankStatementPdfParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -101,7 +102,7 @@ TXT;
 
     public function test_rejects_truncated_ocr_page_coverage(): void
     {
-        $this->expectException(\App\Exceptions\BankStatementXmlException::class);
+        $this->expectException(BankStatementXmlException::class);
         $this->expectExceptionMessageMatches('/pages 1–2 of 7/i');
 
         $text = <<<'TXT'
@@ -143,6 +144,8 @@ TXT;
         $this->assertCount(2, $parsed['transactions']);
         $this->assertSame(177.89, $parsed['transactions'][0]['amount']);
         $this->assertSame(BankStatementDirection::Debit, $parsed['transactions'][0]['direction']);
+        $this->assertSame(1000.0, $parsed['opening_balance']);
+        $this->assertSame(9822.11, $parsed['closing_balance']);
     }
 
     public function test_import_pdf_uses_ocr_when_embedded_text_is_garbled(): void

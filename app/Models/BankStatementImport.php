@@ -23,6 +23,8 @@ class BankStatementImport extends Model
         'comment',
         'period_from',
         'period_to',
+        'opening_balance',
+        'closing_balance',
         'uploaded_by',
         'transaction_count',
         'imported_count',
@@ -41,6 +43,8 @@ class BankStatementImport extends Model
         return [
             'period_from' => 'date',
             'period_to' => 'date',
+            'opening_balance' => 'decimal:2',
+            'closing_balance' => 'decimal:2',
             'transaction_count' => 'integer',
             'imported_count' => 'integer',
             'skipped_count' => 'integer',

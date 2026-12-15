@@ -37,6 +37,8 @@ class BankStatementXmlParser
      *     currency: ?string,
      *     period_from: ?string,
      *     period_to: ?string,
+     *     opening_balance: ?float,
+     *     closing_balance: ?float,
      *     transactions: list<array{
      *         booking_date: string,
      *         value_date: ?string,
@@ -87,8 +89,12 @@ class BankStatementXmlParser
             'currency' => null,
             'period_from' => null,
             'period_to' => null,
+            'opening_balance' => null,
+            'closing_balance' => null,
             'transactions' => [],
         ];
+        $openings = [];
+        $closings = [];
 
         foreach ($statements as $statement) {
             if (! $statement instanceof DOMElement) {
@@ -103,7 +109,12 @@ class BankStatementXmlParser
             $merged['period_from'] = $this->minDate($merged['period_from'], $parsed['period_from']);
             $merged['period_to'] = $this->maxDate($merged['period_to'], $parsed['period_to']);
             $merged['transactions'] = [...$merged['transactions'], ...$parsed['transactions']];
+            $openings[] = $parsed['opening_balance'];
+            $closings[] = $parsed['closing_balance'];
         }
+
+        $merged['opening_balance'] = $this->uniqueAmount($openings);
+        $merged['closing_balance'] = $this->uniqueAmount($closings);
 
         if ($merged['transactions'] === []) {
             throw new BankStatementXmlException('The bank statement XML does not contain any income or outcome entries.');
@@ -120,6 +131,8 @@ class BankStatementXmlParser
      *     currency: ?string,
      *     period_from: ?string,
      *     period_to: ?string,
+     *     opening_balance: ?float,
+     *     closing_balance: ?float,
      *     transactions: list<array<string, mixed>>
      * }
      */
@@ -153,6 +166,7 @@ class BankStatementXmlParser
             './/*[local-name()="FrToDt"]/*[local-name()="ToDtTm"]',
         ]);
 
+        [$opening, $closing] = $this->extractBalances($xpath, $statement);
         $transactions = [];
 
         foreach ($xpath->query('./*[local-name()="Ntry"] | ./*[local-name()="NtryDtls"]/*[local-name()="TxDtls"]', $statement) ?: [] as $node) {
@@ -176,8 +190,72 @@ class BankStatementXmlParser
             'currency' => $currency,
             'period_from' => $periodFrom,
             'period_to' => $periodTo,
+            'opening_balance' => $opening,
+            'closing_balance' => $closing,
             'transactions' => $transactions,
         ];
+    }
+
+    /**
+     * @return array{0: ?float, 1: ?float}
+     */
+    private function extractBalances(DOMXPath $xpath, DOMElement $statement): array
+    {
+        $opening = null;
+        $closing = null;
+
+        foreach ($xpath->query('./*[local-name()="Bal"]', $statement) ?: [] as $balance) {
+            if (! $balance instanceof DOMElement) {
+                continue;
+            }
+
+            $code = strtoupper((string) $this->firstText($xpath, $balance, ['.//*[local-name()="Cd"]']));
+            $amount = $this->parseAmount($this->firstText($xpath, $balance, ['./*[local-name()="Amt"]']));
+            if ($amount === null) {
+                continue;
+            }
+
+            $sign = strtoupper((string) $this->firstText($xpath, $balance, ['./*[local-name()="CdtDbtInd"]']));
+            if ($sign === 'DBIT') {
+                $amount = -1 * $amount;
+            }
+
+            if (in_array($code, ['OPBD', 'PRCD'], true) && $opening === null) {
+                $opening = $amount;
+            }
+
+            if ($code === 'CLBD' && $closing === null) {
+                $closing = $amount;
+            }
+        }
+
+        return [$opening, $closing];
+    }
+
+    /**
+     * @param  list<?float>  $amounts
+     */
+    private function uniqueAmount(array $amounts): ?float
+    {
+        $present = [];
+        foreach ($amounts as $amount) {
+            if ($amount !== null) {
+                $present[] = $amount;
+            }
+        }
+
+        if ($present === []) {
+            return null;
+        }
+
+        $first = $present[0];
+        foreach ($present as $amount) {
+            if (abs($amount - $first) >= 0.015) {
+                return null;
+            }
+        }
+
+        return $first;
     }
 
     /**

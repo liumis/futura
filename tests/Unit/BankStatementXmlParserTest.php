@@ -15,6 +15,35 @@ class BankStatementXmlParserTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_reimport_of_the_same_file_fills_missing_balances(): void
+    {
+        $importer = app(BankStatementImporter::class);
+        $xml = $this->balancedXml();
+        $first = $importer->importXml($xml, 'balanced.xml');
+        $first['import']->update([
+            'opening_balance' => null,
+            'closing_balance' => null,
+        ]);
+
+        try {
+            $importer->importXml($xml, 'balanced-again.xml');
+            $this->fail('Expected a duplicate statement to be rejected.');
+        } catch (BankStatementDuplicateException) {
+            $import = $first['import']->fresh();
+            $this->assertNotNull($import);
+            $this->assertEquals(1000, $import->opening_balance);
+            $this->assertEquals(1150.5, $import->closing_balance);
+        }
+    }
+
+    public function test_reads_opening_and_closing_balances(): void
+    {
+        $parsed = app(BankStatementXmlParser::class)->parse($this->balancedXml());
+
+        $this->assertSame(1000.0, $parsed['opening_balance']);
+        $this->assertSame(1150.5, $parsed['closing_balance']);
+    }
+
     public function test_parses_income_and_outcome_and_groups_by_month(): void
     {
         $parsed = app(BankStatementXmlParser::class)->parse($this->camtXml());
@@ -148,6 +177,48 @@ XML;
             ['<MsgId>MSG-1-RESTATED</MsgId>', '<Id>STMT-1-RESTATED</Id>'],
             $this->camtXml(),
         );
+    }
+
+    private function balancedXml(): string
+    {
+        return <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+  <BkToCstmrStmt>
+    <GrpHdr><MsgId>MSG-BAL</MsgId></GrpHdr>
+    <Stmt>
+      <Id>STMT-BAL</Id>
+      <Acct>
+        <Id><IBAN>LT117044090110985504</IBAN></Id>
+        <Ccy>EUR</Ccy>
+        <Svcr><FinInstnId><BIC>HABALT22</BIC><Nm>Swedbank</Nm></FinInstnId></Svcr>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">1000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-08-01</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">1150.50</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-08-31</Dt></Dt>
+      </Bal>
+      <Ntry>
+        <Amt Ccy="EUR">150.50</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <BookgDt><Dt>2026-08-03</Dt></BookgDt>
+        <AcctSvcrRef>ASR-BAL</AcctSvcrRef>
+        <NtryDtls><TxDtls>
+          <RltdPties><Dbtr><Nm>Customer UAB</Nm></Dbtr></RltdPties>
+          <RmtInf><Ustrd>Invoice 1001</Ustrd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
+XML;
     }
 
     private function overlappingXml(): string

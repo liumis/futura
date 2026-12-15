@@ -34,21 +34,18 @@ class BankStatementImporter
 
         if (in_array($extension, ['xls', 'xlsx', 'xlsm'], true)) {
             $hash = is_file($absolutePath) ? hash_file('sha256', $absolutePath) : null;
-            $this->guardAgainstDuplicateFile($hash);
 
             return $this->importExcel($absolutePath, $originalFilename, $storedPath, $uploadedBy, $comment, $hash);
         }
 
         if ($extension === 'pdf') {
             $hash = is_file($absolutePath) ? hash_file('sha256', $absolutePath) : null;
-            $this->guardAgainstDuplicateFile($hash);
 
             return $this->importPdf($absolutePath, $originalFilename, $storedPath, $uploadedBy, $comment, $hash);
         }
 
         $contents = is_file($absolutePath) ? (string) file_get_contents($absolutePath) : '';
         $hash = $contents === '' ? null : hash('sha256', $contents);
-        $this->guardAgainstDuplicateFile($hash);
 
         return $this->importXml($contents, $originalFilename, $storedPath, $uploadedBy, $comment, $hash);
     }
@@ -65,9 +62,9 @@ class BankStatementImporter
         ?string $contentHash = null,
     ): array {
         $contentHash ??= is_file($absolutePath) ? hash_file('sha256', $absolutePath) : null;
-        $this->guardAgainstDuplicateFile($contentHash);
-
         $parsed = $this->pdfParser->parse($absolutePath);
+        $this->fillMissingBalances($contentHash, $parsed);
+        $this->guardAgainstDuplicateFile($contentHash);
 
         return $this->storeParsed($parsed, $originalFilename, $storedPath, $uploadedBy, $comment, $contentHash);
     }
@@ -83,6 +80,8 @@ class BankStatementImporter
      *     currency?: ?string,
      *     period_from?: ?string,
      *     period_to?: ?string,
+     *     opening_balance?: ?float,
+     *     closing_balance?: ?float,
      *     transactions: list<array<string, mixed>>
      * }  $parsed
      * @return array{import: BankStatementImport, imported: int, skipped: int, total: int}
@@ -108,9 +107,9 @@ class BankStatementImporter
         ?string $contentHash = null,
     ): array {
         $contentHash ??= is_file($absolutePath) ? hash_file('sha256', $absolutePath) : null;
-        $this->guardAgainstDuplicateFile($contentHash);
-
         $parsed = $this->excelParser->parse($absolutePath);
+        $this->fillMissingBalances($contentHash, $parsed);
+        $this->guardAgainstDuplicateFile($contentHash);
 
         return $this->storeParsed($parsed, $originalFilename, $storedPath, $uploadedBy, $comment, $contentHash);
     }
@@ -127,9 +126,9 @@ class BankStatementImporter
         ?string $contentHash = null,
     ): array {
         $contentHash ??= $xml === '' ? null : hash('sha256', $xml);
-        $this->guardAgainstDuplicateFile($contentHash);
-
         $parsed = $this->xmlParser->parse($xml);
+        $this->fillMissingBalances($contentHash, $parsed);
+        $this->guardAgainstDuplicateFile($contentHash);
 
         return $this->storeParsed($parsed, $originalFilename, $storedPath, $uploadedBy, $comment, $contentHash);
     }
@@ -143,6 +142,8 @@ class BankStatementImporter
      *     currency: ?string,
      *     period_from: ?string,
      *     period_to: ?string,
+     *     opening_balance?: ?float,
+     *     closing_balance?: ?float,
      *     transactions: list<array<string, mixed>>
      * }  $parsed
      * @return array{import: BankStatementImport, imported: int, skipped: int, total: int}
@@ -214,6 +215,8 @@ class BankStatementImporter
                 'comment' => $comment,
                 'period_from' => $parsed['period_from'],
                 'period_to' => $parsed['period_to'],
+                'opening_balance' => $parsed['opening_balance'] ?? null,
+                'closing_balance' => $parsed['closing_balance'] ?? null,
                 'uploaded_by' => $uploadedBy,
                 'transaction_count' => count($parsed['transactions']),
                 'imported_count' => 0,
@@ -438,6 +441,8 @@ class BankStatementImporter
                         'comment' => $comment ?? 'restore: no new rows',
                         'period_from' => $parsed['period_from'] ?? null,
                         'period_to' => $parsed['period_to'] ?? null,
+                        'opening_balance' => $parsed['opening_balance'] ?? null,
+                        'closing_balance' => $parsed['closing_balance'] ?? null,
                         'uploaded_by' => $uploadedBy,
                         'transaction_count' => count($parsed['transactions']),
                         'imported_count' => 0,
@@ -473,6 +478,8 @@ class BankStatementImporter
                     'comment' => $comment,
                     'period_from' => $parsed['period_from'] ?? null,
                     'period_to' => $parsed['period_to'] ?? null,
+                    'opening_balance' => $parsed['opening_balance'] ?? null,
+                    'closing_balance' => $parsed['closing_balance'] ?? null,
                     'uploaded_by' => $uploadedBy,
                     'transaction_count' => count($parsed['transactions']),
                     'imported_count' => 0,
@@ -522,6 +529,40 @@ class BankStatementImporter
                 'total' => count($parsed['transactions']),
             ];
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $parsed
+     */
+    private function fillMissingBalances(?string $contentHash, array $parsed): void
+    {
+        if (! filled($contentHash)) {
+            return;
+        }
+
+        $existing = BankStatementImport::query()
+            ->where('content_hash', $contentHash)
+            ->first();
+
+        if ($existing === null) {
+            return;
+        }
+
+        $opening = $parsed['opening_balance'] ?? null;
+        $closing = $parsed['closing_balance'] ?? null;
+        $updates = [];
+
+        if ($existing->opening_balance === null && is_numeric($opening)) {
+            $updates['opening_balance'] = $opening;
+        }
+
+        if ($existing->closing_balance === null && is_numeric($closing)) {
+            $updates['closing_balance'] = $closing;
+        }
+
+        if ($updates !== []) {
+            $existing->update($updates);
+        }
     }
 
     private function guardAgainstDuplicateFile(?string $contentHash): void

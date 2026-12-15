@@ -139,6 +139,9 @@ class BankStatementsDefaultMonthTest extends TestCase
             'content_hash' => 'hash-dec-sp-a',
             'uploaded_by' => auth()->id(),
             'sharepoint_web_url' => 'https://contoso.sharepoint.com/sites/docs/seb-december.xml',
+            'account_iban' => 'LT121000011101001000',
+            'opening_balance' => 100,
+            'closing_balance' => 50,
             'transaction_count' => 1,
             'imported_count' => 1,
             'skipped_count' => 0,
@@ -149,6 +152,9 @@ class BankStatementsDefaultMonthTest extends TestCase
             'content_hash' => 'hash-dec-sp-b',
             'uploaded_by' => auth()->id(),
             'sharepoint_web_url' => 'https://contoso.sharepoint.com/sites/docs/swedbank-december.xml',
+            'account_iban' => 'LT121000011101001000',
+            'opening_balance' => 200,
+            'closing_balance' => 189,
             'transaction_count' => 1,
             'imported_count' => 1,
             'skipped_count' => 0,
@@ -187,6 +193,11 @@ class BankStatementsDefaultMonthTest extends TestCase
             ->assertSee('swedbank-december.xml')
             ->assertSee('https://contoso.sharepoint.com/sites/docs/seb-december.xml', false)
             ->assertSee('https://contoso.sharepoint.com/sites/docs/swedbank-december.xml', false)
+            ->assertSee('Uploaded 2026-12-11')
+            ->assertSee('Opening')
+            ->assertSee('Closing')
+            ->assertSee('Balance mismatch')
+            ->assertSee('do not share the same opening or closing balance')
             ->assertDontSee('local-only.xml');
 
         $groups = $page->instance()->getMonthGroups();
@@ -195,6 +206,11 @@ class BankStatementsDefaultMonthTest extends TestCase
         $this->assertCount(2, $links);
         $this->assertSame('seb-december.xml', $links[0]['label']);
         $this->assertSame('https://contoso.sharepoint.com/sites/docs/seb-december.xml', $links[0]['url']);
+        $this->assertSame('2026-12-11 00:00', $links[0]['uploaded_at']);
+        $this->assertSame(100.0, $links[0]['opening']);
+        $this->assertSame(50.0, $links[0]['closing']);
+        $this->assertNotNull($links[0]['mismatch']);
+        $this->assertStringContainsString('do not share the same', (string) $links[1]['mismatch']);
 
         Carbon::setTestNow();
     }

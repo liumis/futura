@@ -122,6 +122,8 @@ class BankStatementExcelParser
                 'currency' => $currency,
                 'period_from' => $periodFrom ?? min($dates),
                 'period_to' => $periodTo ?? max($dates),
+                'opening_balance' => null,
+                'closing_balance' => null,
                 'transactions' => $transactions,
             ];
         } finally {

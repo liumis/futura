@@ -199,20 +199,45 @@
                     @php($monthStatements = $this->monthSharepointStatements($transactions))
                     @if ($monthStatements !== [])
                         <div
-                            class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"
+                            class="mt-1.5 flex flex-col items-start gap-2"
                             @click.stop
                         >
                             @foreach ($monthStatements as $statementLink)
-                                <a
-                                    href="{{ $statementLink['url'] }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title="Open bank statement on SharePoint"
-                                    class="inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
-                                >
-                                    <x-heroicon-o-document-text class="h-3.5 w-3.5 shrink-0" />
-                                    <span class="truncate">{{ $statementLink['label'] }}</span>
-                                </a>
+                                <div class="max-w-full">
+                                    <a
+                                        href="{{ $statementLink['url'] }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Open bank statement on SharePoint"
+                                        class="inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-950/40"
+                                    >
+                                        <x-heroicon-o-document-text class="h-3.5 w-3.5 shrink-0" />
+                                        <span class="truncate">{{ $statementLink['label'] }}</span>
+                                    </a>
+                                    @if (filled($statementLink['uploaded_at'] ?? null))
+                                        <div class="px-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+                                            Uploaded {{ $statementLink['uploaded_at'] }}
+                                        </div>
+                                    @endif
+                                    @if (($statementLink['opening'] ?? null) !== null || ($statementLink['closing'] ?? null) !== null)
+                                        <div class="px-1.5 text-[11px] tabular-nums text-gray-600 dark:text-gray-300">
+                                            @if (($statementLink['opening'] ?? null) !== null)
+                                                Opening {{ $this->formatMoney($statementLink['opening']) }}
+                                            @endif
+                                            @if (($statementLink['opening'] ?? null) !== null && ($statementLink['closing'] ?? null) !== null)
+                                                ·
+                                            @endif
+                                            @if (($statementLink['closing'] ?? null) !== null)
+                                                Closing {{ $this->formatMoney($statementLink['closing']) }}
+                                            @endif
+                                        </div>
+                                    @endif
+                                    @if (filled($statementLink['mismatch'] ?? null))
+                                        <div class="px-1.5 text-[11px] font-medium text-danger-600 dark:text-danger-400">
+                                            {{ $statementLink['mismatch'] }}
+                                        </div>
+                                    @endif
+                                </div>
                             @endforeach
                         </div>
                     @endif

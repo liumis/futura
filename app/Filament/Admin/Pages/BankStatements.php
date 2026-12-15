@@ -7,12 +7,14 @@ use App\Exceptions\BankStatementDuplicateException;
 use App\Exceptions\BankStatementForeignAccountException;
 use App\Exceptions\BankStatementXmlException;
 use App\Filament\Admin\Concerns\PrefillsInvoiceFromOcr;
+use App\Filament\Admin\Resources\BusinessTripRequests\BusinessTripRequestResource;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
 use App\Jobs\ImportBankStatementJob;
 use App\Models\BankStatementImport;
 use App\Models\BankStatementTransaction;
+use App\Models\BusinessTripRequest;
 use App\Models\CompanyBankAccount;
 use App\Models\Contact;
 use App\Models\Currency;
@@ -27,6 +29,7 @@ use App\Models\SharepointSetting;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\BankStatementDocumentGenerator;
+use App\Services\BankStatements\BankStatementBalanceCheck;
 use App\Services\BankStatements\BankStatementBusinessTripMatcher;
 use App\Services\BankStatements\BankStatementDirectionResolver;
 use App\Services\BankStatements\BankStatementDocumentMatcher;
@@ -38,7 +41,6 @@ use App\Services\BankStatements\BankStatementMissingDocumentsPdfGenerator;
 use App\Services\BankStatements\BankStatementPaymentMatcher;
 use App\Services\BankStatements\BankStatementSalaryMatcher;
 use App\Services\BankStatements\PendingBankStatementImports;
-use App\Models\BusinessTripRequest;
 use App\Services\SharepointBankStatementUploader;
 use App\Support\Money;
 use App\Support\UploadLimits;
@@ -63,9 +65,9 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -335,20 +337,20 @@ class BankStatements extends Page implements HasForms
             ->components([
                 Grid::make(12)
                     ->schema([
-                Select::make('counterpart')
-                    ->label('Counterpart')
-                    ->options(fn (): array => $this->counterpartOptions())
-                    ->getSearchResultsUsing(fn (string $search): array => $this->counterpartOptions($search))
-                    ->getOptionLabelUsing(fn ($value): ?string => filled($value) ? (string) $value : null)
-                    ->searchable()
+                        Select::make('counterpart')
+                            ->label('Counterpart')
+                            ->options(fn (): array => $this->counterpartOptions())
+                            ->getSearchResultsUsing(fn (string $search): array => $this->counterpartOptions($search))
+                            ->getOptionLabelUsing(fn ($value): ?string => filled($value) ? (string) $value : null)
+                            ->searchable()
                             ->placeholder('All counterparts')
-                    ->native(false)
+                            ->native(false)
                             ->live()
                             ->columnSpan(['default' => 12, 'md' => 4]),
 
-                TextInput::make('description')
+                        TextInput::make('description')
                             ->label('Search')
-                    ->placeholder('Payment details, invoice no…')
+                            ->placeholder('Payment details, invoice no…')
                             ->live(debounce: 400)
                             ->columnSpan(['default' => 12, 'md' => 5]),
 
@@ -1026,9 +1028,9 @@ class BankStatements extends Page implements HasForms
             return;
         }
 
-                $transaction->update([
-                    'comment' => $comment,
-                ]);
+        $transaction->update([
+            'comment' => $comment,
+        ]);
     }
 
     public function updateDirection(int $transactionId, string $direction): void
@@ -2474,7 +2476,7 @@ class BankStatements extends Page implements HasForms
             $title = 'Document unlinked';
         }
 
-            Notification::make()
+        Notification::make()
             ->title($title)
             ->success()
             ->send();
@@ -2575,8 +2577,8 @@ class BankStatements extends Page implements HasForms
         $transaction = $this->resolveTransaction($transactionId);
 
         if ($transaction->isLinked()) {
-        BankStatementInvoiceMatcher::unlink($transaction);
-        BankStatementPaymentMatcher::unlink($transaction->fresh() ?? $transaction);
+            BankStatementInvoiceMatcher::unlink($transaction);
+            BankStatementPaymentMatcher::unlink($transaction->fresh() ?? $transaction);
             BankStatementSalaryMatcher::unlink($transaction->fresh() ?? $transaction);
             BankStatementBusinessTripMatcher::unlink($transaction->fresh() ?? $transaction);
             BankStatementDocumentMatcher::unlink($transaction->fresh() ?? $transaction);
@@ -3067,7 +3069,7 @@ class BankStatements extends Page implements HasForms
 
     public function businessTripUrl(BusinessTripRequest $trip): ?string
     {
-        return \App\Filament\Admin\Resources\BusinessTripRequests\BusinessTripRequestResource::getUrl('edit', ['record' => $trip]);
+        return BusinessTripRequestResource::getUrl('edit', ['record' => $trip]);
     }
 
     public function businessTripLabel(BusinessTripRequest $trip): string
@@ -3185,7 +3187,7 @@ class BankStatements extends Page implements HasForms
         }
 
         if ($shouldSuggest) {
-        $invoiceSuggestions = BankStatementInvoiceMatcher::suggestFor($transactions);
+            $invoiceSuggestions = BankStatementInvoiceMatcher::suggestFor($transactions);
             $remaining = $transactions->reject(
                 fn (BankStatementTransaction $row): bool => $invoiceSuggestions->has($row->getKey()),
             )->values();
@@ -3428,7 +3430,15 @@ class BankStatements extends Page implements HasForms
      * SharePoint links for bank statement files uploaded in this month group.
      *
      * @param  Collection<int, BankStatementTransaction>  $transactions
-     * @return list<array{label: string, url: string}>
+     * @return list<array{
+     *     label: string,
+     *     url: string,
+     *     uploaded_at: ?string,
+     *     opening: ?float,
+     *     closing: ?float,
+     *     account_iban: ?string,
+     *     mismatch: ?string
+     * }>
      */
     public function monthSharepointStatements(Collection $transactions): array
     {
@@ -3445,7 +3455,7 @@ class BankStatements extends Page implements HasForms
 
         $imports = BankStatementImport::query()
             ->whereIn('id', $importIds)
-            ->with('document')
+            ->with(['document', 'transactions'])
             ->orderBy('id')
             ->get();
 
@@ -3469,10 +3479,50 @@ class BankStatements extends Page implements HasForms
             }
 
             $seenUrls[$url] = true;
+            $check = BankStatementBalanceCheck::forImport($import);
             $links[] = [
                 'label' => $import->displayName(),
                 'url' => $url,
+                'uploaded_at' => $import->created_at?->timezone(config('app.timezone'))->format('Y-m-d H:i'),
+                'opening' => $check['opening'],
+                'closing' => $check['closing'],
+                'account_iban' => filled($import->account_iban) ? (string) $import->account_iban : null,
+                'mismatch' => $check['mismatch'],
             ];
+        }
+
+        $byAccount = [];
+        foreach ($links as $index => $link) {
+            if ($link['account_iban'] === null) {
+                continue;
+            }
+
+            $byAccount[$link['account_iban']][] = $index;
+        }
+
+        foreach ($byAccount as $indexes) {
+            if (count($indexes) < 2) {
+                continue;
+            }
+
+            $openings = [];
+            $closings = [];
+            foreach ($indexes as $index) {
+                $openings[] = $links[$index]['opening'];
+                $closings[] = $links[$index]['closing'];
+            }
+
+            if (! BankStatementBalanceCheck::amountsDisagree($openings) && ! BankStatementBalanceCheck::amountsDisagree($closings)) {
+                continue;
+            }
+
+            foreach ($indexes as $index) {
+                if ($links[$index]['mismatch'] !== null) {
+                    continue;
+                }
+
+                $links[$index]['mismatch'] = 'Uploaded statements for this account do not share the same opening or closing balance.';
+            }
         }
 
         return $links;
@@ -3734,7 +3784,7 @@ class BankStatements extends Page implements HasForms
                             ->orWhere('description', 'like', $pattern)
                             ->orWhere('counterpart_name', 'like', $pattern);
                     }
-            });
+                });
         } elseif ($linkStatus === 'missing') {
             $query
                 ->withoutLinkedDocument()

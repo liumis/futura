@@ -9,6 +9,7 @@ use App\Support\ExtractedTextNormalizer;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use setasign\Fpdi\Fpdi;
 use Smalot\PdfParser\Parser as PdfParser;
 use Throwable;
 
@@ -153,6 +154,7 @@ class BankStatementPdfParser
             'currency' => $currency,
             'period_from' => $periodFrom ?? min($dates),
             'period_to' => $periodTo ?? max($dates),
+            ...$this->extractStatementBalances($text),
             'transactions' => $transactions,
         ];
     }
@@ -308,7 +310,7 @@ class BankStatementPdfParser
     private function pdfPageCount(string $path): int
     {
         try {
-            $pdf = new \setasign\Fpdi\Fpdi;
+            $pdf = new Fpdi;
             $count = $pdf->setSourceFile($path);
 
             return max(0, (int) $count);
@@ -336,7 +338,7 @@ class BankStatementPdfParser
         }
 
         try {
-            $pdf = new \setasign\Fpdi\Fpdi;
+            $pdf = new Fpdi;
             $pageCount = $pdf->setSourceFile($sourcePath);
             $to = min($to, $pageCount);
             if ($from > $pageCount) {
@@ -682,8 +684,53 @@ class BankStatementPdfParser
             'currency' => $currency,
             'period_from' => $periodFrom ?? min($dates),
             'period_to' => $periodTo ?? max($dates),
+            ...$this->extractStatementBalances($text),
             'transactions' => $transactions,
         ];
+    }
+
+    /**
+     * @return array{opening_balance: ?float, closing_balance: ?float}
+     */
+    private function extractStatementBalances(string $text): array
+    {
+        return [
+            'opening_balance' => $this->uniqueLabeledAmount($text, 'Pradinis\s+likutis|Opening\s+balance'),
+            'closing_balance' => $this->uniqueLabeledAmount($text, 'Galutinis\s+likutis|Closing\s+balance'),
+        ];
+    }
+
+    private function uniqueLabeledAmount(string $text, string $label): ?float
+    {
+        $matched = preg_match_all(
+            '/(?:'.$label.')\b[^\n]{0,60}?(-?\d{1,3}(?:[ \x{00A0}]\d{3})*(?:[.,]\d{2})|-?\d+(?:[.,]\d{2}))/iu',
+            $text,
+            $matches,
+        );
+        if ($matched === false || $matched < 1) {
+            return null;
+        }
+
+        $amounts = [];
+        foreach ($matches[1] as $token) {
+            $parsed = $this->parseAmountToken((string) $token);
+            if ($parsed !== null) {
+                $amounts[] = $parsed;
+            }
+        }
+
+        if ($amounts === []) {
+            return null;
+        }
+
+        $first = $amounts[0];
+        foreach ($amounts as $amount) {
+            if (abs($amount - $first) >= 0.015) {
+                return null;
+            }
+        }
+
+        return $first;
     }
 
     /**
