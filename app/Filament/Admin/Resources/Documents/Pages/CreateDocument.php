@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Documents\Pages;
 
+use App\Enums\DocumentSignatureMark;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
@@ -84,6 +85,20 @@ class CreateDocument extends CreateRecord
 
         $data['user_uploaded_id'] = auth()->id();
         $data['flag_approved'] = false;
+
+        $mark = DocumentSignatureMark::tryFrom((string) ($data['signature_mark'] ?? ''));
+        if (! $mark instanceof DocumentSignatureMark || $mark === DocumentSignatureMark::Awaiting) {
+            unset($data['signature_mark']);
+        } else {
+            $data['signature_mark'] = $mark->value;
+        }
+
+        if (! DocumentResource::userCanEditDocumentDates()) {
+            $data['document_date'] = now()->toDateString();
+            $data['uploaded_on'] = now()->toDateString();
+        } elseif (blank($data['uploaded_on'] ?? null)) {
+            $data['uploaded_on'] = now()->toDateString();
+        }
 
         return $data;
     }

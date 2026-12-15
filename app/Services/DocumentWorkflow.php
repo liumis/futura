@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\DocumentSignatureMark;
 use App\Enums\DocumentSigningStatus;
 use App\Enums\SystemEmailType;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
@@ -67,6 +68,7 @@ class DocumentWorkflow
             ]);
 
             $payload = [
+                'signature_mark' => DocumentSignatureMark::Physical->value,
                 'flag_approved' => true,
                 'user_approved_id' => $user->getKey(),
                 'approval_date' => now(),

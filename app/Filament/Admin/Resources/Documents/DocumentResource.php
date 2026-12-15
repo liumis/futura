@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Documents;
 
 use App\Enums\DocumentConfirmationAudience;
+use App\Enums\DocumentSignatureMark;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Support\DokobitSigningUi;
 use App\Models\Document;
@@ -65,12 +66,36 @@ class DocumentResource extends Resource
             ->components([
                 DatePicker::make('document_date')
                     ->label('Document date')
-                    ->required()
+                    ->required(fn (): bool => self::userCanEditDocumentDates())
                     ->default(fn (): string => now()->toDateString())
                     ->native(false)
                     ->displayFormat('Y-m-d')
                     ->live()
-                    ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false),
+                    ->helperText('Only an administrator can change this date.')
+                    ->disabled(fn (): bool => ! self::userCanEditDocumentDates())
+                    ->dehydrated(fn (): bool => self::userCanEditDocumentDates()),
+
+                DatePicker::make('uploaded_on')
+                    ->label('Uploaded on')
+                    ->required(fn (): bool => self::userCanEditDocumentDates())
+                    ->default(fn (): string => now()->toDateString())
+                    ->native(false)
+                    ->displayFormat('Y-m-d')
+                    ->helperText('When the file was uploaded. Can differ from the document date. Only an administrator can change it.')
+                    ->disabled(fn (): bool => ! self::userCanEditDocumentDates())
+                    ->dehydrated(fn (): bool => self::userCanEditDocumentDates()),
+
+                Forms\Components\Select::make('signature_mark')
+                    ->label('Signature')
+                    ->options([
+                        DocumentSignatureMark::Unsigned->value => DocumentSignatureMark::Unsigned->label(),
+                        DocumentSignatureMark::Physical->value => DocumentSignatureMark::Physical->label(),
+                        DocumentSignatureMark::Electronic->value => DocumentSignatureMark::Electronic->label(),
+                    ])
+                    ->native(false)
+                    ->placeholder('Awaiting e-signature')
+                    ->helperText('Unsigned, signed on paper, or signed electronically.')
+                    ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
 
                 DatePicker::make('valid_to')
                     ->label('Valid to')
@@ -329,6 +354,12 @@ class DocumentResource extends Resource
     {
         return $table
             ->columns([
+                Tables\Columns\TextColumn::make('uploaded_on')
+                    ->label('Uploaded')
+                    ->date()
+                    ->sortable()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('document_date')
                     ->label('Date')
                     ->date('Y-m-d')
@@ -1014,6 +1045,11 @@ class DocumentResource extends Resource
             ->send();
 
         return null;
+    }
+
+    public static function userCanEditDocumentDates(): bool
+    {
+        return auth()->user()?->isAdmin() ?? false;
     }
 
     public static function canViewAny(): bool

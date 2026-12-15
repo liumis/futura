@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Documents\Pages;
 
+use App\Enums\DocumentSignatureMark;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
@@ -11,6 +12,7 @@ use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Support\DocumentConfirmationActions;
+use App\Models\Document;
 use App\Services\DocumentConfirmationService;
 use Filament\Actions\Action;
 use Filament\Actions\RestoreAction;
@@ -55,13 +57,45 @@ class EditDocument extends EditRecord
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        if (blank($data['signature_mark'] ?? null) && $this->record instanceof Document) {
+            $mark = $this->record->signatureMark();
+            if ($mark !== DocumentSignatureMark::Awaiting) {
+                $data['signature_mark'] = $mark->value;
+            }
+        }
+
+        return $data;
+    }
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $data = $this->keepSignatureMark($data);
+
+        if (! DocumentResource::userCanEditDocumentDates()) {
+            unset($data['document_date'], $data['uploaded_on']);
+        }
+
         if ($this->record->isLocked()) {
+            if (! DocumentResource::userCanEditDocumentDates()) {
+                Notification::make()
+                    ->title('Document is locked')
+                    ->body('Approved documents cannot be edited.')
+                    ->warning()
+                    ->send();
+
+                $this->halt();
+            }
+
+            $dates = array_intersect_key($data, array_flip(['document_date', 'uploaded_on', 'signature_mark']));
+            if ($dates !== []) {
+                $this->record->update($dates);
+            }
+
             Notification::make()
-                ->title('Document is locked')
-                ->body('Approved documents cannot be edited.')
-                ->warning()
+                ->title('Document dates saved')
+                ->success()
                 ->send();
 
             $this->halt();
@@ -104,6 +138,24 @@ class EditDocument extends EditRecord
         }
 
         unset($data['file_path']);
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function keepSignatureMark(array $data): array
+    {
+        $mark = DocumentSignatureMark::tryFrom((string) ($data['signature_mark'] ?? ''));
+        if (! $mark instanceof DocumentSignatureMark || $mark === DocumentSignatureMark::Awaiting) {
+            unset($data['signature_mark']);
+
+            return $data;
+        }
+
+        $data['signature_mark'] = $mark->value;
 
         return $data;
     }

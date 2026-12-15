@@ -60,6 +60,8 @@ class Document extends Model
      */
     protected $fillable = [
         'document_date',
+        'uploaded_on',
+        'signature_mark',
         'valid_to',
         'confirmation_audience',
         'name',
@@ -88,6 +90,7 @@ class Document extends Model
     {
         return [
             'document_date' => 'date',
+            'uploaded_on' => 'date',
             'valid_to' => 'date',
             'confirmation_audience' => DocumentConfirmationAudience::class,
             'flag_approved' => 'boolean',
@@ -265,6 +268,7 @@ class Document extends Model
      */
     public function signatureMark(): DocumentSignatureMark
     {
+        $stored = DocumentSignatureMark::tryFrom((string) $this->signature_mark);
         $physical = false;
         $awaiting = false;
 
@@ -286,6 +290,10 @@ class Document extends Model
             if ($signing->isPending()) {
                 $awaiting = true;
             }
+        }
+
+        if ($stored instanceof DocumentSignatureMark && $stored !== DocumentSignatureMark::Awaiting) {
+            return $stored;
         }
 
         if ($physical) {
@@ -316,7 +324,11 @@ class Document extends Model
                         ->from('employee_contract_signings')
                         ->whereColumn('employee_contract_signings.document_id', $documentsTable.'.id')
                         ->where('employee_contract_signings.status', EmployeeContractSigningStatus::Completed->value);
-                });
+                })
+                ->orWhereIn($documentsTable.'.signature_mark', [
+                    DocumentSignatureMark::Physical->value,
+                    DocumentSignatureMark::Electronic->value,
+                ]);
         });
     }
 
@@ -336,6 +348,10 @@ class Document extends Model
                     ->from('employee_contract_signings')
                     ->whereColumn('employee_contract_signings.document_id', $documentsTable.'.id')
                     ->where('employee_contract_signings.status', EmployeeContractSigningStatus::Completed->value);
+            })
+            ->where(function (Builder $mark) use ($documentsTable): void {
+                $mark->whereNull($documentsTable.'.signature_mark')
+                    ->orWhere($documentsTable.'.signature_mark', DocumentSignatureMark::Unsigned->value);
             });
     }
 
@@ -827,7 +843,11 @@ class Document extends Model
         $signing = $this->documentSigning ?? $this->contractSigning;
 
         if ($signing === null) {
-            return [];
+            $mark = $this->signatureMark();
+
+            return $mark === DocumentSignatureMark::Physical || $mark === DocumentSignatureMark::Electronic
+                ? [$mark->label()]
+                : [];
         }
 
         if (! $signing->relationLoaded('signers')) {
