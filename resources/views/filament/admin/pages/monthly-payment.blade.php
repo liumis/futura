@@ -121,7 +121,7 @@
                                         type="button"
                                         wire:click="applyActualHoursToSalary({{ $index }})"
                                         class="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-300"
-                                        title="Prefill base salary = contract base × actual / plan hours (not saved until you click Save)"
+                                        title="Prefill base salary from working days, actual hours and confirmed leave (not saved until you click Save)"
                                     >
                                         Prefill from actual
                                         @if (filled($row['prorated_base_salary'] ?? null))

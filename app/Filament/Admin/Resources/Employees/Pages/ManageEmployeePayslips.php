@@ -2,20 +2,28 @@
 
 namespace App\Filament\Admin\Resources\Employees\Pages;
 
+use App\Enums\EmployeeMonthlyPaymentStatus;
 use App\Filament\Admin\Resources\Employees\EmployeeResource;
 use App\Models\Document;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
 use App\Services\EmployeePayslipDocumentGenerator;
+use App\Services\LithuanianPayrollCalculator;
+use App\Services\MonthlyAttendancePay;
+use App\Services\WorkTimeTimesheetPdfGenerator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 use Throwable;
 
@@ -50,6 +58,152 @@ class ManageEmployeePayslips extends ManageRelatedRecords
         }
 
         return $record;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('newPayment')
+                ->label('New payment')
+                ->icon('heroicon-o-plus')
+                ->modalHeading('New payment')
+                ->modalDescription('Calculated from the work schedule (working days and hours) and confirmed leave already entered for that month.')
+                ->modalSubmitActionLabel('Create payment')
+                ->fillForm(fn (): array => [
+                    'month' => $this->defaultNewPaymentMonth(),
+                ])
+                ->schema([
+                    Select::make('month')
+                        ->label('Month')
+                        ->options(WorkTimeTimesheetPdfGenerator::monthSelectOptions())
+                        ->required()
+                        ->native(false)
+                        ->searchable()
+                        ->live(),
+                    Placeholder::make('breakdown')
+                        ->label('Calculation')
+                        ->content(function (Get $get): HtmlString {
+                            $month = (string) $get('month');
+                            if (! preg_match('/^(\d{4})-(\d{2})$/', $month, $matches)) {
+                                return new HtmlString('Choose a month.');
+                            }
+
+                            return new HtmlString($this->paymentPreviewHtml((int) $matches[1], (int) $matches[2]));
+                        }),
+                ])
+                ->action(function (array $data): void {
+                    $month = (string) ($data['month'] ?? '');
+                    if (! preg_match('/^(\d{4})-(\d{2})$/', $month, $matches)) {
+                        return;
+                    }
+
+                    $created = $this->createPaymentFromAttendance((int) $matches[1], (int) $matches[2]);
+                    if ($created === null) {
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Payment created for '.$month)
+                        ->body($created)
+                        ->success()
+                        ->send();
+                }),
+        ];
+    }
+
+    private function defaultNewPaymentMonth(): string
+    {
+        $latest = EmployeeMonthlyPayment::query()
+            ->where('employee_id', $this->employee()->getKey())
+            ->orderByDesc('payment_date')
+            ->value('payment_date');
+
+        $month = $latest !== null
+            ? Carbon::parse((string) $latest)->startOfMonth()->addMonth()
+            : now()->startOfMonth();
+
+        if ($month->greaterThan(now()->startOfMonth())) {
+            $month = now()->startOfMonth();
+        }
+
+        return $month->format('Y-m');
+    }
+
+    private function paymentPreviewHtml(int $year, int $month): string
+    {
+        $existing = $this->paymentForMonth($year, $month);
+        if ($existing instanceof EmployeeMonthlyPayment) {
+            return 'A payment for this month already exists (gross '
+                .e(number_format((float) $existing->gross_amount, 2, '.', ''))
+                .').';
+        }
+
+        $pay = MonthlyAttendancePay::forEmployee($this->employee(), $year, $month);
+        $tax = app(LithuanianPayrollCalculator::class)->calculate(
+            round($pay['base_salary'] + (float) ($pay['bonus'] ?? 0), 2),
+            $this->employee(),
+            year: $year,
+        );
+
+        $lines = [
+            e($pay['summary']),
+            'Gross '.number_format($tax['gross'], 2, '.', '').' · net '.number_format($tax['net'], 2, '.', ''),
+        ];
+
+        if ($pay['bonus'] !== null) {
+            $lines[] = 'Bonus '.number_format($pay['bonus'], 2, '.', '');
+        }
+
+        return implode('<br>', $lines);
+    }
+
+    private function createPaymentFromAttendance(int $year, int $month): ?string
+    {
+        if ($this->paymentForMonth($year, $month) instanceof EmployeeMonthlyPayment) {
+            Notification::make()
+                ->title('A payment for this month already exists')
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
+        $employee = $this->employee();
+        $pay = MonthlyAttendancePay::forEmployee($employee, $year, $month);
+        $paymentDate = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $bonus = $pay['bonus'];
+        $calculator = app(LithuanianPayrollCalculator::class);
+        $gross = round($pay['base_salary'] + (float) ($bonus ?? 0), 2);
+        $tax = $calculator->calculate($gross, $employee, year: $year);
+
+        EmployeeMonthlyPayment::query()->create([
+            'employee_id' => $employee->getKey(),
+            'payment_date' => $paymentDate,
+            'base_salary' => $pay['base_salary'],
+            'bonus_payment' => $bonus,
+            'comment' => $pay['summary'],
+            'status' => EmployeeMonthlyPaymentStatus::Open,
+            'is_paid' => false,
+            'gross_amount' => $tax['gross'],
+            'npd_amount' => $tax['npd'],
+            'sodra_employee_amount' => $tax['sodra_employee'],
+            'sodra_employer_amount' => $tax['sodra_employer'],
+            'gpm_amount' => $tax['gpm'],
+            'net_amount' => $tax['net'],
+        ]);
+
+        return $pay['summary'];
+    }
+
+    private function paymentForMonth(int $year, int $month): ?EmployeeMonthlyPayment
+    {
+        $payment = EmployeeMonthlyPayment::query()
+            ->where('employee_id', $this->employee()->getKey())
+            ->whereYear('payment_date', $year)
+            ->whereMonth('payment_date', $month)
+            ->first();
+
+        return $payment instanceof EmployeeMonthlyPayment ? $payment : null;
     }
 
     public function table(Table $table): Table

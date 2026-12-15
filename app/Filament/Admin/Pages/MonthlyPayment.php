@@ -20,6 +20,7 @@ use App\Services\EmployeePaymentReportApprover;
 use App\Services\EmployeePayslipDocumentGenerator;
 use App\Services\HistoricalEmployeePayslipGenerator;
 use App\Services\LithuanianPayrollCalculator;
+use App\Services\MonthlyAttendancePay;
 use App\Services\PayrollAccrualJournalPdfGenerator;
 use App\Services\PayrollAuthoritySepaExporter;
 use App\Services\SepaPain001Exporter;
@@ -339,11 +340,17 @@ class MonthlyPayment extends Page implements HasForms
             ->sortBy(fn (EmployeeContract $contract): string => mb_strtolower($contract->employee->fullName()))
             ->values()
             ->map(function (EmployeeContract $contract) use ($existing, $year, $month): array {
+                $employee = $contract->employee;
+                if (! $employee instanceof Employee) {
+                    throw new \RuntimeException('Contract '.$contract->getKey().' has no employee.');
+                }
+
                 $payment = $existing->get($contract->employee_id);
                 $contractBase = (float) ($contract->base_salary ?? 0);
-                $baseSalary = $payment?->base_salary ?? $contract->base_salary;
-                $defaultBonus = $contract->default_bonus !== null
-                    ? $this->formatAmount($contract->default_bonus)
+                $suggestion = MonthlyAttendancePay::forEmployee($employee, $year, $month);
+                $baseSalary = $payment?->base_salary ?? $suggestion['base_salary'];
+                $defaultBonus = $suggestion['bonus'] !== null
+                    ? $this->formatAmount($suggestion['bonus'])
                     : '';
                 $schedule = WorkSchedule::monthSummaryForEmployee(
                     (int) $contract->employee_id,
@@ -351,11 +358,7 @@ class MonthlyPayment extends Page implements HasForms
                     $month,
                 );
                 $prorated = $schedule['has_schedule'] && $schedule['planned_hours'] > 0
-                    ? WorkSchedule::prorateSalary(
-                        $contractBase,
-                        $schedule['planned_hours'],
-                        $schedule['actual_hours'],
-                    )
+                    ? $suggestion['base_salary']
                     : null;
 
                 return [
@@ -399,7 +402,7 @@ class MonthlyPayment extends Page implements HasForms
         }
 
         Notification::make()
-            ->title('Base salary prefilled from actual hours')
+            ->title('Base salary prefilled from working days')
             ->body(sprintf(
                 '%s — review and click Save when ready.',
                 $prefilled,
@@ -420,7 +423,7 @@ class MonthlyPayment extends Page implements HasForms
 
         Notification::make()
             ->title($prefilled > 0
-                ? "Prefilled {$prefilled} base salaries from actual hours"
+                ? "Prefilled {$prefilled} base salaries from working days and leave"
                 : 'No unlocked rows with schedule hours to prefill')
             ->body($prefilled > 0 ? 'Review the values and click Save when ready.' : null)
             ->success()
@@ -428,7 +431,7 @@ class MonthlyPayment extends Page implements HasForms
     }
 
     /**
-     * Prefill a row's base salary from actual/plan hours without persisting.
+     * Prefill a row's base salary from the schedule and confirmed leave without persisting.
      */
     private function prefillRowBaseSalaryFromActualHours(int $index): ?string
     {
@@ -442,28 +445,24 @@ class MonthlyPayment extends Page implements HasForms
             return null;
         }
 
-        $contractBase = $this->parseAmount($row['contract_base_salary'] ?? null)
-            ?? $this->parseAmount($row['base_salary'] ?? null)
-            ?? 0;
+        $employee = Employee::query()->find((int) ($row['employee_id'] ?? 0));
+        if (! $employee instanceof Employee) {
+            return null;
+        }
 
-        $prorated = WorkSchedule::prorateSalary(
-            $contractBase,
-            (float) $row['planned_hours'],
-            (float) $row['actual_hours'],
+        $paymentDate = Carbon::parse((string) ($this->data['payment_date'] ?? now()));
+        $suggestion = MonthlyAttendancePay::forEmployee(
+            $employee,
+            (int) $paymentDate->year,
+            (int) $paymentDate->month,
         );
 
-        $formatted = $this->formatAmount($prorated);
+        $formatted = $this->formatAmount($suggestion['base_salary']);
         $rows = $this->rows;
         $rows[$index]['base_salary'] = $formatted;
         $this->rows = $rows;
 
-        return sprintf(
-            '%s h actual / %s h plan → %s%s',
-            number_format((float) $row['actual_hours'], 2),
-            number_format((float) $row['planned_hours'], 2),
-            $this->moneyPrefix(),
-            $formatted,
-        );
+        return $suggestion['summary'];
     }
 
     public function save(): void

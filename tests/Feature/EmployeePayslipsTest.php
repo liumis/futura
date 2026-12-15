@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\ActivityLogEvent;
+use App\Enums\EmployeeContractStatus;
 use App\Enums\EmployeeNpdType;
 use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\Employees\Pages\ManageEmployeePayslips;
@@ -10,12 +11,15 @@ use App\Models\ActivityLog;
 use App\Models\CompanySetting;
 use App\Models\Document;
 use App\Models\Employee;
+use App\Models\EmployeeContract;
 use App\Models\EmployeeMonthlyPayment;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Models\PayrollTaxSetting;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Models\WorkSchedule;
+use App\Models\WorkScheduleEntry;
 use App\Services\EmailTestMode;
 use App\Services\EmployeePayslipDocumentGenerator;
 use App\Services\EmployeePayslipPdfGenerator;
@@ -189,5 +193,67 @@ class EmployeePayslipsTest extends TestCase
         $payment = $this->payment->fresh();
         $this->assertSame('sent', $payment?->payslip_send_status);
         $this->assertSame((int) $admin->getKey(), (int) $payment?->payslip_sent_by);
+    }
+
+    public function test_new_payment_uses_working_days_and_confirmed_leave(): void
+    {
+        Role::findOrCreate('admin');
+        $admin = User::factory()->create(['email' => 'admin-new-payment@example.com']);
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        EmployeeContract::query()->create([
+            'employee_id' => $this->employee->getKey(),
+            'sign_date' => '2026-01-01',
+            'effective_date_from' => '2026-01-01',
+            'base_salary' => 1600,
+            'status' => EmployeeContractStatus::Signed,
+        ]);
+        $schedule = WorkSchedule::query()->create([
+            'employee_id' => $this->employee->getKey(),
+            'year' => 2026,
+            'month' => 12,
+        ]);
+        WorkScheduleEntry::query()->create([
+            'work_schedule_id' => $schedule->getKey(),
+            'work_date' => '2026-12-01',
+            'hours' => 8,
+            'actual_hours' => 8,
+            'is_not_working_day' => false,
+        ]);
+        WorkScheduleEntry::query()->create([
+            'work_schedule_id' => $schedule->getKey(),
+            'work_date' => '2026-12-02',
+            'hours' => 8,
+            'actual_hours' => 0,
+            'is_not_working_day' => false,
+        ]);
+        $annual = LeaveRequestType::query()->firstOrCreate(['name' => 'Kasmetinės atostogos']);
+        LeaveRequest::query()->create([
+            'employee_id' => $this->employee->getKey(),
+            'date_from' => '2026-12-02',
+            'date_to' => '2026-12-02',
+            'leave_request_type_id' => $annual->getKey(),
+            'payment_gross' => 50,
+            'status' => LeaveRequestStatus::Confirmed,
+        ]);
+
+        Livewire::test(ManageEmployeePayslips::class, ['record' => $this->employee->getKey()])
+            ->mountAction('newPayment')
+            ->fillForm(['month' => '2026-12'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $created = EmployeeMonthlyPayment::query()
+            ->where('employee_id', $this->employee->getKey())
+            ->whereDate('payment_date', '2026-12-31')
+            ->first();
+
+        $this->assertNotNull($created);
+        $this->assertEqualsWithDelta(850.0, (float) $created->base_salary, 0.001);
+        $this->assertEqualsWithDelta(850.0, (float) $created->gross_amount, 0.001);
+        $this->assertStringContainsString('1/2 working days', (string) $created->comment);
+        $this->assertSame(4000.0, (float) $this->payment->fresh()?->base_salary);
     }
 }
