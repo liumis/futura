@@ -9,6 +9,7 @@ use App\Models\LeaveRequestType;
 use App\Services\LeaveRequestConfirmer;
 use App\Services\LeaveRequestDocumentGenerator;
 use App\Services\LithuanianLeavePaymentCalculator;
+use App\Support\Money;
 use App\Support\ParentalLeaveRequestGuard;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -120,11 +121,15 @@ class CreateLeaveRequest extends CreateRecord
                     ]);
 
                     Notification::make()
-                        ->title('Payment (gross) calculated')
-                        ->body($result['message'])
+                        ->title('Payment calculated: '.Money::format((float) $result['gross']))
+                        ->body(filled($result['message'])
+                            ? (string) $result['message']
+                            : 'Payment (gross) was filled on this form.')
                         ->success()
+                        ->seconds(8)
                         ->send();
-                }),
+                })
+                ->successNotification(null),
         ];
     }
 

@@ -507,11 +507,15 @@ class LeaveRequestResource extends Resource
                         ])->save();
 
                         Notification::make()
-                            ->title('Payment (gross) calculated')
-                            ->body($result['message'])
+                            ->title('Payment calculated: '.Money::format((float) $result['gross']))
+                            ->body(filled($result['message'])
+                                ? (string) $result['message']
+                                : 'Payment (gross) was updated on this leave request.')
                             ->success()
+                            ->seconds(8)
                             ->send();
-                    }),
+                    })
+                    ->successNotification(null),
 
                 EditAction::make(),
             ])
