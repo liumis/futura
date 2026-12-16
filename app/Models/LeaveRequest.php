@@ -64,11 +64,17 @@ class LeaveRequest extends Model
             ->withTimestamps();
     }
 
+    /**
+     * @return BelongsTo<Document, $this>
+     */
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);
     }
 
+    /**
+     * @return BelongsTo<Document, $this>
+     */
     public function orderDocument(): BelongsTo
     {
         return $this->belongsTo(Document::class, 'order_document_id');

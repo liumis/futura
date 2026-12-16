@@ -59,14 +59,24 @@ class DocumentType extends Model
      */
     public function requiredSignerEnums(): array
     {
-        $raw = $this->required_signers ?? [];
+        $stored = $this->attributes['required_signers'] ?? null;
 
-        if (! is_array($raw) || $raw === []) {
+        if (is_string($stored) && $stored !== '') {
+            $decoded = json_decode($stored, true);
+            $items = is_array($decoded) ? $decoded : [];
+        } elseif (is_array($stored)) {
+            $items = $stored;
+        } else {
+            $casted = $this->getAttributeFromArray('required_signers');
+            $items = is_array($casted) ? $casted : [];
+        }
+
+        if ($items === []) {
             return [];
         }
 
         $signers = [];
-        foreach ($raw as $value) {
+        foreach ($items as $value) {
             if (! is_string($value) || $value === '') {
                 continue;
             }

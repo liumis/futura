@@ -100,6 +100,9 @@ class Document extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<DocumentType, $this>
+     */
     public function documentType(): BelongsTo
     {
         return $this->belongsTo(DocumentType::class);
@@ -158,9 +161,24 @@ class Document extends Model
         );
     }
 
+    public function documentDateString(): ?string
+    {
+        $rawDate = $this->document_date;
+
+        if ($rawDate instanceof \DateTimeInterface) {
+            return $rawDate->format('Y-m-d');
+        }
+
+        if (is_string($rawDate) && $rawDate !== '') {
+            return substr($rawDate, 0, 10);
+        }
+
+        return null;
+    }
+
     public function relatedDocumentsLabel(): string
     {
-        $date = $this->document_date?->format('Y-m-d') ?? '—';
+        $date = $this->documentDateString() ?? '—';
         $name = filled($this->name) ? (string) $this->name : 'Untitled';
         $type = $this->documentType?->name;
 

@@ -186,11 +186,14 @@ class IncompleteDocuments extends Page implements HasTable
                             return;
                         }
 
+                        /** @var Builder<Document> $documents */
+                        $documents = $query;
+
                         match ((string) $value) {
-                            'pending_approval' => $query->pendingApproval()->notPendingSigning(),
-                            'pending_signing' => $query->pendingSigning()->notPendingApproval(),
-                            'pending_both' => $query->pendingApproval()->pendingSigning(),
-                            'manual' => $query->notPendingApproval()->notPendingSigning(),
+                            'pending_approval' => $documents->pendingApproval()->notPendingSigning(),
+                            'pending_signing' => $documents->pendingSigning()->notPendingApproval(),
+                            'pending_both' => $documents->pendingApproval()->pendingSigning(),
+                            'manual' => $documents->notPendingApproval()->notPendingSigning(),
                             default => null,
                         };
                     }),

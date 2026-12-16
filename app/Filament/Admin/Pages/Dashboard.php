@@ -434,7 +434,7 @@ class Dashboard extends Page
                     'url' => DocumentResource::getUrl('edit', ['record' => $document]),
                     'badge' => $badge,
                     'note' => $document->documentType?->name ?? '—',
-                    'meta' => $document->document_date?->format('Y-m-d'),
+                    'meta' => $document->documentDateString(),
                     'pending' => true,
                 ];
             })

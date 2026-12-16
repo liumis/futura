@@ -274,10 +274,14 @@ class OvertimeRequestResource extends Resource
                     ->color('gray')
                     ->iconButton()
                     ->tooltip('View in calendar')
-                    ->url(fn (OvertimeRequest $record): string => AbsenceCalendar::urlForEmployee(
-                        $record->employee_id,
-                        $record->date,
-                    ))
+                    ->url(function (OvertimeRequest $record): string {
+                        $date = $record->getAttribute('date');
+
+                        return AbsenceCalendar::urlForEmployee(
+                            $record->employee_id,
+                            $date instanceof \DateTimeInterface || is_string($date) ? $date : null,
+                        );
+                    })
                     ->visible(fn (): bool => AbsenceCalendar::canAccess()),
                 EditAction::make(),
             ])
