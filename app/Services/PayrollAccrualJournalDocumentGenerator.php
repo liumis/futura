@@ -58,7 +58,7 @@ final class PayrollAccrualJournalDocumentGenerator
         $type = self::ensureDocumentTypeExists();
         $employeeSuffix = '';
         if ($employeeId !== null) {
-            $employeeName = $payments->first()?->employee?->fullName();
+            $employeeName = $payments->first()->employee?->fullName();
             $employeeSuffix = filled($employeeName) ? ' — '.$employeeName : ' — employee #'.$employeeId;
         }
         $documentName = sprintf(

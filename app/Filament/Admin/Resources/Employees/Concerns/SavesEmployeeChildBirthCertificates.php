@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\EmployeeChild;
 use App\Services\EmployeeChildBirthCertificateService;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 trait SavesEmployeeChildBirthCertificates
@@ -123,14 +124,32 @@ trait SavesEmployeeChildBirthCertificates
         }
 
         $matches = $employee->children
-            ->filter(fn (EmployeeChild $child): bool => $child->birthdate?->toDateString() === $birthdate)
+            ->filter(function (EmployeeChild $child) use ($birthdate): bool {
+                $value = $child->birthdate;
+
+                if ($value instanceof Carbon) {
+                    return $value->toDateString() === $birthdate;
+                }
+
+                return filled($value) && (string) $value === $birthdate;
+            })
             ->values();
 
         if ($matches->count() === 1) {
-            return $matches->first();
+            $only = $matches->first();
+
+            return $only instanceof EmployeeChild ? $only : null;
         }
 
-        return $matches->first(fn (EmployeeChild $child): bool => $child->birth_certificate_document_id === null)
-            ?? $matches->sortByDesc('id')->first();
+        $withoutCertificate = $matches->first(
+            fn (EmployeeChild $child): bool => $child->birth_certificate_document_id === null
+        );
+        if ($withoutCertificate instanceof EmployeeChild) {
+            return $withoutCertificate;
+        }
+
+        $latest = $matches->sortByDesc('id')->first();
+
+        return $latest instanceof EmployeeChild ? $latest : null;
     }
 }

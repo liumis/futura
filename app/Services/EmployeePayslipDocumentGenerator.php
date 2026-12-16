@@ -327,11 +327,6 @@ final class EmployeePayslipDocumentGenerator
         );
     }
 
-    private static function emailBody(string $employeeName, string $period): string
-    {
-        return PayslipEmailTemplate::render($employeeName, $period)['body'];
-    }
-
     /**
      * @return array{sent: bool, status: string, message: string|null}
      */

@@ -172,8 +172,8 @@ final class AbsenceCalendarPeriodSummary
         $used = 0.0;
 
         foreach ($query->get(['date_from', 'date_to']) as $leave) {
-            $start = $leave->date_from->copy()->startOfDay()->max($from);
-            $end = $leave->date_to->copy()->startOfDay()->min($to);
+            $start = Carbon::parse($leave->date_from)->startOfDay()->max($from);
+            $end = Carbon::parse($leave->date_to)->startOfDay()->min($to);
 
             if ($end->lt($start)) {
                 continue;
@@ -215,8 +215,8 @@ final class AbsenceCalendarPeriodSummary
                 continue;
             }
 
-            $start = $trip->date_from->copy()->startOfDay()->max($from);
-            $end = $trip->date_to->copy()->startOfDay()->min($to);
+            $start = Carbon::parse($trip->date_from)->startOfDay()->max($from);
+            $end = Carbon::parse($trip->date_to)->startOfDay()->min($to);
 
             if ($end->lt($start)) {
                 continue;

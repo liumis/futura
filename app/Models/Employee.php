@@ -249,6 +249,9 @@ class Employee extends Model
         return $this->hasMany(EmployeeMonthlyPayment::class);
     }
 
+    /**
+     * @return HasMany<EmployeeChild, $this>
+     */
     public function children(): HasMany
     {
         return $this->hasMany(EmployeeChild::class)->orderBy('birthdate');

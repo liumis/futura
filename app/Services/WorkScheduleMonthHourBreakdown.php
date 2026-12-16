@@ -6,6 +6,7 @@ use App\Enums\BusinessTripRequestStatus;
 use App\Enums\LeaveRequestStatus;
 use App\Models\BusinessTripRequest;
 use App\Models\LeaveRequest;
+use App\Models\LeaveRequestType;
 use App\Models\WorkSchedule;
 use App\Models\WorkScheduleEntry;
 use Illuminate\Support\Carbon;
@@ -83,7 +84,7 @@ final class WorkScheduleMonthHourBreakdown
                 continue;
             }
 
-            $date = $entry->work_date->copy()->startOfDay();
+            $date = Carbon::parse($entry->work_date)->startOfDay();
             $kind = self::kindForDate($date, $leaves, $trips);
 
             match ($kind) {
@@ -135,11 +136,12 @@ final class WorkScheduleMonthHourBreakdown
     protected static function kindForDate(Carbon $date, Collection $leaves, Collection $trips): ?string
     {
         foreach ($leaves as $leave) {
-            if ($date->lt($leave->date_from->copy()->startOfDay()) || $date->gt($leave->date_to->copy()->startOfDay())) {
+            if ($date->lt(Carbon::parse($leave->date_from)->startOfDay()) || $date->gt(Carbon::parse($leave->date_to)->startOfDay())) {
                 continue;
             }
 
-            $name = (string) ($leave->leaveRequestType?->name ?? '');
+            $type = $leave->leaveRequestType;
+            $name = $type instanceof LeaveRequestType ? (string) $type->name : '';
 
             if ($name === AnnualLeaveCalculator::ANNUAL_LEAVE_TYPE_NAME) {
                 return self::KIND_VACATION;
@@ -163,7 +165,7 @@ final class WorkScheduleMonthHourBreakdown
                 continue;
             }
 
-            if ($date->lt($trip->date_from->copy()->startOfDay()) || $date->gt($trip->date_to->copy()->startOfDay())) {
+            if ($date->lt(Carbon::parse($trip->date_from)->startOfDay()) || $date->gt(Carbon::parse($trip->date_to)->startOfDay())) {
                 continue;
             }
 
