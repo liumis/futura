@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\DocumentTypes;
 
+use App\Enums\DocumentTypeRequiredSigner;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\DocumentType;
 use BackedEnum;
@@ -60,6 +61,26 @@ class DocumentTypeResource extends Resource
                     ->default(false)
                     ->visible(fn (Get $get): bool => ((int) ($get('periodical_signature_months') ?? 0)) > 0)
                     ->helperText('User must upload a copy or photo when confirming (e.g. medical check certificate).'),
+
+                Forms\Components\Toggle::make('signature_required')
+                    ->label('Signature required')
+                    ->default(false)
+                    ->live()
+                    ->helperText('Documents of this type should be signed. Workflow enforcement comes later.'),
+
+                Forms\Components\Select::make('required_signers')
+                    ->label('Whose signature is required')
+                    ->options(DocumentTypeRequiredSigner::options())
+                    ->multiple()
+                    ->native(false)
+                    ->searchable()
+                    ->visible(fn (Get $get): bool => (bool) $get('signature_required'))
+                    ->helperText('Document author (employee), accountant, and/or manager.'),
+
+                Forms\Components\Toggle::make('approval_required')
+                    ->label('Approval required')
+                    ->default(false)
+                    ->helperText('Documents of this type need visa/approval before completion. Workflow enforcement comes later.'),
             ]);
     }
 
@@ -91,6 +112,28 @@ class DocumentTypeResource extends Resource
 
                 Tables\Columns\IconColumn::make('confirmation_attachment_required')
                     ->label('Upload on confirm')
+                    ->boolean()
+                    ->alignCenter()
+                    ->toggleable(),
+
+                Tables\Columns\IconColumn::make('signature_required')
+                    ->label('Signature')
+                    ->boolean()
+                    ->alignCenter()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('required_signers')
+                    ->label('Signers')
+                    ->formatStateUsing(function (DocumentType $record): string {
+                        $labels = $record->requiredSignerLabels();
+
+                        return $labels === [] ? '—' : implode(', ', $labels);
+                    })
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                Tables\Columns\IconColumn::make('approval_required')
+                    ->label('Approval')
                     ->boolean()
                     ->alignCenter()
                     ->toggleable(),

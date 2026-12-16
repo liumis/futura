@@ -130,6 +130,72 @@ class DocumentResource extends Resource
                     ->native(false)
                     ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false),
 
+                Forms\Components\Select::make('relatedDocuments')
+                    ->label('Related documents')
+                    ->relationship(
+                        name: 'relatedDocuments',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: function (Builder $query, ?Document $record): Builder {
+                            $query->with('documentType')->orderByDesc('document_date')->orderBy('name');
+
+                            if ($record?->getKey() !== null) {
+                                $query->whereKeyNot($record->getKey());
+                            }
+
+                            return $query;
+                        },
+                    )
+                    ->getOptionLabelFromRecordUsing(fn (Document $document): string => $document->relatedDocumentsLabel())
+                    ->multiple()
+                    ->searchable()
+                    ->getSearchResultsUsing(function (string $search, Component $livewire): array {
+                        $term = trim($search);
+                        if (mb_strlen($term) < 1) {
+                            return [];
+                        }
+
+                        $record = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null;
+                        $excludeId = $record instanceof Document ? $record->getKey() : null;
+
+                        return Document::query()
+                            ->with('documentType')
+                            ->when(
+                                filled($excludeId),
+                                fn (Builder $query): Builder => $query->whereKeyNot($excludeId),
+                            )
+                            ->where(function (Builder $query) use ($term): void {
+                                $like = '%'.$term.'%';
+                                $query
+                                    ->where('name', 'like', $like)
+                                    ->orWhereHas(
+                                        'documentType',
+                                        fn (Builder $types): Builder => $types->where('name', 'like', $like),
+                                    );
+                            })
+                            ->orderByDesc('document_date')
+                            ->orderBy('name')
+                            ->limit(50)
+                            ->get()
+                            ->mapWithKeys(fn (Document $document): array => [
+                                (string) $document->getKey() => $document->relatedDocumentsLabel(),
+                            ])
+                            ->all();
+                    })
+                    ->getOptionLabelsUsing(function (array $values): array {
+                        return Document::query()
+                            ->with('documentType')
+                            ->whereIn('id', $values)
+                            ->get()
+                            ->mapWithKeys(fn (Document $document): array => [
+                                (string) $document->getKey() => $document->relatedDocumentsLabel(),
+                            ])
+                            ->all();
+                    })
+                    ->preload(false)
+                    ->native(false)
+                    ->helperText('Search existing documents by name or type.')
+                    ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false),
+
                 Forms\Components\Select::make('watchers')
                     ->label('Notify watchers about expiration')
                     ->relationship('watchers', 'name')

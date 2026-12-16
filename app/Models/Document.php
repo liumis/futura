@@ -143,6 +143,32 @@ class Document extends Model
         return $this->belongsToMany(User::class, 'document_confirmation_users');
     }
 
+    /**
+     * Other documents linked from this record (admin “Related documents”).
+     *
+     * Pivot table: document_relations (document_id, related_document_id)
+     */
+    public function relatedDocuments(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            self::class,
+            'document_relations',
+            'document_id',
+            'related_document_id',
+        );
+    }
+
+    public function relatedDocumentsLabel(): string
+    {
+        $date = $this->document_date?->format('Y-m-d') ?? '—';
+        $name = filled($this->name) ? (string) $this->name : 'Untitled';
+        $type = $this->documentType?->name;
+
+        return filled($type)
+            ? "{$date} · {$name} · {$type}"
+            : "{$date} · {$name}";
+    }
+
     public function isAssignedToCustomer(?User $user): bool
     {
         if ($user === null || ! $user->hasRole(User::ROLE_CUSTOMER)) {
@@ -410,7 +436,10 @@ class Document extends Model
             ->where('flag_approved', false)
             ->where(function (Builder $pending): void {
                 $pending
-                    ->whereHas('approvers', fn (Builder $approvers): Builder => $approvers->wherePivotNull('approved_at'))
+                    ->whereHas(
+                        'approvers',
+                        fn (Builder $approvers): Builder => $approvers->whereNull('document_approvers.approved_at'),
+                    )
                     ->orWhereHas('paymentReport.pendingApprovers')
                     ->orWhereHas('dividendPaymentReport.pendingApprovers');
             });
@@ -423,7 +452,10 @@ class Document extends Model
                 ->where('flag_approved', true)
                 ->orWhere(function (Builder $idle): void {
                     $idle
-                        ->whereDoesntHave('approvers', fn (Builder $approvers): Builder => $approvers->wherePivotNull('approved_at'))
+                        ->whereDoesntHave(
+                            'approvers',
+                            fn (Builder $approvers): Builder => $approvers->whereNull('document_approvers.approved_at'),
+                        )
                         ->whereDoesntHave('paymentReport.pendingApprovers')
                         ->whereDoesntHave('dividendPaymentReport.pendingApprovers');
                 });

@@ -7,14 +7,21 @@ use App\Filament\Admin\Resources\Documents\DocumentCloneAction;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
 use App\Models\Document;
+use App\Models\DocumentType;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class IncompleteDocuments extends Page implements HasTable
@@ -90,7 +97,19 @@ class IncompleteDocuments extends Page implements HasTable
                     ->label('Status')
                     ->badge()
                     ->color(fn (Document $record): string => $record->pendingApproverLabels() !== [] ? 'warning' : 'gray')
-                    ->getStateUsing(fn (Document $record): string => $record->statusLabel()),
+                    ->getStateUsing(fn (Document $record): string => $record->statusLabel())
+                    ->tooltip(function (Document $record): ?string {
+                        $summary = $record->missingApprovalSummary();
+                        if ($summary === '—' || $summary === '') {
+                            return null;
+                        }
+
+                        $pending = $record->pendingApproverLabels();
+
+                        return $pending !== []
+                            ? 'Missing approval from: '.implode(', ', $pending)
+                            : 'Awaiting: '.$summary;
+                    }),
 
                 Tables\Columns\TextColumn::make('missing_approval')
                     ->label('Awaiting approval from')
@@ -114,6 +133,9 @@ class IncompleteDocuments extends Page implements HasTable
 
                         return null;
                     })
+                    ->tooltip(fn (Document $record): ?string => ($labels = $record->pendingApproverLabels()) !== []
+                        ? 'Missing approval from: '.implode(', ', $labels)
+                        : null)
                     ->badge(fn (Document $record): bool => $record->pendingApproverLabels() !== [])
                     ->color('warning')
                     ->wrap(),
@@ -138,6 +160,126 @@ class IncompleteDocuments extends Page implements HasTable
                     ->openUrlInNewTab()
                     ->placeholder('—'),
             ])
+            ->filters([
+                SelectFilter::make('document_type_id')
+                    ->label('Document type')
+                    ->options(fn (): array => DocumentType::query()
+                        ->orderBy('name')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->searchable()
+                    ->preload()
+                    ->native(false),
+
+                SelectFilter::make('workflow_status')
+                    ->label('Status')
+                    ->options([
+                        'pending_approval' => 'Awaiting confirmation',
+                        'pending_signing' => 'Awaiting signatures',
+                        'pending_both' => 'Awaiting approvals & signatures',
+                        'manual' => 'Awaiting approval / signature',
+                    ])
+                    ->native(false)
+                    ->query(function (Builder $query, array $data): void {
+                        $value = $data['value'] ?? null;
+                        if (! filled($value)) {
+                            return;
+                        }
+
+                        match ((string) $value) {
+                            'pending_approval' => $query->pendingApproval()->notPendingSigning(),
+                            'pending_signing' => $query->pendingSigning()->notPendingApproval(),
+                            'pending_both' => $query->pendingApproval()->pendingSigning(),
+                            'manual' => $query->notPendingApproval()->notPendingSigning(),
+                            default => null,
+                        };
+                    }),
+
+                SelectFilter::make('user_uploaded_id')
+                    ->label('Author')
+                    ->options(function (): array {
+                        $ids = Document::query()
+                            ->incomplete()
+                            ->whereNotNull('user_uploaded_id')
+                            ->distinct()
+                            ->pluck('user_uploaded_id');
+
+                        if ($ids->isEmpty()) {
+                            return [];
+                        }
+
+                        return User::query()
+                            ->whereIn('id', $ids)
+                            ->orderBy('surname')
+                            ->orderBy('name')
+                            ->get()
+                            ->mapWithKeys(fn (User $user): array => [
+                                $user->getKey() => $user->fullName() !== ''
+                                    ? $user->fullName()
+                                    : (string) ($user->email ?? 'User #'.$user->getKey()),
+                            ])
+                            ->all();
+                    })
+                    ->searchable()
+                    ->preload()
+                    ->native(false),
+
+                Filter::make('document_date')
+                    ->label('Date')
+                    ->schema([
+                        DatePicker::make('on')
+                            ->label('Exact date')
+                            ->native(false),
+                    ])
+                    ->query(function (Builder $query, array $data): void {
+                        if (! filled($data['on'] ?? null)) {
+                            return;
+                        }
+
+                        $query->whereDate('document_date', $data['on']);
+                    })
+                    ->indicateUsing(function (array $data): array {
+                        if (! filled($data['on'] ?? null)) {
+                            return [];
+                        }
+
+                        return ['Date: '.$data['on']];
+                    }),
+
+                Filter::make('document_date_range')
+                    ->label('Date range')
+                    ->schema([
+                        DatePicker::make('from')
+                            ->label('From')
+                            ->native(false),
+                        DatePicker::make('until')
+                            ->label('Until')
+                            ->native(false),
+                    ])
+                    ->columns(2)
+                    ->query(function (Builder $query, array $data): void {
+                        if (filled($data['from'] ?? null)) {
+                            $query->whereDate('document_date', '>=', $data['from']);
+                        }
+
+                        if (filled($data['until'] ?? null)) {
+                            $query->whereDate('document_date', '<=', $data['until']);
+                        }
+                    })
+                    ->indicateUsing(function (array $data): array {
+                        $bits = [];
+                        if (filled($data['from'] ?? null)) {
+                            $bits[] = 'from '.$data['from'];
+                        }
+                        if (filled($data['until'] ?? null)) {
+                            $bits[] = 'until '.$data['until'];
+                        }
+
+                        return $bits === [] ? [] : ['Date range: '.implode(' ', $bits)];
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(3)
+            ->deferFilters(false)
             ->defaultSort('document_date', 'desc')
             ->emptyStateHeading('No incomplete documents')
             ->emptyStateDescription('Documents waiting for approval or signature will appear here.')

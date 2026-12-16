@@ -2,11 +2,28 @@
 
 namespace App\Models;
 
+use App\Enums\DocumentTypeRequiredSigner;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class DocumentType extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (DocumentType $type): void {
+            if (! Schema::hasColumn($type->getTable(), 'required_signers')) {
+                unset($type->attributes['required_signers'], $type->attributes['signature_required'], $type->attributes['approval_required']);
+
+                return;
+            }
+
+            if (! $type->signature_required) {
+                $type->attributes['required_signers'] = null;
+            }
+        });
+    }
+
     /**
      * @var list<string>
      */
@@ -16,6 +33,9 @@ class DocumentType extends Model
         'periodical_signature_needed',
         'periodical_signature_months',
         'confirmation_attachment_required',
+        'signature_required',
+        'approval_required',
+        'required_signers',
     ];
 
     /**
@@ -28,7 +48,47 @@ class DocumentType extends Model
             'periodical_signature_needed' => 'boolean',
             'periodical_signature_months' => 'integer',
             'confirmation_attachment_required' => 'boolean',
+            'signature_required' => 'boolean',
+            'approval_required' => 'boolean',
+            'required_signers' => 'array',
         ];
+    }
+
+    /**
+     * @return list<DocumentTypeRequiredSigner>
+     */
+    public function requiredSignerEnums(): array
+    {
+        $raw = $this->required_signers ?? [];
+
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+
+        $signers = [];
+        foreach ($raw as $value) {
+            if (! is_string($value) || $value === '') {
+                continue;
+            }
+
+            $signer = DocumentTypeRequiredSigner::tryFrom($value);
+            if ($signer !== null) {
+                $signers[] = $signer;
+            }
+        }
+
+        return $signers;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function requiredSignerLabels(): array
+    {
+        return array_map(
+            fn (DocumentTypeRequiredSigner $signer): string => $signer->label(),
+            $this->requiredSignerEnums(),
+        );
     }
 
     /**
@@ -50,6 +110,51 @@ class DocumentType extends Model
         if ($value === 0) {
             $this->attributes['confirmation_attachment_required'] = false;
         }
+    }
+
+    public function setSignatureRequiredAttribute(mixed $value): void
+    {
+        $required = (bool) $value;
+        $this->attributes['signature_required'] = $required;
+
+        if (! $required && Schema::hasColumn($this->getTable(), 'required_signers')) {
+            $this->attributes['required_signers'] = null;
+        }
+    }
+
+    public function setRequiredSignersAttribute(mixed $value): void
+    {
+        if (! Schema::hasColumn($this->getTable(), 'required_signers')) {
+            return;
+        }
+
+        if (! is_array($value) || $value === []) {
+            $this->attributes['required_signers'] = null;
+
+            return;
+        }
+
+        $normalized = [];
+        foreach ($value as $item) {
+            $raw = $item instanceof DocumentTypeRequiredSigner
+                ? $item->value
+                : (is_string($item) ? $item : null);
+
+            if ($raw === null || $raw === '') {
+                continue;
+            }
+
+            if (DocumentTypeRequiredSigner::tryFrom($raw) === null) {
+                continue;
+            }
+
+            $normalized[] = $raw;
+        }
+
+        $normalized = array_values(array_unique($normalized));
+        $this->attributes['required_signers'] = $normalized === []
+            ? null
+            : json_encode($normalized);
     }
 
     public function documents(): HasMany
