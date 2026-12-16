@@ -116,9 +116,12 @@ class ListDocuments extends ListRecords
     public function typeFilterOptions(): array
     {
         return DocumentType::query()
+            ->withCount('documents')
             ->orderBy('name')
-            ->pluck('name', 'id')
-            ->mapWithKeys(fn (string $name, int|string $id): array => [(int) $id => $name])
+            ->get(['id', 'name'])
+            ->mapWithKeys(fn (DocumentType $type): array => [
+                (int) $type->getKey() => $type->name.' ('.(int) $type->documents_count.')',
+            ])
             ->all();
     }
 

@@ -49,6 +49,8 @@ class DocumentListFiltersTest extends TestCase
             ->assertSee('Type')
             ->assertSee('From')
             ->assertSee('Until')
+            ->assertSee('Contract (1)')
+            ->assertSee('Order (1)')
             ->assertDontSee('customers_count')
             ->assertCanSeeTableRecords([$deividasContract, $kristinaOrder])
             ->set('authorId', (string) $author->getKey())
