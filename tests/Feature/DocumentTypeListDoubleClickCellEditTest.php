@@ -48,7 +48,7 @@ class DocumentTypeListDoubleClickCellEditTest extends TestCase
         $type = DocumentType::query()->create([
             'name' => 'Atostogų prašymas',
             'signature_required' => true,
-            'approval_required' => true,
+            'approval_required' => false,
             'required_signers' => [
                 DocumentTypeRequiredSigner::Employee->value,
                 DocumentTypeRequiredSigner::Manager->value,
@@ -102,13 +102,17 @@ class DocumentTypeListDoubleClickCellEditTest extends TestCase
         );
 
         Livewire::test(ListDocumentTypes::class)
-            ->call('updateTableColumnState', 'approval_required', (string) $type->getKey(), false)
             ->call('updateTableColumnState', 'signature_required', (string) $type->getKey(), false)
             ->assertSuccessful();
 
-        $this->assertFalse((bool) $type->fresh()?->approval_required);
         $this->assertFalse((bool) $type->fresh()?->signature_required);
-        $this->assertNull($type->fresh()?->required_signers);
+        $this->assertSame(
+            [
+                DocumentTypeRequiredSigner::Employee->value,
+                DocumentTypeRequiredSigner::Accountant->value,
+            ],
+            $type->fresh()?->required_signers,
+        );
     }
 
     public function test_documents_count_links_to_documents_list_filtered_by_type(): void

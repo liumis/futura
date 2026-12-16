@@ -73,10 +73,10 @@ class ListDocumentTypes extends ListRecords
                 },
             ],
             'required_signers' => [
-                'label' => 'Signers',
-                'description' => 'Who must sign documents of this type.',
+                'label' => 'People',
+                'description' => 'Who must sign or approve, depending on Signature / Approval.',
                 'form' => fn (): CheckboxList => CheckboxList::make('value')
-                    ->label('Whose signature is required')
+                    ->label('Required people')
                     ->options(DocumentTypeRequiredSigner::options())
                     ->columns(1)
                     ->bulkToggleable(),
@@ -86,7 +86,7 @@ class ListDocumentTypes extends ListRecords
                         $record->requiredSignerEnums(),
                     ),
                 )),
-                'can' => fn (DocumentType $record): bool => (bool) $record->signature_required,
+                'can' => fn (DocumentType $record): bool => $record->requiresAssignedPeople(),
                 'save' => function (DocumentType $record, mixed $value): void {
                     $raw = is_array($value) ? $value : [];
                     if ($raw !== [] && ! array_is_list($raw)) {

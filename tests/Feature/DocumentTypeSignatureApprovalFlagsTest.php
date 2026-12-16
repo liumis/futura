@@ -21,15 +21,17 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         $pvm = DocumentType::query()->create(['name' => 'PVM deklaracija']);
         $leave = DocumentType::query()->create(['name' => 'Atostogų prašymas']);
         $invoice = DocumentType::query()->create(['name' => 'Pardavimo sąskaita']);
+        $purchase = DocumentType::query()->create(['name' => 'Pirkimo sąskaita']);
 
         $this->applyMigrationNameDefaults();
 
         $pvm->refresh();
         $leave->refresh();
         $invoice->refresh();
+        $purchase->refresh();
 
         $this->assertTrue($pvm->signature_required);
-        $this->assertTrue($pvm->approval_required);
+        $this->assertFalse($pvm->approval_required);
         $this->assertSame(
             [
                 DocumentTypeRequiredSigner::Accountant->value,
@@ -39,7 +41,7 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         );
 
         $this->assertTrue($leave->signature_required);
-        $this->assertTrue($leave->approval_required);
+        $this->assertFalse($leave->approval_required);
         $this->assertSame(
             [
                 DocumentTypeRequiredSigner::Employee->value,
@@ -51,9 +53,16 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         $this->assertFalse($invoice->signature_required);
         $this->assertFalse($invoice->approval_required);
         $this->assertNull($invoice->required_signers);
+
+        $this->assertFalse($purchase->signature_required);
+        $this->assertTrue($purchase->approval_required);
+        $this->assertSame(
+            [DocumentTypeRequiredSigner::Accountant->value],
+            $purchase->required_signers,
+        );
     }
 
-    public function test_edit_form_saves_signature_approval_and_required_signers(): void
+    public function test_edit_form_saves_people_for_signature_and_rejects_combined_approval(): void
     {
         Role::findOrCreate('admin', 'web');
         $admin = User::factory()->create();
@@ -75,7 +84,7 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
             ->fillForm([
                 'signature_required' => true,
             ])
-            ->assertSee('Whose signature is required')
+            ->assertSee('Required people')
             ->fillForm([
                 'approval_required' => true,
                 'required_signers' => [
@@ -88,7 +97,7 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
 
         $type->refresh();
         $this->assertTrue($type->signature_required);
-        $this->assertTrue($type->approval_required);
+        $this->assertFalse($type->approval_required);
         $this->assertSame(
             [
                 DocumentTypeRequiredSigner::Employee->value,
@@ -96,13 +105,9 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
             ],
             $type->required_signers,
         );
-        $this->assertSame(
-            ['Document author (employee)', 'Manager'],
-            $type->requiredSignerLabels(),
-        );
     }
 
-    public function test_turning_off_signature_clears_required_signers(): void
+    public function test_turning_off_signature_keeps_required_people(): void
     {
         $type = DocumentType::query()->create([
             'name' => 'Temp',
@@ -115,7 +120,28 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         $type->update(['signature_required' => false]);
 
         $this->assertFalse($type->fresh()->signature_required);
-        $this->assertNull($type->fresh()->required_signers);
+        $this->assertSame(
+            [DocumentTypeRequiredSigner::Accountant->value],
+            $type->fresh()->required_signers,
+        );
+    }
+
+    public function test_enabling_signature_clears_approval_and_approval_cannot_override_signature(): void
+    {
+        $type = DocumentType::query()->create([
+            'name' => 'Exclusive',
+            'signature_required' => false,
+            'approval_required' => true,
+            'required_signers' => [DocumentTypeRequiredSigner::Manager->value],
+        ]);
+
+        $type->update(['signature_required' => true]);
+        $this->assertTrue($type->fresh()->signature_required);
+        $this->assertFalse($type->fresh()->approval_required);
+
+        $type->update(['approval_required' => true]);
+        $this->assertTrue($type->fresh()->signature_required);
+        $this->assertFalse($type->fresh()->approval_required);
     }
 
     private function applyMigrationNameDefaults(): void

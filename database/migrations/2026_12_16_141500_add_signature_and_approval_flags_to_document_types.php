@@ -76,7 +76,8 @@ return new class extends Migration
             'balansas',
             'banko išrašas',
         ])) {
-            return [true, true, ['accountant', 'manager']];
+            // Signature and approval are mutually exclusive; prefer signature.
+            return [true, false, ['accountant', 'manager']];
         }
 
         // Employment / HR contracts: employee + manager.
@@ -86,7 +87,7 @@ return new class extends Migration
             'employee contract termination',
             'akcijų sertifikatas',
         ])) {
-            return [true, true, ['employee', 'manager']];
+            return [true, false, ['employee', 'manager']];
         }
 
         // Commercial contracts / NDA: manager (+ accountant for purchase).
@@ -102,15 +103,15 @@ return new class extends Migration
                 ? ['accountant', 'manager']
                 : ['manager'];
 
-            return [true, true, $signers];
+            return [true, false, $signers];
         }
 
-        // Orders / shareholder decisions: manager signature + approval.
+        // Orders / shareholder decisions: manager signature.
         if ($this->matchesAny($normalized, [
             'įsakymas',
             'akcininkų sprendimas',
         ])) {
-            return [true, true, ['manager']];
+            return [true, false, ['manager']];
         }
 
         // Employee requests / leave / trip / remote: author + manager.
@@ -126,15 +127,15 @@ return new class extends Migration
             'komandiruotė',
             'darbas nuotoliu',
         ])) {
-            return [true, true, ['employee', 'manager']];
+            return [true, false, ['employee', 'manager']];
         }
 
-        // Purchase invoices: accountant visa; sales invoices usually no sign workflow.
+        // Purchase invoices: accountant approval (no signature).
         if ($this->matchesAny($normalized, [
             'pirkimo sąskaita',
             'kreditinė sąskaita',
         ])) {
-            return [false, true, []];
+            return [false, true, ['accountant']];
         }
 
         if ($this->matchesAny($normalized, [
@@ -144,16 +145,16 @@ return new class extends Migration
             return [false, false, []];
         }
 
-        // Safety / other: keep signature + manager by default (safer than empty).
+        // Safety / other: manager signature by default.
         if ($this->matchesAny($normalized, [
             'priešgaisrinės',
             'kita',
         ])) {
-            return [true, true, ['manager']];
+            return [true, false, ['manager']];
         }
 
-        // Unknown types: approval + manager signature so admin starts with usable defaults.
-        return [true, true, ['manager']];
+        // Unknown types: manager signature so admin starts with usable defaults.
+        return [true, false, ['manager']];
     }
 
     /**

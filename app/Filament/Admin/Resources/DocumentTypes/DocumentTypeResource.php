@@ -68,21 +68,32 @@ class DocumentTypeResource extends Resource
                     ->label('Signature required')
                     ->default(false)
                     ->live()
-                    ->helperText('Documents of this type should be signed. Workflow enforcement comes later.'),
-
-                Forms\Components\Select::make('required_signers')
-                    ->label('Whose signature is required')
-                    ->options(DocumentTypeRequiredSigner::options())
-                    ->multiple()
-                    ->native(false)
-                    ->searchable()
-                    ->visible(fn (Get $get): bool => (bool) $get('signature_required'))
-                    ->helperText('Document author (employee), accountant, and/or manager.'),
+                    ->afterStateUpdated(function ($state, callable $set): void {
+                        if ($state) {
+                            $set('approval_required', false);
+                        }
+                    })
+                    ->helperText('Documents of this type must be signed. Cannot be combined with approval — signature wins.'),
 
                 Forms\Components\Toggle::make('approval_required')
                     ->label('Approval required')
                     ->default(false)
-                    ->helperText('Documents of this type need visa/approval before completion. Workflow enforcement comes later.'),
+                    ->live()
+                    ->afterStateUpdated(function ($state, callable $set, Get $get): void {
+                        if ($state && $get('signature_required')) {
+                            $set('approval_required', false);
+                        }
+                    })
+                    ->helperText('Documents of this type need visa/approval. Disabled automatically when signature is on.'),
+
+                Forms\Components\Select::make('required_signers')
+                    ->label('Required people')
+                    ->options(DocumentTypeRequiredSigner::options())
+                    ->multiple()
+                    ->native(false)
+                    ->searchable()
+                    ->visible(fn (Get $get): bool => (bool) $get('signature_required') || (bool) $get('approval_required'))
+                    ->helperText('Who must sign or approve, depending on which flag is enabled above.'),
             ]);
     }
 
@@ -146,11 +157,20 @@ class DocumentTypeResource extends Resource
                 Tables\Columns\ToggleColumn::make('signature_required')
                     ->label('Signature')
                     ->alignCenter()
+                    ->updateStateUsing(function (DocumentType $record, mixed $state): bool {
+                        $enabled = (bool) $state;
+                        $record->update([
+                            'signature_required' => $enabled,
+                            // Mutator/saving clears approval when signature is on.
+                        ]);
+
+                        return (bool) $record->fresh()?->signature_required;
+                    })
                     ->toggleable(),
 
                 DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('required_signers_label')
-                        ->label('Signers')
+                        ->label('People')
                         ->getStateUsing(function (DocumentType $record): string {
                             $labels = array_values(array_unique($record->requiredSignerLabels()));
 
@@ -160,13 +180,21 @@ class DocumentTypeResource extends Resource
                         ->wrap()
                         ->toggleable(),
                     'required_signers',
-                    when: fn (DocumentType $record): bool => (bool) $record->signature_required,
-                    title: 'Double-click to edit signers',
+                    when: fn (DocumentType $record): bool => $record->requiresAssignedPeople(),
+                    title: 'Double-click to edit required people',
                 ),
 
                 Tables\Columns\ToggleColumn::make('approval_required')
                     ->label('Approval')
                     ->alignCenter()
+                    ->updateStateUsing(function (DocumentType $record, mixed $state): bool {
+                        $enabled = (bool) $state;
+                        $record->update([
+                            'approval_required' => $enabled,
+                        ]);
+
+                        return (bool) $record->fresh()?->approval_required;
+                    })
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('created_at')

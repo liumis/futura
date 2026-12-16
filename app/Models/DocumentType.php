@@ -18,8 +18,9 @@ class DocumentType extends Model
                 return;
             }
 
-            if (! $type->signature_required) {
-                $type->attributes['required_signers'] = null;
+            // Signature and approval are mutually exclusive; signature wins.
+            if ($type->signature_required && $type->approval_required) {
+                $type->attributes['approval_required'] = false;
             }
         });
     }
@@ -102,6 +103,15 @@ class DocumentType extends Model
     }
 
     /**
+     * People listed in required_signers apply to signature or approval,
+     * depending on which exclusive flag is enabled.
+     */
+    public function requiresAssignedPeople(): bool
+    {
+        return $this->signature_required || $this->approval_required;
+    }
+
+    /**
      * Periodical signature is derived from months:
      * - 0 => not needed
      * - >0 => needed every N months
@@ -127,9 +137,23 @@ class DocumentType extends Model
         $required = (bool) $value;
         $this->attributes['signature_required'] = $required;
 
-        if (! $required && Schema::hasColumn($this->getTable(), 'required_signers')) {
-            $this->attributes['required_signers'] = null;
+        if ($required && Schema::hasColumn($this->getTable(), 'approval_required')) {
+            $this->attributes['approval_required'] = false;
         }
+    }
+
+    public function setApprovalRequiredAttribute(mixed $value): void
+    {
+        $required = (bool) $value;
+
+        if ($required && (bool) ($this->attributes['signature_required'] ?? false)) {
+            // Signature is higher priority — keep approval off.
+            $this->attributes['approval_required'] = false;
+
+            return;
+        }
+
+        $this->attributes['approval_required'] = $required;
     }
 
     public function setRequiredSignersAttribute(mixed $value): void
