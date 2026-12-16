@@ -26,6 +26,7 @@ final class AbsenceCalendarPeriodSummary
      *     period_to: string,
      *     period_label: string,
      *     worked_days: int,
+     *     worked_hours: float,
      *     annual_leave_days: float,
      *     sick_leave_days: float,
      *     business_trip_days: float,
@@ -55,6 +56,7 @@ final class AbsenceCalendarPeriodSummary
             'period_to' => $periodTo->toDateString(),
             'period_label' => self::periodLabel($periodFrom, $periodTo),
             'worked_days' => self::workedDays($employee, $periodFrom, $periodTo),
+            'worked_hours' => self::workedHours($employee, $periodFrom, $periodTo),
             'annual_leave_days' => self::leaveWorkingDays(
                 $employee,
                 $periodFrom,
@@ -92,6 +94,7 @@ final class AbsenceCalendarPeriodSummary
      *     period_to: string,
      *     period_label: string,
      *     worked_days: int,
+     *     worked_hours: float,
      *     annual_leave_days: float,
      *     sick_leave_days: float,
      *     business_trip_days: float,
@@ -114,6 +117,7 @@ final class AbsenceCalendarPeriodSummary
             'period_to' => $periodTo->toDateString(),
             'period_label' => self::periodLabel($periodFrom, $periodTo),
             'worked_days' => 0,
+            'worked_hours' => 0.0,
             'annual_leave_days' => 0.0,
             'sick_leave_days' => 0.0,
             'business_trip_days' => 0.0,
@@ -145,6 +149,18 @@ final class AbsenceCalendarPeriodSummary
             ->where('is_not_working_day', false)
             ->where('actual_hours', '>', 0)
             ->count();
+    }
+
+    protected static function workedHours(Employee $employee, Carbon $from, Carbon $to): float
+    {
+        $hours = (float) WorkScheduleEntry::query()
+            ->whereHas('workSchedule', fn ($query) => $query->where('employee_id', $employee->getKey()))
+            ->whereDate('work_date', '>=', $from->toDateString())
+            ->whereDate('work_date', '<=', $to->toDateString())
+            ->where('is_not_working_day', false)
+            ->sum('actual_hours');
+
+        return round($hours, 2);
     }
 
     /**

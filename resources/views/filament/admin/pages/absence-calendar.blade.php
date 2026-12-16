@@ -34,6 +34,76 @@
             </div>
         </div>
 
+        @php
+            $summary = $periodSummary;
+            $formatDays = static function (float|int|null $days): string {
+                if ($days === null) {
+                    return '—';
+                }
+                $rounded = round((float) $days, 2);
+                $text = abs($rounded - round($rounded)) < 0.001
+                    ? (string) (int) round($rounded)
+                    : rtrim(rtrim(number_format($rounded, 2, '.', ''), '0'), '.');
+
+                return $text.' d.';
+            };
+            $formatHours = static function (float|int|null $hours): string {
+                if ($hours === null) {
+                    return '—';
+                }
+                $rounded = round((float) $hours, 2);
+                $text = abs($rounded - round($rounded)) < 0.001
+                    ? (string) (int) round($rounded)
+                    : rtrim(rtrim(number_format($rounded, 2, '.', ''), '0'), '.');
+
+                return $text.' h';
+            };
+        @endphp
+        @if (is_array($summary) && filled($employeeId))
+            <div
+                wire:key="absence-period-summary-{{ $employeeId }}-{{ $summary['period_label'] ?? '' }}-{{ $status ?? 'all' }}"
+                class="ss-calendar-summary rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm dark:border-gray-700 dark:bg-gray-900"
+            >
+                <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                    <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        Period summary
+                        <span class="font-normal text-gray-500 dark:text-gray-400">· {{ $summary['period_label'] ?? '' }}</span>
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Visible employee + status filter</p>
+                </div>
+                <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Worked</dt>
+                        <dd>{{ $formatDays($summary['worked_days'] ?? 0) }} / {{ $formatHours($summary['worked_hours'] ?? 0) }}</dd>
+                    </div>
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Annual leave</dt>
+                        <dd>{{ $formatDays($summary['annual_leave_days'] ?? 0) }}</dd>
+                    </div>
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Sick leave</dt>
+                        <dd>{{ $formatDays($summary['sick_leave_days'] ?? 0) }}</dd>
+                    </div>
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Business trips</dt>
+                        <dd>{{ $formatDays($summary['business_trip_days'] ?? 0) }}</dd>
+                    </div>
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Parent days used</dt>
+                        <dd>{{ $formatDays($summary['parental_used_days'] ?? 0) }}</dd>
+                    </div>
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Leave balance</dt>
+                        <dd>{{ $formatDays($summary['accrued_leave_available'] ?? null) }}</dd>
+                    </div>
+                    <div class="ss-calendar-summary__stat">
+                        <dt>Parent days left</dt>
+                        <dd>{{ $formatDays($summary['parental_leave_available'] ?? null) }}</dd>
+                    </div>
+                </dl>
+            </div>
+        @endif
+
         <div
             wire:key="absence-calendar-{{ $employeeId }}-{{ $status ?? 'all' }}-{{ $calendarVersion }}"
             x-data="absenceCalendarComponent(@js($this->calendarInitialDate()), @js($calendarView))"

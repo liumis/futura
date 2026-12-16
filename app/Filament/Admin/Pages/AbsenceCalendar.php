@@ -101,6 +101,7 @@ class AbsenceCalendar extends Page
      *     period_to: string,
      *     period_label: string,
      *     worked_days: int,
+     *     worked_hours: float,
      *     annual_leave_days: float,
      *     sick_leave_days: float,
      *     business_trip_days: float,
@@ -122,14 +123,20 @@ class AbsenceCalendar extends Page
 
     public function syncCalendarUrl(?string $month = null, ?string $view = null): void
     {
+        $monthChanged = false;
         $normalizedMonth = $this->normalizedMonth($month);
         if ($normalizedMonth !== null && $this->calendarMonth !== $normalizedMonth) {
             $this->calendarMonth = $normalizedMonth;
+            $monthChanged = true;
         }
 
         $normalizedView = $this->normalizedView($view);
         if ($this->calendarView !== $normalizedView) {
             $this->calendarView = $normalizedView;
+        }
+
+        if ($monthChanged || $this->periodSummary === null) {
+            $this->refreshPeriodSummary();
         }
     }
 
@@ -205,6 +212,31 @@ class AbsenceCalendar extends Page
     public static function canAccess(): bool
     {
         return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+    }
+
+    /**
+     * Deep-link into the work calendar for an employee and month.
+     */
+    public static function urlForEmployee(int|string|null $employeeId, Carbon|string|null $date = null): string
+    {
+        $params = [];
+
+        if (filled($employeeId)) {
+            $params['employee_id'] = (int) $employeeId;
+        }
+
+        $month = null;
+        if ($date instanceof Carbon) {
+            $month = $date->format('Y-m');
+        } elseif (is_string($date) && preg_match('/^\d{4}-\d{2}/', $date) === 1) {
+            $month = substr($date, 0, 7);
+        }
+
+        if ($month !== null) {
+            $params['month'] = $month;
+        }
+
+        return static::getUrl($params);
     }
 
     private function normalizedMonth(?string $month): ?string
@@ -544,30 +576,32 @@ class AbsenceCalendar extends Page
             $this->status = null;
         }
 
-        if (filled($this->employeeId) && Employee::query()->whereKey($this->employeeId)->exists()) {
-            return;
-        }
-
-        $this->employeeId = Employee::query()
-            ->where('status', EmployeeStatus::Active)
-            ->orderBy('surname')
-            ->orderBy('name')
-            ->value('id')
-            ?? Employee::query()
+        if (! (filled($this->employeeId) && Employee::query()->whereKey($this->employeeId)->exists())) {
+            $this->employeeId = Employee::query()
+                ->where('status', EmployeeStatus::Active)
                 ->orderBy('surname')
                 ->orderBy('name')
-                ->value('id');
+                ->value('id')
+                ?? Employee::query()
+                    ->orderBy('surname')
+                    ->orderBy('name')
+                    ->value('id');
+        }
+
+        $this->refreshPeriodSummary();
     }
 
     public function updatedEmployeeId(): void
     {
         $this->annualLeaveResult = null;
         $this->parentalLeaveResult = null;
+        $this->refreshPeriodSummary();
         $this->calendarVersion++;
     }
 
     public function updatedStatus(): void
     {
+        $this->refreshPeriodSummary();
         $this->calendarVersion++;
     }
 

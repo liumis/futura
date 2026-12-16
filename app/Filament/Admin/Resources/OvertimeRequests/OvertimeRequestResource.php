@@ -3,11 +3,13 @@
 namespace App\Filament\Admin\Resources\OvertimeRequests;
 
 use App\Enums\OvertimeRequestStatus;
+use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Filament\Admin\Support\ConfirmationTooltip;
 use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -266,6 +268,17 @@ class OvertimeRequestResource extends Resource
                     ->options(OvertimeRequestStatus::options()),
             ])
             ->recordActions([
+                Action::make('viewCalendar')
+                    ->label('Calendar')
+                    ->icon('heroicon-m-calendar-days')
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('View in calendar')
+                    ->url(fn (OvertimeRequest $record): string => AbsenceCalendar::urlForEmployee(
+                        $record->employee_id,
+                        $record->date,
+                    ))
+                    ->visible(fn (): bool => AbsenceCalendar::canAccess()),
                 EditAction::make(),
             ])
             ->toolbarActions([

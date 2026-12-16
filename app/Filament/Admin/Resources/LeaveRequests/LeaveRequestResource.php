@@ -3,8 +3,10 @@
 namespace App\Filament\Admin\Resources\LeaveRequests;
 
 use App\Enums\LeaveRequestStatus;
+use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Support\ConfirmationTooltip;
+use App\Models\Document;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
@@ -294,12 +296,7 @@ class LeaveRequestResource extends Resource
                             return '—';
                         }
 
-                        $url = $document->displayFileUrl()
-                            ?: DocumentResource::getUrl('edit', ['record' => $document]);
-
-                        return new HtmlString(
-                            '<a href="'.e($url).'" target="_blank" class="text-primary-600 underline dark:text-primary-400">Open Prašymas</a>'
-                        );
+                        return self::documentTableLink($document, 'Open Prašymas');
                     })
                     ->visible(fn (?LeaveRequest $record): bool => $record !== null),
 
@@ -321,14 +318,12 @@ class LeaveRequestResource extends Resource
                             return '—';
                         }
 
-                        $url = $document->displayFileUrl()
-                            ?: DocumentResource::getUrl('edit', ['record' => $document]);
+                        $link = self::documentTableLink($document, 'Open Įsakymas');
+                        if ($document->flag_approved) {
+                            return new HtmlString((string) $link.' <span class="text-gray-500">(approved)</span>');
+                        }
 
-                        $approved = $document->flag_approved ? ' (approved)' : '';
-
-                        return new HtmlString(
-                            '<a href="'.e($url).'" target="_blank" class="text-primary-600 underline dark:text-primary-400">Open Įsakymas'.$approved.'</a>'
-                        );
+                        return $link;
                     })
                     ->visible(fn (?LeaveRequest $record): bool => $record !== null)
                     ->columnSpanFull(),
@@ -411,43 +406,19 @@ class LeaveRequestResource extends Resource
 
                 Tables\Columns\TextColumn::make('document_pdf')
                     ->label('Prašymas')
-                    ->state(fn (LeaveRequest $record): string => filled($record->document_id) ? 'View' : '—')
-                    ->url(function (LeaveRequest $record): ?string {
-                        if (! filled($record->document_id)) {
-                            return null;
-                        }
-
-                        $document = $record->document;
-                        if ($document === null) {
-                            return null;
-                        }
-
-                        return $document->displayFileUrl()
-                            ?: DocumentResource::getUrl('edit', ['record' => $document]);
-                    })
-                    ->openUrlInNewTab()
-                    ->color(fn (LeaveRequest $record): ?string => filled($record->document_id) ? 'primary' : null)
-                    ->placeholder('—'),
+                    ->html()
+                    ->getStateUsing(fn (LeaveRequest $record): HtmlString => self::documentTableLink(
+                        $record->document,
+                        'Prašymas',
+                    )),
 
                 Tables\Columns\TextColumn::make('order_document_pdf')
                     ->label('Įsakymas')
-                    ->state(fn (LeaveRequest $record): string => filled($record->order_document_id) ? 'View' : '—')
-                    ->url(function (LeaveRequest $record): ?string {
-                        if (! filled($record->order_document_id)) {
-                            return null;
-                        }
-
-                        $document = $record->orderDocument;
-                        if ($document === null) {
-                            return null;
-                        }
-
-                        return $document->displayFileUrl()
-                            ?: DocumentResource::getUrl('edit', ['record' => $document]);
-                    })
-                    ->openUrlInNewTab()
-                    ->color(fn (LeaveRequest $record): ?string => filled($record->order_document_id) ? 'primary' : null)
-                    ->placeholder('—'),
+                    ->html()
+                    ->getStateUsing(fn (LeaveRequest $record): HtmlString => self::documentTableLink(
+                        $record->orderDocument,
+                        'Įsakymas',
+                    )),
 
                 Tables\Columns\TextColumn::make('comment')
                     ->limit(50)
@@ -477,6 +448,17 @@ class LeaveRequestResource extends Resource
                     ->options(LeaveRequestStatus::options()),
             ])
             ->recordActions([
+                Action::make('viewCalendar')
+                    ->label('Calendar')
+                    ->icon('heroicon-m-calendar-days')
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('View in calendar')
+                    ->url(fn (LeaveRequest $record): string => AbsenceCalendar::urlForEmployee(
+                        $record->employee_id,
+                        $record->date_from,
+                    ))
+                    ->visible(fn (): bool => AbsenceCalendar::canAccess()),
                 Action::make('calculateLeavePayment')
                     ->label('Calculate')
                     ->icon('heroicon-o-calculator')
@@ -542,7 +524,40 @@ class LeaveRequestResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['employee', 'leaveRequestType', 'confirmedBy', 'document', 'extraApprovers']);
+        return parent::getEloquentQuery()->with([
+            'employee',
+            'leaveRequestType',
+            'confirmedBy',
+            'document',
+            'orderDocument',
+            'extraApprovers',
+        ]);
+    }
+
+    public static function documentTableLink(?Document $document, string $fallbackLabel): HtmlString
+    {
+        if (! $document instanceof Document) {
+            return new HtmlString('<span class="text-gray-400">—</span>');
+        }
+
+        $url = $document->displayFileUrl()
+            ?: (filled($document->sharepoint_web_url) ? (string) $document->sharepoint_web_url : null)
+            ?: DocumentResource::getUrl('edit', ['record' => $document]);
+
+        if (blank($url)) {
+            return new HtmlString('<span class="text-gray-400">—</span>');
+        }
+
+        $isSharepoint = str_contains(strtolower((string) parse_url($url, PHP_URL_HOST)), 'sharepoint.');
+        $label = $isSharepoint ? 'SharePoint' : $fallbackLabel;
+
+        return new HtmlString(
+            '<a href="'.e($url).'" target="_blank" rel="noopener noreferrer" '
+            .'class="text-primary-600 underline dark:text-primary-400" '
+            .'title="'.e($document->name ?: $fallbackLabel).'">'
+            .e($label)
+            .'</a>'
+        );
     }
 
     public static function canViewAny(): bool

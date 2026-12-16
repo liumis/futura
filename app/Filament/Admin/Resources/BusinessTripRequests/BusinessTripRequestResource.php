@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\BusinessTripRequests;
 
 use App\Enums\BusinessTripPaymentStatus;
 use App\Enums\BusinessTripRequestStatus;
+use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Filament\Admin\Support\ConfirmationTooltip;
 use App\Models\BusinessTripDailyAllowance;
 use App\Models\BusinessTripRequest;
@@ -531,6 +532,17 @@ class BusinessTripRequestResource extends Resource
                     ->options(BusinessTripPaymentStatus::options()),
             ])
             ->recordActions([
+                Action::make('viewCalendar')
+                    ->label('Calendar')
+                    ->icon('heroicon-m-calendar-days')
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('View in calendar')
+                    ->url(fn (BusinessTripRequest $record): string => AbsenceCalendar::urlForEmployee(
+                        $record->employee_id,
+                        $record->date_from,
+                    ))
+                    ->visible(fn (): bool => AbsenceCalendar::canAccess()),
                 EditAction::make(),
                 Action::make('documents')
                     ->label('Documents')

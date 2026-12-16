@@ -525,17 +525,15 @@ class EmployeeResource extends Resource
                     ->placeholder('—'),
 
                 Tables\Columns\ViewColumn::make('email')
-                    ->label('Personal email')
-                    ->view('filament.admin.components.employee-inline-email')
-                    ->viewData(['field' => 'email'])
-                    ->searchable()
-                    ->toggleable(),
-
-                Tables\Columns\ViewColumn::make('company_email')
-                    ->label('Company email')
-                    ->view('filament.admin.components.employee-inline-email')
-                    ->viewData(['field' => 'company_email'])
-                    ->searchable()
+                    ->label('Email')
+                    ->view('filament.admin.components.employee-inline-emails')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function (Builder $emails) use ($search): void {
+                            $emails
+                                ->where('email', 'like', '%'.$search.'%')
+                                ->orWhere('company_email', 'like', '%'.$search.'%');
+                        });
+                    })
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('address')
