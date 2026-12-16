@@ -1,3 +1,12 @@
+@php
+    // Keep day + summary columns as narrow as the absence-code legend (~5–7mm),
+    // with short header codes so Dompdf does not expand cells to fit bilingual text.
+    $columnWidths = array_merge(
+        [4.5, 5.5, 26, 28, 7, 7.5],
+        array_fill(0, 31, 3.5),
+        array_fill(0, 9, 5.5),
+    );
+@endphp
 <!DOCTYPE html>
 <html lang="lt">
 <head>
@@ -75,7 +84,7 @@
             padding: 0 4px 3px 0;
         }
         table.sheet {
-            width: 277.8mm; /* sum of $columnWidths */
+            width: {{ array_sum($columnWidths) }}mm;
             border-collapse: collapse;
         }
         .sheet th,
@@ -83,17 +92,21 @@
             border: 0.5pt solid #000000;
             vertical-align: middle;
             text-align: center;
-            padding: 1px;
+            padding: 0;
             color: #000000;
         }
         .sheet th {
-            font-size: 6px;
+            font-size: 5.5px;
             font-weight: 700;
             background: #E6E6E6;
-            line-height: 1.15;
+            line-height: 1.05;
         }
         .sheet thead th {
-            padding: 2px 1px;
+            padding: 1px 0;
+        }
+        .sheet thead th.summary-code {
+            font-size: 6.5px;
+            letter-spacing: 0;
         }
         .sheet tr.sizer td {
             border: none;
@@ -103,13 +116,14 @@
             line-height: 0;
         }
         .sheet thead th.day-number {
-            font-size: 7.5px;
+            font-size: 6.5px;
+            padding: 0;
         }
         .sheet td.cell-text {
-            font-size: 7.5px;
-            line-height: 1.2;
+            font-size: 7px;
+            line-height: 1.15;
             text-align: left;
-            padding: 2px 3px;
+            padding: 1px 2px;
         }
         .sheet td.cell-name .line {
             display: block;
@@ -117,9 +131,9 @@
         }
         .sheet td.cell-day,
         .sheet td.cell-num {
-            font-size: 7.5px;
+            font-size: 7px;
             line-height: 1;
-            height: 7mm;
+            height: 6.5mm;
             padding: 0;
         }
         /* Greyscale so weekends / holidays stay distinguishable on a black & white printer. */
@@ -151,6 +165,22 @@
         }
         .legend th { background: #E6E6E6; font-weight: 700; }
         .legend .label { width: 24mm; text-align: left; padding: 0 3px; background: #E6E6E6; font-weight: 700; font-size: 7px; }
+        .summary-legend {
+            margin-top: 5px;
+            font-size: 6.5px;
+            line-height: 1.35;
+            color: #000000;
+        }
+        .summary-legend strong {
+            font-weight: 700;
+        }
+        .summary-legend .item {
+            white-space: nowrap;
+        }
+        .summary-legend .sep {
+            color: #666666;
+            padding: 0 2px;
+        }
     </style>
 </head>
 <body>
@@ -190,9 +220,6 @@
         </tr>
     </table>
 
-    @php
-        $columnWidths = array_merge([5, 6, 24, 28, 8, 9], array_fill(0, 31, 4.0), array_fill(0, 9, 8.2));
-    @endphp
     <table class="sheet">
         <colgroup>
             {{-- A4 landscape printable width is ~285mm. --}}
@@ -224,15 +251,15 @@
                         {{ $day['number'] }}
                     </th>
                 @endforeach
-                <th>{{ $t['days_short'] }}</th>
-                <th>{{ $t['hours'] }}</th>
-                <th>{{ $t['night'] }}</th>
-                <th>{{ $t['overtime'] }}</th>
-                <th>{{ $t['on_call'] }}</th>
-                <th>{{ $t['rest_days'] }}</th>
-                <th>{{ $t['holiday_days'] }}</th>
-                <th>{{ $t['absence_days'] }}</th>
-                <th>{{ $t['absence_hours'] }}</th>
+                <th class="summary-code">{{ $t['days_short'] }}</th>
+                <th class="summary-code">{{ $t['hours'] }}</th>
+                <th class="summary-code">{{ $t['night'] }}</th>
+                <th class="summary-code">{{ $t['overtime'] }}</th>
+                <th class="summary-code">{{ $t['on_call'] }}</th>
+                <th class="summary-code">{{ $t['rest_days'] }}</th>
+                <th class="summary-code">{{ $t['holiday_days'] }}</th>
+                <th class="summary-code">{{ $t['absence_days'] }}</th>
+                <th class="summary-code">{{ $t['absence_hours'] }}</th>
             </tr>
         </thead>
         <tbody>
@@ -270,17 +297,17 @@
 
     <div class="legend-wrap">
         <div class="legend-title">{{ $t['legend_title'] }}</div>
-        <table class="legend" style="width: {{ 24 + 7 * count($legendCodes) }}mm">
+        <table class="legend" style="width: {{ 24 + 5.5 * count($legendCodes) }}mm">
             <colgroup>
                 <col style="width: 24mm">
                 @foreach ($legendCodes as $code)
-                    <col style="width: 7mm">
+                    <col style="width: 5.5mm">
                 @endforeach
             </colgroup>
             <tr>
                 <th class="label" style="width: 24mm"></th>
                 @foreach ($legendCodes as $code)
-                    <th style="width: 7mm">{{ $code }}</th>
+                    <th style="width: 5.5mm">{{ $code }}</th>
                 @endforeach
             </tr>
             <tr>
@@ -300,6 +327,16 @@
                 @endforeach
             </tr>
         </table>
+
+        @if (! empty($summaryColumnLegend))
+            <div class="summary-legend">
+                <strong>{{ $t['summary_legend_title'] }}:</strong>
+                @foreach ($summaryColumnLegend as $index => $item)
+                    @if ($index > 0)<span class="sep">·</span>@endif
+                    <span class="item"><strong>{{ $item['code'] }}</strong> — {{ $item['label'] }}</span>
+                @endforeach
+            </div>
+        @endif
     </div>
 </body>
 </html>

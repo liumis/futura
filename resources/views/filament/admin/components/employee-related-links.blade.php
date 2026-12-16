@@ -15,7 +15,7 @@
             @endphp
             <li class="ss-employee-related__row">
                 <span class="ss-employee-related__label">{{ $group['label'] }}</span>
-                <span class="ss-employee-related__slot ss-employee-related__slot--view">
+                <span class="ss-employee-related__actions">
                     @if ($viewLink)
                         <a
                             href="{{ $viewLink['url'] }}"
@@ -26,8 +26,6 @@
                             <span>View</span>
                         </a>
                     @endif
-                </span>
-                <span class="ss-employee-related__slot ss-employee-related__slot--add">
                     @if ($addLink)
                         <a
                             href="{{ $addLink['url'] }}"

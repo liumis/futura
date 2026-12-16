@@ -130,6 +130,34 @@ class LeaveAndPayrollSupportTest extends TestCase
         $this->assertSame(2.0, $result['entitlement_days']);
     }
 
+    public function test_parental_leave_two_children_with_disability_get_two_days_monthly(): void
+    {
+        $employee = Employee::query()->create([
+            'name' => 'Petras',
+            'surname' => 'Petraitis',
+            'working_time_percentage' => 100,
+        ]);
+
+        EmployeeChild::query()->create([
+            'employee_id' => $employee->getKey(),
+            'birthdate' => '2018-01-01',
+            'has_disability' => true,
+        ]);
+        EmployeeChild::query()->create([
+            'employee_id' => $employee->getKey(),
+            'birthdate' => '2021-01-01',
+            'has_disability' => false,
+        ]);
+
+        $result = ParentalLeaveCalculator::calculate($employee, '2026-12-16');
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame(2, $result['children_under_12']);
+        $this->assertSame('month', $result['period']);
+        $this->assertSame(2.0, $result['entitlement_days']);
+        $this->assertSame(2.0, $result['available_days']);
+    }
+
     public function test_timesheet_codes_and_leave_name_fallback(): void
     {
         $codes = TimesheetCode::legendCodes();
