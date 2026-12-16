@@ -43,6 +43,7 @@ class AnnualLeaveBalanceTest extends TestCase
         $this->assertSame(26, $balance['used_days']);
         $this->assertSame(14, $balance['remaining_days']);
         $this->assertSame(26, $balance['used_this_calendar_year']);
+        $this->assertGreaterThanOrEqual(10, $balance['longest_uninterrupted_this_year']);
         $this->assertTrue($balance['year_requirement_met']);
         $this->assertFalse(AnnualLeaveBalance::shouldWarn($deividas, '2026-12-15'));
 
@@ -56,11 +57,25 @@ class AnnualLeaveBalanceTest extends TestCase
         $this->assertSame(5, $zanetaBalance['used_days']);
         $this->assertSame(15, $zanetaBalance['remaining_days']);
         $this->assertSame(5, $zanetaBalance['used_this_calendar_year']);
+        $this->assertSame(4, $zanetaBalance['longest_uninterrupted_this_year']);
+        $this->assertFalse($zanetaBalance['year_requirement_met']);
         $this->assertTrue(AnnualLeaveBalance::shouldWarn($zaneta, '2026-12-15'));
 
+        // Split short blocks still do not satisfy the continuous 10-day rule.
         $this->leave($zaneta, $annual, '2026-12-01', '2026-12-07');
         AnnualLeaveBalance::flush();
         $zaneta->unsetRelation('leaveRequests');
+        $stillShort = AnnualLeaveBalance::for($zaneta->fresh(), '2026-12-15');
+        $this->assertSame(10, $stillShort['used_this_calendar_year']);
+        $this->assertLessThan(10, $stillShort['longest_uninterrupted_this_year']);
+        $this->assertTrue(AnnualLeaveBalance::shouldWarn($zaneta->fresh(), '2026-12-15'));
+
+        // 10 uninterrupted working days in one block (Mon–Fri × 2).
+        $this->leave($zaneta, $annual, '2026-09-07', '2026-09-18');
+        AnnualLeaveBalance::flush();
+        $zaneta->unsetRelation('leaveRequests');
+        $met = AnnualLeaveBalance::for($zaneta->fresh(), '2026-12-15');
+        $this->assertGreaterThanOrEqual(10, $met['longest_uninterrupted_this_year']);
         $this->assertFalse(AnnualLeaveBalance::shouldWarn($zaneta->fresh(), '2026-12-15'));
         $this->assertTrue(AnnualLeaveBalance::shouldWarn($zaneta->fresh(), '2027-01-15'));
     }

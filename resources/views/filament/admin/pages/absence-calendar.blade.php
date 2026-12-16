@@ -36,19 +36,75 @@
 
         <div
             wire:key="absence-calendar-{{ $employeeId }}-{{ $status ?? 'all' }}-{{ $calendarVersion }}"
-            x-data="absenceCalendarComponent()"
+            x-data="absenceCalendarComponent(@js($this->calendarInitialDate()), @js($calendarView))"
             x-init="initCalendar()"
             class="space-y-4"
         >
             <script type="application/json" x-ref="calendarPayload">@json($this->getCalendarPayload())</script>
 
             <script>
-                function absenceCalendarComponent() {
+                function absenceCalendarComponent(initialDate, initialView) {
                     return {
                         initialized: false,
                         calendar: null,
                         payload: {},
                         tooltipEl: null,
+                        initialDate: initialDate || null,
+                        initialView: initialView || 'dayGridMonth',
+                        syncingFromCalendar: false,
+                        monthKey(date) {
+                            const year = date.getFullYear();
+                            const month = String(date.getMonth() + 1).padStart(2, '0');
+
+                            return year + '-' + month;
+                        },
+                        syncUrlFromCalendar(info) {
+                            if (! info?.view || this.syncingFromCalendar) {
+                                return;
+                            }
+
+                            const month = this.monthKey(info.view.currentStart);
+                            const view = info.view.type || 'dayGridMonth';
+                            const wire = this.$wire;
+                            if (! wire) {
+                                return;
+                            }
+
+                            if (wire.calendarMonth === month && wire.calendarView === view) {
+                                return;
+                            }
+
+                            this.syncingFromCalendar = true;
+                            wire.syncCalendarUrl(month, view).finally(() => {
+                                this.syncingFromCalendar = false;
+                            });
+                        },
+                        bindUrlWatchers() {
+                            if (this._urlWatchersBound || ! this.$wire) {
+                                return;
+                            }
+
+                            this._urlWatchersBound = true;
+                            this.$wire.$watch('calendarMonth', (month) => {
+                                if (this.syncingFromCalendar || ! this.calendar || ! month) {
+                                    return;
+                                }
+
+                                const current = this.monthKey(this.calendar.view.currentStart);
+                                if (current !== month) {
+                                    this.calendar.gotoDate(month + '-01');
+                                }
+                            });
+                            this.$wire.$watch('calendarView', (view) => {
+                                if (this.syncingFromCalendar || ! this.calendar || ! view) {
+                                    return;
+                                }
+
+                                if (this.calendar.view.type !== view) {
+                                    this.calendar.changeView(view);
+                                }
+                            });
+                        },
                         destroy() {
                             this.hideTooltip();
                             if (this.tooltipEl) {
@@ -364,7 +420,9 @@
                             this.payload = JSON.parse(rawPayload);
 
                             this.calendar = new FullCalendar.Calendar(mount, {
-                                initialView: 'dayGridMonth',
+                                firstDay: 1,
+                                initialView: this.initialView || 'dayGridMonth',
+                                initialDate: this.initialDate || undefined,
                                 height: 'auto',
                                 headerToolbar: {
                                     left: 'prev,next today',
@@ -385,8 +443,9 @@
                                 dayCellDidMount: (info) => {
                                     this.renderWorkHours(info);
                                 },
-                                datesSet: () => {
+                                datesSet: (info) => {
                                     requestAnimationFrame(() => this.refreshAllWorkHourBadges());
+                                    this.syncUrlFromCalendar(info);
                                 },
                                 eventContent: (arg) => {
                                     const wrap = document.createElement('div');
@@ -437,6 +496,7 @@
 
                             this.calendar.render();
                             this.initialized = true;
+                            this.bindUrlWatchers();
 
                             if (! this._calendarMorphHooked && window.Livewire) {
                                 this._calendarMorphHooked = true;

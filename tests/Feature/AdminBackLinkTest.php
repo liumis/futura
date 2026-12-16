@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use App\Models\User;
@@ -41,7 +42,7 @@ class AdminBackLinkTest extends TestCase
         ], $index));
     }
 
-    public function test_back_link_shows_on_inner_pages_and_not_on_the_list(): void
+    public function test_back_link_shows_on_list_pages_and_inner_pages(): void
     {
         Role::findOrCreate('admin');
         $admin = User::factory()->create(['email' => 'admin-back@example.com']);
@@ -53,8 +54,22 @@ class AdminBackLinkTest extends TestCase
             'name' => 'Deividas',
             'surname' => 'Arman',
         ]);
+        $dashboard = Dashboard::getUrl();
+        $index = EmployeeResource::getUrl('index');
 
-        $this->get(EmployeeResource::getUrl('index'))
+        $this->from($dashboard)->get($index)
+            ->assertOk()
+            ->tap(fn ($response) => $this->assertBackHref($response->getContent(), $dashboard));
+
+        $this->get($index)
+            ->assertOk()
+            ->tap(fn ($response) => $this->assertBackHref($response->getContent(), $dashboard));
+
+        $this->from($index)->get($dashboard)
+            ->assertOk()
+            ->tap(fn ($response) => $this->assertBackHref($response->getContent(), $index));
+
+        $this->from('https://evil.example/phish')->get($dashboard)
             ->assertOk()
             ->assertDontSee('fi-topbar-back', false);
 

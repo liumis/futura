@@ -14,6 +14,7 @@ class EmployeeChild extends Model
         'employee_id',
         'birthdate',
         'has_disability',
+        'birth_certificate_document_id',
     ];
 
     /**
@@ -30,5 +31,10 @@ class EmployeeChild extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function birthCertificateDocument(): BelongsTo
+    {
+        return $this->belongsTo(Document::class, 'birth_certificate_document_id');
     }
 }

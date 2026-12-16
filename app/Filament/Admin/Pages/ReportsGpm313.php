@@ -42,9 +42,11 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
 
     protected static ?string $slug = 'gpm313-report';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Finances';
+    protected static string|UnitEnum|null $navigationGroup = 'Employees & contracts';
 
-    protected static ?int $navigationSort = 23;
+    protected static ?string $navigationParentItem = 'Reports';
+
+    protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.admin.pages.reports-gpm313';
 

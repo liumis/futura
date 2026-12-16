@@ -2,11 +2,14 @@
 
 namespace App\Filament\Admin\Resources\WorkSchedules;
 
+use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Models\Employee;
 use App\Models\LtHoliday;
 use App\Models\WorkSchedule;
 use App\Services\WorkScheduleGenerator;
+use App\Services\WorkScheduleMonthHourBreakdown;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -330,10 +333,35 @@ class WorkScheduleResource extends Resource
                     ->formatStateUsing(fn ($state): string => number_format((float) ($state ?? 0), 2).' h')
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('entries_sum_actual_hours')
+                Tables\Columns\TextColumn::make('attendance_actual_hours')
                     ->label('Monthly hours (actual)')
+                    ->getStateUsing(fn (WorkSchedule $record): float => WorkScheduleMonthHourBreakdown::for($record)['attendance_actual_hours'])
                     ->formatStateUsing(fn ($state): string => number_format((float) ($state ?? 0), 2).' h')
-                    ->sortable(),
+                    ->tooltip('Vacation and sick leave reduce this. Business trips and parental (kids) days stay as worked time.'),
+
+                Tables\Columns\TextColumn::make('vacation_hours')
+                    ->label('Vacation hours')
+                    ->getStateUsing(fn (WorkSchedule $record): float => WorkScheduleMonthHourBreakdown::for($record)['vacation_hours'])
+                    ->formatStateUsing(fn ($state): string => number_format((float) ($state ?? 0), 2).' h')
+                    ->tooltip('Confirmed Kasmetinės atostogos — planned hours on covered working days'),
+
+                Tables\Columns\TextColumn::make('sick_hours')
+                    ->label('Sick leave hours')
+                    ->getStateUsing(fn (WorkSchedule $record): float => WorkScheduleMonthHourBreakdown::for($record)['sick_hours'])
+                    ->formatStateUsing(fn ($state): string => number_format((float) ($state ?? 0), 2).' h')
+                    ->tooltip('Confirmed Nedarbingumas / Nedarbingumas ligoniui slaugyti — planned hours on covered working days'),
+
+                Tables\Columns\TextColumn::make('kids_hours')
+                    ->label('Kids hours')
+                    ->getStateUsing(fn (WorkSchedule $record): float => WorkScheduleMonthHourBreakdown::for($record)['kids_hours'])
+                    ->formatStateUsing(fn ($state): string => number_format((float) ($state ?? 0), 2).' h')
+                    ->tooltip('Confirmed Tėvadienis / Mamadienis — planned hours on covered working days'),
+
+                Tables\Columns\TextColumn::make('business_trip_hours')
+                    ->label('Business trip hours')
+                    ->getStateUsing(fn (WorkSchedule $record): float => WorkScheduleMonthHourBreakdown::for($record)['business_trip_hours'])
+                    ->formatStateUsing(fn ($state): string => number_format((float) ($state ?? 0), 2).' h')
+                    ->tooltip('Business trips (not canceled) — planned hours on covered working days'),
             ])
             ->defaultSort('year', 'desc')
             ->filters([
@@ -369,6 +397,15 @@ class WorkScheduleResource extends Resource
             ->filtersFormColumns(2)
             ->deferFilters(false)
             ->recordActions([
+                Action::make('viewCalendar')
+                    ->label('View')
+                    ->icon('heroicon-m-calendar-days')
+                    ->color('gray')
+                    ->url(fn (WorkSchedule $record): string => AbsenceCalendar::getUrl([
+                        'employee_id' => $record->employee_id,
+                        'month' => sprintf('%04d-%02d', (int) $record->year, (int) $record->month),
+                    ]))
+                    ->visible(fn (): bool => AbsenceCalendar::canAccess()),
                 EditAction::make(),
             ])
             ->toolbarActions([
@@ -381,7 +418,7 @@ class WorkScheduleResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with('employee')
+            ->with(['employee', 'entries'])
             ->withSum('entries', 'hours')
             ->withSum('entries as entries_sum_actual_hours', 'actual_hours')
             ->withCount([

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\ActivityLogEvent;
 use App\Enums\SystemEmailType;
-use App\Models\CompanySetting;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\Employee;
@@ -125,6 +124,8 @@ final class EmployeePayslipDocumentGenerator
         EmployeeMonthlyPayment $payment,
         ?string $to = null,
         ?User $actor = null,
+        ?string $subject = null,
+        ?string $body = null,
     ): array {
         $payment->loadMissing('employee');
         $employee = $payment->employee;
@@ -148,8 +149,15 @@ final class EmployeePayslipDocumentGenerator
 
         $employeeName = $employee->fullName() ?: 'employee';
         $period = self::period($payment);
-        $subject = trim('Atsiskaitymo lapelis / Payslip'.($period !== '' ? ' '.$period : '').' — '.$employeeName);
-        $body = self::emailBody($employeeName, $period);
+        $rendered = PayslipEmailTemplate::render($employeeName, $period);
+        $subject = trim((string) ($subject ?? $rendered['subject']));
+        $body = trim((string) ($body ?? $rendered['body']));
+        if ($subject === '') {
+            $subject = $rendered['subject'];
+        }
+        if ($body === '') {
+            $body = $rendered['body'];
+        }
         $documentRef = 'Payslip document #'.$attachment['document_id'];
 
         $from = SystemMail::resolveFrom();
@@ -321,28 +329,7 @@ final class EmployeePayslipDocumentGenerator
 
     private static function emailBody(string $employeeName, string $period): string
     {
-        $companyName = trim((string) (CompanySetting::instance()->company_name ?? '')) ?: 'Futura';
-        $name = $employeeName !== 'employee' ? ', '.$employeeName : '';
-        $ltPeriod = $period !== '' ? ' už laikotarpį '.$period : '';
-        $enPeriod = $period !== '' ? ' for '.$period : '';
-
-        return implode("\n", [
-            'Sveiki'.$name.',',
-            '',
-            'Siunčiame Jūsų atsiskaitymo lapelį'.$ltPeriod.' (LT / EN).',
-            '',
-            'Pagarbiai,',
-            $companyName,
-            '',
-            '---',
-            '',
-            'Hello'.$name.',',
-            '',
-            'Please find attached your payslip'.$enPeriod.' (LT / EN).',
-            '',
-            'Kind regards,',
-            $companyName,
-        ]);
+        return PayslipEmailTemplate::render($employeeName, $period)['body'];
     }
 
     /**

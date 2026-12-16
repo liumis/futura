@@ -99,9 +99,9 @@ class EmployeeMonthlyPayment extends Model
     {
         return match ($this->payslip_send_status) {
             'sent' => 'Sent',
-            'failed' => 'Send failed',
-            'blocked' => 'Not sent (email disabled)',
-            default => filled($this->payslip_document_id) ? 'Generated' : 'Not generated',
+            'failed' => 'Not sent',
+            'blocked' => 'Not sent',
+            default => filled($this->payslip_document_id) ? 'Not sent' : 'Not generated',
         };
     }
 
@@ -111,7 +111,7 @@ class EmployeeMonthlyPayment extends Model
             'sent' => 'success',
             'failed' => 'danger',
             'blocked' => 'warning',
-            default => filled($this->payslip_document_id) ? 'info' : 'gray',
+            default => filled($this->payslip_document_id) ? 'danger' : 'gray',
         };
     }
 

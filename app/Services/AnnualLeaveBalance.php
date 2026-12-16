@@ -11,13 +11,13 @@ use App\Models\LtHoliday;
 use Illuminate\Support\Carbon;
 
 /**
- * Annual leave balance and the yearly 10-working-day reminder.
+ * Annual leave balance and the yearly continuous 10-working-day reminder.
  *
  * Entitlement is 20 working days for every leave year that has started
  * (contract anniversary to the day before the next). Used days are confirmed
  * annual leave on weekdays that are not Lithuanian public holidays.
- * The reminder lights up until 10 of those days fall in the current calendar
- * year, then goes out until the next year.
+ * The calendar-year requirement is met only when at least one confirmed annual
+ * leave block in that year contains 10 uninterrupted working days (DK).
  */
 final class AnnualLeaveBalance
 {
@@ -47,6 +47,7 @@ final class AnnualLeaveBalance
      *     leave_years: int,
      *     calendar_year: int,
      *     used_this_calendar_year: int,
+     *     longest_uninterrupted_this_year: int,
      *     year_requirement_met: bool
      * }
      */
@@ -62,6 +63,7 @@ final class AnnualLeaveBalance
             'leave_years' => 0,
             'calendar_year' => $asOfDate->year,
             'used_this_calendar_year' => 0,
+            'longest_uninterrupted_this_year' => 0,
             'year_requirement_met' => false,
         ];
 
@@ -91,6 +93,7 @@ final class AnnualLeaveBalance
         $entitlement = $leaveYears * self::DAYS_PER_LEAVE_YEAR;
         $used = 0;
         $usedThisYear = 0;
+        $longestUninterrupted = 0;
         $yearStart = $asOfDate->copy()->startOfYear();
         $yearEnd = $asOfDate->copy()->endOfYear()->startOfDay();
 
@@ -98,10 +101,12 @@ final class AnnualLeaveBalance
             $from = Carbon::parse($leave->date_from)->startOfDay();
             $to = Carbon::parse($leave->date_to)->startOfDay();
             $used += self::workingDays($from, $to);
-            $usedThisYear += self::workingDays(
-                $from->greaterThan($yearStart) ? $from : $yearStart,
-                $to->lessThan($yearEnd) ? $to : $yearEnd,
-            );
+
+            $yearFrom = $from->greaterThan($yearStart) ? $from->copy() : $yearStart->copy();
+            $yearTo = $to->lessThan($yearEnd) ? $to->copy() : $yearEnd->copy();
+            $blockInYear = self::workingDays($yearFrom, $yearTo);
+            $usedThisYear += $blockInYear;
+            $longestUninterrupted = max($longestUninterrupted, $blockInYear);
         }
 
         return [
@@ -113,7 +118,8 @@ final class AnnualLeaveBalance
             'leave_years' => $leaveYears,
             'calendar_year' => $asOfDate->year,
             'used_this_calendar_year' => $usedThisYear,
-            'year_requirement_met' => $usedThisYear >= self::MINIMUM_DAYS_PER_CALENDAR_YEAR,
+            'longest_uninterrupted_this_year' => $longestUninterrupted,
+            'year_requirement_met' => $longestUninterrupted >= self::MINIMUM_DAYS_PER_CALENDAR_YEAR,
         ];
     }
 
@@ -139,11 +145,37 @@ final class AnnualLeaveBalance
             .$balance['used_days'].' used of '.$balance['entitlement_days'].').';
 
         if (self::shouldWarn($employee, $asOf)) {
-            $text .= ' This year '.$balance['used_this_calendar_year'].'/'
-                .self::MINIMUM_DAYS_PER_CALENDAR_YEAR.' working days used.';
+            $text .= ' This year no continuous '
+                .self::MINIMUM_DAYS_PER_CALENDAR_YEAR.'-working-day annual leave yet'
+                .' (longest block '.$balance['longest_uninterrupted_this_year'].' d.).';
+        } elseif ($balance['ok'] && $balance['year_requirement_met']) {
+            $text .= ' This year continuous '
+                .self::MINIMUM_DAYS_PER_CALENDAR_YEAR.'-working-day annual leave taken'
+                .' (longest block '.$balance['longest_uninterrupted_this_year'].' d.).';
         }
 
         return $text;
+    }
+
+    public static function thisYearRequirementTooltip(Employee $employee, Carbon|string|null $asOf = null): string
+    {
+        $balance = self::for($employee, $asOf);
+        $year = $balance['calendar_year'];
+        $needed = self::MINIMUM_DAYS_PER_CALENDAR_YEAR;
+
+        if (! $balance['ok']) {
+            return 'Set the contract start date to check the '.$year.' continuous '.$needed.'-working-day annual leave requirement.';
+        }
+
+        if ($balance['year_requirement_met']) {
+            return 'Yes — in '.$year.' there is at least one uninterrupted annual leave block of '
+                .$needed.' working days (longest: '.$balance['longest_uninterrupted_this_year']
+                .' d., total used this year: '.$balance['used_this_calendar_year'].' d.).';
+        }
+
+        return 'No — in '.$year.' there is not yet an uninterrupted annual leave block of '
+            .$needed.' working days (longest: '.$balance['longest_uninterrupted_this_year']
+            .' d., total used this year: '.$balance['used_this_calendar_year'].' d.).';
     }
 
     /**

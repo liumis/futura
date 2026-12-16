@@ -9,16 +9,18 @@ use App\Filament\Admin\Resources\EmployeeContracts\EmployeeContractEndAction;
 use App\Filament\Admin\Support\EmployeePaymentsList;
 use App\Models\Employee;
 use App\Models\User;
+use App\Models\Document;
+use App\Models\EmployeeChild;
 use App\Services\AnnualLeaveBalance;
 use App\Services\AnnualLeaveCalculator;
 use App\Services\ParentalLeaveCalculator;
+use App\Support\UploadLimits;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
-use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -233,25 +235,71 @@ class EmployeeResource extends Resource
                     ->columnSpanFull(),
 
                 Section::make('Children')
-                    ->description('Birthdates only. Used for Tėvadienis / Mamadienis (DK 138§3): children under 12, or disabled under 18.')
+                    ->description('Used for Tėvadienis / Mamadienis (DK 138§3): children under 12, or disabled under 18. Birth certificate scans are stored on SharePoint.')
                     ->schema([
                         Forms\Components\Repeater::make('children')
                             ->relationship()
                             ->label('')
-                            ->table([
-                                TableColumn::make('Birthdate'),
-                                TableColumn::make('Disability (until 18)'),
-                            ])
                             ->schema([
+                                Forms\Components\Hidden::make('id'),
+                                Forms\Components\Hidden::make('birth_certificate_document_id'),
                                 Forms\Components\DatePicker::make('birthdate')
+                                    ->label('Birthdate')
                                     ->required()
-                                    ->native(false)
-                                    ->hiddenLabel(),
+                                    ->native(false),
                                 Forms\Components\Toggle::make('has_disability')
+                                    ->label('Disability (until 18)')
                                     ->default(false)
-                                    ->inline(false)
-                                    ->hiddenLabel(),
+                                    ->inline(false),
+                                Forms\Components\FileUpload::make('birth_certificate_upload')
+                                    ->label('Birth certificate scan')
+                                    ->helperText(UploadLimits::withExistingNote(
+                                        'PDF or image scan (gimimo liudijimas). Stored on SharePoint; replaces the previous scan for this child.'
+                                    ))
+                                    ->acceptedFileTypes([
+                                        'application/pdf',
+                                        'image/jpeg',
+                                        'image/png',
+                                    ])
+                                    ->maxSize(UploadLimits::MAX_KILOBYTES)
+                                    ->disk('local')
+                                    ->directory('birth-certificates')
+                                    ->visibility('private')
+                                    ->dehydrated(false)
+                                    ->columnSpanFull(),
+                                Forms\Components\Placeholder::make('birth_certificate_link')
+                                    ->label('Current scan')
+                                    ->content(function (Get $get): HtmlString|string {
+                                        $documentId = $get('birth_certificate_document_id');
+                                        $document = filled($documentId)
+                                            ? Document::query()->find((int) $documentId)
+                                            : null;
+
+                                        if (! $document instanceof Document && filled($get('id'))) {
+                                            $document = EmployeeChild::query()
+                                                ->with('birthCertificateDocument')
+                                                ->find((int) $get('id'))
+                                                ?->birthCertificateDocument;
+                                        }
+
+                                        if (! $document instanceof Document) {
+                                            return 'No birth certificate attached yet.';
+                                        }
+
+                                        $label = e($document->name ?: 'Birth certificate');
+                                        $url = $document->sharepointViewUrl() ?: $document->displayFileUrl();
+
+                                        if (! filled($url)) {
+                                            return $document->name ?: 'Birth certificate';
+                                        }
+
+                                        return new HtmlString(
+                                            '<a href="'.e($url).'" target="_blank" rel="noopener" class="text-primary-600 underline">'.$label.'</a>'
+                                        );
+                                    })
+                                    ->columnSpanFull(),
                             ])
+                            ->columns(2)
                             ->addActionLabel('Add child')
                             ->reorderable(false)
                             ->defaultItems(0)
@@ -332,7 +380,7 @@ class EmployeeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('children'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['children.birthCertificateDocument']))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Name')
@@ -392,17 +440,26 @@ class EmployeeResource extends Resource
                 Tables\Columns\TextColumn::make('annual_leave_remaining')
                     ->label('Leave left')
                     ->getStateUsing(fn (Employee $record): string => self::annualLeaveLabel($record))
-                    ->description(function (Employee $record): ?string {
-                        if (! AnnualLeaveBalance::shouldWarn($record)) {
-                            return null;
-                        }
+                    ->tooltip(fn (Employee $record): string => self::annualLeaveSummary($record)),
 
+                Tables\Columns\TextColumn::make('annual_leave_ten_day_block')
+                    ->label('This year')
+                    ->badge()
+                    ->getStateUsing(function (Employee $record): string {
                         $balance = AnnualLeaveBalance::for($record);
 
-                        return $balance['used_this_calendar_year'].'/'.AnnualLeaveBalance::MINIMUM_DAYS_PER_CALENDAR_YEAR.' this year';
+                        if (! $balance['ok']) {
+                            return '—';
+                        }
+
+                        return $balance['year_requirement_met'] ? 'Yes' : 'No';
                     })
-                    ->color(fn (Employee $record): ?string => AnnualLeaveBalance::shouldWarn($record) ? 'warning' : null)
-                    ->tooltip(fn (Employee $record): string => self::annualLeaveSummary($record)),
+                    ->color(fn (string $state): string => match ($state) {
+                        'Yes' => 'success',
+                        'No' => 'danger',
+                        default => 'gray',
+                    })
+                    ->tooltip(fn (Employee $record): string => AnnualLeaveBalance::thisYearRequirementTooltip($record)),
 
                 Tables\Columns\TextColumn::make('parental_leave_remaining')
                     ->label('Parent days')

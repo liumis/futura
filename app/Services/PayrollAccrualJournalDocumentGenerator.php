@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\EmployeeMonthlyPaymentStatus;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\EmployeeMonthlyPayment;
@@ -27,22 +28,25 @@ final class PayrollAccrualJournalDocumentGenerator
     /**
      * @param  Collection<int, EmployeeMonthlyPayment>|list<EmployeeMonthlyPayment>|null  $payments
      */
-    public static function createForMonth(int $year, int $month, Collection|array|null $payments = null, ?User $actor = null): Document
-    {
+    public static function createForMonth(
+        int $year,
+        int $month,
+        Collection|array|null $payments = null,
+        ?User $actor = null,
+        ?int $employeeId = null,
+    ): Document {
         $actor ??= auth()->user();
         $period = Carbon::create($year, $month, 1);
 
         if ($payments === null) {
-            $payments = EmployeeMonthlyPayment::query()
-                ->with('employee')
-                ->whereDate('payment_date', '>=', $period->copy()->startOfMonth()->toDateString())
-                ->whereDate('payment_date', '<=', $period->copy()->endOfMonth()->toDateString())
-                ->orderBy('payment_date')
-                ->orderBy('id')
-                ->get();
+            $payments = self::paymentsForMonth($year, $month, $employeeId);
         } else {
             $payments = collect($payments)
                 ->filter(fn ($payment): bool => $payment instanceof EmployeeMonthlyPayment)
+                ->when(
+                    $employeeId !== null,
+                    fn (Collection $rows): Collection => $rows->where('employee_id', $employeeId)->values(),
+                )
                 ->values();
         }
 
@@ -52,12 +56,23 @@ final class PayrollAccrualJournalDocumentGenerator
 
         $binary = PayrollAccrualJournalPdfGenerator::generate($payments, $year, $month);
         $type = self::ensureDocumentTypeExists();
+        $employeeSuffix = '';
+        if ($employeeId !== null) {
+            $employeeName = $payments->first()?->employee?->fullName();
+            $employeeSuffix = filled($employeeName) ? ' — '.$employeeName : ' — employee #'.$employeeId;
+        }
         $documentName = sprintf(
-            'Darbo užmokesčio priskaitymo žiniaraštis — %s %d',
+            'Darbo užmokesčio priskaitymo žiniaraštis — %s %d%s',
             PayrollAccrualJournalPdfGenerator::MONTH_NAMES_GENITIVE_LT[$month] ?? $period->format('F'),
             $year,
+            $employeeSuffix,
         );
-        $fileName = sprintf('darbo-uzmokescio-priskaitymo-ziniarastis-%04d-%02d.pdf', $year, $month);
+        $fileName = sprintf(
+            'darbo-uzmokescio-priskaitymo-ziniarastis-%04d-%02d%s.pdf',
+            $year,
+            $month,
+            $employeeId !== null ? '-emp'.$employeeId : '',
+        );
 
         $existing = Document::query()
             ->where('document_type_id', $type->getKey())
@@ -116,9 +131,31 @@ final class PayrollAccrualJournalDocumentGenerator
             'document_id' => $document->getKey(),
             'year' => $year,
             'month' => $month,
+            'employee_id' => $employeeId,
             'payment_count' => $payments->count(),
         ]);
 
         return $document;
+    }
+
+    /**
+     * @return Collection<int, EmployeeMonthlyPayment>
+     */
+    public static function paymentsForMonth(int $year, int $month, ?int $employeeId = null): Collection
+    {
+        $period = Carbon::create($year, $month, 1);
+
+        return EmployeeMonthlyPayment::query()
+            ->with('employee')
+            ->whereDate('payment_date', '>=', $period->copy()->startOfMonth()->toDateString())
+            ->whereDate('payment_date', '<=', $period->copy()->endOfMonth()->toDateString())
+            ->where('status', '!=', EmployeeMonthlyPaymentStatus::Wrong->value)
+            ->when(
+                $employeeId !== null,
+                fn ($query) => $query->where('employee_id', $employeeId),
+            )
+            ->orderBy('payment_date')
+            ->orderBy('id')
+            ->get();
     }
 }

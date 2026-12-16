@@ -55,6 +55,108 @@
                 statusReturned: false,
                 statusDone: false,
             },
+            calendarMonth: null,
+            calendarView: "dayGridMonth",
+            syncingFromUrl: false,
+            monthKey(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, "0");
+
+                return year + "-" + month;
+            },
+            readUrlState() {
+                const params = new URLSearchParams(window.location.search);
+                const month = params.get("month");
+                const view = params.get("view");
+                const allowedViews = ["dayGridMonth", "timeGridWeek", "timeGridDay"];
+
+                return {
+                    month: month && /^\d{4}-\d{2}$/.test(month) ? month : null,
+                    view: allowedViews.includes(view) ? view : "dayGridMonth",
+                    filters: {
+                        financialsOnly: params.get("financials") === "1",
+                        income: params.get("income") === "1",
+                        payments: params.get("payments") === "1",
+                        statusNew: params.get("status_new") === "1",
+                        statusInprogress: params.get("status_inprogress") === "1",
+                        statusConfirm: params.get("status_confirm") === "1",
+                        statusReturned: params.get("status_returned") === "1",
+                        statusDone: params.get("status_done") === "1",
+                    },
+                };
+            },
+            writeUrlState(replace = false) {
+                const url = new URL(window.location.href);
+                const params = url.searchParams;
+                const flag = (key, on) => {
+                    if (on) {
+                        params.set(key, "1");
+                    } else {
+                        params.delete(key);
+                    }
+                };
+
+                if (this.calendarMonth) {
+                    params.set("month", this.calendarMonth);
+                } else {
+                    params.delete("month");
+                }
+
+                if (this.calendarView && this.calendarView !== "dayGridMonth") {
+                    params.set("view", this.calendarView);
+                } else {
+                    params.delete("view");
+                }
+
+                flag("financials", this.filters.financialsOnly);
+                flag("income", this.filters.income);
+                flag("payments", this.filters.payments);
+                flag("status_new", this.filters.statusNew);
+                flag("status_inprogress", this.filters.statusInprogress);
+                flag("status_confirm", this.filters.statusConfirm);
+                flag("status_returned", this.filters.statusReturned);
+                flag("status_done", this.filters.statusDone);
+
+                const next = url.pathname + (params.toString() ? "?" + params.toString() : "") + url.hash;
+                const current = window.location.pathname + window.location.search + window.location.hash;
+                if (next === current) {
+                    return;
+                }
+
+                if (replace) {
+                    history.replaceState(history.state, "", next);
+                } else {
+                    history.pushState(history.state, "", next);
+                }
+            },
+            applyUrlStateToCalendar(replace = false) {
+                if (! this.calendar) {
+                    return;
+                }
+
+                this.syncingFromUrl = true;
+                if (this.calendarMonth) {
+                    const current = this.monthKey(this.calendar.view.currentStart);
+                    if (current !== this.calendarMonth) {
+                        this.calendar.gotoDate(this.calendarMonth + "-01");
+                    }
+                }
+                if (this.calendarView && this.calendar.view.type !== this.calendarView) {
+                    this.calendar.changeView(this.calendarView);
+                }
+                this.applyFilters();
+                this.writeUrlState(replace);
+                this.syncingFromUrl = false;
+            },
+            syncUrlFromCalendar(info, replace = false) {
+                if (this.syncingFromUrl || ! info?.view) {
+                    return;
+                }
+
+                this.calendarMonth = this.monthKey(info.view.currentStart);
+                this.calendarView = info.view.type || "dayGridMonth";
+                this.writeUrlState(replace);
+            },
             emptyQuickViewForm() {
                 return {
                     title: "",
@@ -518,6 +620,9 @@
 
                 this.calendar.removeAllEvents();
                 this.calendar.addEventSource(filtered);
+                if (! this.syncingFromUrl) {
+                    this.writeUrlState(false);
+                }
             },
             initCalendar() {
                 if (this.initialized) {
@@ -547,8 +652,26 @@
                     this.currentUserLabel = "—";
                 }
 
+                const urlState = this.readUrlState();
+                this.calendarMonth = urlState.month || this.monthKey(new Date());
+                this.calendarView = urlState.view;
+                this.filters = { ...this.filters, ...urlState.filters };
+
+                if (! this._popstateBound) {
+                    this._popstateBound = true;
+                    window.addEventListener("popstate", () => {
+                        const state = this.readUrlState();
+                        this.calendarMonth = state.month || this.calendarMonth;
+                        this.calendarView = state.view;
+                        this.filters = { ...this.filters, ...state.filters };
+                        this.applyUrlStateToCalendar(true);
+                    });
+                }
+
                 this.calendar = new FullCalendar.Calendar(this.$refs.calendar, {
-                    initialView: "dayGridMonth",
+                    firstDay: 1,
+                    initialView: this.calendarView || "dayGridMonth",
+                    initialDate: this.calendarMonth ? this.calendarMonth + "-01" : undefined,
                     height: "auto",
                     headerToolbar: {
                         left: "prev,next today",
@@ -675,10 +798,18 @@
                         info.el.removeEventListener("mousemove", handlers.onMouseMove);
                         info.el.removeEventListener("mouseleave", handlers.onMouseLeave);
                     },
+                    datesSet: (info) => {
+                        this.syncUrlFromCalendar(info, ! this._calendarUrlReady);
+                        this._calendarUrlReady = true;
+                    },
                 });
 
                 this.calendar.render();
                 this.initialized = true;
+                this.syncingFromUrl = true;
+                this.applyFilters();
+                this.writeUrlState(true);
+                this.syncingFromUrl = false;
             },
                 };
             }

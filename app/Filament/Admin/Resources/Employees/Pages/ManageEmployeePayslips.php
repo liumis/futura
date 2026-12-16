@@ -10,11 +10,13 @@ use App\Models\EmployeeMonthlyPayment;
 use App\Services\EmployeePayslipDocumentGenerator;
 use App\Services\LithuanianPayrollCalculator;
 use App\Services\MonthlyAttendancePay;
+use App\Services\PayslipEmailTemplate;
 use App\Services\WorkTimeTimesheetPdfGenerator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
@@ -63,6 +65,44 @@ class ManageEmployeePayslips extends ManageRelatedRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('editPayslipEmailTemplate')
+                ->label('Email template')
+                ->icon('heroicon-o-envelope')
+                ->color('gray')
+                ->modalHeading('Payslip email template')
+                ->modalDescription('Default subject and body used when sending payslips. Placeholders: {employee_name}, {period}, {company_name}, {name_suffix}, {lt_period}, {en_period}.')
+                ->modalSubmitActionLabel('Save template')
+                ->fillForm(function (): array {
+                    $template = PayslipEmailTemplate::ensure();
+
+                    return [
+                        'subject' => (string) ($template->subject ?: PayslipEmailTemplate::DEFAULT_SUBJECT),
+                        'text' => (string) ($template->text ?: PayslipEmailTemplate::defaultBody()),
+                    ];
+                })
+                ->schema([
+                    TextInput::make('subject')
+                        ->label('Subject')
+                        ->required()
+                        ->maxLength(255),
+                    Textarea::make('text')
+                        ->label('Body')
+                        ->rows(14)
+                        ->required()
+                        ->columnSpanFull(),
+                ])
+                ->action(function (array $data): void {
+                    $template = PayslipEmailTemplate::ensure();
+                    $template->forceFill([
+                        'subject' => trim((string) ($data['subject'] ?? '')),
+                        'text' => trim((string) ($data['text'] ?? '')),
+                    ])->save();
+
+                    Notification::make()
+                        ->title('Payslip email template saved')
+                        ->success()
+                        ->send();
+                }),
             Action::make('newPayment')
                 ->label('New payment')
                 ->icon('heroicon-o-plus')
@@ -227,29 +267,41 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                     ->numeric(2)
                     ->alignEnd(),
                 Tables\Columns\TextColumn::make('payslip')
-                    ->label('PDF')
-                    ->state(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipDocument, 'PDF'))
+                    ->label('Payslip')
+                    ->state(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipDocument))
                     ->html(),
+                Tables\Columns\TextColumn::make('payslip_send_status')
+                    ->label('Email status')
+                    ->state(fn (EmployeeMonthlyPayment $record): string => $record->payslipStatusLabel())
+                    ->badge()
+                    ->color(fn (EmployeeMonthlyPayment $record): string => $record->payslipStatusColor())
+                    ->description(function (EmployeeMonthlyPayment $record): ?string {
+                        if ($record->payslip_send_status === 'sent' && filled($record->payslip_sent_at)) {
+                            return Carbon::parse((string) $record->payslip_sent_at)->format('Y-m-d H:i');
+                        }
+
+                        if (in_array($record->payslip_send_status, ['failed', 'blocked'], true)) {
+                            return filled($record->payslip_send_error)
+                                ? \Illuminate\Support\Str::limit((string) $record->payslip_send_error, 80)
+                                : (filled($record->payslip_sent_at)
+                                    ? Carbon::parse((string) $record->payslip_sent_at)->format('Y-m-d H:i')
+                                    : null);
+                        }
+
+                        return null;
+                    })
+                    ->tooltip(fn (EmployeeMonthlyPayment $record): ?string => $record->payslip_send_error),
+                Tables\Columns\TextColumn::make('payslip_sent_to')
+                    ->label('Sent to')
+                    ->description(fn (EmployeeMonthlyPayment $record): ?string => $record->payslipSentBy?->fullName() ?: $record->payslipSentBy?->email)
+                    ->placeholder('—')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('payslip_generated_at')
                     ->label('Generated')
                     ->dateTime('Y-m-d H:i')
                     ->placeholder('—')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('payslip_send_status')
-                    ->label('Status')
-                    ->state(fn (EmployeeMonthlyPayment $record): string => $record->payslipStatusLabel())
-                    ->badge()
-                    ->color(fn (EmployeeMonthlyPayment $record): string => $record->payslipStatusColor())
-                    ->tooltip(fn (EmployeeMonthlyPayment $record): ?string => $record->payslip_send_error),
-                Tables\Columns\TextColumn::make('payslip_sent_at')
-                    ->label('Sent')
-                    ->dateTime('Y-m-d H:i')
-                    ->placeholder('—')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('payslip_sent_to')
-                    ->label('Sent to')
-                    ->description(fn (EmployeeMonthlyPayment $record): ?string => $record->payslipSentBy?->fullName() ?: $record->payslipSentBy?->email)
-                    ->placeholder('—'),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->recordActions([
                 Action::make('sendPayslip')
@@ -257,22 +309,63 @@ class ManageEmployeePayslips extends ManageRelatedRecords
                     ->icon('heroicon-o-paper-airplane')
                     ->color('primary')
                     ->modalHeading(fn (EmployeeMonthlyPayment $record): string => 'Send payslip '.EmployeePayslipDocumentGenerator::period($record))
+                    ->modalDescription('Review subject and body before sending. The bilingual LT/EN PDF is attached.')
                     ->modalSubmitActionLabel('Send')
-                    ->fillForm(fn (): array => [
-                        'email' => EmployeePayslipDocumentGenerator::defaultRecipient($this->employee()),
-                    ])
+                    ->modalWidth('3xl')
+                    ->fillForm(function (EmployeeMonthlyPayment $record): array {
+                        $employee = $this->employee();
+                        $period = EmployeePayslipDocumentGenerator::period($record);
+                        $rendered = PayslipEmailTemplate::render($employee->fullName() ?: 'employee', $period);
+
+                        return [
+                            'email' => EmployeePayslipDocumentGenerator::defaultRecipient($employee),
+                            'subject' => $rendered['subject'],
+                            'body' => $rendered['body'],
+                        ];
+                    })
                     ->schema([
                         TextInput::make('email')
                             ->label('Email')
                             ->email()
                             ->required()
-                            ->helperText('Defaults to the personal email (company email if personal is empty). The attached PDF is bilingual (LT / EN).'),
+                            ->helperText('Defaults to the personal email (company email if personal is empty).'),
+                        TextInput::make('subject')
+                            ->label('Subject')
+                            ->required()
+                            ->live(onBlur: true)
+                            ->maxLength(255),
+                        Textarea::make('body')
+                            ->label('Message')
+                            ->rows(12)
+                            ->required()
+                            ->live(onBlur: true)
+                            ->columnSpanFull(),
+                        Placeholder::make('payslip_link')
+                            ->label('Payslip PDF')
+                            ->content(fn (EmployeeMonthlyPayment $record): HtmlString => self::documentLink($record->payslipDocument)),
+                        Placeholder::make('email_preview')
+                            ->label('Preview')
+                            ->content(function (Get $get): HtmlString {
+                                $subject = trim((string) $get('subject'));
+                                $body = trim((string) $get('body'));
+
+                                return new HtmlString(
+                                    '<div class="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-900">'
+                                    .'<div><span class="font-medium text-gray-500 dark:text-gray-400">Subject:</span> '
+                                    .'<span class="text-gray-950 dark:text-white">'.e($subject !== '' ? $subject : '—').'</span></div>'
+                                    .'<pre class="whitespace-pre-wrap font-sans text-gray-800 dark:text-gray-200">'.e($body !== '' ? $body : '—').'</pre>'
+                                    .'</div>'
+                                );
+                            })
+                            ->columnSpanFull(),
                     ])
                     ->action(function (EmployeeMonthlyPayment $record, array $data): void {
                         try {
                             $result = EmployeePayslipDocumentGenerator::send(
                                 $record,
                                 (string) $data['email'],
+                                subject: (string) ($data['subject'] ?? ''),
+                                body: (string) ($data['body'] ?? ''),
                             );
                         } catch (Throwable $e) {
                             report($e);
@@ -347,7 +440,7 @@ class ManageEmployeePayslips extends ManageRelatedRecords
             ->emptyStateHeading('No monthly payments yet');
     }
 
-    private static function documentLink(?Document $document, string $label): HtmlString
+    private static function documentLink(?Document $document): HtmlString
     {
         if (! $document instanceof Document) {
             return new HtmlString('<span class="text-gray-400">—</span>');
@@ -355,12 +448,18 @@ class ManageEmployeePayslips extends ManageRelatedRecords
 
         $url = $document->displayFileUrl();
         if (blank($url)) {
-            return new HtmlString(e($label).' <span class="text-gray-400">(no file)</span>');
+            return new HtmlString('<span class="text-gray-400">PDF (no file)</span>');
         }
 
         return new HtmlString(
-            '<a href="'.e($url).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline dark:text-primary-400">'
-            .e($label).'</a>'
+            '<a href="'.e($url).'" target="_blank" rel="noopener noreferrer" '
+            .'class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700" '
+            .'title="Open payslip PDF">'
+            .'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 text-danger-600 dark:text-danger-400" aria-hidden="true">'
+            .'<path fill-rule="evenodd" d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-3.12-3.122A1.5 1.5 0 0 0 12.378 3H4.5Zm4.75 6.75a.75.75 0 0 0-1.5 0v2.69l-.72-.72a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l2-2a.75.75 0 1 0-1.06-1.06l-.72.72V8.75Z" clip-rule="evenodd" />'
+            .'</svg>'
+            .'<span>Download PDF</span>'
+            .'</a>'
         );
     }
 }

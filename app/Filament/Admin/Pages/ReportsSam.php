@@ -45,9 +45,11 @@ class ReportsSam extends Page implements HasForms, HasTable
 
     protected static ?string $slug = 'sam-report';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Finances';
+    protected static string|UnitEnum|null $navigationGroup = 'Employees & contracts';
 
-    protected static ?int $navigationSort = 24;
+    protected static ?string $navigationParentItem = 'Reports';
+
+    protected static ?int $navigationSort = 3;
 
     protected string $view = 'filament.admin.pages.reports-sam';
 

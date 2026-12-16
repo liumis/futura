@@ -16,6 +16,7 @@ use App\Models\LeaveRequestType;
 use App\Models\OvertimeRequest;
 use App\Models\OvertimeRequestType;
 use App\Models\WorkScheduleEntry;
+use App\Services\AbsenceCalendarPeriodSummary;
 use App\Services\ActivityLogger;
 use App\Services\AnnualLeaveCalculator;
 use App\Services\ParentalLeaveCalculator;
@@ -53,11 +54,17 @@ class AbsenceCalendar extends Page
 
     protected string $view = 'filament.admin.pages.absence-calendar';
 
-    #[LivewireUrl(as: 'employee_id')]
+    #[LivewireUrl(as: 'employee_id', history: true, except: null)]
     public ?int $employeeId = null;
 
-    #[LivewireUrl(as: 'status')]
+    #[LivewireUrl(as: 'status', history: true, except: null)]
     public ?string $status = null;
+
+    #[LivewireUrl(as: 'month', history: true, except: null)]
+    public ?string $calendarMonth = null;
+
+    #[LivewireUrl(as: 'view', history: true, except: 'dayGridMonth')]
+    public string $calendarView = 'dayGridMonth';
 
     public ?string $timesheetPreviewRelativePath = null;
 
@@ -88,9 +95,139 @@ class AbsenceCalendar extends Page
 
     public int $calendarVersion = 0;
 
+    /**
+     * @var array{
+     *     period_from: string,
+     *     period_to: string,
+     *     period_label: string,
+     *     worked_days: int,
+     *     annual_leave_days: float,
+     *     sick_leave_days: float,
+     *     business_trip_days: float,
+     *     parental_used_days: float,
+     *     accrued_leave_available: float|null,
+     *     parental_leave_available: float|null,
+     * }|null
+     */
+    public ?array $periodSummary = null;
+
+    /**
+     * @var list<string>
+     */
+    public const CALENDAR_VIEWS = [
+        'dayGridMonth',
+        'timeGridWeek',
+        'timeGridDay',
+    ];
+
+    public function syncCalendarUrl(?string $month = null, ?string $view = null): void
+    {
+        $normalizedMonth = $this->normalizedMonth($month);
+        if ($normalizedMonth !== null && $this->calendarMonth !== $normalizedMonth) {
+            $this->calendarMonth = $normalizedMonth;
+        }
+
+        $normalizedView = $this->normalizedView($view);
+        if ($this->calendarView !== $normalizedView) {
+            $this->calendarView = $normalizedView;
+        }
+    }
+
+    public function refreshPeriodSummary(?string $from = null, ?string $to = null): void
+    {
+        $range = $this->resolvePeriodRange($from, $to);
+
+        if (blank($this->employeeId)) {
+            $this->periodSummary = AbsenceCalendarPeriodSummary::empty($range['from'], $range['to']);
+
+            return;
+        }
+
+        $employee = Employee::query()->find($this->employeeId);
+        if ($employee === null) {
+            $this->periodSummary = AbsenceCalendarPeriodSummary::empty($range['from'], $range['to']);
+
+            return;
+        }
+
+        $this->periodSummary = AbsenceCalendarPeriodSummary::forEmployee(
+            $employee,
+            $range['from'],
+            $range['to'],
+            filled($this->status) ? (string) $this->status : null,
+        );
+    }
+
+    /**
+     * @return array{from: Carbon, to: Carbon}
+     */
+    protected function resolvePeriodRange(?string $from, ?string $to): array
+    {
+        $parsedFrom = null;
+        $parsedTo = null;
+
+        try {
+            if (filled($from)) {
+                $parsedFrom = Carbon::parse((string) $from)->startOfDay();
+            }
+            if (filled($to)) {
+                $parsedTo = Carbon::parse((string) $to)->startOfDay();
+            }
+        } catch (\Throwable) {
+            $parsedFrom = null;
+            $parsedTo = null;
+        }
+
+        if ($parsedFrom !== null && $parsedTo !== null) {
+            if ($parsedTo->lt($parsedFrom)) {
+                [$parsedFrom, $parsedTo] = [$parsedTo, $parsedFrom];
+            }
+
+            return ['from' => $parsedFrom, 'to' => $parsedTo];
+        }
+
+        $month = $this->normalizedMonth($this->calendarMonth) ?? now()->format('Y-m');
+        $monthStart = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay();
+
+        return [
+            'from' => $monthStart->copy(),
+            'to' => $monthStart->copy()->endOfMonth()->startOfDay(),
+        ];
+    }
+
+    public function calendarInitialDate(): string
+    {
+        $month = $this->normalizedMonth($this->calendarMonth) ?? now()->format('Y-m');
+
+        return $month.'-01';
+    }
+
     public static function canAccess(): bool
     {
         return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+    }
+
+    private function normalizedMonth(?string $month): ?string
+    {
+        if (! is_string($month) || preg_match('/^\d{4}-\d{2}$/', $month) !== 1) {
+            return null;
+        }
+
+        [$year, $monthNumber] = array_map(intval(...), explode('-', $month));
+        if ($year < 2000 || $year > 2100 || $monthNumber < 1 || $monthNumber > 12) {
+            return null;
+        }
+
+        return sprintf('%04d-%02d', $year, $monthNumber);
+    }
+
+    private function normalizedView(?string $view): string
+    {
+        if (is_string($view) && in_array($view, self::CALENDAR_VIEWS, true)) {
+            return $view;
+        }
+
+        return 'dayGridMonth';
     }
 
     protected function getHeaderActions(): array
@@ -394,6 +531,8 @@ class AbsenceCalendar extends Page
 
     public function mount(): void
     {
+        $this->calendarMonth = $this->normalizedMonth($this->calendarMonth) ?? now()->format('Y-m');
+        $this->calendarView = $this->normalizedView($this->calendarView);
         $this->annualLeaveAsOf = Carbon::today()->toDateString();
 
         $statusOptions = [

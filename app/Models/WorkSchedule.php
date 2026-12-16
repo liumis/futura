@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\WorkScheduleMonthHourBreakdown;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -114,6 +115,7 @@ class WorkSchedule extends Model
             ->where('employee_id', $employeeId)
             ->where('year', $year)
             ->where('month', $month)
+            ->with('entries')
             ->withSum('entries', 'hours')
             ->withSum('entries as entries_sum_actual_hours', 'actual_hours')
             ->withCount([
@@ -133,11 +135,13 @@ class WorkSchedule extends Model
             ];
         }
 
+        $breakdown = WorkScheduleMonthHourBreakdown::for($schedule);
+
         return [
             'has_schedule' => true,
             'schedule_id' => (int) $schedule->getKey(),
             'planned_hours' => $schedule->monthlyHours(),
-            'actual_hours' => $schedule->actualMonthlyHours(),
+            'actual_hours' => $breakdown['payroll_actual_hours'],
             'planned_working_days' => $schedule->workingDaysCount(),
             'actual_working_days' => $schedule->actualWorkingDaysCount(),
         ];

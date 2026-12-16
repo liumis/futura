@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Support;
 use App\Models\BusinessTripRequest;
 use App\Models\Document;
 use App\Models\Employee;
+use App\Models\EmployeeChild;
 use App\Models\EmployeeContract;
 use App\Models\EmployeeContractSigning;
 use App\Models\EmployeeMonthlyPayment;
@@ -27,6 +28,7 @@ final class EmployeeDocumentsList
     {
         $employee->loadMissing([
             'requestDocuments',
+            'children.birthCertificateDocument',
             'employeeContracts.document',
             'employeeContracts.terminationDocument',
             'employeeContracts.signings.document',
@@ -102,6 +104,14 @@ final class EmployeeDocumentsList
                     self::add($rows, $seen, $document, 'Business trip');
                 }
             }
+        }
+
+        foreach ($employee->children as $child) {
+            if (! $child instanceof EmployeeChild) {
+                continue;
+            }
+
+            self::add($rows, $seen, self::documentOrNull($child->birthCertificateDocument), 'Birth certificate');
         }
 
         return $rows

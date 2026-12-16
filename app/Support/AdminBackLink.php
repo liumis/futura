@@ -2,12 +2,15 @@
 
 namespace App\Support;
 
+use App\Models\User;
+use App\Services\AdminHomepage;
 use Filament\Resources\Pages\ManageRelatedRecords;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Mechanisms\HandleComponents\HandleComponents;
 
 /**
- * Back target for an inner admin page: where the user came from, or the parent breadcrumb.
+ * Back target for any admin page: where the user came from, the parent breadcrumb,
+ * or their homepage when there is nowhere else to go.
  */
 final class AdminBackLink
 {
@@ -44,33 +47,44 @@ final class AdminBackLink
     public static function resolve(): ?array
     {
         $page = self::pageComponent();
-        if ($page === null || ! method_exists($page, 'getBreadcrumbs')) {
-            return null;
-        }
-
-        $breadcrumbs = $page->getBreadcrumbs();
-        if (! is_array($breadcrumbs)) {
-            return null;
-        }
-
         $current = url()->current();
-        $parent = self::fromBreadcrumbs($breadcrumbs, $current);
-        if ($parent === null) {
-            return null;
+        $breadcrumbs = [];
+
+        if ($page !== null && method_exists($page, 'getBreadcrumbs')) {
+            $crumbs = $page->getBreadcrumbs();
+            $breadcrumbs = is_array($crumbs) ? $crumbs : [];
         }
 
-        $previous = property_exists($page, 'previousUrl') && is_string($page->previousUrl)
-            ? self::safeUrl($page->previousUrl, $current)
-            : null;
+        $parent = $breadcrumbs !== [] ? self::fromBreadcrumbs($breadcrumbs, $current) : null;
+
+        $previous = null;
+        if ($page !== null && property_exists($page, 'previousUrl') && is_string($page->previousUrl)) {
+            $previous = self::safeUrl($page->previousUrl, $current);
+        }
+
+        if ($previous === null) {
+            $previous = self::safeUrl((string) url()->previous(), $current);
+        }
 
         if ($previous !== null) {
             return [
                 'url' => $previous,
-                'label' => self::labelFor($breadcrumbs, $previous) ?? '',
+                'label' => self::labelFor($breadcrumbs, $previous)
+                    ?? (($parent !== null && $parent['url'] === $previous) ? $parent['label'] : '')
+                    ?? '',
             ];
         }
 
-        return self::relatedRecordUrl($page, $current) ?? $parent;
+        $related = $page !== null ? self::relatedRecordUrl($page, $current) : null;
+        if ($related !== null) {
+            return $related;
+        }
+
+        if ($parent !== null) {
+            return $parent;
+        }
+
+        return self::homepage($current);
     }
 
     /**
@@ -100,6 +114,25 @@ final class AdminBackLink
         }
 
         return $parent;
+    }
+
+    /**
+     * @return array{url: string, label: string}|null
+     */
+    private static function homepage(string $currentUrl): ?array
+    {
+        $user = auth()->user();
+        $home = AdminHomepage::urlFor($user instanceof User ? $user : null);
+        $url = self::safeUrl($home, $currentUrl);
+
+        if ($url === null) {
+            return null;
+        }
+
+        return [
+            'url' => $url,
+            'label' => 'Home',
+        ];
     }
 
     /**

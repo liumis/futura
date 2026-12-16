@@ -182,11 +182,25 @@ class EmployeePayslipsTest extends TestCase
 
         EmployeePayslipDocumentGenerator::createForPayment($this->payment, email: false, allowLocalStorage: true);
 
+        $period = EmployeePayslipDocumentGenerator::period($this->payment);
+        $rendered = \App\Services\PayslipEmailTemplate::render($this->employee->fullName() ?: 'employee', $period);
+
         Livewire::test(ManageEmployeePayslips::class, ['record' => $this->employee->getKey()])
             ->assertOk()
             ->assertCanSeeTableRecords([$this->payment])
+            ->assertSee('Download PDF')
+            ->assertSee('Not sent')
             ->mountTableAction('sendPayslip', $this->payment)
-            ->assertTableActionDataSet(['email' => 'deividas@example.com'])
+            ->assertTableActionDataSet([
+                'email' => 'deividas@example.com',
+                'subject' => $rendered['subject'],
+                'body' => $rendered['body'],
+            ])
+            ->setTableActionData([
+                'email' => 'deividas@example.com',
+                'subject' => 'Custom payslip subject',
+                'body' => 'Custom payslip body',
+            ])
             ->callMountedTableAction()
             ->assertHasNoTableActionErrors();
 
