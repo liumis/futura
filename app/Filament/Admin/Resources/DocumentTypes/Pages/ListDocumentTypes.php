@@ -2,13 +2,16 @@
 
 namespace App\Filament\Admin\Resources\DocumentTypes\Pages;
 
+use App\Enums\DocumentTypeRequiredSigner;
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\DocumentTypes\DocumentTypeResource;
+use App\Filament\Admin\Resources\Pages\ListRecords;
 use App\Models\DocumentType;
 use Filament\Actions;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
-use App\Filament\Admin\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class ListDocumentTypes extends ListRecords
 {
@@ -67,6 +70,44 @@ class ListDocumentTypes extends ListRecords
 
                     $months = (int) $this->doubleClickValidate($value, ['required', 'integer', 'min:0']);
                     $record->update(['periodical_signature_months' => $months]);
+                },
+            ],
+            'required_signers' => [
+                'label' => 'Signers',
+                'description' => 'Who must sign documents of this type.',
+                'form' => fn (): CheckboxList => CheckboxList::make('value')
+                    ->label('Whose signature is required')
+                    ->options(DocumentTypeRequiredSigner::options())
+                    ->columns(1)
+                    ->bulkToggleable(),
+                'fill' => fn (DocumentType $record): array => array_values(array_unique(
+                    array_map(
+                        fn (DocumentTypeRequiredSigner $signer): string => $signer->value,
+                        $record->requiredSignerEnums(),
+                    ),
+                )),
+                'can' => fn (DocumentType $record): bool => (bool) $record->signature_required,
+                'save' => function (DocumentType $record, mixed $value): void {
+                    $raw = is_array($value) ? $value : [];
+                    if ($raw !== [] && ! array_is_list($raw)) {
+                        $raw = array_keys(array_filter($raw));
+                    }
+
+                    $allowed = array_column(DocumentTypeRequiredSigner::cases(), 'value');
+                    $normalized = [];
+
+                    foreach ($raw as $signer) {
+                        $key = (string) $this->doubleClickValidate($signer, [
+                            'required',
+                            'string',
+                            Rule::in($allowed),
+                        ]);
+                        $normalized[$key] = $key;
+                    }
+
+                    $record->forceFill([
+                        'required_signers' => $normalized === [] ? null : array_values($normalized),
+                    ])->save();
                 },
             ],
         ];

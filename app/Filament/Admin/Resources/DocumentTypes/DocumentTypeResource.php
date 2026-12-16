@@ -110,31 +110,46 @@ class DocumentTypeResource extends Resource
                     'periodical_signature_months',
                 ),
 
-                Tables\Columns\IconColumn::make('confirmation_attachment_required')
+                Tables\Columns\ToggleColumn::make('confirmation_attachment_required')
                     ->label('Upload on confirm')
-                    ->boolean()
                     ->alignCenter()
-                    ->toggleable(),
+                    ->disabled(fn (DocumentType $record): bool => ((int) ($record->periodical_signature_months ?? 0)) <= 0)
+                    ->updateStateUsing(function (DocumentType $record, mixed $state): bool {
+                        if (((int) ($record->periodical_signature_months ?? 0)) <= 0) {
+                            $record->update(['confirmation_attachment_required' => false]);
 
-                Tables\Columns\IconColumn::make('signature_required')
-                    ->label('Signature')
-                    ->boolean()
-                    ->alignCenter()
-                    ->toggleable(),
+                            return false;
+                        }
 
-                Tables\Columns\TextColumn::make('required_signers')
-                    ->label('Signers')
-                    ->formatStateUsing(function (DocumentType $record): string {
-                        $labels = $record->requiredSignerLabels();
+                        $record->update(['confirmation_attachment_required' => (bool) $state]);
 
-                        return $labels === [] ? '—' : implode(', ', $labels);
+                        return (bool) $state;
                     })
-                    ->placeholder('—')
                     ->toggleable(),
 
-                Tables\Columns\IconColumn::make('approval_required')
+                Tables\Columns\ToggleColumn::make('signature_required')
+                    ->label('Signature')
+                    ->alignCenter()
+                    ->toggleable(),
+
+                DoubleClickCellEdit::enable(
+                    Tables\Columns\TextColumn::make('required_signers_label')
+                        ->label('Signers')
+                        ->getStateUsing(function (DocumentType $record): string {
+                            $labels = array_values(array_unique($record->requiredSignerLabels()));
+
+                            return $labels === [] ? '—' : implode(', ', $labels);
+                        })
+                        ->placeholder('—')
+                        ->wrap()
+                        ->toggleable(),
+                    'required_signers',
+                    when: fn (DocumentType $record): bool => (bool) $record->signature_required,
+                    title: 'Double-click to edit signers',
+                ),
+
+                Tables\Columns\ToggleColumn::make('approval_required')
                     ->label('Approval')
-                    ->boolean()
                     ->alignCenter()
                     ->toggleable(),
 

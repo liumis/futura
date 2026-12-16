@@ -83,11 +83,11 @@ class DocumentType extends Model
 
             $signer = DocumentTypeRequiredSigner::tryFrom($value);
             if ($signer !== null) {
-                $signers[] = $signer;
+                $signers[$signer->value] = $signer;
             }
         }
 
-        return $signers;
+        return array_values($signers);
     }
 
     /**

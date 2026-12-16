@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DocumentTypeRequiredSigner;
 use App\Filament\Admin\Resources\DocumentTypes\Pages\ListDocumentTypes;
 use App\Models\DocumentType;
 use App\Models\User;
@@ -35,6 +36,76 @@ class DocumentTypeListDoubleClickCellEditTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('Darbo sutartis (LT)', $type->fresh()?->name);
+    }
+
+    public function test_signature_approval_toggles_and_signers_are_editable_inline_without_duplicates(): void
+    {
+        $this->actingAsAdmin();
+
+        $type = DocumentType::query()->create([
+            'name' => 'Atostogų prašymas',
+            'signature_required' => true,
+            'approval_required' => true,
+            'required_signers' => [
+                DocumentTypeRequiredSigner::Employee->value,
+                DocumentTypeRequiredSigner::Manager->value,
+                DocumentTypeRequiredSigner::Employee->value,
+                DocumentTypeRequiredSigner::Manager->value,
+            ],
+        ]);
+
+        $this->assertSame(
+            [
+                DocumentTypeRequiredSigner::Employee->value,
+                DocumentTypeRequiredSigner::Manager->value,
+            ],
+            $type->fresh()?->required_signers,
+        );
+        $this->assertSame(
+            ['Document author (employee)', 'Manager'],
+            $type->fresh()?->requiredSignerLabels(),
+        );
+
+        $page = Livewire::test(ListDocumentTypes::class)
+            ->assertOk()
+            ->assertSee('Document author (employee), Manager')
+            ->assertDontSee('Document author (employee), Manager, Document author (employee), Manager');
+
+        $html = $page->html();
+        $this->assertStringContainsString('data-ss-cell-field="required_signers"', $html);
+
+        Livewire::test(ListDocumentTypes::class)
+            ->callAction(
+                'doubleClickCellEdit',
+                [
+                    'value' => [
+                        DocumentTypeRequiredSigner::Employee->value,
+                        DocumentTypeRequiredSigner::Accountant->value,
+                    ],
+                ],
+                [
+                    'recordKey' => (string) $type->getKey(),
+                    'field' => 'required_signers',
+                ],
+            )
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(
+            [
+                DocumentTypeRequiredSigner::Employee->value,
+                DocumentTypeRequiredSigner::Accountant->value,
+            ],
+            $type->fresh()?->required_signers,
+        );
+
+        Livewire::test(ListDocumentTypes::class)
+            ->call('updateTableColumnState', 'approval_required', (string) $type->getKey(), false)
+            ->call('updateTableColumnState', 'signature_required', (string) $type->getKey(), false)
+            ->assertSuccessful();
+
+        $this->assertFalse((bool) $type->fresh()?->approval_required);
+        $this->assertFalse((bool) $type->fresh()?->signature_required);
+        $this->assertNull($type->fresh()?->required_signers);
     }
 
     private function actingAsAdmin(): User
