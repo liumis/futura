@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\DocumentTypeRequiredSigner;
+use App\Filament\Admin\Resources\Documents\Pages\ListDocuments;
+use App\Filament\Admin\Resources\DocumentTypes\DocumentTypeResource;
 use App\Filament\Admin\Resources\DocumentTypes\Pages\ListDocumentTypes;
+use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -106,6 +109,41 @@ class DocumentTypeListDoubleClickCellEditTest extends TestCase
         $this->assertFalse((bool) $type->fresh()?->approval_required);
         $this->assertFalse((bool) $type->fresh()?->signature_required);
         $this->assertNull($type->fresh()?->required_signers);
+    }
+
+    public function test_documents_count_links_to_documents_list_filtered_by_type(): void
+    {
+        $this->actingAsAdmin();
+
+        $type = DocumentType::query()->create(['name' => 'Komandiruotė']);
+        $other = DocumentType::query()->create(['name' => 'Kita']);
+
+        $tripDoc = Document::query()->create([
+            'document_date' => '2026-12-01',
+            'uploaded_on' => '2026-12-01',
+            'name' => 'Trip order',
+            'document_type_id' => $type->getKey(),
+        ]);
+        $otherDoc = Document::query()->create([
+            'document_date' => '2026-12-02',
+            'uploaded_on' => '2026-12-02',
+            'name' => 'Other file',
+            'document_type_id' => $other->getKey(),
+        ]);
+
+        $url = DocumentTypeResource::documentsListUrl($type);
+        $this->assertStringContainsString('type='.$type->getKey(), $url);
+
+        Livewire::test(ListDocumentTypes::class)
+            ->assertOk()
+            ->assertSee('Documents')
+            ->assertSee((string) $type->documents()->count())
+            ->assertSeeHtml(e($url));
+
+        Livewire::test(ListDocuments::class, ['documentTypeId' => (string) $type->getKey()])
+            ->assertOk()
+            ->assertCanSeeTableRecords([$tripDoc])
+            ->assertCanNotSeeTableRecords([$otherDoc]);
     }
 
     private function actingAsAdmin(): User

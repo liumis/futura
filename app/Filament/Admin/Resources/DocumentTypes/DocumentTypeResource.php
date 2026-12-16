@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\DocumentTypes;
 
 use App\Enums\DocumentTypeRequiredSigner;
+use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\DocumentType;
 use BackedEnum;
@@ -15,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class DocumentTypeResource extends Resource
@@ -96,6 +98,20 @@ class DocumentTypeResource extends Resource
                     'name',
                 ),
 
+                Tables\Columns\TextColumn::make('documents_count')
+                    ->label('Documents')
+                    ->counts('documents')
+                    ->numeric()
+                    ->alignEnd()
+                    ->sortable()
+                    ->url(fn (DocumentType $record): ?string => ($record->documents_count ?? 0) > 0
+                        ? self::documentsListUrl($record)
+                        : null)
+                    ->color(fn (DocumentType $record): ?string => ($record->documents_count ?? 0) > 0 ? 'primary' : null)
+                    ->tooltip(fn (DocumentType $record): ?string => ($record->documents_count ?? 0) > 0
+                        ? 'Open documents of this type'
+                        : null),
+
                 Tables\Columns\ToggleColumn::make('group_by_year')
                     ->label('Year folder')
                     ->sortable(),
@@ -172,6 +188,18 @@ class DocumentTypeResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function documentsListUrl(DocumentType $type): string
+    {
+        return DocumentResource::getUrl('index', [
+            'type' => (string) $type->getKey(),
+        ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->withCount('documents');
     }
 
     public static function canViewAny(): bool
