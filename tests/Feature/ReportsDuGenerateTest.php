@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\EmployeeNpdType;
 use App\Filament\Admin\Pages\EmployeeReports;
 use App\Filament\Admin\Pages\ReportsDu;
+use App\Filament\Admin\Pages\ReportsGpm312;
 use App\Filament\Admin\Pages\ReportsGpm313;
 use App\Filament\Admin\Pages\ReportsSam;
 use App\Models\CompanySetting;
@@ -57,6 +58,9 @@ class ReportsDuGenerateTest extends TestCase
         $this->assertSame('Employees & contracts', ReportsGpm313::getNavigationGroup());
         $this->assertSame('Reports', ReportsGpm313::getNavigationParentItem());
         $this->assertSame('Employees & contracts', ReportsSam::getNavigationGroup());
+        $this->assertSame('Reports', ReportsSam::getNavigationParentItem());
+        $this->assertSame('Employees & contracts', ReportsGpm312::getNavigationGroup());
+        $this->assertSame('Reports', ReportsGpm312::getNavigationParentItem());
         $this->assertSame('Reports', EmployeeReports::getNavigationLabel());
     }
 

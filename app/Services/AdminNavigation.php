@@ -339,10 +339,12 @@ final class AdminNavigation
         foreach ($orderedGroupNames as $groupName) {
             /** @var Collection<int, array<string, mixed>> $entries */
             $entries = $grouped->get($groupName, collect());
-            $items = $entries
-                ->map(fn (array $entry): NavigationItem => self::makeItem($entry))
-                ->values()
-                ->all();
+            $items = self::nestItemsByParent(
+                $entries
+                    ->map(fn (array $entry): NavigationItem => self::makeItem($entry))
+                    ->values()
+                    ->all()
+            );
 
             if ($groupName === '') {
                 $builder->items($items);
@@ -443,11 +445,11 @@ final class AdminNavigation
         }
 
         if ($bucketed['__ungrouped'] !== []) {
-            $builder->items($bucketed['__ungrouped']);
+            $builder->items(self::nestItemsByParent($bucketed['__ungrouped']));
         }
 
         foreach ($groups as $group) {
-            $items = $bucketed['g:'.$group->getKey()] ?? [];
+            $items = self::nestItemsByParent($bucketed['g:'.$group->getKey()] ?? []);
 
             if ($items === []) {
                 continue;
@@ -476,6 +478,53 @@ final class AdminNavigation
         }
 
         return $builder;
+    }
+
+    /**
+     * Nest Filament parentItem children under matching labels (group → parent → page).
+     *
+     * @param  list<NavigationItem>  $items
+     * @return list<NavigationItem>
+     */
+    public static function nestItemsByParent(array $items): array
+    {
+        $collection = collect($items)
+            ->filter(fn (mixed $item): bool => $item instanceof NavigationItem && $item->isVisible())
+            ->sortBy(fn (NavigationItem $item): int => $item->getSort())
+            ->values();
+
+        $parents = $collection
+            ->filter(fn (NavigationItem $item): bool => blank($item->getParentItem()))
+            ->keyBy(fn (NavigationItem $item): string => $item->getLabel());
+
+        $orphans = [];
+
+        $collection
+            ->filter(fn (NavigationItem $item): bool => filled($item->getParentItem()))
+            ->groupBy(fn (NavigationItem $item): string => (string) $item->getParentItem())
+            ->each(function (Collection $children, string $parentLabel) use ($parents, &$orphans): void {
+                if (! $parents->has($parentLabel)) {
+                    foreach ($children as $child) {
+                        $orphans[] = $child;
+                    }
+
+                    return;
+                }
+
+                $sortedChildren = $children
+                    ->sortBy(fn (NavigationItem $item): int => $item->getSort())
+                    ->values()
+                    ->all();
+
+                $parents->get($parentLabel)->childItems($sortedChildren);
+            });
+
+        return $parents
+            ->values()
+            ->merge($orphans)
+            ->filter(fn (NavigationItem $item): bool => filled($item->getChildItems()) || filled($item->getUrl()))
+            ->values()
+            ->all();
     }
 
     /**

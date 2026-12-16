@@ -70,7 +70,7 @@ class ReportsSamGenerateTest extends TestCase
 
         Livewire::test(ReportsSam::class)
             ->assertOk()
-            ->assertSee('SAM report')
+            ->assertSee('SAM')
             ->assertSee('Generate PDF')
             ->set('data.month', '2026-08')
             ->assertSee('Jonas Testas')

@@ -36,9 +36,9 @@ class ReportsGpm313 extends Page implements HasForms, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
-    protected static ?string $navigationLabel = 'GPM313 report';
+    protected static ?string $navigationLabel = 'GPM 313';
 
-    protected static ?string $title = 'GPM313 report';
+    protected static ?string $title = 'GPM 313';
 
     protected static ?string $slug = 'gpm313-report';
 

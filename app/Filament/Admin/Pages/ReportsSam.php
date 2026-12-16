@@ -39,9 +39,9 @@ class ReportsSam extends Page implements HasForms, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-library';
 
-    protected static ?string $navigationLabel = 'SAM report';
+    protected static ?string $navigationLabel = 'SAM';
 
-    protected static ?string $title = 'SAM report';
+    protected static ?string $title = 'SAM';
 
     protected static ?string $slug = 'sam-report';
 

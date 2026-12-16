@@ -55,7 +55,7 @@ class ReportsGpm312GenerateTest extends TestCase
         Livewire::test(ReportsGpm312::class)
             ->assertOk()
             ->assertSee('Generate report')
-            ->assertSee('GPM312 report')
+            ->assertSee('GPM 312')
             ->assertSee('Metinė A ir B klasės išmokų deklaracija');
     }
 
