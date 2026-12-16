@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\DocumentTypes;
 
 use App\Enums\DocumentTypeRequiredSigner;
+use App\Enums\DocumentTypeWorkflowMode;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Models\DocumentType;
@@ -64,27 +65,14 @@ class DocumentTypeResource extends Resource
                     ->visible(fn (Get $get): bool => ((int) ($get('periodical_signature_months') ?? 0)) > 0)
                     ->helperText('User must upload a copy or photo when confirming (e.g. medical check certificate).'),
 
-                Forms\Components\Toggle::make('signature_required')
-                    ->label('Signature required')
-                    ->default(false)
+                Forms\Components\Select::make('workflow_mode')
+                    ->label('Workflow')
+                    ->options(DocumentTypeWorkflowMode::options())
+                    ->default(DocumentTypeWorkflowMode::None->value)
+                    ->required()
+                    ->native(false)
                     ->live()
-                    ->afterStateUpdated(function ($state, callable $set): void {
-                        if ($state) {
-                            $set('approval_required', false);
-                        }
-                    })
-                    ->helperText('Documents of this type must be signed. Cannot be combined with approval — signature wins.'),
-
-                Forms\Components\Toggle::make('approval_required')
-                    ->label('Approval required')
-                    ->default(false)
-                    ->live()
-                    ->afterStateUpdated(function ($state, callable $set, Get $get): void {
-                        if ($state && $get('signature_required')) {
-                            $set('approval_required', false);
-                        }
-                    })
-                    ->helperText('Documents of this type need visa/approval. Disabled automatically when signature is on.'),
+                    ->helperText('Choose signature or approval — not both. Required people apply to the selected mode.'),
 
                 Forms\Components\Select::make('required_signers')
                     ->label('Required people')
@@ -92,8 +80,15 @@ class DocumentTypeResource extends Resource
                     ->multiple()
                     ->native(false)
                     ->searchable()
-                    ->visible(fn (Get $get): bool => (bool) $get('signature_required') || (bool) $get('approval_required'))
-                    ->helperText('Who must sign or approve, depending on which flag is enabled above.'),
+                    ->visible(fn (Get $get): bool => in_array(
+                        (string) ($get('workflow_mode') ?? ''),
+                        [
+                            DocumentTypeWorkflowMode::Signature->value,
+                            DocumentTypeWorkflowMode::Approval->value,
+                        ],
+                        true,
+                    ))
+                    ->helperText('Who must sign or approve for this document type.'),
             ]);
     }
 
@@ -154,19 +149,24 @@ class DocumentTypeResource extends Resource
                     })
                     ->toggleable(),
 
-                Tables\Columns\ToggleColumn::make('signature_required')
-                    ->label('Signature')
-                    ->alignCenter()
-                    ->updateStateUsing(function (DocumentType $record, mixed $state): bool {
-                        $enabled = (bool) $state;
-                        $record->update([
-                            'signature_required' => $enabled,
-                            // Mutator/saving clears approval when signature is on.
-                        ]);
+                Tables\Columns\SelectColumn::make('workflow_mode')
+                    ->label('Workflow')
+                    ->options(DocumentTypeWorkflowMode::options())
+                    ->selectablePlaceholder(false)
+                    ->getStateUsing(fn (DocumentType $record): string => $record->workflowMode()->value)
+                    ->updateStateUsing(function (DocumentType $record, mixed $state): string {
+                        $mode = DocumentTypeWorkflowMode::tryFrom((string) $state)
+                            ?? DocumentTypeWorkflowMode::None;
+                        $record->applyWorkflowMode($mode);
 
-                        return (bool) $record->fresh()?->signature_required;
+                        return $record->fresh()?->workflowMode()->value
+                            ?? DocumentTypeWorkflowMode::None->value;
                     })
-                    ->toggleable(),
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query
+                            ->orderBy('signature_required', $direction)
+                            ->orderBy('approval_required', $direction);
+                    }),
 
                 DoubleClickCellEdit::enable(
                     Tables\Columns\TextColumn::make('required_signers_label')
@@ -183,19 +183,6 @@ class DocumentTypeResource extends Resource
                     when: fn (DocumentType $record): bool => $record->requiresAssignedPeople(),
                     title: 'Double-click to edit required people',
                 ),
-
-                Tables\Columns\ToggleColumn::make('approval_required')
-                    ->label('Approval')
-                    ->alignCenter()
-                    ->updateStateUsing(function (DocumentType $record, mixed $state): bool {
-                        $enabled = (bool) $state;
-                        $record->update([
-                            'approval_required' => $enabled,
-                        ]);
-
-                        return (bool) $record->fresh()?->approval_required;
-                    })
-                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
@@ -216,6 +203,32 @@ class DocumentTypeResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function mutateWorkflowFormDataBeforeFill(array $data, ?DocumentType $record): array
+    {
+        $data['workflow_mode'] = $record?->workflowMode()->value
+            ?? DocumentTypeWorkflowMode::None->value;
+        unset($data['signature_required'], $data['approval_required']);
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function mutateWorkflowFormDataBeforeSave(array $data): array
+    {
+        $mode = DocumentTypeWorkflowMode::tryFrom((string) ($data['workflow_mode'] ?? ''))
+            ?? DocumentTypeWorkflowMode::None;
+        unset($data['workflow_mode']);
+
+        return array_merge($data, $mode->toFlags());
     }
 
     public static function documentsListUrl(DocumentType $type): string

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\DocumentTypeRequiredSigner;
+use App\Enums\DocumentTypeWorkflowMode;
 use App\Filament\Admin\Resources\DocumentTypes\Pages\EditDocumentType;
 use App\Models\DocumentType;
 use App\Models\User;
@@ -62,7 +63,7 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         );
     }
 
-    public function test_edit_form_saves_people_for_signature_and_rejects_combined_approval(): void
+    public function test_edit_form_saves_people_for_signature_workflow(): void
     {
         Role::findOrCreate('admin', 'web');
         $admin = User::factory()->create();
@@ -79,23 +80,20 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         Livewire::actingAs($admin)
             ->test(EditDocumentType::class, ['record' => $type->getKey()])
             ->assertOk()
-            ->assertSee('Signature required')
-            ->assertSee('Approval required')
+            ->assertSee('Workflow')
             ->fillForm([
-                'signature_required' => true,
-            ])
-            ->assertSee('Required people')
-            ->fillForm([
-                'approval_required' => true,
+                'workflow_mode' => DocumentTypeWorkflowMode::Signature->value,
                 'required_signers' => [
                     DocumentTypeRequiredSigner::Employee->value,
                     DocumentTypeRequiredSigner::Manager->value,
                 ],
             ])
+            ->assertSee('Required people')
             ->call('save')
             ->assertHasNoFormErrors();
 
         $type->refresh();
+        $this->assertSame(DocumentTypeWorkflowMode::Signature, $type->workflowMode());
         $this->assertTrue($type->signature_required);
         $this->assertFalse($type->approval_required);
         $this->assertSame(
@@ -142,6 +140,36 @@ class DocumentTypeSignatureApprovalFlagsTest extends TestCase
         $type->update(['approval_required' => true]);
         $this->assertTrue($type->fresh()->signature_required);
         $this->assertFalse($type->fresh()->approval_required);
+    }
+
+    public function test_workflow_mode_helper_maps_flags_and_keeps_people(): void
+    {
+        $type = DocumentType::query()->create([
+            'name' => 'Workflow helper',
+            'signature_required' => true,
+            'approval_required' => false,
+            'required_signers' => [DocumentTypeRequiredSigner::Employee->value],
+        ]);
+
+        $this->assertSame(DocumentTypeWorkflowMode::Signature, $type->workflowMode());
+
+        $type->applyWorkflowMode(DocumentTypeWorkflowMode::Approval);
+        $type->refresh();
+        $this->assertSame(DocumentTypeWorkflowMode::Approval, $type->workflowMode());
+        $this->assertFalse($type->signature_required);
+        $this->assertTrue($type->approval_required);
+        $this->assertSame(
+            [DocumentTypeRequiredSigner::Employee->value],
+            $type->required_signers,
+        );
+
+        $type->applyWorkflowMode(DocumentTypeWorkflowMode::None->value);
+        $type->refresh();
+        $this->assertSame(DocumentTypeWorkflowMode::None, $type->workflowMode());
+        $this->assertSame(
+            [DocumentTypeRequiredSigner::Employee->value],
+            $type->required_signers,
+        );
     }
 
     private function applyMigrationNameDefaults(): void

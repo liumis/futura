@@ -3,12 +3,14 @@
 namespace App\Filament\Admin\Resources\DocumentTypes\Pages;
 
 use App\Enums\DocumentTypeRequiredSigner;
+use App\Enums\DocumentTypeWorkflowMode;
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Filament\Admin\Resources\DocumentTypes\DocumentTypeResource;
 use App\Filament\Admin\Resources\Pages\ListRecords;
 use App\Models\DocumentType;
 use Filament\Actions;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
@@ -72,9 +74,27 @@ class ListDocumentTypes extends ListRecords
                     $record->update(['periodical_signature_months' => $months]);
                 },
             ],
+            'workflow_mode' => [
+                'label' => 'Workflow',
+                'description' => 'Signature or approval — not both.',
+                'form' => fn (): Select => Select::make('value')
+                    ->label('Workflow')
+                    ->options(DocumentTypeWorkflowMode::options())
+                    ->required()
+                    ->native(false),
+                'fill' => fn (DocumentType $record): string => $record->workflowMode()->value,
+                'save' => function (DocumentType $record, mixed $value): void {
+                    $mode = (string) $this->doubleClickValidate($value, [
+                        'required',
+                        'string',
+                        Rule::in(array_column(DocumentTypeWorkflowMode::cases(), 'value')),
+                    ]);
+                    $record->applyWorkflowMode($mode);
+                },
+            ],
             'required_signers' => [
                 'label' => 'People',
-                'description' => 'Who must sign or approve, depending on Signature / Approval.',
+                'description' => 'Who must sign or approve for the selected workflow.',
                 'form' => fn (): CheckboxList => CheckboxList::make('value')
                     ->label('Required people')
                     ->options(DocumentTypeRequiredSigner::options())

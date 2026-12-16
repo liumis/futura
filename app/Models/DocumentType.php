@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DocumentTypeRequiredSigner;
+use App\Enums\DocumentTypeWorkflowMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Schema;
@@ -108,7 +109,24 @@ class DocumentType extends Model
      */
     public function requiresAssignedPeople(): bool
     {
-        return $this->signature_required || $this->approval_required;
+        return $this->workflowMode() !== DocumentTypeWorkflowMode::None;
+    }
+
+    public function workflowMode(): DocumentTypeWorkflowMode
+    {
+        return DocumentTypeWorkflowMode::fromFlags(
+            (bool) $this->signature_required,
+            (bool) $this->approval_required,
+        );
+    }
+
+    public function applyWorkflowMode(DocumentTypeWorkflowMode|string $mode): void
+    {
+        if (is_string($mode)) {
+            $mode = DocumentTypeWorkflowMode::tryFrom($mode) ?? DocumentTypeWorkflowMode::None;
+        }
+
+        $this->forceFill($mode->toFlags())->save();
     }
 
     /**
