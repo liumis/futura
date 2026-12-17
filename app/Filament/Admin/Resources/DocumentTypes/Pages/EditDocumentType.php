@@ -16,8 +16,8 @@ class EditDocumentType extends EditRecord
      */
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        /** @var DocumentType|null $record */
         $record = $this->getRecord();
+        assert($record instanceof DocumentType);
 
         return DocumentTypeResource::mutateWorkflowFormDataBeforeFill($data, $record);
     }
