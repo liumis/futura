@@ -63,7 +63,7 @@ class LeaveRequestResource extends Resource
                         'name',
                         function (Builder $query, Get $get): Builder {
                             if (! (bool) $get('show_inactive_employees')) {
-                                $query->active();
+                                $query->where('status', EmployeeStatus::Active);
                             }
 
                             return $query->orderBy('surname')->orderBy('name');

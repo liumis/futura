@@ -6,7 +6,6 @@ use App\Models\DocumentConfirmation;
 use App\Services\DocumentConfirmationService;
 use Filament\Actions\Action;
 use Filament\Forms;
-use Filament\Forms\Components\Component;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +14,7 @@ use Throwable;
 class DocumentConfirmationActions
 {
     /**
-     * @return list<Component>
+     * @return list<\Filament\Schemas\Components\Component|\Filament\Forms\Components\Component>
      */
     public static function confirmFormComponents(DocumentConfirmation $confirmation): array
     {

@@ -460,27 +460,32 @@ class Dashboard extends Page
             ->get()
             ->map(function (Document $document): array {
                 $uploader = $document->uploadedBy;
-                $uploaderName = $uploader !== null
-                    ? (trim($uploader->fullName()) !== ''
-                        ? $uploader->fullName()
-                        : (string) ($uploader->email ?? '—'))
-                    : null;
+                $uploaderName = null;
+                if ($uploader instanceof User) {
+                    $name = trim($uploader->fullName());
+                    $uploaderName = $name !== ''
+                        ? $name
+                        : (string) ($uploader->email ?? '—');
+                }
 
                 $type = $document->documentType?->name;
                 $note = collect([$type, $uploaderName !== null ? 'by '.$uploaderName : null])
                     ->filter(fn (?string $part): bool => filled($part))
                     ->implode(' · ');
 
+                $meta = $document->created_at?->format('Y-m-d H:i')
+                    ?? $document->uploaded_on?->format('Y-m-d')
+                    ?? '—';
+
                 return [
                     'document' => $document,
                     'url' => DocumentResource::getUrl('edit', ['record' => $document]),
                     'note' => $note !== '' ? $note : '—',
-                    'meta' => $document->created_at?->format('Y-m-d H:i')
-                        ?? $document->uploaded_on?->format('Y-m-d')
-                        ?? '—',
+                    'meta' => is_string($meta) ? $meta : '—',
                     'pending' => ! (bool) $document->flag_approved,
                 ];
-            });
+            })
+            ->values();
     }
 
     /**

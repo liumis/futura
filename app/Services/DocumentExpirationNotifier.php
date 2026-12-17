@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
+use App\Models\DocumentApprover;
 use App\Models\User;
 use App\Notifications\DocumentExpirationNotification;
 use Carbon\Carbon;
@@ -92,7 +93,12 @@ class DocumentExpirationNotifier
         }
 
         foreach ($document->approvers as $user) {
-            if (! $user instanceof User || blank($user->pivot?->approved_at)) {
+            if (! $user instanceof User) {
+                continue;
+            }
+
+            $pivot = $user->getRelationValue('pivot');
+            if (! $pivot instanceof DocumentApprover || blank($pivot->approved_at)) {
                 continue;
             }
 

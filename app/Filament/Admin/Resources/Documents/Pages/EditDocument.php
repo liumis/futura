@@ -221,12 +221,15 @@ class EditDocument extends EditRecord
             return;
         }
 
-        if ($this->record) {
-            DocumentTypeRequiredPeopleApplier::applyIfNeeded(
-                $this->record->fresh(['documentType', 'uploadedBy']),
-                auth()->user(),
-            );
-            $this->record->refresh();
+        if ($this->record instanceof Document) {
+            $document = $this->record->fresh(['documentType', 'uploadedBy']);
+            if ($document instanceof Document) {
+                DocumentTypeRequiredPeopleApplier::applyIfNeeded(
+                    $document,
+                    auth()->user(),
+                );
+                $this->record->refresh();
+            }
         }
 
         if ($this->shouldApproveAfterSave) {

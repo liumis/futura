@@ -6,6 +6,7 @@ use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\LeaveRequests\LeaveRequestResource;
 use App\Models\Employee;
+use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Services\LeaveRequestConfirmer;
 use App\Services\LeaveRequestDocumentGenerator;
@@ -179,12 +180,17 @@ class CreateLeaveRequest extends CreateRecord
                 ->send();
         }
 
-        LeaveRequestEmployeeSelection::attachSubjectApprovalIfNeeded(
-            $this->record->fresh(['employee', 'extraApprovers']) ?? $this->record,
-        );
+        $leave = $this->record;
+        if (! $leave instanceof LeaveRequest) {
+            return;
+        }
+
+        $leave = $leave->fresh(['employee', 'extraApprovers']) ?? $leave;
+
+        LeaveRequestEmployeeSelection::attachSubjectApprovalIfNeeded($leave);
 
         LeaveRequestConfirmer::afterPersist(
-            leave: $this->record->fresh(['extraApprovers']),
+            leave: $leave->fresh(['extraApprovers']) ?? $leave,
             wasRecentlyCreated: true,
         );
 

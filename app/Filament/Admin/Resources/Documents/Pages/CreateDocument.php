@@ -8,6 +8,7 @@ use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
+use App\Models\Document;
 use App\Services\DocumentConfirmationService;
 use App\Services\DocumentTypeRequiredPeopleApplier;
 use Filament\Actions\Action;
@@ -188,12 +189,15 @@ class CreateDocument extends CreateRecord
             return;
         }
 
-        if ($this->record) {
-            DocumentTypeRequiredPeopleApplier::applyIfNeeded(
-                $this->record->fresh(['documentType', 'uploadedBy']),
-                auth()->user(),
-            );
-            $this->record->refresh();
+        if ($this->record instanceof Document) {
+            $document = $this->record->fresh(['documentType', 'uploadedBy']);
+            if ($document instanceof Document) {
+                DocumentTypeRequiredPeopleApplier::applyIfNeeded(
+                    $document,
+                    auth()->user(),
+                );
+                $this->record->refresh();
+            }
         }
 
         if ($this->shouldApproveAfterCreate && $this->record) {

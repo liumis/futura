@@ -156,9 +156,24 @@ final class DocumentPdfEnsure
                 $name = basename(str_replace('\\', '/', (string) $file['path']));
             }
 
-            if (str_ends_with(strtolower($name), '.pdf')) {
-                return $file;
+            if (! str_ends_with(strtolower($name), '.pdf')) {
+                continue;
             }
+
+            /** @var array{name?: string, path?: string, item_id?: ?string, web_url?: ?string} $result */
+            $result = ['name' => $name];
+
+            if (filled($file['path'] ?? null)) {
+                $result['path'] = (string) $file['path'];
+            }
+            if (array_key_exists('item_id', $file)) {
+                $result['item_id'] = filled($file['item_id']) ? (string) $file['item_id'] : null;
+            }
+            if (array_key_exists('web_url', $file)) {
+                $result['web_url'] = filled($file['web_url']) ? (string) $file['web_url'] : null;
+            }
+
+            return $result;
         }
 
         return null;
