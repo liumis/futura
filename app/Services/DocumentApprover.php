@@ -19,6 +19,8 @@ class DocumentApprover
             throw new \RuntimeException('Document file is missing.');
         }
 
+        $document = DocumentPdfEnsure::ensure($document->fresh(['documentType']));
+
         $binary = DocumentBinaryStore::getBinary($document);
         $contentHash = hash('sha256', $binary);
         $isPdf = DocumentBinaryStore::isPdf($document, $binary);
@@ -40,7 +42,9 @@ class DocumentApprover
         }
 
         $pdfHash = hash('sha256', $approvedBinary);
-        DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $approvedBinary, $approvedFileName);
+        DocumentTypeRequiredPeopleApplier::withoutApplying(function () use ($document, $approvedBinary, $approvedFileName): void {
+            DocumentBinaryStore::storeWorkflowPdf($document->fresh(['documentType']), $approvedBinary, $approvedFileName);
+        });
 
         $document->update([
             'flag_approved' => true,

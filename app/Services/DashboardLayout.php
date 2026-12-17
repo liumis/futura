@@ -12,9 +12,11 @@ class DashboardLayout
      * Bump when the shared starter layout (order / colors / limits) changes.
      * Users below this version see the new defaults until they customize & save.
      */
-    public const LAYOUT_VERSION = 2;
+    public const LAYOUT_VERSION = 3;
 
     public const BLOCK_MISSING_APPROVALS = 'missing_approvals';
+
+    public const BLOCK_NEW_DOCUMENTS = 'new_documents';
 
     public const BLOCK_TASKS = 'tasks';
 
@@ -77,6 +79,7 @@ class DashboardLayout
     {
         return [
             self::BLOCK_MISSING_APPROVALS => '#F5E6D3', // amber — needs attention
+            self::BLOCK_NEW_DOCUMENTS => '#E8EEF5', // cool blue — fresh files
             self::BLOCK_TASKS => '#E4EDF7', // steel — work queue
             self::BLOCK_NOTES => '#F5EFDA', // paper — scratchpad
             self::BLOCK_CARGOS => '#E3F0EC', // teal — inbound logistics
@@ -105,6 +108,7 @@ class DashboardLayout
     {
         return [
             self::BLOCK_MISSING_APPROVALS => 5,
+            self::BLOCK_NEW_DOCUMENTS => 8,
             self::BLOCK_TASKS => 8,
             self::BLOCK_NOTES => 5,
             self::BLOCK_CARGOS => 5,
@@ -142,6 +146,7 @@ class DashboardLayout
     {
         return [
             self::BLOCK_MISSING_APPROVALS,
+            self::BLOCK_NEW_DOCUMENTS,
             self::BLOCK_TASKS,
             self::BLOCK_NOTES,
             self::BLOCK_CARGOS,
@@ -163,6 +168,7 @@ class DashboardLayout
     {
         return [
             self::BLOCK_MISSING_APPROVALS => 'Missing approvals',
+            self::BLOCK_NEW_DOCUMENTS => 'New documents',
             self::BLOCK_TASKS => 'Tasks',
             self::BLOCK_NOTES => 'Notes',
             self::BLOCK_CARGOS => 'Incoming cargos',
@@ -190,6 +196,7 @@ class DashboardLayout
                 'id' => 'ops',
                 'blocks' => [
                     self::defaultBlock(self::BLOCK_MISSING_APPROVALS, background: self::defaultBackgroundFor(self::BLOCK_MISSING_APPROVALS)),
+                    self::defaultBlock(self::BLOCK_NEW_DOCUMENTS, background: self::defaultBackgroundFor(self::BLOCK_NEW_DOCUMENTS)),
                     self::defaultBlock(self::BLOCK_TASKS, background: self::defaultBackgroundFor(self::BLOCK_TASKS)),
                     self::defaultBlock(self::BLOCK_NOTES, background: self::defaultBackgroundFor(self::BLOCK_NOTES)),
                 ],

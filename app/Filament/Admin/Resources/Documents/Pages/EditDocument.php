@@ -14,6 +14,7 @@ use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Support\DocumentConfirmationActions;
 use App\Models\Document;
 use App\Services\DocumentConfirmationService;
+use App\Services\DocumentTypeRequiredPeopleApplier;
 use Filament\Actions\Action;
 use Filament\Actions\RestoreAction;
 use Filament\Notifications\Notification;
@@ -218,6 +219,14 @@ class EditDocument extends EditRecord
             $this->fillForm();
 
             return;
+        }
+
+        if ($this->record) {
+            DocumentTypeRequiredPeopleApplier::applyIfNeeded(
+                $this->record->fresh(['documentType', 'uploadedBy']),
+                auth()->user(),
+            );
+            $this->record->refresh();
         }
 
         if ($this->shouldApproveAfterSave) {

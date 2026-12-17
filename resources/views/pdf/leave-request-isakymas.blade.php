@@ -157,6 +157,10 @@
             <td>{{ $dateFrom }} – {{ $dateTo }}</td>
         </tr>
         <tr>
+            <th>Atostoginių išmokėjimas / Leave pay</th>
+            <td>{{ $paymentTimingLabel }}</td>
+        </tr>
+        <tr>
             <th>Patvirtino / Approved by</th>
             <td>{{ $approverName }}</td>
         </tr>

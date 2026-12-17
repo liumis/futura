@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\LeavePaymentTiming;
 use App\Models\CompanySetting;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
@@ -17,6 +18,9 @@ class LeaveRequestOrderPdfGenerator
         $employee = $leave->employee instanceof Employee ? $leave->employee : null;
         $approver = $leave->confirmedBy;
         $approverName = $approver?->fullName() ?: (string) ($approver?->email ?? '—');
+        $timing = $leave->payment_timing instanceof LeavePaymentTiming
+            ? $leave->payment_timing
+            : LeavePaymentTiming::BeforeLeave;
 
         return Pdf::loadView('pdf.leave-request-isakymas', [
             'leaveRequestId' => $leave->getKey(),
@@ -27,6 +31,7 @@ class LeaveRequestOrderPdfGenerator
             'dateFrom' => $leave->date_from?->format('Y-m-d') ?? '—',
             'dateTo' => $leave->date_to?->format('Y-m-d') ?? '—',
             'comment' => trim((string) ($leave->comment ?? '')),
+            'paymentTimingLabel' => PdfBilingual::pair($timing->labelLt(), $timing->label()),
             'approverName' => $approverName !== '' ? $approverName : '—',
             'companyName' => filled($company->company_name) ? (string) $company->company_name : 'Darbdavys',
             'companyAddress' => $company->company_address,

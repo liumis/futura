@@ -197,7 +197,7 @@ class DocumentResource extends Resource
                     ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false),
 
                 Forms\Components\Select::make('watchers')
-                    ->label('Notify watchers about expiration')
+                    ->label('Extra expiration watchers')
                     ->relationship('watchers', 'name')
                     ->getOptionLabelFromRecordUsing(fn (User $record): string => filled(trim($record->fullName())) !== ''
                         ? $record->fullName()
@@ -206,6 +206,7 @@ class DocumentResource extends Resource
                     ->searchable(['name', 'surname', 'email'])
                     ->preload()
                     ->native(false)
+                    ->helperText('People who confirmed this document are notified automatically (1 month, 2 weeks, expired). Add extra watchers here if needed.')
                     ->disabled(fn (?Document $record): bool => $record?->isLocked() ?? false),
 
                 Forms\Components\Select::make('customers')

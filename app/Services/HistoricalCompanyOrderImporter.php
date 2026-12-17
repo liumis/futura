@@ -196,6 +196,135 @@ class HistoricalCompanyOrderImporter
     }
 
     /**
+     * Upload every file in a folder as type „Įsakymas“ to SharePoint (documents/Įsakymai[/year]).
+     *
+     * @return list<array{file: string, document_id: int, name: string, path: string|null, web_url: string|null}>
+     */
+    public static function importFolder(string $directory, bool $storeDocuments = true): array
+    {
+        if (! is_dir($directory)) {
+            throw new RuntimeException('Directory not found: '.$directory);
+        }
+
+        if ($storeDocuments && ! SharepointSetting::instance()->isReady()) {
+            throw new RuntimeException('SharePoint must be enabled and configured.');
+        }
+
+        $actor = self::actor();
+        $type = self::ensureDocumentTypeExists();
+        if (! $type->group_by_year) {
+            $type->forceFill(['group_by_year' => true])->save();
+        }
+
+        $files = array_values(array_filter(
+            scandir($directory) ?: [],
+            function (string $file) use ($directory): bool {
+                if ($file === '.' || $file === '..') {
+                    return false;
+                }
+
+                $full = $directory.DIRECTORY_SEPARATOR.$file;
+
+                return is_file($full) && ! str_starts_with($file, '.');
+            },
+        ));
+
+        natcasesort($files);
+        $files = array_values($files);
+        $results = [];
+
+        foreach ($files as $file) {
+            $path = $directory.DIRECTORY_SEPARATOR.$file;
+            $parsed = self::parseFolderFileMeta($file);
+            $documentName = $parsed['name'];
+
+            $binary = file_get_contents($path);
+            if ($binary === false || $binary === '') {
+                throw new RuntimeException('Could not read file: '.$path);
+            }
+
+            $existing = Document::query()
+                ->where('document_type_id', $type->getKey())
+                ->where(function ($query) use ($documentName, $file): void {
+                    $query->where('name', $documentName)
+                        ->orWhere('name', pathinfo($file, PATHINFO_FILENAME));
+                })
+                ->first();
+
+            $document = $existing ?? Document::query()->create([
+                'document_date' => $parsed['date'],
+                'uploaded_on' => $parsed['date'],
+                'name' => $documentName,
+                'document_type_id' => $type->getKey(),
+                'file_path' => null,
+                'user_uploaded_id' => $actor->getKey(),
+                'flag_approved' => true,
+                'user_approved_id' => $actor->getKey(),
+                'approval_date' => now(),
+                'content_hash' => hash('sha256', $binary),
+            ]);
+
+            if ($existing) {
+                $document->forceFill([
+                    'document_date' => $parsed['date'],
+                    'uploaded_on' => $document->uploaded_on ?? $parsed['date'],
+                    'name' => $documentName,
+                    'content_hash' => hash('sha256', $binary),
+                    'flag_approved' => true,
+                    'user_approved_id' => $actor->getKey(),
+                    'approval_date' => $document->approval_date ?? now(),
+                ])->save();
+            }
+
+            $upload = null;
+            if ($storeDocuments) {
+                $upload = DocumentTypeRequiredPeopleApplier::withoutApplying(
+                    fn (): array => DocumentBinaryStore::storeBinary(
+                        $document->fresh(['documentType']),
+                        $binary,
+                        $file,
+                    ),
+                );
+            }
+
+            $fresh = $document->fresh(['documentType']);
+            $results[] = [
+                'file' => $file,
+                'document_id' => (int) $fresh->getKey(),
+                'name' => (string) $fresh->name,
+                'path' => is_array($upload) ? (string) ($upload['path'] ?? '') : ($fresh->sharepoint_path ? (string) $fresh->sharepoint_path : null),
+                'web_url' => is_array($upload)
+                    ? (string) ($upload['web_url'] ?? '')
+                    : ($fresh->sharepoint_web_url ? (string) $fresh->sharepoint_web_url : null),
+            ];
+        }
+
+        return $results;
+    }
+
+    /**
+     * @return array{name: string, date: string}
+     */
+    public static function parseFolderFileMeta(string $fileName): array
+    {
+        $stem = pathinfo($fileName, PATHINFO_FILENAME);
+        $date = now()->toDateString();
+
+        if (preg_match('/(\d{4})\s+(\d{1,2})\s+(\d{1,2})/u', $stem, $m) === 1
+            || preg_match('/(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})/u', $stem, $m) === 1
+        ) {
+            $date = sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3]);
+        }
+
+        $name = trim(preg_replace('/\s+/u', ' ', $stem) ?? $stem);
+
+        return [
+            'name' => $name !== '' ? $name : $fileName,
+            'date' => $date,
+        ];
+    }
+
+    /**
      * @param  array{number: int, date: string, title: string}  $definition
      */
     protected static function storeOrderDocument(string $path, array $definition, User $actor): Document
@@ -236,7 +365,9 @@ class HistoricalCompanyOrderImporter
             ])->save();
         }
 
-        DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $binary, $baseName);
+        DocumentTypeRequiredPeopleApplier::withoutApplying(function () use ($document, $binary, $baseName): void {
+            DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $binary, $baseName);
+        });
 
         return $document->fresh(['documentType']);
     }

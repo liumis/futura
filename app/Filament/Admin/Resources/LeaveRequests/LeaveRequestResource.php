@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Resources\LeaveRequests;
 
+use App\Enums\EmployeeStatus;
+use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Pages\AbsenceCalendar;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
@@ -14,6 +16,7 @@ use App\Models\User;
 use App\Services\AnnualLeaveBalance;
 use App\Services\LithuanianLeavePaymentCalculator;
 use App\Services\ParentalLeaveCalculator;
+use App\Support\LeaveRequestEmployeeSelection;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -24,6 +27,7 @@ use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -57,17 +61,76 @@ class LeaveRequestResource extends Resource
                     ->relationship(
                         'employee',
                         'name',
-                        fn (Builder $query) => $query->orderBy('surname')->orderBy('name'),
+                        function (Builder $query, Get $get): Builder {
+                            if (! (bool) $get('show_inactive_employees')) {
+                                $query->active();
+                            }
+
+                            return $query->orderBy('surname')->orderBy('name');
+                        },
                     )
                     ->getOptionLabelFromRecordUsing(
-                        fn (Employee $employee): string => $employee->fullName(),
+                        fn (Employee $employee): string => $employee->fullName()
+                            .($employee->status === EmployeeStatus::Inactive ? ' (inactive)' : ''),
                     )
                     ->searchable(['name', 'surname', 'email'])
                     ->preload()
                     ->required()
                     ->native(false)
                     ->live()
-                    ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false),
+                    ->default(fn (): ?int => LeaveRequestEmployeeSelection::currentEmployeeId())
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canSelectForOthers())
+                    ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false)
+                    ->afterStateUpdated(function (mixed $state, Set $set, Get $get): void {
+                        if (! LeaveRequestEmployeeSelection::shouldRequireSubjectApproval()) {
+                            return;
+                        }
+
+                        $ownEmployeeId = LeaveRequestEmployeeSelection::currentEmployeeId();
+                        $selectedId = (int) ($state ?? 0);
+
+                        if ($selectedId <= 0 || $selectedId === (int) $ownEmployeeId) {
+                            return;
+                        }
+
+                        $subjectUserId = LeaveRequestEmployeeSelection::subjectUserId($selectedId);
+
+                        if ($subjectUserId === null) {
+                            return;
+                        }
+
+                        $approvers = collect($get('extraApprovers') ?? [])
+                            ->map(fn (mixed $id): int => (int) $id)
+                            ->filter(fn (int $id): bool => $id > 0)
+                            ->values()
+                            ->all();
+
+                        if (! in_array($subjectUserId, $approvers, true)) {
+                            $approvers[] = $subjectUserId;
+                            $set('extraApprovers', $approvers);
+                        }
+                    })
+                    ->helperText(function (Get $get): ?string {
+                        if (! LeaveRequestEmployeeSelection::shouldRequireSubjectApproval()) {
+                            return null;
+                        }
+
+                        $ownEmployeeId = LeaveRequestEmployeeSelection::currentEmployeeId();
+                        $selectedId = (int) ($get('employee_id') ?? 0);
+
+                        if ($selectedId <= 0 || $selectedId === (int) $ownEmployeeId) {
+                            return null;
+                        }
+
+                        return 'Creating for another employee — their approval is added automatically.';
+                    }),
+
+                Forms\Components\Checkbox::make('show_inactive_employees')
+                    ->label('Show inactive employees')
+                    ->default(false)
+                    ->live()
+                    ->dehydrated(false)
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canSelectForOthers()),
 
                 Forms\Components\Select::make('leave_request_type_id')
                     ->label('Type')
@@ -149,7 +212,11 @@ class LeaveRequestResource extends Resource
                             return 'Select an employee to see the balance.';
                         }
 
-                        return AnnualLeaveBalance::summary($employee);
+                        $asOf = filled($get('date_from'))
+                            ? (string) $get('date_from')
+                            : null;
+
+                        return AnnualLeaveBalance::summary($employee, $asOf);
                     })
                     ->visible(function (Get $get): bool {
                         $typeId = (int) ($get('leave_request_type_id') ?? 0);
@@ -198,8 +265,18 @@ class LeaveRequestResource extends Resource
                     ->numeric()
                     ->prefix(Money::prefix())
                     ->disabled()
-                    ->dehydrated()
-                    ->helperText('Filled by Calculate using Lithuanian average wage (VDU). Recalculate anytime from the header action.'),
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
+                    ->dehydrated(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
+                    ->helperText('For manager/accountant review after calculation (VDU). Not shown on the employee request.'),
+
+                Forms\Components\Select::make('payment_timing')
+                    ->label('Leave pay')
+                    ->options(LeavePaymentTiming::options())
+                    ->default(LeavePaymentTiming::BeforeLeave->value)
+                    ->required()
+                    ->native(false)
+                    ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false)
+                    ->helperText('Whether leave allowance is paid before leave or together with salary.'),
 
                 Forms\Components\Select::make('status')
                     ->label('Status')
@@ -234,7 +311,25 @@ class LeaveRequestResource extends Resource
                     ->relationship(
                         'extraApprovers',
                         'name',
-                        fn (Builder $query) => $query->role('admin')->orderBy('name')->orderBy('surname'),
+                        function (Builder $query, Get $get): Builder {
+                            $subjectUserId = LeaveRequestEmployeeSelection::subjectUserId(
+                                (int) ($get('employee_id') ?? 0),
+                            );
+
+                            return $query
+                                ->where(function (Builder $inner) use ($subjectUserId): void {
+                                    $inner->role('admin');
+
+                                    if ($subjectUserId !== null) {
+                                        $inner->orWhere(
+                                            $inner->getModel()->getQualifiedKeyName(),
+                                            $subjectUserId,
+                                        );
+                                    }
+                                })
+                                ->orderBy('name')
+                                ->orderBy('surname');
+                        },
                     )
                     ->getOptionLabelFromRecordUsing(
                         fn (User $user): string => $user->fullName() !== ''
@@ -366,6 +461,30 @@ class LeaveRequestResource extends Resource
                     ->money(Money::currency())
                     ->placeholder('—')
                     ->sortable()
+                    ->toggleable()
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts()),
+
+                Tables\Columns\TextColumn::make('payment_timing')
+                    ->label('Leave pay')
+                    ->formatStateUsing(function (mixed $state): string {
+                        if ($state instanceof LeavePaymentTiming) {
+                            return $state->label();
+                        }
+
+                        return LeavePaymentTiming::tryFrom((string) ($state ?? ''))?->label() ?? '—';
+                    })
+                    ->badge()
+                    ->color(function (mixed $state): string {
+                        $timing = $state instanceof LeavePaymentTiming
+                            ? $state
+                            : LeavePaymentTiming::tryFrom((string) ($state ?? ''));
+
+                        return match ($timing) {
+                            LeavePaymentTiming::BeforeLeave => 'warning',
+                            LeavePaymentTiming::WithSalary => 'gray',
+                            default => 'gray',
+                        };
+                    })
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('status')
@@ -463,6 +582,7 @@ class LeaveRequestResource extends Resource
                     ->label('Calculate')
                     ->icon('heroicon-o-calculator')
                     ->color('gray')
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
                     ->action(function (LeaveRequest $record): void {
                         $record->loadMissing(['employee', 'leaveRequestType']);
 

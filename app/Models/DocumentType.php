@@ -34,7 +34,6 @@ class DocumentType extends Model
         'group_by_year',
         'periodical_signature_needed',
         'periodical_signature_months',
-        'confirmation_attachment_required',
         'signature_required',
         'approval_required',
         'required_signers',
@@ -49,7 +48,6 @@ class DocumentType extends Model
             'group_by_year' => 'boolean',
             'periodical_signature_needed' => 'boolean',
             'periodical_signature_months' => 'integer',
-            'confirmation_attachment_required' => 'boolean',
             'signature_required' => 'boolean',
             'approval_required' => 'boolean',
             'required_signers' => 'array',
@@ -144,10 +142,6 @@ class DocumentType extends Model
 
         $this->attributes['periodical_signature_months'] = $value;
         $this->attributes['periodical_signature_needed'] = $value > 0;
-
-        if ($value === 0) {
-            $this->attributes['confirmation_attachment_required'] = false;
-        }
     }
 
     public function setSignatureRequiredAttribute(mixed $value): void

@@ -136,15 +136,21 @@ final class AnnualLeaveBalance
 
     public static function summary(Employee $employee, Carbon|string|null $asOf = null): string
     {
-        $balance = self::for($employee, $asOf);
-        if (! $balance['ok']) {
-            return 'Set the contract start date to calculate annual leave.';
+        $asOfDate = ($asOf instanceof Carbon ? $asOf->copy() : Carbon::parse($asOf ?? 'today'))->startOfDay();
+        $accrued = AnnualLeaveCalculator::calculate($employee, $asOfDate);
+
+        if (! $accrued['ok']) {
+            return (string) ($accrued['message']
+                ?? 'Set the contract start date to calculate annual leave.');
         }
 
-        $text = $balance['remaining_days'].' working days left ('
-            .$balance['used_days'].' used of '.$balance['entitlement_days'].').';
+        $text = self::formatDays((float) $accrued['available_days']).' working days left ('
+            .self::formatDays((float) $accrued['used_days']).' used of '
+            .self::formatDays((float) $accrued['accrued_days']).' accrued).';
 
-        if (self::shouldWarn($employee, $asOf)) {
+        $balance = self::for($employee, $asOfDate);
+
+        if (self::shouldWarn($employee, $asOfDate)) {
             $text .= ' This year no continuous '
                 .self::MINIMUM_DAYS_PER_CALENDAR_YEAR.'-working-day annual leave yet'
                 .' (longest block '.$balance['longest_uninterrupted_this_year'].' d.).';
@@ -155,6 +161,17 @@ final class AnnualLeaveBalance
         }
 
         return $text;
+    }
+
+    private static function formatDays(float $days): string
+    {
+        $rounded = round($days, 2);
+
+        if (abs($rounded - round($rounded)) < 0.001) {
+            return (string) (int) round($rounded);
+        }
+
+        return number_format($rounded, 2, '.', '');
     }
 
     public static function thisYearRequirementTooltip(Employee $employee, Carbon|string|null $asOf = null): string

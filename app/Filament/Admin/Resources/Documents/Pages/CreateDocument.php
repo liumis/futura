@@ -9,6 +9,7 @@ use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Services\DocumentConfirmationService;
+use App\Services\DocumentTypeRequiredPeopleApplier;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -185,6 +186,14 @@ class CreateDocument extends CreateRecord
             ];
 
             return;
+        }
+
+        if ($this->record) {
+            DocumentTypeRequiredPeopleApplier::applyIfNeeded(
+                $this->record->fresh(['documentType', 'uploadedBy']),
+                auth()->user(),
+            );
+            $this->record->refresh();
         }
 
         if ($this->shouldApproveAfterCreate && $this->record) {

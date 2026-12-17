@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotificationType;
 use App\Notifications\Concerns\GatesByNotificationType;
+use App\Services\DocumentExpirationNotifier;
 use Illuminate\Notifications\Notification;
 
 class DocumentExpirationNotification extends Notification
@@ -11,7 +12,7 @@ class DocumentExpirationNotification extends Notification
     use GatesByNotificationType;
 
     /**
-     * @param  'two_weeks'|'tomorrow'  $stage
+     * @param  'one_month'|'two_weeks'|'expired'|string  $stage
      */
     public function __construct(
         public int $documentId,
@@ -32,12 +33,18 @@ class DocumentExpirationNotification extends Notification
      */
     public function toArray(object $notifiable): array
     {
+        $color = match ($this->stage) {
+            DocumentExpirationNotifier::STAGE_EXPIRED => 'danger',
+            DocumentExpirationNotifier::STAGE_TWO_WEEKS => 'warning',
+            default => 'gray',
+        };
+
         return [
             'type' => NotificationType::Personal->value,
             'title' => 'Document expiration reminder',
             'body' => $this->stageLabel.' — '.$this->documentName.' (valid to '.$this->validToDateLabel.')',
             'icon' => 'heroicon-o-clock',
-            'color' => $this->stage === 'tomorrow' ? 'warning' : 'gray',
+            'color' => $color,
             'url' => $this->url,
             'link_label' => 'Open document',
             'document_id' => $this->documentId,

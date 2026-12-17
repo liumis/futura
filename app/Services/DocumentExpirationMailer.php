@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Mail;
 class DocumentExpirationMailer
 {
     /**
-     * @param  'two_weeks'|'tomorrow'  $stage
+     * @param  'one_month'|'two_weeks'|'expired'|string  $stage
      */
     public static function send(
         User $recipient,
@@ -25,10 +25,14 @@ class DocumentExpirationMailer
             return;
         }
 
-        $stageLabel = $stage === 'tomorrow' ? 'Tomorrow' : 'In 2 weeks';
-        $subject = $stage === 'tomorrow'
-            ? 'Document expiring tomorrow: '.$document->name
-            : 'Document expiring in 2 weeks: '.$document->name;
+        $stageLabel = match ($stage) {
+            DocumentExpirationNotifier::STAGE_ONE_MONTH => 'In 1 month',
+            DocumentExpirationNotifier::STAGE_TWO_WEEKS => 'In 2 weeks',
+            DocumentExpirationNotifier::STAGE_EXPIRED => 'Expired',
+            default => 'Reminder',
+        };
+
+        $subject = DocumentExpirationNotifier::mailSubject($stage, (string) $document->name);
 
         $body = implode("\n", array_filter([
             'Document: '.$document->name,

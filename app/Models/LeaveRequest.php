@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AdminModule;
+use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,7 @@ class LeaveRequest extends Model
         'leave_request_type_id',
         'comment',
         'payment_gross',
+        'payment_timing',
         'status',
         'confirmed_by',
         'confirmed_at',
@@ -36,6 +38,7 @@ class LeaveRequest extends Model
             'date_from' => 'date',
             'date_to' => 'date',
             'payment_gross' => 'decimal:2',
+            'payment_timing' => LeavePaymentTiming::class,
             'status' => LeaveRequestStatus::class,
             'confirmed_at' => 'datetime',
         ];

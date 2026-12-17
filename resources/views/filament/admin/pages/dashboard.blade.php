@@ -611,6 +611,7 @@
 
     @php
         $missingApprovals = $this->getMissingApprovals();
+        $newDocuments = $this->getNewDocuments();
         $tasks = $this->getTasks();
         $notes = $this->getNotes();
         $cargos = $this->getIncomingCargos();

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\LeaveRequests\Pages;
 
+use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\LeaveRequests\LeaveRequestResource;
 use App\Models\Employee;
@@ -9,11 +10,13 @@ use App\Models\LeaveRequestType;
 use App\Services\LeaveRequestConfirmer;
 use App\Services\LeaveRequestDocumentGenerator;
 use App\Services\LithuanianLeavePaymentCalculator;
+use App\Support\LeaveRequestEmployeeSelection;
 use App\Support\Money;
 use App\Support\ParentalLeaveRequestGuard;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class CreateLeaveRequest extends CreateRecord
@@ -27,11 +30,20 @@ class CreateLeaveRequest extends CreateRecord
         $data = [
             'status' => LeaveRequestStatus::New->value,
             'confirmed_by' => auth()->id(),
+            'payment_timing' => LeavePaymentTiming::BeforeLeave->value,
         ];
-        $employeeId = (int) request()->query('employee_id');
 
-        if ($employeeId > 0 && Employee::query()->whereKey($employeeId)->exists()) {
-            $data['employee_id'] = $employeeId;
+        $ownEmployeeId = LeaveRequestEmployeeSelection::currentEmployeeId();
+        $queryEmployeeId = (int) request()->query('employee_id');
+        $canSelectOthers = LeaveRequestEmployeeSelection::canSelectForOthers();
+
+        if ($queryEmployeeId > 0
+            && Employee::query()->whereKey($queryEmployeeId)->exists()
+            && ($canSelectOthers || $queryEmployeeId === (int) $ownEmployeeId)
+        ) {
+            $data['employee_id'] = $queryEmployeeId;
+        } elseif ($ownEmployeeId !== null) {
+            $data['employee_id'] = $ownEmployeeId;
         }
 
         $dateFrom = (string) request()->query('date_from', '');
@@ -52,6 +64,16 @@ class CreateLeaveRequest extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $resolved = LeaveRequestEmployeeSelection::resolveEmployeeIdForSave($data['employee_id'] ?? null);
+
+        if ($resolved === null) {
+            throw ValidationException::withMessages([
+                'employee_id' => 'Your user is not linked to an employee record.',
+            ]);
+        }
+
+        $data['employee_id'] = $resolved;
+
         ParentalLeaveRequestGuard::assertAllowed($data);
 
         return LeaveRequestConfirmer::prepareFormData($data);
@@ -64,6 +86,7 @@ class CreateLeaveRequest extends CreateRecord
                 ->label('Calculate')
                 ->icon('heroicon-o-calculator')
                 ->color('gray')
+                ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
                 ->action(function (): void {
                     $state = $this->form->getRawState();
 
@@ -155,6 +178,10 @@ class CreateLeaveRequest extends CreateRecord
                 ->warning()
                 ->send();
         }
+
+        LeaveRequestEmployeeSelection::attachSubjectApprovalIfNeeded(
+            $this->record->fresh(['employee', 'extraApprovers']) ?? $this->record,
+        );
 
         LeaveRequestConfirmer::afterPersist(
             leave: $this->record->fresh(['extraApprovers']),

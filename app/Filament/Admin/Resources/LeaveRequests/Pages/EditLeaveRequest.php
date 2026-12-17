@@ -11,12 +11,14 @@ use App\Models\User;
 use App\Services\LeaveRequestConfirmer;
 use App\Services\LeaveRequestDocumentGenerator;
 use App\Services\LithuanianLeavePaymentCalculator;
+use App\Support\LeaveRequestEmployeeSelection;
 use App\Support\Money;
 use App\Support\ParentalLeaveRequestGuard;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class EditLeaveRequest extends EditRecord
@@ -73,6 +75,16 @@ class EditLeaveRequest extends EditRecord
             ->map(fn ($id): int => (int) $id)
             ->all();
 
+        $resolved = LeaveRequestEmployeeSelection::resolveEmployeeIdForSave($data['employee_id'] ?? null);
+
+        if ($resolved === null) {
+            throw ValidationException::withMessages([
+                'employee_id' => 'Your user is not linked to an employee record.',
+            ]);
+        }
+
+        $data['employee_id'] = $resolved;
+
         ParentalLeaveRequestGuard::assertAllowed($data, (int) $record->getKey());
 
         return LeaveRequestConfirmer::prepareFormData($data);
@@ -101,6 +113,10 @@ class EditLeaveRequest extends EditRecord
                     ->send();
             }
         }
+
+        LeaveRequestEmployeeSelection::attachSubjectApprovalIfNeeded(
+            $leave->fresh(['employee', 'extraApprovers']) ?? $leave,
+        );
 
         LeaveRequestConfirmer::afterPersist(
             leave: $leave->fresh(['extraApprovers']),
@@ -154,6 +170,7 @@ class EditLeaveRequest extends EditRecord
                 ->label('Calculate')
                 ->icon('heroicon-o-calculator')
                 ->color('gray')
+                ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
                 ->action(function (): void {
                     /** @var LeaveRequest $record */
                     $record = $this->record->loadMissing(['employee', 'leaveRequestType']);

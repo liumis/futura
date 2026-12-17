@@ -61,6 +61,12 @@ class AnnualLeaveBalanceTest extends TestCase
         $this->assertFalse($zanetaBalance['year_requirement_met']);
         $this->assertTrue(AnnualLeaveBalance::shouldWarn($zaneta, '2026-12-15'));
 
+        // Form summary must use proportional accrual (not full 20 for a mid-year hire).
+        $summary = AnnualLeaveBalance::summary($zaneta, '2026-12-15');
+        $this->assertStringNotContainsString('used of 20)', $summary);
+        $this->assertStringContainsString('accrued)', $summary);
+        $this->assertStringContainsString('longest block 4 d.', $summary);
+
         // Split short blocks still do not satisfy the continuous 10-day rule.
         $this->leave($zaneta, $annual, '2026-12-01', '2026-12-07');
         AnnualLeaveBalance::flush();

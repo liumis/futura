@@ -56,14 +56,7 @@ class DocumentTypeResource extends Resource
                     ->minValue(0)
                     ->nullable()
                     ->default(0)
-                    ->live()
                     ->helperText('0 = no periodical signature. 1+ = renewal period in months.'),
-
-                Forms\Components\Toggle::make('confirmation_attachment_required')
-                    ->label('Attachment required on confirm')
-                    ->default(false)
-                    ->visible(fn (Get $get): bool => ((int) ($get('periodical_signature_months') ?? 0)) > 0)
-                    ->helperText('User must upload a copy or photo when confirming (e.g. medical check certificate).'),
 
                 Forms\Components\Select::make('workflow_mode')
                     ->label('Workflow')
@@ -131,23 +124,6 @@ class DocumentTypeResource extends Resource
                         ->sortable(),
                     'periodical_signature_months',
                 ),
-
-                Tables\Columns\ToggleColumn::make('confirmation_attachment_required')
-                    ->label('Upload on confirm')
-                    ->alignCenter()
-                    ->disabled(fn (DocumentType $record): bool => ((int) ($record->periodical_signature_months ?? 0)) <= 0)
-                    ->updateStateUsing(function (DocumentType $record, mixed $state): bool {
-                        if (((int) ($record->periodical_signature_months ?? 0)) <= 0) {
-                            $record->update(['confirmation_attachment_required' => false]);
-
-                            return false;
-                        }
-
-                        $record->update(['confirmation_attachment_required' => (bool) $state]);
-
-                        return (bool) $state;
-                    })
-                    ->toggleable(),
 
                 Tables\Columns\SelectColumn::make('workflow_mode')
                     ->label('Workflow')

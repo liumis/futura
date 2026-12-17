@@ -52,7 +52,9 @@ final class LeaveRequestOrderDocumentGenerator
         ]);
 
         try {
-            DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $binary, $fileName);
+            DocumentTypeRequiredPeopleApplier::withoutApplying(function () use ($document, $binary, $fileName): void {
+                DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $binary, $fileName);
+            });
         } catch (Throwable $exception) {
             Log::warning('Leave request Įsakymas SharePoint upload failed', [
                 'leave_request_id' => $leave->getKey(),
@@ -127,7 +129,9 @@ final class LeaveRequestOrderDocumentGenerator
         ])->save();
 
         try {
-            DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $storeBinary, $fileName);
+            DocumentTypeRequiredPeopleApplier::withoutApplying(function () use ($document, $storeBinary, $fileName): void {
+                DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $storeBinary, $fileName);
+            });
         } catch (Throwable $exception) {
             throw new RuntimeException(
                 'Įsakymas PDF storage failed: '.$exception->getMessage(),

@@ -32,8 +32,10 @@ class DocumentDokobitSigner
         }
 
         if (! DocumentBinaryStore::hasFile($document)) {
-            throw new RuntimeException('Document file is missing. Upload a PDF before signing.');
+            throw new RuntimeException('Document file is missing. Upload a file before signing.');
         }
+
+        $document = DocumentPdfEnsure::ensure($document->fresh(['documentType']));
 
         $binary = DocumentBinaryStore::getBinary($document);
         $fileName = DocumentBinaryStore::downloadFileName($document);
@@ -279,7 +281,9 @@ class DocumentDokobitSigner
                     'document-signed-'.$document->getKey().'.pdf',
                 );
 
-                DocumentBinaryStore::storeBinary($document->fresh(['documentType']), $signedBinary, $remoteName);
+                DocumentTypeRequiredPeopleApplier::withoutApplying(function () use ($document, $signedBinary, $remoteName): void {
+                    DocumentBinaryStore::storeWorkflowPdf($document->fresh(['documentType']), $signedBinary, $remoteName);
+                });
 
                 $approvalsDone = DocumentWorkflow::internalApprovalsComplete($document);
 

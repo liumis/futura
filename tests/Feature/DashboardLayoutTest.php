@@ -55,6 +55,15 @@ class DashboardLayoutTest extends TestCase
 
         $this->assertSame(
             [
+                DashboardLayout::BLOCK_MISSING_APPROVALS,
+                DashboardLayout::BLOCK_NEW_DOCUMENTS,
+                DashboardLayout::BLOCK_TASKS,
+                DashboardLayout::BLOCK_NOTES,
+            ],
+            array_column($defaults[0]['blocks'], 'id'),
+        );
+        $this->assertSame(
+            [
                 DashboardLayout::BLOCK_CARGOS,
                 DashboardLayout::BLOCK_CONTACTS,
                 DashboardLayout::BLOCK_NEVER_CONTACTS,
@@ -161,7 +170,7 @@ class DashboardLayoutTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('toggleDashboardBlock', DashboardLayout::BLOCK_NOTES)
-            ->assertSet('dashboardColumns.0.blocks.2.collapsed', true)
+            ->assertSet('dashboardColumns.0.blocks.3.collapsed', true)
             ->call('reorderDashboardFromClient', [
                 [
                     'id' => 'ops',
@@ -169,6 +178,7 @@ class DashboardLayoutTest extends TestCase
                         DashboardLayout::BLOCK_NOTES,
                         DashboardLayout::BLOCK_TASKS,
                         DashboardLayout::BLOCK_MISSING_APPROVALS,
+                        DashboardLayout::BLOCK_NEW_DOCUMENTS,
                     ],
                 ],
                 [
@@ -179,6 +189,7 @@ class DashboardLayoutTest extends TestCase
                             DashboardLayout::BLOCK_NOTES,
                             DashboardLayout::BLOCK_TASKS,
                             DashboardLayout::BLOCK_MISSING_APPROVALS,
+                            DashboardLayout::BLOCK_NEW_DOCUMENTS,
                         ]
                     )),
                 ],

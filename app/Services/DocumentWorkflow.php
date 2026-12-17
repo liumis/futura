@@ -160,6 +160,11 @@ class DocumentWorkflow
             throw new RuntimeException('Select at least one internal approver, internal signer, or external invitee.');
         }
 
+        // Dokobit needs PDF immediately; confirm converts on first approve via DocumentApprover.
+        if ($signerIds->isNotEmpty() || $externals->isNotEmpty()) {
+            $document = DocumentPdfEnsure::ensure($document->fresh(['documentType']));
+        }
+
         $existingApproverIds = $document->approvers()->pluck('users.id')->map(fn ($id): int => (int) $id)->all();
         $newApproverIds = $approverIds->reject(fn (int $id): bool => in_array($id, $existingApproverIds, true))->values();
 

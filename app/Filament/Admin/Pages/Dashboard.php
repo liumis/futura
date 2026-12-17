@@ -442,6 +442,48 @@ class Dashboard extends Page
     }
 
     /**
+     * Newest documents in the system (by upload / create time).
+     *
+     * @return Collection<int, array{document: Document, url: string, note: string, meta: string, pending: bool}>
+     */
+    public function getNewDocuments(): Collection
+    {
+        if (! $this->canSeeModule(AdminModule::Documents)) {
+            return collect();
+        }
+
+        return Document::query()
+            ->with(['documentType', 'uploadedBy'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_NEW_DOCUMENTS))
+            ->get()
+            ->map(function (Document $document): array {
+                $uploader = $document->uploadedBy;
+                $uploaderName = $uploader !== null
+                    ? (trim($uploader->fullName()) !== ''
+                        ? $uploader->fullName()
+                        : (string) ($uploader->email ?? '—'))
+                    : null;
+
+                $type = $document->documentType?->name;
+                $note = collect([$type, $uploaderName !== null ? 'by '.$uploaderName : null])
+                    ->filter(fn (?string $part): bool => filled($part))
+                    ->implode(' · ');
+
+                return [
+                    'document' => $document,
+                    'url' => DocumentResource::getUrl('edit', ['record' => $document]),
+                    'note' => $note !== '' ? $note : '—',
+                    'meta' => $document->created_at?->format('Y-m-d H:i')
+                        ?? $document->uploaded_on?->format('Y-m-d')
+                        ?? '—',
+                    'pending' => ! (bool) $document->flag_approved,
+                ];
+            });
+    }
+
+    /**
      * Current user's active sticky notes.
      *
      * @return Collection<int, array{note: Note, preview: string, url: string}>
@@ -1583,6 +1625,11 @@ class Dashboard extends Page
     public function incompleteDocumentsUrl(): string
     {
         return IncompleteDocuments::getUrl();
+    }
+
+    public function documentsUrl(): string
+    {
+        return DocumentResource::getUrl('index');
     }
 
     public function contactsUrl(): string

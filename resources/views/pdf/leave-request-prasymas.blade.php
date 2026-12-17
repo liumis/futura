@@ -117,6 +117,11 @@
         from <strong>{{ $dateFrom }}</strong> to <strong>{{ $dateTo }}</strong> (inclusive).
     </p>
 
+    <p class="body-text">
+        {{ $paymentTimingSentenceLt }}<br>
+        {{ $paymentTimingSentenceEn }}
+    </p>
+
     <table class="meta-table">
         <tr>
             <th>Darbuotojas / Employee</th>
@@ -129,6 +134,10 @@
         <tr>
             <th>Laikotarpis / Period</th>
             <td>{{ $dateFrom }} – {{ $dateTo }}</td>
+        </tr>
+        <tr>
+            <th>Atostoginių išmokėjimas / Leave pay</th>
+            <td>{{ $paymentTimingLabel }}</td>
         </tr>
         @if (filled($comment))
             <tr>

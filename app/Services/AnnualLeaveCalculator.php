@@ -7,6 +7,7 @@ use App\Enums\LeaveRequestStatus;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Models\LeaveRequest;
+use App\Models\LtHoliday;
 use Illuminate\Support\Carbon;
 
 /**
@@ -124,7 +125,15 @@ final class AnnualLeaveCalculator
             ->orderBy('effective_date_from')
             ->value('effective_date_from');
 
-        return filled($date) ? Carbon::parse((string) $date)->startOfDay() : null;
+        if (filled($date)) {
+            return Carbon::parse((string) $date)->startOfDay();
+        }
+
+        if ($employee->contract_start_date !== null) {
+            return Carbon::parse($employee->contract_start_date)->startOfDay();
+        }
+
+        return null;
     }
 
     public static function usedAnnualLeaveWorkingDays(Employee $employee, Carbon $from, Carbon $to): float
@@ -136,12 +145,14 @@ final class AnnualLeaveCalculator
                 LeaveRequestStatus::CancellationPending->value,
             ])
             ->whereHas('leaveRequestType', function ($query): void {
-                $query->where('name', self::ANNUAL_LEAVE_TYPE_NAME);
+                $query->where('name', self::ANNUAL_LEAVE_TYPE_NAME)
+                    ->orWhere('timesheet_code', 'A');
             })
             ->whereDate('date_from', '<=', $to->toDateString())
             ->whereDate('date_to', '>=', $from->toDateString())
             ->get(['date_from', 'date_to']);
 
+        $holidays = LtHoliday::datesBetween($from->copy()->startOfDay(), $to->copy()->endOfDay());
         $used = 0;
 
         foreach ($leaves as $leave) {
@@ -153,9 +164,11 @@ final class AnnualLeaveCalculator
             }
 
             for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-                if ($day->isWeekday()) {
-                    $used++;
+                if ($day->isWeekend() || isset($holidays[$day->toDateString()])) {
+                    continue;
                 }
+
+                $used++;
             }
         }
 

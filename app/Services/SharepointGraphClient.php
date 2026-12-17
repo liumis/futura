@@ -76,6 +76,62 @@ class SharepointGraphClient
     }
 
     /**
+     * Convert a SharePoint drive item to PDF via Graph (?format=pdf).
+     * Graph returns 302 to a short-lived preauthenticated URL — follow it without the bearer token.
+     *
+     * Max source size for Graph conversion is 2 MB.
+     */
+    public function downloadItemContentAsPdf(string $itemId): string
+    {
+        $driveId = $this->resolveDriveId();
+        $url = self::GRAPH_BASE.'/drives/'.$driveId.'/items/'.$itemId.'/content?format=pdf';
+
+        $response = Http::withToken($this->accessToken())
+            ->timeout(120)
+            ->withOptions(['allow_redirects' => false])
+            ->accept('*/*')
+            ->get($url);
+
+        if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
+            $location = (string) $response->header('Location');
+            if ($location === '') {
+                throw new RuntimeException('SharePoint PDF conversion did not return a download URL.');
+            }
+
+            $pdfResponse = Http::timeout(120)
+                ->withOptions(['allow_redirects' => true])
+                ->get($location);
+
+            if (! $pdfResponse->successful()) {
+                throw new RuntimeException('SharePoint PDF conversion download failed (HTTP '.$pdfResponse->status().').');
+            }
+
+            $binary = $pdfResponse->body();
+        } elseif ($response->successful()) {
+            $binary = $response->body();
+        } else {
+            $json = null;
+            try {
+                $json = $response->json();
+            } catch (\Throwable) {
+                $json = null;
+            }
+
+            throw new RuntimeException($this->errorMessage(
+                is_array($json) ? $json : null,
+                $response->status(),
+                'SharePoint PDF conversion failed.',
+            ));
+        }
+
+        if ($binary === '' || ! str_starts_with($binary, '%PDF')) {
+            throw new RuntimeException('SharePoint PDF conversion returned an invalid file.');
+        }
+
+        return $binary;
+    }
+
+    /**
      * List children of a drive folder path (relative to drive root).
      *
      * @return list<array{id: string, name: string, webUrl: ?string, isFolder: bool, size: ?int, lastModified: ?string}>
@@ -171,7 +227,7 @@ class SharepointGraphClient
     {
         $driveId = $this->resolveDriveId();
         $url = self::GRAPH_BASE.'/drives/'.$driveId.'/items/'.$itemId
-            .'?$select=id,name,webUrl,createdDateTime,lastModifiedDateTime,fileSystemInfo';
+            .'?$select=id,name,webUrl,size,createdDateTime,lastModifiedDateTime,fileSystemInfo';
 
         $response = $this->http()->get($url);
 

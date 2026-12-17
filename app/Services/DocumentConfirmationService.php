@@ -11,7 +11,6 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class DocumentConfirmationService
 {
@@ -184,12 +183,6 @@ class DocumentConfirmationService
 
         $confirmation->loadMissing('document.documentType');
 
-        if ($this->requiresAttachment($confirmation) && blank($attachmentPath)) {
-            throw ValidationException::withMessages([
-                'attachment' => 'An upload is required to confirm this document.',
-            ]);
-        }
-
         return DB::transaction(function () use ($confirmation, $ip, $attachmentPath, $attachmentOriginalName): DocumentConfirmation {
             $confirmation->confirmed_at = now();
             $confirmation->confirmed_ip = $ip;
@@ -228,10 +221,4 @@ class DocumentConfirmationService
             ->first();
     }
 
-    public function requiresAttachment(DocumentConfirmation $confirmation): bool
-    {
-        $confirmation->loadMissing('document.documentType');
-
-        return (bool) ($confirmation->document?->documentType?->confirmation_attachment_required ?? false);
-    }
 }
