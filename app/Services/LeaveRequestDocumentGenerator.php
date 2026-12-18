@@ -52,14 +52,14 @@ final class LeaveRequestDocumentGenerator
         $leave->loadMissing(['employee', 'leaveRequestType']);
 
         [$type, $documentName, $binary, $fileName] = self::buildPayload($leave);
-        $creatorId = $creator?->getKey() ?? auth()->id();
 
         $document = Document::query()->create([
             'document_date' => now(),
             'name' => $documentName,
             'document_type_id' => $type->getKey(),
             'file_path' => null,
-            'user_uploaded_id' => $creatorId,
+            // Owner = employee the request is for (even when filled by someone else).
+            'user_uploaded_id' => self::ownerUserId($leave, $creator),
             'flag_approved' => false,
             'content_hash' => hash('sha256', $binary),
             'pdf_hash' => hash('sha256', $binary),
@@ -92,6 +92,7 @@ final class LeaveRequestDocumentGenerator
             'document_date' => now(),
             'name' => $documentName,
             'document_type_id' => $type->getKey(),
+            'user_uploaded_id' => self::ownerUserId($leave, auth()->user()),
             'content_hash' => hash('sha256', $binary),
             'pdf_hash' => hash('sha256', $binary),
         ])->save();
@@ -99,6 +100,21 @@ final class LeaveRequestDocumentGenerator
         self::upload($leave, $document->fresh(['documentType']), $binary, $fileName);
 
         return $document->fresh(['documentType']);
+    }
+
+    /**
+     * Document Owner = leave subject (employee user), not the staff member who filled the form.
+     */
+    protected static function ownerUserId(LeaveRequest $leave, ?User $creator = null): ?int
+    {
+        $leave->loadMissing('employee');
+        $subjectUserId = (int) ($leave->employee?->user_id ?? 0);
+
+        if ($subjectUserId > 0) {
+            return $subjectUserId;
+        }
+
+        return $creator?->getKey() ?? auth()->id();
     }
 
     /**

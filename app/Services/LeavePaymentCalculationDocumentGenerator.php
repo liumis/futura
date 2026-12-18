@@ -35,14 +35,14 @@ final class LeavePaymentCalculationDocumentGenerator
     public static function createFor(LeaveRequest $leave, array $calculation, ?User $creator = null): Document
     {
         [$type, $documentName, $binary, $fileName] = self::buildPayload($leave, $calculation);
-        $creatorId = $creator?->getKey() ?? auth()->id();
 
         $document = Document::query()->create([
             'document_date' => now(),
             'name' => $documentName,
             'document_type_id' => $type->getKey(),
             'file_path' => null,
-            'user_uploaded_id' => $creatorId,
+            // Owner = employee the leave belongs to (not the accountant who generated it).
+            'user_uploaded_id' => self::ownerUserId($leave, $creator),
             'flag_approved' => true,
             'content_hash' => hash('sha256', $binary),
             'pdf_hash' => hash('sha256', $binary),
@@ -78,6 +78,7 @@ final class LeavePaymentCalculationDocumentGenerator
             'document_date' => now(),
             'name' => $documentName,
             'document_type_id' => $type->getKey(),
+            'user_uploaded_id' => self::ownerUserId($leave, auth()->user()),
             'content_hash' => hash('sha256', $binary),
             'pdf_hash' => hash('sha256', $binary),
         ])->save();
@@ -90,6 +91,21 @@ final class LeavePaymentCalculationDocumentGenerator
         ]);
 
         return $document->fresh(['documentType']);
+    }
+
+    /**
+     * Document Owner = leave subject (employee user), not who generated the PDF.
+     */
+    protected static function ownerUserId(LeaveRequest $leave, ?User $creator = null): ?int
+    {
+        $leave->loadMissing('employee');
+        $subjectUserId = (int) ($leave->employee?->user_id ?? 0);
+
+        if ($subjectUserId > 0) {
+            return $subjectUserId;
+        }
+
+        return $creator?->getKey() ?? auth()->id();
     }
 
     /**
