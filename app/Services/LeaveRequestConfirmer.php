@@ -153,21 +153,68 @@ final class LeaveRequestConfirmer
         }
     }
 
-    public static function confirm(LeaveRequest $leave, User $user): bool
+    public static function canConfirm(LeaveRequest $leave, ?User $user = null): bool
     {
+        $user ??= auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
         if ($leave->status !== LeaveRequestStatus::New || $leave->confirmerHasConfirmed()) {
             return false;
         }
 
-        if ((int) ($leave->confirmed_by ?? 0) !== (int) $user->getKey()
-            && ! $user->canAccessModule(AdminModule::EmployeesContracts)) {
+        if ($leave->isAwaitingConfirmationFrom($user)) {
+            return true;
+        }
+
+        // Admin may confirm on behalf of the designated confirmer (manager).
+        return $user->isAdmin() && filled($leave->confirmed_by);
+    }
+
+    public static function confirm(LeaveRequest $leave, User $user): bool
+    {
+        if (! self::canConfirm($leave, $user)) {
             return false;
         }
 
+        $onBehalf = false;
+        $confirmerId = (int) ($leave->confirmed_by ?? 0);
+
+        if ($confirmerId > 0 && $confirmerId !== (int) $user->getKey() && $user->isAdmin()) {
+            $onBehalf = true;
+        } elseif ($confirmerId <= 0) {
+            $confirmerId = (int) $user->getKey();
+        }
+
         $leave->forceFill([
-            'confirmed_by' => (int) ($leave->confirmed_by ?? $user->getKey()),
+            'confirmed_by' => $confirmerId,
             'confirmed_at' => now(),
         ])->save();
+
+        if ($onBehalf) {
+            $leave->loadMissing('confirmedBy');
+            $onBehalfOf = $leave->confirmedBy?->fullName()
+                ?: (string) ($leave->confirmedBy?->email ?? ('#'.$confirmerId));
+
+            ActivityLogger::log(
+                'leave_request.confirmed_on_behalf',
+                sprintf(
+                    'Admin %s confirmed leave request #%s on behalf of %s',
+                    $user->fullName() !== '' ? $user->fullName() : (string) $user->email,
+                    $leave->getKey(),
+                    $onBehalfOf,
+                ),
+                $leave,
+                [
+                    'actor_user_id' => (int) $user->getKey(),
+                    'on_behalf_of_user_id' => $confirmerId,
+                    'leave_request_id' => (int) $leave->getKey(),
+                ],
+                userId: (int) $user->getKey(),
+            );
+        }
 
         self::markExtraApproved($leave, $user);
         self::finalizeIfReady($leave);

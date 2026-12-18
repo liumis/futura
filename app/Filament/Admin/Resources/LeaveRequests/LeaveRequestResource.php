@@ -485,7 +485,8 @@ class LeaveRequestResource extends Resource
                     ->money(Money::currency())
                     ->placeholder('—')
                     ->sortable()
-                    ->toggleable()
+                    ->weight('semibold')
+                    ->toggleable(isToggledHiddenByDefault: false)
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts()),
 
                 Tables\Columns\TextColumn::make('payment_calculation_document_id')
@@ -594,6 +595,56 @@ class LeaveRequestResource extends Resource
             ])
             ->defaultSort('date_from', 'desc')
             ->filters([
+                Tables\Filters\Filter::make('date_range')
+                    ->label('Date range')
+                    ->schema([
+                        Forms\Components\DatePicker::make('from')
+                            ->label('From')
+                            ->native(false),
+                        Forms\Components\DatePicker::make('until')
+                            ->label('To')
+                            ->native(false),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $from = filled($data['from'] ?? null)
+                            ? Carbon::parse((string) $data['from'])->toDateString()
+                            : null;
+                        $until = filled($data['until'] ?? null)
+                            ? Carbon::parse((string) $data['until'])->toDateString()
+                            : null;
+
+                        return $query
+                            ->when(
+                                $from !== null,
+                                fn (Builder $q): Builder => $q->whereDate('date_to', '>=', $from),
+                            )
+                            ->when(
+                                $until !== null,
+                                fn (Builder $q): Builder => $q->whereDate('date_from', '<=', $until),
+                            );
+                    })
+                    ->indicateUsing(function (array $data): array {
+                        $indicators = [];
+
+                        if (filled($data['from'] ?? null)) {
+                            $indicators[] = 'From '.Carbon::parse((string) $data['from'])->toDateString();
+                        }
+
+                        if (filled($data['until'] ?? null)) {
+                            $indicators[] = 'To '.Carbon::parse((string) $data['until'])->toDateString();
+                        }
+
+                        return $indicators;
+                    }),
+                Tables\Filters\SelectFilter::make('leave_request_type_id')
+                    ->label('Type')
+                    ->relationship(
+                        'leaveRequestType',
+                        'name',
+                        fn (Builder $query): Builder => $query->orderBy('name'),
+                    )
+                    ->searchable()
+                    ->preload(),
                 Tables\Filters\SelectFilter::make('employee_id')
                     ->label('Employee')
                     ->relationship(
@@ -606,6 +657,10 @@ class LeaveRequestResource extends Resource
                     )
                     ->searchable()
                     ->preload(),
+                Tables\Filters\SelectFilter::make('payment_timing')
+                    ->label('Leave pay')
+                    ->options(LeavePaymentTiming::options())
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts()),
                 Tables\Filters\SelectFilter::make('status')
                     ->options(LeaveRequestStatus::options()),
             ])
@@ -621,12 +676,76 @@ class LeaveRequestResource extends Resource
                         $record->date_from,
                     ))
                     ->visible(fn (): bool => AbsenceCalendar::canAccess()),
+                Action::make('confirmLeaveRequest')
+                    ->label('Confirm')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Confirm leave request')
+                    ->modalDescription(function (LeaveRequest $record): string {
+                        $user = auth()->user();
+
+                        if ($user?->isAdmin()
+                            && filled($record->confirmed_by)
+                            && (int) $record->confirmed_by !== (int) $user->getKey()
+                        ) {
+                            $record->loadMissing('confirmedBy');
+                            $name = $record->confirmedBy?->fullName() ?: 'the designated confirmer';
+
+                            return 'Confirm this leave request on behalf of '.$name.'? The action will be logged.';
+                        }
+
+                        return 'Mark this leave request as confirmed?';
+                    })
+                    ->visible(fn (LeaveRequest $record): bool => LeaveRequestConfirmer::canConfirm(
+                        $record,
+                        auth()->user(),
+                    ))
+                    ->action(function (LeaveRequest $record, mixed $livewire): void {
+                        $user = auth()->user();
+                        if (! $user instanceof User) {
+                            return;
+                        }
+
+                        $onBehalf = $user->isAdmin()
+                            && filled($record->confirmed_by)
+                            && (int) $record->confirmed_by !== (int) $user->getKey();
+
+                        if (! LeaveRequestConfirmer::confirm($record, $user)) {
+                            Notification::make()
+                                ->title('Could not confirm leave request')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        $fresh = $record->fresh(['extraApprovers', 'orderDocument', 'confirmedBy']);
+
+                        if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
+                            $livewire->resetTable();
+                        }
+
+                        Notification::make()
+                            ->title($fresh?->isConfirmed()
+                                ? ($onBehalf ? 'Confirmed on behalf of manager' : 'Leave request confirmed')
+                                : 'Confirmation recorded')
+                            ->body($fresh?->isConfirmed()
+                                ? (filled($fresh->order_document_id)
+                                    ? 'Įsakymas was created and auto-approved.'
+                                    : 'Confirmed. Įsakymas could not be created — check logs.')
+                                : 'Waiting for extra approvers.')
+                            ->success()
+                            ->send();
+                    })
+                    ->successNotification(null),
+
                 Action::make('calculateLeavePayment')
                     ->label('Calculate')
                     ->icon('heroicon-o-calculator')
                     ->color('gray')
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
-                    ->action(function (LeaveRequest $record): void {
+                    ->action(function (LeaveRequest $record, mixed $livewire): void {
                         $record->loadMissing(['employee', 'leaveRequestType']);
 
                         $employee = $record->employee;
@@ -665,8 +784,9 @@ class LeaveRequestResource extends Resource
                             return;
                         }
 
+                        $gross = (float) $result['gross'];
                         $record->forceFill([
-                            'payment_gross' => $result['gross'],
+                            'payment_gross' => $gross,
                         ])->save();
 
                         $reportNote = '';
@@ -680,20 +800,25 @@ class LeaveRequestResource extends Resource
                                 ?: (filled($document->sharepoint_web_url) ? (string) $document->sharepoint_web_url : null)
                                 ?: DocumentResource::getUrl('edit', ['record' => $document]);
                             $reportNote = filled($url)
-                                ? ' Calculation report: '.$url
-                                : ' Calculation report saved as document #'.$document->getKey().'.';
+                                ? 'VDU report: '.$url
+                                : 'VDU report saved as document #'.$document->getKey().'.';
                         } catch (\Throwable $exception) {
-                            $reportNote = ' Payment saved, but calculation report PDF failed: '.$exception->getMessage();
+                            $reportNote = 'Amount saved, but VDU report PDF failed: '.$exception->getMessage();
+                        }
+
+                        if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
+                            $livewire->resetTable();
                         }
 
                         Notification::make()
-                            ->title('Payment calculated: '.Money::format((float) $result['gross']))
+                            ->title(Money::format($gross))
                             ->body(
-                                (filled($result['message']) ? (string) $result['message'] : 'Payment (gross) updated.')
-                                .$reportNote
+                                'Payment (gross) updated in the list.'
+                                .(filled($result['message']) ? ' '.$result['message'] : '')
+                                .($reportNote !== '' ? ' '.$reportNote : '')
                             )
                             ->success()
-                            ->seconds(12)
+                            ->seconds(15)
                             ->send();
                     })
                     ->successNotification(null),

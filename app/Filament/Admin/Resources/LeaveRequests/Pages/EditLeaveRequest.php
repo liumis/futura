@@ -182,24 +182,33 @@ class EditLeaveRequest extends EditRecord
                 ->requiresConfirmation()
                 ->modalHeading('Confirm leave request')
                 ->modalDescription('Mark this leave request as confirmed?')
-                ->visible(function (): bool {
-                    /** @var LeaveRequest $record */
-                    $record = $this->record;
+                ->visible(fn (): bool => LeaveRequestConfirmer::canConfirm($this->record, auth()->user()))
+                ->modalDescription(function (): string {
                     /** @var User|null $user */
                     $user = auth()->user();
+                    /** @var LeaveRequest $record */
+                    $record = $this->record;
 
-                    return $record->isAwaitingConfirmationFrom($user)
-                        || (
-                            $record->status === LeaveRequestStatus::New
-                            && ! $record->confirmerHasConfirmed()
-                            && ($user?->canAccessModule(AdminModule::EmployeesContracts) ?? false)
-                        );
+                    if ($user?->isAdmin()
+                        && filled($record->confirmed_by)
+                        && (int) $record->confirmed_by !== (int) $user->getKey()
+                    ) {
+                        $record->loadMissing('confirmedBy');
+                        $name = $record->confirmedBy?->fullName() ?: 'the designated confirmer';
+
+                        return 'Confirm this leave request on behalf of '.$name.'? The action will be logged.';
+                    }
+
+                    return 'Mark this leave request as confirmed?';
                 })
                 ->action(function (): void {
                     /** @var User $user */
                     $user = auth()->user();
                     /** @var LeaveRequest $record */
                     $record = $this->record;
+                    $onBehalf = $user->isAdmin()
+                        && filled($record->confirmed_by)
+                        && (int) $record->confirmed_by !== (int) $user->getKey();
 
                     if (! LeaveRequestConfirmer::confirm($record, $user)) {
                         Notification::make()
@@ -210,11 +219,11 @@ class EditLeaveRequest extends EditRecord
                         return;
                     }
 
-                    $fresh = $record->fresh(['extraApprovers', 'orderDocument']);
+                    $fresh = $record->fresh(['extraApprovers', 'orderDocument', 'confirmedBy']);
 
                     Notification::make()
                         ->title($fresh?->isConfirmed()
-                            ? 'Leave request confirmed'
+                            ? ($onBehalf ? 'Confirmed on behalf of manager' : 'Leave request confirmed')
                             : 'Confirmation recorded')
                         ->body($fresh?->isConfirmed()
                             ? (filled($fresh->order_document_id)
