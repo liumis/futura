@@ -785,10 +785,10 @@ class LeaveRequestResource extends Resource
                             ActivityLogger::log(
                                 'leave_request.documents_regenerated',
                                 sprintf(
-                                    '%s regenerated leave request #%s documents%s',
+                                    '%s regenerated leave request #%s documents (%s)',
                                     $actorName !== '' ? $actorName : 'User',
                                     $record->getKey(),
-                                    $notes !== [] ? ' ('.implode(' ', $notes).')' : '',
+                                    implode(' ', $notes),
                                 ),
                                 $record,
                                 [
