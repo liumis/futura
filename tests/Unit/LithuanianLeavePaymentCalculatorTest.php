@@ -141,6 +141,9 @@ class LithuanianLeavePaymentCalculatorTest extends TestCase
             ]],
             'sourceLabel' => 'VDU from payroll',
             'generatedAt' => '2026-12-18 09:00',
+            'docTitle' => 'Atostoginių / VDU skaičiavimas',
+            'sectionMonthly' => '1. Mėnesių suvestinė / 1. Monthly summary',
+            'sectionExcluded' => '2. Išskirti laikotarpiai / 2. Excluded periods',
             't' => [
                 'company_code' => 'Company code',
                 'working_days' => 'working days',

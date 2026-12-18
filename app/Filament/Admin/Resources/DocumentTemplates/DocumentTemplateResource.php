@@ -43,7 +43,9 @@ class DocumentTemplateResource extends Resource
 
                 Forms\Components\Placeholder::make('placeholders_help')
                     ->label('Placeholders / notes')
-                    ->content(fn (?DocumentTemplate $record): string => (string) ($record?->description ?? '—'))
+                    ->content(fn (?DocumentTemplate $record): string => $record === null
+                        ? '—'
+                        : (string) ($record->description ?: '—'))
                     ->columnSpanFull(),
 
                 Section::make('Wording')

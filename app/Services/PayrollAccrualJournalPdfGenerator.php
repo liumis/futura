@@ -9,6 +9,7 @@ use App\Models\EmployeeContract;
 use App\Models\EmployeeMonthlyPayment;
 use App\Models\PayrollTaxSetting;
 use App\Models\WorkSchedule;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
