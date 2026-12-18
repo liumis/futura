@@ -99,7 +99,8 @@ final class LeavePaymentCalculationDocumentGenerator
     protected static function ownerUserId(LeaveRequest $leave, ?User $creator = null): ?int
     {
         $leave->loadMissing('employee');
-        $subjectUserId = (int) ($leave->employee?->user_id ?? 0);
+        $employee = $leave->employee;
+        $subjectUserId = $employee !== null ? (int) ($employee->user_id ?? 0) : 0;
 
         if ($subjectUserId > 0) {
             return $subjectUserId;
