@@ -82,7 +82,7 @@
                 @endif
             </td>
             <td class="info-cell">
-                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>įm. k. {{ $companyId }}@endif</div>
+                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>{{ $companyCodeSuffix }} {{ $companyId }}@endif</div>
                 @if (filled($companyAddress))
                     <div class="company-meta">{{ $companyAddress }}</div>
                 @endif

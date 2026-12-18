@@ -101,7 +101,7 @@
                 2004 m. kovo 12 d. įsakymu Nr. VA-33 (2019 m. vasario 6 d. įsakymo Nr. VA-14 redakcija)
             </td>
             <td class="form-code">
-                <div class="copy">Nuorašas</div>
+                <div class="copy">{{ $copyLabel }}</div>
                 <div class="code-box">
                     <div class="code">FR0564</div>
                     <div class="ver">Versija 04</div>
@@ -110,7 +110,7 @@
         </tr>
     </table>
 
-    <div class="title">Prekių tiekimo ir paslaugų teikimo į kitas Europos Sąjungos valstybes nares ataskaita</div>
+    <div class="title">{{ $formTitle }}</div>
 
     <table class="form">
         <tr>

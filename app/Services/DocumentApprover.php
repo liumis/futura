@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Document;
+use App\Models\DocumentTemplate;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use setasign\Fpdi\Fpdi;
@@ -143,9 +144,23 @@ class DocumentApprover
 
         $pdf->SetTextColor(45, 45, 45);
 
+        // Helvetica/ISO stamp: prefer EN wording (LT glyphs do not survive transliteration).
+        $stampTitle = DocumentTemplate::text(
+            DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE,
+            'stamp_title_en',
+            [],
+            'Document approval',
+        );
+        $purpose = DocumentTemplate::text(
+            DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE,
+            'purpose_en',
+            [],
+            'Purpose: Approval',
+        );
+
         $pdf->SetXY($x + $pad, $y + $pad);
         $pdf->SetFont('Helvetica', 'B', 4.5);
-        $pdf->Cell($w - (2 * $pad), 2.6, self::pdfText('Document approval'), 0, 1, 'L');
+        $pdf->Cell($w - (2 * $pad), 2.6, self::pdfText($stampTitle), 0, 1, 'L');
 
         $pdf->SetX($x + $pad);
         $pdf->SetFont('Helvetica', 'B', 7);
@@ -158,7 +173,7 @@ class DocumentApprover
 
         $pdf->SetX($x + $pad);
         $pdf->SetFont('Helvetica', '', 4.5);
-        $pdf->Cell($w - (2 * $pad), 2.6, self::pdfText('Purpose: Approval'), 0, 1, 'L');
+        $pdf->Cell($w - (2 * $pad), 2.6, self::pdfText($purpose), 0, 1, 'L');
     }
 
     private static function approvalTimestamp(): string
@@ -176,6 +191,14 @@ class DocumentApprover
         string $userAgent,
         string $contentHash,
     ): string {
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE, [
+            'stamp_title' => 'Dokumento patvirtinimas',
+            'purpose' => 'Paskirtis: Patvirtinimas',
+        ], [
+            'stamp_title' => 'Document approval',
+            'purpose' => 'Purpose: Approval',
+        ]);
+
         $html = view('pdf.document-approval', [
             'document' => $document->loadMissing(['documentType', 'uploadedBy']),
             'approver' => $approver,
@@ -185,6 +208,8 @@ class DocumentApprover
             'approvedAt' => now(),
             'timestampLabel' => self::approvalTimestamp(),
             'approverName' => mb_strtoupper(self::personName($approver), 'UTF-8'),
+            'stampTitle' => $labels['stamp_title'],
+            'purposeLabel' => $labels['purpose'],
         ])->render();
 
         return Pdf::loadHTML($html)->setPaper('a4', 'portrait')->output();

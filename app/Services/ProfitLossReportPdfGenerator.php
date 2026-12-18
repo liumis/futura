@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\InvoiceCode;
 use App\Support\Money;
 use App\Support\PdfBilingual;
@@ -50,29 +51,35 @@ class ProfitLossReportPdfGenerator
             ];
         });
 
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_PROFIT_LOSS_STATEMENT, [
+            'title' => 'Pelno (nuostolių) ataskaita',
+            'subtitle' => 'Pajamos ir sąnaudos',
+            'revenue' => 'Pajamos',
+            'expenses' => 'Sąnaudos',
+            'net_profit' => 'Grynasis pelnas',
+            'net_loss' => 'Grynasis nuostolis',
+            'note' => 'Pajamos (5 klasė) = kreditas − debetas; sąnaudos (6 klasė) = debetas − kreditas.',
+            'line' => 'Eilutė',
+            'amount' => 'Suma',
+        ], [
+            'title' => 'Profit (loss) statement',
+            'subtitle' => 'Income and expenses',
+            'revenue' => 'Revenue',
+            'expenses' => 'Expenses',
+            'net_profit' => 'Net profit',
+            'net_loss' => 'Net loss',
+            'note' => 'Income (class 5) = credit − debit; expenses (class 6) = debit − credit.',
+            'line' => 'Line',
+            'amount' => 'Amount',
+        ]);
+
         return [
             'company' => CompanySetting::instance(),
-            'title' => PdfBilingual::pair('Pelno (nuostolių) ataskaita', 'Profit (loss) statement'),
-            'subtitle' => PdfBilingual::pair('Pajamos ir sąnaudos', 'Income and expenses'),
+            'title' => $labels['title'],
+            'subtitle' => $labels['subtitle'],
             't' => [
                 ...PdfBilingual::common(),
-                ...PdfBilingual::merge([
-                    'line' => 'Eilutė',
-                    'amount' => 'Suma',
-                    'revenue' => 'Pajamos',
-                    'expenses' => 'Sąnaudos',
-                    'net_profit' => 'Grynasis pelnas',
-                    'net_loss' => 'Grynasis nuostolis',
-                    'note' => 'Pajamos (5 klasė) = kreditas − debetas; sąnaudos (6 klasė) = debetas − kreditas.',
-                ], [
-                    'line' => 'Line',
-                    'amount' => 'Amount',
-                    'revenue' => 'Revenue',
-                    'expenses' => 'Expenses',
-                    'net_profit' => 'Net profit',
-                    'net_loss' => 'Net loss',
-                    'note' => 'Income (class 5) = credit − debit; expenses (class 6) = debit − credit.',
-                ]),
+                ...$labels,
             ],
             'periodLabel' => PdfBilingual::filterLabel($periodLabel),
             'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),

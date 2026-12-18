@@ -4,6 +4,7 @@ namespace App\Services\BankStatements;
 
 use App\Models\BankStatementTransaction;
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Support\Money;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -37,11 +38,35 @@ class BankStatementMissingDocumentsPdfGenerator
      */
     public static function build(iterable $transactions): array
     {
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_BANK_STATEMENT_MISSING_DOCUMENTS, [
+            'title' => 'Banko išrašai — trūkstami dokumentai',
+            'subtitle' => 'Eilutės, kurioms dar reikia sąskaitos ar sutarties',
+            'payment_date' => 'Mokėjimo data',
+            'from' => 'Nuo',
+            'to' => 'Kam',
+            'description' => 'Aprašymas',
+            'direction' => 'Kryptis',
+            'income' => 'Pajamos',
+            'outcome' => 'Išlaidos',
+            'empty' => 'Nėra banko eilučių, kurioms trūksta dokumento.',
+        ], [
+            'title' => 'Bank statements — missing documents',
+            'subtitle' => 'Lines that still need an invoice or contract',
+            'payment_date' => 'Payment date',
+            'from' => 'From',
+            'to' => 'To',
+            'description' => 'Description',
+            'direction' => 'Direction',
+            'income' => 'Income',
+            'outcome' => 'Outcome',
+            'empty' => 'No bank lines are missing a document.',
+        ]);
+
         $rows = Collection::make($transactions)
-            ->map(function (BankStatementTransaction $transaction): array {
+            ->map(function (BankStatementTransaction $transaction) use ($labels): array {
                 $direction = match ($transaction->direction?->label()) {
-                    'Income' => PdfBilingual::pair('Pajamos', 'Income'),
-                    'Outcome' => PdfBilingual::pair('Išlaidos', 'Outcome'),
+                    'Income' => $labels['income'],
+                    'Outcome' => $labels['outcome'],
                     default => '—',
                 };
                 $income = $transaction->direction?->isIncome()
@@ -75,32 +100,11 @@ class BankStatementMissingDocumentsPdfGenerator
         $company = CompanySetting::query()->first();
 
         return [
-            'title' => PdfBilingual::pair('Banko išrašai — trūkstami dokumentai', 'Bank statements — missing documents'),
-            'subtitle' => PdfBilingual::pair(
-                'Eilutės, kurioms dar reikia sąskaitos ar sutarties',
-                'Lines that still need an invoice or contract',
-            ),
+            'title' => $labels['title'],
+            'subtitle' => $labels['subtitle'],
             't' => [
                 ...PdfBilingual::common(),
-                ...PdfBilingual::merge([
-                    'payment_date' => 'Mokėjimo data',
-                    'from' => 'Nuo',
-                    'to' => 'Kam',
-                    'description' => 'Aprašymas',
-                    'direction' => 'Kryptis',
-                    'income' => 'Pajamos',
-                    'outcome' => 'Išlaidos',
-                    'empty' => 'Nėra banko eilučių, kurioms trūksta dokumento.',
-                ], [
-                    'payment_date' => 'Payment date',
-                    'from' => 'From',
-                    'to' => 'To',
-                    'description' => 'Description',
-                    'direction' => 'Direction',
-                    'income' => 'Income',
-                    'outcome' => 'Outcome',
-                    'empty' => 'No bank lines are missing a document.',
-                ]),
+                ...$labels,
             ],
             'generated_at' => now()->format('Y-m-d H:i'),
             'company_name' => (string) ($company?->company_name ?: config('app.name')),

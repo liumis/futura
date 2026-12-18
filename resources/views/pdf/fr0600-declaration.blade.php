@@ -100,7 +100,7 @@
                 2004 m. kovo 1 d. įsakymu Nr. VA-29
             </td>
             <td class="form-code">
-                <div class="copy">Nuorašas</div>
+                <div class="copy">{{ $copyLabel }}</div>
                 <div class="code-box">
                     <div class="code">FR0600</div>
                     <div class="ver">Versija 03</div>
@@ -109,7 +109,7 @@
         </tr>
     </table>
 
-    <div class="title">Pridėtinės vertės mokesčio deklaracija</div>
+    <div class="title">{{ $formTitle }}</div>
 
     <table class="form">
         <tr>

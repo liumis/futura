@@ -109,8 +109,8 @@
         </tr>
     </table>
 
-    <div class="title">SAM — Sodros įmokų suvestinė</div>
-    <div class="subtitle">Mokėjimo kodas {{ $payment_code }} · {{ $period_label }}</div>
+    <div class="title">{{ $title }}</div>
+    <div class="subtitle">{{ $subtitle }}</div>
 
     <table class="meta">
         <tr>
@@ -161,19 +161,16 @@
         </tbody>
     </table>
 
-    <div class="note">
-        Vidaus suvestinė pagal mėnesio DU priskaitymus. Banko pavedimas Sodrai (kodas {{ $payment_code }})
-        siejamas su šiuo dokumentu.
-    </div>
+    <div class="note">{{ $t['note'] }}</div>
 
     <table class="signatures">
         <tr>
-            <td>Parengė: ______________________</td>
+            <td>{{ $t['sig_prepared'] }}: ______________________</td>
             <td>
                 @if (filled($directorLabel))
-                    Vadovas: {{ $directorLabel }}
+                    {{ $t['sig_director'] }}: {{ $directorLabel }}
                 @else
-                    Vadovas: ______________________
+                    {{ $t['sig_director'] }}: ______________________
                 @endif
             </td>
         </tr>

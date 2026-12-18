@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class Fr0564PdfGenerator
@@ -23,9 +24,18 @@ class Fr0564PdfGenerator
         $company = CompanySetting::instance();
         [$vatCountry, $vatNumber] = self::splitVat((string) $report['company_vat']);
         $filledDate = now()->format('Y-m-d');
+        $formLabels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_FR0564_DECLARATION, [
+            'copy_label' => 'Nuorašas',
+            'form_title' => 'Prekių tiekimo ir paslaugų teikimo į kitas Europos Sąjungos valstybes nares ataskaita',
+        ], [
+            'copy_label' => 'Copy',
+            'form_title' => 'Report on supplies of goods and services to other EU member states',
+        ]);
 
         return [
             ...$report,
+            'copyLabel' => $formLabels['copy_label'],
+            'formTitle' => $formLabels['form_title'],
             'logoDataUri' => self::logoDataUri(),
             'companyName' => $report['company_name'],
             'companyId' => $report['company_id'],

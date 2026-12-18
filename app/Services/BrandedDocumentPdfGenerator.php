@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 
@@ -25,6 +27,12 @@ class BrandedDocumentPdfGenerator
             ? Carbon::parse((string) $documentDate)
             : now();
 
+        $key = DocumentTemplate::KEY_BRANDED_DOCUMENT;
+        $defaultName = PdfBilingual::pair(
+            DocumentTemplate::text($key, 'default_document_name_lt', [], 'Dokumentas'),
+            DocumentTemplate::text($key, 'default_document_name_en', [], 'Document'),
+        );
+
         return [
             'logoDataUri' => self::logoDataUri(),
             'companyName' => (string) ($company->company_name ?: 'Įmonė'),
@@ -32,7 +40,11 @@ class BrandedDocumentPdfGenerator
             'companyAddress' => (string) ($company->company_address ?? ''),
             'companyEmail' => (string) ($company->company_email ?? ''),
             'companyPhone' => (string) ($company->company_phone ?? ''),
-            'documentName' => trim($name) !== '' ? trim($name) : 'Document',
+            'companyCodeSuffix' => PdfBilingual::pair(
+                DocumentTemplate::text($key, 'company_code_suffix_lt', [], 'įm. k.'),
+                DocumentTemplate::text($key, 'company_code_suffix_en', [], 'company ID'),
+            ),
+            'documentName' => trim($name) !== '' ? trim($name) : $defaultName,
             'documentDate' => $date->format('Y-m-d'),
             'bodyHtml' => self::sanitizeBody($bodyHtml),
         ];

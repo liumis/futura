@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\InvoiceFinanceLine;
 use App\Support\Money;
 use App\Support\PdfBilingual;
@@ -69,20 +70,24 @@ class DebitCreditReportPdfGenerator
             ? (string) $filters['supplier_label']
             : 'All suppliers';
 
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_DEBIT_CREDIT_REPORT, [
+            'title' => 'Debeto / kredito ataskaita',
+            'invoice_no' => 'Sąskaitos Nr.',
+            'supplier' => 'Tiekėjas',
+            'empty' => 'Šiuo laikotarpiu finansinių įrašų nėra.',
+        ], [
+            'title' => 'Debit/credit report',
+            'invoice_no' => 'Invoice no',
+            'supplier' => 'Supplier',
+            'empty' => 'No finance lines for this period.',
+        ]);
+
         return [
             'company' => CompanySetting::instance(),
-            'title' => PdfBilingual::pair('Debeto / kredito ataskaita', 'Debit/credit report'),
+            'title' => $labels['title'],
             't' => [
                 ...PdfBilingual::common(),
-                ...PdfBilingual::merge([
-                    'invoice_no' => 'Sąskaitos Nr.',
-                    'supplier' => 'Tiekėjas',
-                    'empty' => 'Šiuo laikotarpiu finansinių įrašų nėra.',
-                ], [
-                    'invoice_no' => 'Invoice no',
-                    'supplier' => 'Supplier',
-                    'empty' => 'No finance lines for this period.',
-                ]),
+                ...$labels,
             ],
             'periodLabel' => PdfBilingual::filterLabel($periodLabel),
             'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),

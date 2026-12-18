@@ -35,6 +35,42 @@ class DocumentTemplate extends Model
 
     public const KEY_DIVIDEND_PAYMENT_REPORT = 'dividend_payment_report';
 
+    public const KEY_REPORT_PDF_COMMON = 'report_pdf_common';
+
+    public const KEY_SALES_INVOICE = 'sales_invoice';
+
+    public const KEY_WRITE_OFF_DOCUMENT = 'write_off_document';
+
+    public const KEY_BANK_STATEMENT_MISSING_DOCUMENTS = 'bank_statement_missing_documents';
+
+    public const KEY_SAM_DECLARATION = 'sam_declaration';
+
+    public const KEY_GPM313_DECLARATION = 'gpm313_declaration';
+
+    public const KEY_GPM312_DECLARATION = 'gpm312_declaration';
+
+    public const KEY_FR0564_DECLARATION = 'fr0564_declaration';
+
+    public const KEY_FR0600_DECLARATION = 'fr0600_declaration';
+
+    public const KEY_PVM_REPORT = 'pvm_report';
+
+    public const KEY_BALANCE_REPORT = 'balance_report';
+
+    public const KEY_PROFIT_LOSS_STATEMENT = 'profit_loss_statement';
+
+    public const KEY_TURNOVER_SHEET = 'turnover_sheet';
+
+    public const KEY_DEBIT_CREDIT_REPORT = 'debit_credit_report';
+
+    public const KEY_PACKING_REPORT = 'packing_report';
+
+    public const KEY_REFUND_REQUEST_PRASYMAS = 'refund_request_prasymas';
+
+    public const KEY_BRANDED_DOCUMENT = 'branded_document';
+
+    public const KEY_DOCUMENT_APPROVAL_CERTIFICATE = 'document_approval_certificate';
+
     /**
      * @var list<string>
      */
@@ -144,7 +180,8 @@ class DocumentTemplate extends Model
      */
     public static function syncFromCatalog(): void
     {
-        foreach (DocumentTemplateCatalog::employeeHr() as $key => $def) {
+        foreach (DocumentTemplateCatalog::definitions() as $key => $def) {
+            $category = (string) ($def['category'] ?? 'employee');
             $existing = self::query()->where('key', $key)->first();
 
             if ($existing instanceof self) {
@@ -158,7 +195,7 @@ class DocumentTemplate extends Model
                 $existing->forceFill([
                     'name' => $def['name'],
                     'description' => $def['description'],
-                    'category' => 'employee',
+                    'category' => $category,
                     'fields' => $merged,
                 ])->save();
 
@@ -168,7 +205,7 @@ class DocumentTemplate extends Model
             self::query()->create([
                 'key' => $key,
                 'name' => $def['name'],
-                'category' => 'employee',
+                'category' => $category,
                 'description' => $def['description'],
                 'fields' => $def['fields'],
             ]);

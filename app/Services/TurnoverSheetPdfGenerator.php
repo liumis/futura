@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\InvoiceCode;
 use App\Support\Money;
 use App\Support\PdfBilingual;
@@ -77,31 +78,37 @@ class TurnoverSheetPdfGenerator
             ? (string) $filters['supplier_label']
             : 'All suppliers';
 
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_TURNOVER_SHEET, [
+            'title' => 'Apyvartos žiniaraštis',
+            'subtitle' => 'Didžioji apskaitos knyga',
+            'opening' => 'Pradinis likutis',
+            'turnover' => 'Apyvarta',
+            'closing' => 'Galutinis likutis',
+            'empty' => 'Šiuo laikotarpiu sąskaitų apyvartų nėra.',
+            'note' => 'Pradinis ir galutinis likučiai rodomi tik debeto arba kredito pusėje (Lietuvos dvigubas įrašas).',
+            'accounts' => 'sąsk.',
+            'balanced_state' => 'subalansuota',
+            'unbalanced_state' => 'nesubalansuota',
+        ], [
+            'title' => 'Turnover sheet',
+            'subtitle' => 'General ledger',
+            'opening' => 'Opening',
+            'turnover' => 'Turnover',
+            'closing' => 'Closing',
+            'empty' => 'No account turnovers for this period.',
+            'note' => 'Opening and closing balances are shown on the debit or credit side only (Lithuanian double-entry).',
+            'accounts' => 'account(s)',
+            'balanced_state' => 'balanced',
+            'unbalanced_state' => 'not balanced',
+        ]);
+
         return [
             'company' => CompanySetting::instance(),
-            'title' => PdfBilingual::pair('Apyvartos žiniaraštis', 'Turnover sheet'),
-            'subtitle' => PdfBilingual::pair('Didžioji apskaitos knyga', 'General ledger'),
+            'title' => $labels['title'],
+            'subtitle' => $labels['subtitle'],
             't' => [
                 ...PdfBilingual::common(),
-                ...PdfBilingual::merge([
-                    'opening' => 'Pradinis likutis',
-                    'turnover' => 'Apyvarta',
-                    'closing' => 'Galutinis likutis',
-                    'empty' => 'Šiuo laikotarpiu sąskaitų apyvartų nėra.',
-                    'accounts' => 'sąsk.',
-                    'balanced_state' => 'subalansuota',
-                    'unbalanced_state' => 'nesubalansuota',
-                    'note' => 'Pradinis ir galutinis likučiai rodomi tik debeto arba kredito pusėje (Lietuvos dvigubas įrašas).',
-                ], [
-                    'opening' => 'Opening',
-                    'turnover' => 'Turnover',
-                    'closing' => 'Closing',
-                    'empty' => 'No account turnovers for this period.',
-                    'accounts' => 'account(s)',
-                    'balanced_state' => 'balanced',
-                    'unbalanced_state' => 'not balanced',
-                    'note' => 'Opening and closing balances are shown on the debit or credit side only (Lithuanian double-entry).',
-                ]),
+                ...$labels,
             ],
             'periodLabel' => PdfBilingual::filterLabel($periodLabel),
             'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),

@@ -84,6 +84,7 @@ class DocumentTemplateResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'employee' => 'Employee / employer',
+                        'financial' => 'Financial',
                         default => $state,
                     })
                     ->sortable(),

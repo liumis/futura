@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Order;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -83,42 +84,46 @@ class PackingReportPdfGenerator
             ? (string) $filters['package_label']
             : 'All package profiles';
 
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_PACKING_REPORT, [
+            'title' => 'Pakavimo ataskaita',
+            'order' => 'Užsakymas',
+            'customer' => 'Klientas',
+            'type' => 'Tipas',
+            'package' => 'Pakuotė',
+            'tracking' => 'Siuntos Nr.',
+            'empty' => 'Šioje ataskaitoje pakavimo eilučių nėra.',
+            'items' => 'Prekės',
+            'packages' => 'Pakuotės',
+            'pallets' => 'Padėklai',
+            'plastic' => 'Plastikas',
+            'cardboard_i' => 'Kartonas I',
+            'cardboard_ii' => 'Kartonas II',
+            'wood' => 'Mediena',
+            'orders_unit' => 'užs.',
+        ], [
+            'title' => 'Packing report',
+            'order' => 'Order',
+            'customer' => 'Customer',
+            'type' => 'Type',
+            'package' => 'Package',
+            'tracking' => 'Tracking',
+            'empty' => 'No packing rows for this report.',
+            'items' => 'Items',
+            'packages' => 'Pkgs',
+            'pallets' => 'Pallets',
+            'plastic' => 'Plastic',
+            'cardboard_i' => 'Card. I',
+            'cardboard_ii' => 'Card. II',
+            'wood' => 'Wood',
+            'orders_unit' => 'order(s)',
+        ]);
+
         return [
             'company' => CompanySetting::instance(),
-            'title' => PdfBilingual::pair('Pakavimo ataskaita', 'Packing report'),
+            'title' => $labels['title'],
             't' => [
                 ...PdfBilingual::common(),
-                ...PdfBilingual::merge([
-                    'order' => 'Užsakymas',
-                    'customer' => 'Klientas',
-                    'type' => 'Tipas',
-                    'package' => 'Pakuotė',
-                    'tracking' => 'Siuntos Nr.',
-                    'items' => 'Prekės',
-                    'packages' => 'Pakuotės',
-                    'pallets' => 'Padėklai',
-                    'plastic' => 'Plastikas',
-                    'cardboard_i' => 'Kartonas I',
-                    'cardboard_ii' => 'Kartonas II',
-                    'wood' => 'Mediena',
-                    'empty' => 'Šioje ataskaitoje pakavimo eilučių nėra.',
-                    'orders_unit' => 'užs.',
-                ], [
-                    'order' => 'Order',
-                    'customer' => 'Customer',
-                    'type' => 'Type',
-                    'package' => 'Package',
-                    'tracking' => 'Tracking',
-                    'items' => 'Items',
-                    'packages' => 'Pkgs',
-                    'pallets' => 'Pallets',
-                    'plastic' => 'Plastic',
-                    'cardboard_i' => 'Card. I',
-                    'cardboard_ii' => 'Card. II',
-                    'wood' => 'Wood',
-                    'empty' => 'No packing rows for this report.',
-                    'orders_unit' => 'order(s)',
-                ]),
+                ...$labels,
                 'netto' => 'Netto',
                 'brutto' => 'Brutto',
             ],
@@ -142,10 +147,21 @@ class PackingReportPdfGenerator
 
     private static function bilingualAudience(string $label): string
     {
+        $key = DocumentTemplate::KEY_PACKING_REPORT;
+
         return match ($label) {
-            'Export' => PdfBilingual::pair('Eksportas', 'Export'),
-            'Internal' => PdfBilingual::pair('Vidaus rinka', 'Internal'),
-            'All customers' => PdfBilingual::pair('Visi klientai', 'All customers'),
+            'Export' => PdfBilingual::pair(
+                DocumentTemplate::text($key, 'audience_export_lt', [], 'Eksportas'),
+                DocumentTemplate::text($key, 'audience_export_en', [], 'Export'),
+            ),
+            'Internal' => PdfBilingual::pair(
+                DocumentTemplate::text($key, 'audience_internal_lt', [], 'Vidaus rinka'),
+                DocumentTemplate::text($key, 'audience_internal_en', [], 'Internal'),
+            ),
+            'All customers' => PdfBilingual::pair(
+                DocumentTemplate::text($key, 'audience_all_lt', [], 'Visi klientai'),
+                DocumentTemplate::text($key, 'audience_all_en', [], 'All customers'),
+            ),
             default => $label,
         };
     }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Document approval</title>
+    <title>{{ $stampTitle }}</title>
     <style>
         @page { margin: 12mm; }
         body {
@@ -37,10 +37,10 @@
 </head>
 <body>
     <div class="signature-stamp">
-        <div class="label">Document approval</div>
+        <div class="label">{{ $stampTitle }}</div>
         <div class="name">{{ $approverName }}</div>
         <div class="meta">{{ $timestampLabel }}</div>
-        <div class="meta">Purpose: Approval</div>
+        <div class="meta">{{ $purposeLabel }}</div>
     </div>
 </body>
 </html>

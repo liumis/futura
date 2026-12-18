@@ -150,7 +150,7 @@
                 2018 m. vasario 6 d. įsakymu Nr. VA-9
             </td>
             <td class="form-code">
-                <div class="copy">Nuorašas</div>
+                <div class="copy">{{ $copyLabel }}</div>
                 <div class="code-box">
                     <div class="code">GPM312</div>
                     <div class="ver">Versija 01</div>
@@ -159,7 +159,7 @@
         </tr>
     </table>
 
-    <div class="title">Metinė gyventojams išmokėtų išmokų, priskiriamų A ir B klasės pajamoms, deklaracija</div>
+    <div class="title">{{ $formTitle }}</div>
 
     <table class="form">
         <tr>

@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>Prašymas grąžinti</title>
+    <title>{{ $t['title'] }}</title>
     <style>
         @page { margin: 48px 52px; }
         body {
@@ -88,7 +88,7 @@
     </style>
 </head>
 <body>
-    <div class="place-date">Šiauliai, {{ $documentDate }}</div>
+    <div class="place-date">{{ $t['place'] }}, {{ $documentDate }}</div>
 
     <div class="company">
         <div class="company-name">{{ $companyName }}</div>
@@ -97,9 +97,9 @@
         @endif
         @if (filled($companyId) || filled($companyVat))
             <div>
-                @if (filled($companyId))Įm. kodas {{ $companyId }}@endif
+                @if (filled($companyId)){{ $t['company_id_label'] }} {{ $companyId }}@endif
                 @if (filled($companyId) && filled($companyVat)) · @endif
-                @if (filled($companyVat))PVM {{ $companyVat }}@endif
+                @if (filled($companyVat)){{ $t['vat_label'] }} {{ $companyVat }}@endif
             </div>
         @endif
         @if (filled($companyEmail))
@@ -108,68 +108,60 @@
     </div>
 
     <div class="recipient">
-        <div class="recipient-label">Kam / To</div>
+        <div class="recipient-label">{{ $t['recipient_label'] }}</div>
         <div class="company-name">{{ $counterpartName }}</div>
         @if (filled($counterpartContact))
             <div>{{ $counterpartContact }}</div>
         @endif
     </div>
 
-    <div class="title">Prašymas grąžinti lėšas<br><span style="font-size:14px;letter-spacing:0.04em;">Request for refund</span></div>
+    <div class="title">{{ $titleLt }}<br><span style="font-size:14px;letter-spacing:0.04em;">{{ $titleEn }}</span></div>
 
-    <p class="body-text">
-        Prašome grąžinti (arba patvirtiname, kad grąžiname) žemiau nurodytą sumą, susijusią su klaidingai atliktu mokėjimu.
-        Mokėjimas pagal sąskaitą / dokumentą <strong>{{ $invoiceReference }}</strong> buvo skirtas kitai įmonei / kitai sąskaitai,
-        todėl lėšos grąžinamos iš {{ $companyName }} sąskaitos.
-    </p>
-    <p class="body-text">
-        Please refund (or we hereby confirm the refund of) the amount below related to a payment sent to the wrong bank account.
-        The payment for invoice / document <strong>{{ $invoiceReference }}</strong> was intended for another company / account;
-        the funds are returned from the {{ $companyName }} account.
-    </p>
+    <p class="body-text">{!! nl2br(e($bodyLt)) !!}</p>
+    <p class="body-text">{!! nl2br(e($bodyEn)) !!}</p>
 
     <table class="meta-table">
         <tr>
-            <th>Suma / Amount</th>
+            <th>{{ $t['amount'] }}</th>
             <td>{{ $amountFormatted }}</td>
         </tr>
         <tr>
-            <th>Sąskaita / Invoice</th>
+            <th>{{ $t['invoice'] }}</th>
             <td>{{ $invoiceReference }}</td>
         </tr>
         <tr>
-            <th>Kontrahentas / Counterpart</th>
+            <th>{{ $t['counterpart'] }}</th>
             <td>{{ $counterpartName }}</td>
         </tr>
         <tr>
-            <th>Data / Date</th>
+            <th>{{ $t['date'] }}</th>
             <td>{{ $documentDate }}</td>
         </tr>
         <tr>
-            <th>Priežastis / Reason</th>
+            <th>{{ $t['reason'] }}</th>
             <td>{{ $reason }}</td>
         </tr>
         @if (filled($bankReference))
             <tr>
-                <th>Banko eilutė / Bank ref.</th>
+                <th>{{ $t['bank_ref'] }}</th>
                 <td>{{ $bankReference }}</td>
             </tr>
         @endif
     </table>
 
     <p class="body-text">
-        Gavę lėšas, prašome jas pervesti į teisingą banko sąskaitą pagal originalią sąskaitą faktūrą.
-        Once the funds are received, please transfer them to the correct bank account according to the original invoice.
+        {{ $closingLt }}
+        {{ $closingEn }}
     </p>
 
     <table class="signatures">
         <tr>
             <td>
-                <div class="sig-label">Parengė / Prepared by</div>
+                <div class="sig-label">{{ $t['sig_prepared'] }}</div>
                 <div class="sig-line">{{ $preparedBy }}</div>
             </td>
             <td>
-                <div class="sig-label">Data / Date</div>
+                <div class="sig-label">{{ $t['date'] }}</div>
                 <div class="sig-line">{{ $documentDate }}</div>
             </td>
         </tr>

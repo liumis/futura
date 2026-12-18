@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class Gpm313PdfGenerator
@@ -21,9 +22,18 @@ class Gpm313PdfGenerator
     {
         $report = Gpm313ReportBuilder::build($year, $month);
         $company = CompanySetting::instance();
+        $formLabels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_GPM313_DECLARATION, [
+            'copy_label' => 'Nuorašas',
+            'form_title' => 'Mėnesinė pajamų mokesčio deklaracija',
+        ], [
+            'copy_label' => 'Copy',
+            'form_title' => 'Monthly personal income tax return',
+        ]);
 
         return [
             ...$report,
+            'copyLabel' => $formLabels['copy_label'],
+            'formTitle' => $formLabels['form_title'],
             'logoDataUri' => self::logoDataUri(),
             'companyName' => $report['company_name'],
             'companyId' => $report['company_id'],

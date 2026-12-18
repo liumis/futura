@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\DocumentTemplate;
+
 /**
  * Helpers for bilingual system PDFs (same idea as InvoicePdfTranslator).
  */
@@ -57,7 +59,7 @@ class PdfBilingual
      */
     public static function common(): array
     {
-        return self::merge([
+        return DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_REPORT_PDF_COMMON, [
             'company' => 'Įmonė',
             'company_id' => 'Įmonės kodas',
             'generated' => 'Sugeneruota',

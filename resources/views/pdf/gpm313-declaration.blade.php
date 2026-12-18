@@ -133,7 +133,7 @@
                 2017 m. gruodžio 20 d. įsakymu Nr. VA-121
             </td>
             <td class="form-code">
-                <div class="copy">Nuorašas</div>
+                <div class="copy">{{ $copyLabel }}</div>
                 <div class="code-box">
                     <div class="code">GPM313</div>
                     <div class="ver">Versija 01</div>
@@ -142,7 +142,7 @@
         </tr>
     </table>
 
-    <div class="title">Mėnesinė pajamų mokesčio deklaracija</div>
+    <div class="title">{{ $formTitle }}</div>
 
     <table class="form">
         <tr>

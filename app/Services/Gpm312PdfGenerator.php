@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class Gpm312PdfGenerator
@@ -21,9 +22,18 @@ class Gpm312PdfGenerator
     {
         $report = Gpm312ReportBuilder::build($year);
         $company = CompanySetting::instance();
+        $formLabels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_GPM312_DECLARATION, [
+            'copy_label' => 'Nuorašas',
+            'form_title' => 'Metinė gyventojams išmokėtų išmokų, priskiriamų A ir B klasės pajamoms, deklaracija',
+        ], [
+            'copy_label' => 'Copy',
+            'form_title' => 'Annual declaration of payments to residents classified as class A and B income',
+        ]);
 
         return [
             ...$report,
+            'copyLabel' => $formLabels['copy_label'],
+            'formTitle' => $formLabels['form_title'],
             'logoDataUri' => self::logoDataUri(),
             'companyName' => $report['company_name'],
             'companyId' => $report['company_id'],

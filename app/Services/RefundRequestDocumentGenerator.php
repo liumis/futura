@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Models\BankStatementTransaction;
 use App\Models\CompanySetting;
 use App\Models\Document;
+use App\Models\DocumentTemplate;
 use App\Models\DocumentType;
 use App\Models\User;
 use App\Services\BankStatements\BankStatementDocumentMatcher;
 use App\Support\Money;
+use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -53,8 +55,19 @@ final class RefundRequestDocumentGenerator
         $invoiceReference = trim((string) $payload['invoice_reference']);
         $amount = round((float) $payload['amount'], 2);
         $currency = strtoupper(trim((string) ($payload['currency'] ?? 'EUR'))) ?: 'EUR';
-        $reason = trim((string) ($payload['reason'] ?? 'Mokėjimas buvo atliktas į neteisingą banko sąskaitą / Payment sent to the wrong bank account.'));
+        $key = DocumentTemplate::KEY_REFUND_REQUEST_PRASYMAS;
+        $defaultReason = PdfBilingual::pair(
+            DocumentTemplate::text($key, 'reason_default_lt', [], 'Mokėjimas buvo atliktas į neteisingą banko sąskaitą'),
+            DocumentTemplate::text($key, 'reason_default_en', [], 'Payment sent to the wrong bank account.'),
+        );
+        $reason = trim((string) ($payload['reason'] ?? $defaultReason));
         $preparedBy = trim((string) ($payload['prepared_by'] ?? $company->contact_name ?? '')) ?: 'Direktorius';
+        $companyName = filled($company->company_name) ? trim((string) $company->company_name) : 'Futura Textiles Europe, UAB';
+        $invoiceForText = $invoiceReference !== '' ? $invoiceReference : '—';
+        $bodyVars = [
+            'company_name' => $companyName,
+            'invoice_reference' => $invoiceForText,
+        ];
 
         $documentName = trim(sprintf(
             'Prašymas grąžinti — %s — %s — %s',
@@ -65,18 +78,71 @@ final class RefundRequestDocumentGenerator
 
         $binary = Pdf::loadView('pdf.refund-request-prasymas', [
             'documentDate' => $documentDate,
-            'companyName' => filled($company->company_name) ? trim((string) $company->company_name) : 'Futura Textiles Europe, UAB',
+            'companyName' => $companyName,
             'companyAddress' => $company->company_address,
             'companyId' => $company->company_id,
             'companyVat' => $company->company_vat,
             'companyEmail' => $company->company_email,
             'counterpartName' => $counterpartName !== '' ? $counterpartName : '—',
             'counterpartContact' => filled($payload['counterpart_contact'] ?? null) ? (string) $payload['counterpart_contact'] : null,
-            'invoiceReference' => $invoiceReference !== '' ? $invoiceReference : '—',
+            'invoiceReference' => $invoiceForText,
             'amountFormatted' => Money::format($amount, 2, $currency),
             'reason' => $reason,
             'bankReference' => filled($payload['bank_reference'] ?? null) ? (string) $payload['bank_reference'] : null,
             'preparedBy' => $preparedBy,
+            'titleLt' => DocumentTemplate::text($key, 'title_lt', [], 'Prašymas grąžinti lėšas'),
+            'titleEn' => DocumentTemplate::text($key, 'title_en', [], 'Request for refund'),
+            'bodyLt' => DocumentTemplate::text(
+                $key,
+                'body_lt',
+                $bodyVars,
+                'Prašome grąžinti (arba patvirtiname, kad grąžiname) žemiau nurodytą sumą, susijusią su klaidingai atliktu mokėjimu. Mokėjimas pagal sąskaitą / dokumentą {{invoice_reference}} buvo skirtas kitai įmonei / kitai sąskaitai, todėl lėšos grąžinamos iš {{company_name}} sąskaitos.',
+            ),
+            'bodyEn' => DocumentTemplate::text(
+                $key,
+                'body_en',
+                $bodyVars,
+                'Please refund (or we hereby confirm the refund of) the amount below related to a payment sent to the wrong bank account. The payment for invoice / document {{invoice_reference}} was intended for another company / account; the funds are returned from the {{company_name}} account.',
+            ),
+            'closingLt' => DocumentTemplate::text(
+                $key,
+                'closing_lt',
+                [],
+                'Gavę lėšas, prašome jas pervesti į teisingą banko sąskaitą pagal originalią sąskaitą faktūrą.',
+            ),
+            'closingEn' => DocumentTemplate::text(
+                $key,
+                'closing_en',
+                [],
+                'Once the funds are received, please transfer them to the correct bank account according to the original invoice.',
+            ),
+            't' => DocumentTemplate::bilingualLabels($key, [
+                'place' => 'Šiauliai',
+                'recipient_label' => 'Kam',
+                'title' => 'Prašymas grąžinti lėšas',
+                'amount' => 'Suma',
+                'invoice' => 'Sąskaita',
+                'counterpart' => 'Kontrahentas',
+                'date' => 'Data',
+                'reason' => 'Priežastis',
+                'bank_ref' => 'Banko eilutė',
+                'sig_prepared' => 'Parengė',
+                'company_id_label' => 'Įm. kodas',
+                'vat_label' => 'PVM',
+            ], [
+                'place' => 'Šiauliai',
+                'recipient_label' => 'To',
+                'title' => 'Request for refund',
+                'amount' => 'Amount',
+                'invoice' => 'Invoice',
+                'counterpart' => 'Counterpart',
+                'date' => 'Date',
+                'reason' => 'Reason',
+                'bank_ref' => 'Bank ref.',
+                'sig_prepared' => 'Prepared by',
+                'company_id_label' => 'Company ID',
+                'vat_label' => 'VAT',
+            ]),
         ])
             ->setPaper('a4', 'portrait')
             ->output();

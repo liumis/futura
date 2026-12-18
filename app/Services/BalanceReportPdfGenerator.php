@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\InvoiceCode;
 use App\Support\Money;
 use App\Support\PdfBilingual;
@@ -66,25 +67,31 @@ class BalanceReportPdfGenerator
             ? (string) $filters['supplier_label']
             : 'All suppliers';
 
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_BALANCE_REPORT, [
+            'title' => 'Balansas',
+            'subtitle' => 'Sąskaitų likučiai',
+            'lines' => 'Įrašai',
+            'balance' => 'Likutis',
+            'empty' => 'Šiuo laikotarpiu sąskaitų likučių nėra.',
+            'formula' => 'Likutis = debetas − kreditas',
+            'accounts' => 'sąsk.',
+        ], [
+            'title' => 'Balance',
+            'subtitle' => 'Account balances',
+            'lines' => 'Lines',
+            'balance' => 'Balance',
+            'empty' => 'No account balances for this period.',
+            'formula' => 'Balance = debit − credit',
+            'accounts' => 'account(s)',
+        ]);
+
         return [
             'company' => CompanySetting::instance(),
-            'title' => PdfBilingual::pair('Balansas', 'Balance'),
-            'subtitle' => PdfBilingual::pair('Sąskaitų likučiai', 'Account balances'),
+            'title' => $labels['title'],
+            'subtitle' => $labels['subtitle'],
             't' => [
                 ...PdfBilingual::common(),
-                ...PdfBilingual::merge([
-                    'lines' => 'Įrašai',
-                    'balance' => 'Likutis',
-                    'empty' => 'Šiuo laikotarpiu sąskaitų likučių nėra.',
-                    'accounts' => 'sąsk.',
-                    'formula' => 'Likutis = debetas − kreditas',
-                ], [
-                    'lines' => 'Lines',
-                    'balance' => 'Balance',
-                    'empty' => 'No account balances for this period.',
-                    'accounts' => 'account(s)',
-                    'formula' => 'Balance = debit − credit',
-                ]),
+                ...$labels,
             ],
             'periodLabel' => PdfBilingual::filterLabel($periodLabel),
             'supplierLabel' => PdfBilingual::filterLabel($supplierLabel),

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class Fr0600PdfGenerator
@@ -27,8 +28,18 @@ class Fr0600PdfGenerator
             $fieldCells[$key] = Gpm313PdfGenerator::amountCells((float) $amount);
         }
 
+        $formLabels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_FR0600_DECLARATION, [
+            'copy_label' => 'Nuorašas',
+            'form_title' => 'Pridėtinės vertės mokesčio deklaracija',
+        ], [
+            'copy_label' => 'Copy',
+            'form_title' => 'Value added tax return',
+        ]);
+
         return [
             ...$report,
+            'copyLabel' => $formLabels['copy_label'],
+            'formTitle' => $formLabels['form_title'],
             'logoDataUri' => self::logoDataUri(),
             'companyName' => $report['company_name'],
             'companyId' => $report['company_id'],
