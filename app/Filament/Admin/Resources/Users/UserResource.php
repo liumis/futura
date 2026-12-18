@@ -427,9 +427,23 @@ class UserResource extends Resource
         ];
 
         if (! $customersOnly) {
-            $columns[] = Tables\Columns\TextColumn::make('roles.name')
+            $columns[] = Tables\Columns\TextColumn::make('roles_display')
                 ->label('Role')
-                ->badge();
+                ->badge()
+                ->getStateUsing(function (User $record): array {
+                    $roles = $record->roles->pluck('name');
+
+                    if (! auth()->user()?->isAdmin()) {
+                        $roles = $roles->reject(
+                            fn (mixed $name): bool => (string) $name === User::ROLE_ADMIN,
+                        );
+                    }
+
+                    return $roles
+                        ->map(fn (mixed $name): string => (string) $name)
+                        ->values()
+                        ->all();
+                });
         }
 
         $columns = [
@@ -549,9 +563,18 @@ class UserResource extends Resource
                 ->relationship(
                     'roles',
                     'name',
-                    fn (Builder $query): Builder => $query
-                        ->where('guard_name', 'web')
-                        ->orderBy('name'),
+                    function (Builder $query): Builder {
+                        $names = auth()->user()?->assignableRoleNames() ?? [];
+
+                        return $query
+                            ->where('guard_name', 'web')
+                            ->when(
+                                $names === [],
+                                fn (Builder $q): Builder => $q->whereRaw('0 = 1'),
+                                fn (Builder $q): Builder => $q->whereIn('name', $names),
+                            )
+                            ->orderBy('name');
+                    },
                 )
                 ->multiple()
                 ->preload()

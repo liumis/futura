@@ -332,6 +332,11 @@ final class AnnualLeaveBalance
         return $type->timesheet_code === 'A' || $type->name === self::TYPE_NAME;
     }
 
+    public static function countWorkingDays(Carbon $from, Carbon $to): int
+    {
+        return self::workingDays($from->copy()->startOfDay(), $to->copy()->startOfDay());
+    }
+
     private static function workingDays(Carbon $from, Carbon $to): int
     {
         if ($to->lt($from)) {

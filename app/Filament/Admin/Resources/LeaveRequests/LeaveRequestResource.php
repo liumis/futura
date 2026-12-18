@@ -14,6 +14,7 @@ use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Models\User;
 use App\Services\AnnualLeaveBalance;
+use App\Services\LeavePaymentCalculationDocumentGenerator;
 use App\Services\LithuanianLeavePaymentCalculator;
 use App\Services\ParentalLeaveCalculator;
 use App\Support\LeaveRequestEmployeeSelection;
@@ -140,6 +141,15 @@ class LeaveRequestResource extends Resource
                     ->required()
                     ->native(false)
                     ->live()
+                    ->afterStateUpdated(function (mixed $state, Set $set): void {
+                        if (LeaveRequest::typeUsesLeavePayTiming($state)) {
+                            $set('payment_timing', LeavePaymentTiming::WithSalary->value);
+
+                            return;
+                        }
+
+                        $set('payment_timing', null);
+                    })
                     ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false),
 
                 Forms\Components\Placeholder::make('parental_leave_balance')
@@ -260,23 +270,17 @@ class LeaveRequestResource extends Resource
                     ->rule('after_or_equal:date_from')
                     ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false),
 
-                Forms\Components\TextInput::make('payment_gross')
-                    ->label('Payment (gross)')
-                    ->numeric()
-                    ->prefix(Money::prefix())
-                    ->disabled()
-                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
-                    ->dehydrated(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
-                    ->helperText('For manager/accountant review after calculation (VDU). Not shown on the employee request.'),
-
                 Forms\Components\Select::make('payment_timing')
                     ->label('Leave pay')
                     ->options(LeavePaymentTiming::options())
-                    ->default(LeavePaymentTiming::BeforeLeave->value)
-                    ->required()
+                    ->default(LeavePaymentTiming::WithSalary->value)
+                    ->required(fn (Get $get): bool => LeaveRequest::typeUsesLeavePayTiming($get('leave_request_type_id')))
                     ->native(false)
+                    ->live()
+                    ->visible(fn (Get $get): bool => LeaveRequest::typeUsesLeavePayTiming($get('leave_request_type_id')))
+                    ->dehydrated(fn (Get $get): bool => LeaveRequest::typeUsesLeavePayTiming($get('leave_request_type_id')))
                     ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false)
-                    ->helperText('Whether leave allowance is paid before leave or together with salary.'),
+                    ->helperText('Only for annual leave (atostoginiai): paid before leave or together with salary.'),
 
                 Forms\Components\Select::make('status')
                     ->label('Status')
@@ -289,22 +293,27 @@ class LeaveRequestResource extends Resource
 
                 Forms\Components\Select::make('confirmed_by')
                     ->label('Confirmed by')
-                    ->options(fn (): array => User::query()
-                        ->role('admin')
-                        ->orderBy('name')
-                        ->orderBy('surname')
-                        ->get()
-                        ->mapWithKeys(fn (User $user): array => [
-                            $user->getKey() => $user->fullName() !== ''
-                                ? $user->fullName()
-                                : (string) ($user->email ?? $user->getKey()),
-                        ])
-                        ->all())
+                    ->options(fn (): array => LeaveRequestEmployeeSelection::confirmerOptions())
+                    ->default(fn (): ?int => LeaveRequestEmployeeSelection::defaultConfirmerUserId())
+                    ->getOptionLabelUsing(function (mixed $value): ?string {
+                        $id = (int) ($value ?? 0);
+                        if ($id <= 0) {
+                            return null;
+                        }
+
+                        $options = LeaveRequestEmployeeSelection::confirmerOptions();
+
+                        return $options[$id] ?? $options[(string) $id] ?? null;
+                    })
+                    ->searchable()
+                    ->preload()
                     ->native(false)
                     ->placeholder('Select person')
-                    ->required()
+                    ->required(fn (): bool => LeaveRequestEmployeeSelection::canChooseConfirmer())
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canChooseConfirmer())
+                    ->dehydrated()
                     ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false)
-                    ->helperText('Main confirmer. If you select yourself, your confirmation is recorded automatically. Extra approvers still need to approve.'),
+                    ->helperText('Defaults to the company manager. Visible only to admin, manager, and accountant.'),
 
                 Forms\Components\Select::make('extraApprovers')
                     ->label('Extra approvers')
@@ -423,6 +432,28 @@ class LeaveRequestResource extends Resource
                     ->visible(fn (?LeaveRequest $record): bool => $record !== null)
                     ->columnSpanFull(),
 
+                Forms\Components\Placeholder::make('vdu_calculation_document_link')
+                    ->label('VDU calculation')
+                    ->content(function (?LeaveRequest $record): HtmlString|string {
+                        if ($record === null) {
+                            return '—';
+                        }
+
+                        if (! filled($record->payment_calculation_document_id)) {
+                            return 'Created when Calculate is used (admin / manager / accountant).';
+                        }
+
+                        $document = $record->paymentCalculationDocument;
+                        if ($document === null) {
+                            return '—';
+                        }
+
+                        return self::documentTableLink($document, 'Open VDU calculation');
+                    })
+                    ->visible(fn (?LeaveRequest $record): bool => $record !== null
+                        && LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
+                    ->columnSpanFull(),
+
                 Forms\Components\Textarea::make('comment')
                     ->rows(4)
                     ->columnSpanFull()
@@ -464,9 +495,23 @@ class LeaveRequestResource extends Resource
                     ->toggleable()
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts()),
 
+                Tables\Columns\TextColumn::make('payment_calculation_document_id')
+                    ->label('VDU calc.')
+                    ->getStateUsing(fn (LeaveRequest $record): HtmlString => self::documentTableLink(
+                        $record->paymentCalculationDocument,
+                        'Open',
+                    ))
+                    ->html()
+                    ->toggleable()
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts()),
+
                 Tables\Columns\TextColumn::make('payment_timing')
                     ->label('Leave pay')
-                    ->formatStateUsing(function (mixed $state): string {
+                    ->formatStateUsing(function (LeaveRequest $record, mixed $state): string {
+                        if (! $record->usesLeavePayTiming()) {
+                            return '—';
+                        }
+
                         if ($state instanceof LeavePaymentTiming) {
                             return $state->label();
                         }
@@ -474,7 +519,11 @@ class LeaveRequestResource extends Resource
                         return LeavePaymentTiming::tryFrom((string) ($state ?? ''))?->label() ?? '—';
                     })
                     ->badge()
-                    ->color(function (mixed $state): string {
+                    ->color(function (LeaveRequest $record, mixed $state): string {
+                        if (! $record->usesLeavePayTiming()) {
+                            return 'gray';
+                        }
+
                         $timing = $state instanceof LeavePaymentTiming
                             ? $state
                             : LeavePaymentTiming::tryFrom((string) ($state ?? ''));
@@ -485,6 +534,7 @@ class LeaveRequestResource extends Resource
                             default => 'gray',
                         };
                     })
+                    ->placeholder('—')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('status')
@@ -626,13 +676,31 @@ class LeaveRequestResource extends Resource
                             'payment_gross' => $result['gross'],
                         ])->save();
 
+                        $reportNote = '';
+                        try {
+                            $document = LeavePaymentCalculationDocumentGenerator::syncFor(
+                                $record->fresh(['employee', 'leaveRequestType', 'paymentCalculationDocument']),
+                                $result,
+                                auth()->user(),
+                            );
+                            $url = $document->displayFileUrl()
+                                ?: (filled($document->sharepoint_web_url) ? (string) $document->sharepoint_web_url : null)
+                                ?: DocumentResource::getUrl('edit', ['record' => $document]);
+                            $reportNote = filled($url)
+                                ? ' Calculation report: '.$url
+                                : ' Calculation report saved as document #'.$document->getKey().'.';
+                        } catch (\Throwable $exception) {
+                            $reportNote = ' Payment saved, but calculation report PDF failed: '.$exception->getMessage();
+                        }
+
                         Notification::make()
                             ->title('Payment calculated: '.Money::format((float) $result['gross']))
-                            ->body(filled($result['message'])
-                                ? (string) $result['message']
-                                : 'Payment (gross) was updated on this leave request.')
+                            ->body(
+                                (filled($result['message']) ? (string) $result['message'] : 'Payment (gross) updated.')
+                                .$reportNote
+                            )
                             ->success()
-                            ->seconds(8)
+                            ->seconds(12)
                             ->send();
                     })
                     ->successNotification(null),
@@ -654,6 +722,7 @@ class LeaveRequestResource extends Resource
             'confirmedBy',
             'document',
             'orderDocument',
+            'paymentCalculationDocument',
             'extraApprovers',
         ]);
     }

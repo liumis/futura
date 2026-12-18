@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\LeaveRequests\Pages;
 
 use App\Enums\AdminModule;
+use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\LeaveRequests\LeaveRequestResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
@@ -10,9 +11,7 @@ use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Services\LeaveRequestConfirmer;
 use App\Services\LeaveRequestDocumentGenerator;
-use App\Services\LithuanianLeavePaymentCalculator;
 use App\Support\LeaveRequestEmployeeSelection;
-use App\Support\Money;
 use App\Support\ParentalLeaveRequestGuard;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -84,6 +83,16 @@ class EditLeaveRequest extends EditRecord
         }
 
         $data['employee_id'] = $resolved;
+
+        if (! LeaveRequest::typeUsesLeavePayTiming($data['leave_request_type_id'] ?? null)) {
+            $data['payment_timing'] = null;
+        } elseif (blank($data['payment_timing'] ?? null)) {
+            $data['payment_timing'] = LeavePaymentTiming::WithSalary->value;
+        }
+
+        $data['confirmed_by'] = LeaveRequestEmployeeSelection::resolveConfirmerUserId(
+            $data['confirmed_by'] ?? null,
+        );
 
         ParentalLeaveRequestGuard::assertAllowed($data, (int) $record->getKey());
 
@@ -166,68 +175,6 @@ class EditLeaveRequest extends EditRecord
         $record = $this->record;
 
         $actions = [
-            Action::make('calculateLeavePayment')
-                ->label('Calculate')
-                ->icon('heroicon-o-calculator')
-                ->color('gray')
-                ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
-                ->action(function (): void {
-                    /** @var LeaveRequest $record */
-                    $record = $this->record->loadMissing(['employee', 'leaveRequestType']);
-
-                    $employee = $record->employee;
-                    if ($employee === null) {
-                        Notification::make()
-                            ->title('Select an employee first')
-                            ->warning()
-                            ->send();
-
-                        return;
-                    }
-
-                    if (blank($record->date_from) || blank($record->date_to)) {
-                        Notification::make()
-                            ->title('Set leave dates first')
-                            ->warning()
-                            ->send();
-
-                        return;
-                    }
-
-                    $result = LithuanianLeavePaymentCalculator::calculate(
-                        $employee,
-                        $record->date_from,
-                        $record->date_to,
-                        $record->leaveRequestType,
-                    );
-
-                    if (! $result['ok']) {
-                        Notification::make()
-                            ->title('Could not calculate payment')
-                            ->body($result['message'])
-                            ->danger()
-                            ->send();
-
-                        return;
-                    }
-
-                    $record->forceFill([
-                        'payment_gross' => $result['gross'],
-                    ])->save();
-
-                    $this->refreshFormData(['payment_gross']);
-
-                    Notification::make()
-                        ->title('Payment calculated: '.Money::format((float) $result['gross']))
-                        ->body(filled($result['message'])
-                            ? (string) $result['message']
-                            : 'Payment (gross) was updated on this leave request.')
-                        ->success()
-                        ->seconds(8)
-                        ->send();
-                })
-                ->successNotification(null),
-
             Action::make('confirmLeaveRequest')
                 ->label('Confirm')
                 ->icon('heroicon-o-check-badge')

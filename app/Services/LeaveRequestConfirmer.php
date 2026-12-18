@@ -258,19 +258,29 @@ final class LeaveRequestConfirmer
         $leave->refresh();
         $leave->load('extraApprovers');
 
-        if ($leave->status !== LeaveRequestStatus::New) {
-            return;
+        if (
+            $leave->status === LeaveRequestStatus::New
+            && $leave->confirmerHasConfirmed()
+            && $leave->extraApprovalsComplete()
+        ) {
+            $leave->forceFill([
+                'status' => LeaveRequestStatus::Confirmed,
+            ])->save();
         }
 
-        if (! $leave->confirmerHasConfirmed() || ! $leave->extraApprovalsComplete()) {
-            return;
+        $leave->refresh();
+
+        // Always try when confirmed — covers Confirm button, form status=Confirmed,
+        // and retries when a previous auto-create attempt failed.
+        if ($leave->isConfirmed()) {
+            self::ensureOrderDocument($leave->fresh([
+                'confirmedBy',
+                'employee',
+                'leaveRequestType',
+                'document',
+                'orderDocument',
+            ]));
         }
-
-        $leave->forceFill([
-            'status' => LeaveRequestStatus::Confirmed,
-        ])->save();
-
-        self::ensureOrderDocument($leave->fresh(['confirmedBy', 'employee', 'leaveRequestType', 'document']));
     }
 
     public static function ensureOrderDocument(LeaveRequest $leave): ?Document
@@ -279,7 +289,9 @@ final class LeaveRequestConfirmer
             return null;
         }
 
-        if (filled($leave->order_document_id)) {
+        $leave->loadMissing('orderDocument');
+
+        if (filled($leave->order_document_id) && $leave->orderDocument !== null) {
             return $leave->orderDocument;
         }
 

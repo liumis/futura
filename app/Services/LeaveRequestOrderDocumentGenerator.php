@@ -68,16 +68,26 @@ final class LeaveRequestOrderDocumentGenerator
             );
         }
 
-        $document = DocumentApprover::approve(
-            $document->fresh(['documentType']),
-            $approver,
-            (string) (request()->ip() ?: '127.0.0.1'),
-            substr((string) (request()->userAgent() ?: 'leave-request-confirmation'), 0, 500),
-        );
-
+        // Link immediately so confirmation always has an įsakymas even if stamping fails.
         $leave->forceFill([
             'order_document_id' => $document->getKey(),
         ])->saveQuietly();
+
+        try {
+            $document = DocumentApprover::approve(
+                $document->fresh(['documentType']),
+                $approver,
+                (string) (request()->ip() ?: '127.0.0.1'),
+                substr((string) (request()->userAgent() ?: 'leave-request-confirmation'), 0, 500),
+            );
+        } catch (Throwable $exception) {
+            Log::warning('Leave request Įsakymas auto-approval failed; document kept unapproved', [
+                'leave_request_id' => $leave->getKey(),
+                'document_id' => $document->getKey(),
+                'message' => $exception->getMessage(),
+            ]);
+            report($exception);
+        }
 
         ActivityLogger::logReportGenerated('Leave request Įsakymas PDF', 'pdf', $leave, [
             'document_id' => $document->getKey(),

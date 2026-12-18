@@ -3,8 +3,11 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Enums\NotificationType;
+use App\Models\User;
 use App\Services\InAppNotificationPreferences;
 use BackedEnum;
+use Illuminate\Support\Collection;
+use Spatie\Permission\Models\Role;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -43,7 +46,7 @@ class NotificationSettings extends Page implements HasForms
         $fill = [];
         $map = InAppNotificationPreferences::roleDefaultsMap();
 
-        foreach (InAppNotificationPreferences::configurableRoles() as $role) {
+        foreach ($this->visibleConfigurableRoles() as $role) {
             foreach (NotificationType::cases() as $type) {
                 $fill['role_'.$role->id.'_'.$type->value] = (bool) ($map[(int) $role->id][$type->value] ?? false);
             }
@@ -56,7 +59,7 @@ class NotificationSettings extends Page implements HasForms
     {
         $sections = [];
 
-        foreach (InAppNotificationPreferences::configurableRoles() as $role) {
+        foreach ($this->visibleConfigurableRoles() as $role) {
             $sections[] = Section::make(ucfirst($role->name))
                 ->description('Default in-app alerts for this role. Users can override per account.')
                 ->schema(
@@ -91,7 +94,7 @@ class NotificationSettings extends Page implements HasForms
         $state = $this->getSchema('form')?->getState() ?? [];
         $matrix = [];
 
-        foreach (InAppNotificationPreferences::configurableRoles() as $role) {
+        foreach ($this->visibleConfigurableRoles() as $role) {
             foreach (NotificationType::cases() as $type) {
                 $matrix[(int) $role->id][$type->value] = (bool) ($state['role_'.$role->id.'_'.$type->value] ?? false);
             }
@@ -108,5 +111,21 @@ class NotificationSettings extends Page implements HasForms
     public static function canAccess(): bool
     {
         return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+    }
+
+    /**
+     * @return Collection<int, Role>
+     */
+    private function visibleConfigurableRoles(): Collection
+    {
+        $roles = InAppNotificationPreferences::configurableRoles();
+
+        if (auth()->user()?->isAdmin()) {
+            return $roles;
+        }
+
+        return $roles
+            ->reject(fn (Role $role): bool => $role->name === User::ROLE_ADMIN)
+            ->values();
     }
 }

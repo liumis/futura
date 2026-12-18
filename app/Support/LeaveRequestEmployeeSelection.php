@@ -20,11 +20,48 @@ final class LeaveRequestEmployeeSelection
     }
 
     /**
-     * Leave payment amounts are for manager/accountant review only — not on the employee request UI.
+     * Who may see/change Confirmed by: admin, manager, accountant.
+     * Everyone else still gets the company manager as default (hidden field).
+     */
+    public static function canChooseConfirmer(?User $user = null): bool
+    {
+        $user ??= auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->isAdmin() || $user->isManager() || $user->isAccountant();
+    }
+
+    /**
+     * Leave payment amounts / VDU calculation reports: admin, manager, accountant.
      */
     public static function canViewLeavePaymentAmounts(?User $user = null): bool
     {
-        return self::canSelectForOthers($user);
+        $user ??= auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->isAdmin() || $user->isManager() || $user->isAccountant();
+    }
+
+    public static function resolveConfirmerUserId(mixed $chosen, ?User $actor = null): ?int
+    {
+        $actor ??= auth()->user();
+
+        if (! self::canChooseConfirmer($actor)) {
+            return self::defaultConfirmerUserId() ?? ($actor?->getKey() !== null ? (int) $actor->getKey() : null);
+        }
+
+        $chosenId = (int) ($chosen ?? 0);
+        if ($chosenId > 0 && User::query()->whereKey($chosenId)->exists()) {
+            return $chosenId;
+        }
+
+        return self::defaultConfirmerUserId() ?? ($actor?->getKey() !== null ? (int) $actor->getKey() : null);
     }
 
     public static function currentEmployeeId(?User $user = null): ?int
@@ -33,6 +70,71 @@ final class LeaveRequestEmployeeSelection
         $id = $user?->employee?->getKey();
 
         return $id !== null ? (int) $id : null;
+    }
+
+    /**
+     * Default leave confirmer: general manager (employee flag), else first active manager role user.
+     */
+    public static function defaultConfirmer(): ?User
+    {
+        $fromEmployees = Employee::query()
+            ->where('is_general_manager', true)
+            ->whereNotNull('user_id')
+            ->with('user')
+            ->orderBy('surname')
+            ->orderBy('name')
+            ->get();
+
+        foreach ($fromEmployees as $employee) {
+            $user = $employee->user;
+            if ($user instanceof User && (bool) ($user->is_active ?? true)) {
+                return $user;
+            }
+        }
+
+        return User::query()
+            ->role(User::ROLE_MANAGER)
+            ->where('is_active', true)
+            ->whereDoesntHave('roles', fn ($query) => $query->where('name', User::ROLE_CUSTOMER))
+            ->orderBy('id')
+            ->first();
+    }
+
+    public static function defaultConfirmerUserId(): ?int
+    {
+        $user = self::defaultConfirmer();
+
+        return $user instanceof User ? (int) $user->getKey() : null;
+    }
+
+    /**
+     * Admin users plus the default manager confirmer (so the select shows a name, not a raw id).
+     *
+     * @return array<int|string, string>
+     */
+    public static function confirmerOptions(): array
+    {
+        $users = User::query()
+            ->role('admin')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->orderBy('surname')
+            ->get();
+
+        $default = self::defaultConfirmer();
+        if ($default instanceof User && ! $users->contains(
+            fn (User $user): bool => (int) $user->getKey() === (int) $default->getKey(),
+        )) {
+            $users->prepend($default);
+        }
+
+        return $users
+            ->mapWithKeys(fn (User $user): array => [
+                $user->getKey() => $user->fullName() !== ''
+                    ? $user->fullName()
+                    : (string) ($user->email ?? $user->getKey()),
+            ])
+            ->all();
     }
 
     /**

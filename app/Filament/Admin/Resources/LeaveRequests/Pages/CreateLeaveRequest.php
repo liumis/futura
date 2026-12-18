@@ -7,14 +7,10 @@ use App\Enums\LeaveRequestStatus;
 use App\Filament\Admin\Resources\LeaveRequests\LeaveRequestResource;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
-use App\Models\LeaveRequestType;
 use App\Services\LeaveRequestConfirmer;
 use App\Services\LeaveRequestDocumentGenerator;
-use App\Services\LithuanianLeavePaymentCalculator;
 use App\Support\LeaveRequestEmployeeSelection;
-use App\Support\Money;
 use App\Support\ParentalLeaveRequestGuard;
-use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Validation\ValidationException;
@@ -30,8 +26,8 @@ class CreateLeaveRequest extends CreateRecord
 
         $data = [
             'status' => LeaveRequestStatus::New->value,
-            'confirmed_by' => auth()->id(),
-            'payment_timing' => LeavePaymentTiming::BeforeLeave->value,
+            'confirmed_by' => LeaveRequestEmployeeSelection::defaultConfirmerUserId() ?? auth()->id(),
+            'payment_timing' => LeavePaymentTiming::WithSalary->value,
         ];
 
         $ownEmployeeId = LeaveRequestEmployeeSelection::currentEmployeeId();
@@ -75,86 +71,19 @@ class CreateLeaveRequest extends CreateRecord
 
         $data['employee_id'] = $resolved;
 
+        if (! LeaveRequest::typeUsesLeavePayTiming($data['leave_request_type_id'] ?? null)) {
+            $data['payment_timing'] = null;
+        } elseif (blank($data['payment_timing'] ?? null)) {
+            $data['payment_timing'] = LeavePaymentTiming::WithSalary->value;
+        }
+
+        $data['confirmed_by'] = LeaveRequestEmployeeSelection::resolveConfirmerUserId(
+            $data['confirmed_by'] ?? null,
+        );
+
         ParentalLeaveRequestGuard::assertAllowed($data);
 
         return LeaveRequestConfirmer::prepareFormData($data);
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            Action::make('calculateLeavePayment')
-                ->label('Calculate')
-                ->icon('heroicon-o-calculator')
-                ->color('gray')
-                ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
-                ->action(function (): void {
-                    $state = $this->form->getRawState();
-
-                    $employeeId = (int) ($state['employee_id'] ?? 0);
-                    $employee = $employeeId > 0
-                        ? Employee::query()->find($employeeId)
-                        : null;
-
-                    if ($employee === null) {
-                        Notification::make()
-                            ->title('Select an employee first')
-                            ->warning()
-                            ->send();
-
-                        return;
-                    }
-
-                    $dateFrom = $state['date_from'] ?? null;
-                    $dateTo = $state['date_to'] ?? null;
-
-                    if (blank($dateFrom) || blank($dateTo)) {
-                        Notification::make()
-                            ->title('Set leave dates first')
-                            ->warning()
-                            ->send();
-
-                        return;
-                    }
-
-                    $typeId = (int) ($state['leave_request_type_id'] ?? 0);
-                    $type = $typeId > 0
-                        ? LeaveRequestType::query()->find($typeId)
-                        : null;
-
-                    $result = LithuanianLeavePaymentCalculator::calculate(
-                        $employee,
-                        (string) $dateFrom,
-                        (string) $dateTo,
-                        $type,
-                    );
-
-                    if (! $result['ok']) {
-                        Notification::make()
-                            ->title('Could not calculate payment')
-                            ->body($result['message'])
-                            ->danger()
-                            ->send();
-
-                        return;
-                    }
-
-                    $this->form->fill([
-                        ...$state,
-                        'payment_gross' => number_format($result['gross'], 2, '.', ''),
-                    ]);
-
-                    Notification::make()
-                        ->title('Payment calculated: '.Money::format((float) $result['gross']))
-                        ->body(filled($result['message'])
-                            ? (string) $result['message']
-                            : 'Payment (gross) was filled on this form.')
-                        ->success()
-                        ->seconds(8)
-                        ->send();
-                })
-                ->successNotification(null),
-        ];
     }
 
     protected function afterCreate(): void

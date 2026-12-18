@@ -39,7 +39,7 @@ class LeaveRequestPaymentTimingTest extends TestCase
 
         Livewire::test(CreateLeaveRequest::class)
             ->assertFormSet([
-                'payment_timing' => LeavePaymentTiming::BeforeLeave->value,
+                'payment_timing' => LeavePaymentTiming::WithSalary->value,
             ])
             ->fillForm([
                 'employee_id' => $employee->getKey(),
@@ -47,6 +47,8 @@ class LeaveRequestPaymentTimingTest extends TestCase
                 'date_from' => '2026-12-28',
                 'date_to' => '2026-12-29',
                 'confirmed_by' => $manager->getKey(),
+            ])
+            ->assertFormSet([
                 'payment_timing' => LeavePaymentTiming::WithSalary->value,
             ])
             ->call('create')
@@ -59,25 +61,44 @@ class LeaveRequestPaymentTimingTest extends TestCase
         $html = view('pdf.leave-request-prasymas', [
             'leaveRequestId' => $leave->getKey(),
             'employeeName' => 'Jonas Jonaitis',
-            'employeePosition' => null,
-            'leaveTypeName' => 'Kasmetinės atostogos',
-            'dateFrom' => '2026-12-28',
-            'dateTo' => '2026-12-29',
-            'comment' => '',
-            'paymentTimingLabel' => 'Su darbo užmokesčiu / With salary',
-            'paymentTimingSentenceLt' => Timing::WithSalary->requestSentenceLt(),
-            'paymentTimingSentenceEn' => Timing::WithSalary->requestSentenceEn(),
             'companyName' => 'Test Co',
-            'companyAddress' => null,
-            'companyId' => null,
-            'generatedAt' => '2026-12-17',
+            'directorTitle' => 'Direktorius / Director',
+            'directorName' => 'Deividas Arman',
+            'addressee' => 'Direktoriui / To the Director',
+            'titleLt' => 'DĖL KASMETINIŲ ATOSTOGŲ',
+            'titleEn' => 'FOR ANNUAL LEAVE',
+            'documentDate' => '2026.12.17',
+            'bodyLt' => 'Prašau suteikti man kasmetines atostogas 2 (dvi) darbo dienas, nuo 2026 m. gruodžio 28 d. iki 2026 m. gruodžio 29 d. imtinai.',
+            'bodyEn' => 'Please grant me annual leave for 2 (two) working days, from 28 December 2026 to 29 December 2026 inclusive.',
+            'showPayment' => true,
+            'paymentLt' => Timing::WithSalary->requestSentenceLt('gruodžio'),
+            'paymentEn' => Timing::WithSalary->requestSentenceEn('December'),
+            'comment' => '',
             't' => [
-                'company_code' => 'Company code',
                 'footer' => 'Generated',
             ],
         ])->render();
 
-        $this->assertStringContainsString('Atostoginius prašau išmokėti kartu su darbo užmokesčiu.', $html);
-        $this->assertStringContainsString('together with salary', $html);
+        $this->assertStringContainsString('PRAŠYMAS', $html);
+        $this->assertStringContainsString('DĖL KASMETINIŲ ATOSTOGŲ', $html);
+        $this->assertStringContainsString('FOR ANNUAL LEAVE', $html);
+        $this->assertStringContainsString('Atostoginius, prašau išmokėti kartu su gruodžio mėn. atlyginimu.', $html);
+        $this->assertStringContainsString('together with the December salary', $html);
+        $this->assertStringContainsString('(parašas / signature)', $html);
+    }
+
+    public function test_leave_pay_timing_does_not_apply_to_sick_leave(): void
+    {
+        $sick = LeaveRequestType::query()->create([
+            'name' => 'Nedarbingumas ligoniui slaugyti',
+            'timesheet_code' => 'L',
+        ]);
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+
+        $this->assertFalse(LeaveRequest::typeUsesLeavePayTiming($sick->getKey()));
+        $this->assertTrue(LeaveRequest::typeUsesLeavePayTiming($annual->getKey()));
     }
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AdminModule;
 use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
+use App\Services\AnnualLeaveBalance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -27,6 +28,7 @@ class LeaveRequest extends Model
         'confirmed_at',
         'document_id',
         'order_document_id',
+        'payment_calculation_document_id',
     ];
 
     /**
@@ -52,6 +54,26 @@ class LeaveRequest extends Model
     public function leaveRequestType(): BelongsTo
     {
         return $this->belongsTo(LeaveRequestType::class);
+    }
+
+    /**
+     * Leave pay timing (before leave / with salary) applies only to annual leave (atostoginiai).
+     */
+    public function usesLeavePayTiming(): bool
+    {
+        $this->loadMissing('leaveRequestType');
+
+        return AnnualLeaveBalance::isAnnualType($this->leaveRequestType);
+    }
+
+    public static function typeUsesLeavePayTiming(mixed $leaveRequestTypeId): bool
+    {
+        $typeId = (int) ($leaveRequestTypeId ?? 0);
+        if ($typeId <= 0) {
+            return false;
+        }
+
+        return AnnualLeaveBalance::isAnnualType(LeaveRequestType::query()->find($typeId));
     }
 
     public function confirmedBy(): BelongsTo
@@ -81,6 +103,14 @@ class LeaveRequest extends Model
     public function orderDocument(): BelongsTo
     {
         return $this->belongsTo(Document::class, 'order_document_id');
+    }
+
+    /**
+     * @return BelongsTo<Document, $this>
+     */
+    public function paymentCalculationDocument(): BelongsTo
+    {
+        return $this->belongsTo(Document::class, 'payment_calculation_document_id');
     }
 
     public function isConfirmed(): bool

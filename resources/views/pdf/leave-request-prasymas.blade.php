@@ -2,165 +2,176 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>Prašymas</title>
+    <title>Prašymas / Request</title>
     <style>
-        @page { margin: 48px 52px; }
+        @page { margin: 56px 64px; }
         body {
             margin: 0;
-            color: #1a1f2e;
+            color: #111111;
             font-family: DejaVu Sans, sans-serif;
             font-size: 12px;
             line-height: 1.55;
         }
-        .place-date {
-            text-align: right;
-            color: #475569;
-            margin-bottom: 36px;
-        }
-        .company {
+        .header {
             margin-bottom: 28px;
-            color: #334155;
         }
         .company-name {
             font-weight: 700;
-            color: #111111;
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+        .director-title {
+            margin-top: 10px;
+        }
+        .director-name {
+            font-weight: 700;
+        }
+        .addressee {
+            text-align: center;
+            margin: 28px 0 18px;
             font-size: 13px;
         }
         .title {
             text-align: center;
-            font-size: 20px;
+            font-size: 16px;
             font-weight: 700;
-            letter-spacing: 0.08em;
-            color: #111111;
-            margin: 28px 0 32px;
+            letter-spacing: 0.04em;
             text-transform: uppercase;
+            margin: 0 0 6px;
+            line-height: 1.35;
+        }
+        .title-en {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            margin-top: 2px;
+            text-transform: uppercase;
+            color: #222222;
+        }
+        .doc-date {
+            text-align: center;
+            margin: 28px 0 36px;
+        }
+        .doc-date-value {
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+        .doc-date-label {
+            margin-top: 2px;
+            font-size: 11px;
+            color: #444444;
         }
         .body-text {
-            margin-bottom: 18px;
             text-align: justify;
+            text-indent: 36px;
+            margin: 0 0 14px;
         }
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 22px 0 28px;
-        }
-        .meta-table th,
-        .meta-table td {
-            border: 1px solid #cbd5e1;
-            padding: 8px 10px;
-            text-align: left;
-            vertical-align: top;
-        }
-        .meta-table th {
-            width: 36%;
-            background: #f1f5f9;
-            font-weight: 700;
-            color: #334155;
+        .body-text-en {
+            text-align: justify;
+            text-indent: 36px;
+            margin: 0 0 18px;
+            color: #222222;
         }
         .comment {
-            margin-top: 8px;
+            margin: 18px 0 0;
+            text-align: justify;
             white-space: pre-wrap;
         }
         .signatures {
             width: 100%;
-            margin-top: 56px;
+            margin-top: 64px;
             border-collapse: collapse;
         }
         .signatures td {
+            width: 55%;
+            vertical-align: bottom;
+            text-align: center;
+        }
+        .signatures td.spacer {
+            width: 45%;
+        }
+        .sig-name {
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+        .sig-lines {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .sig-lines td {
             width: 50%;
             vertical-align: top;
-            padding-right: 24px;
-        }
-        .sig-label {
-            color: #64748b;
-            font-size: 11px;
-            margin-bottom: 28px;
+            text-align: center;
+            padding: 0 8px;
         }
         .sig-line {
-            border-top: 1px solid #94a3b8;
-            padding-top: 6px;
-            color: #334155;
+            border-top: 1px solid #111111;
+            margin-top: 28px;
+            padding-top: 4px;
+            font-size: 10px;
+            color: #444444;
         }
         .footer {
             margin-top: 48px;
-            font-size: 10px;
+            font-size: 9px;
             color: #94a3b8;
         }
     </style>
 </head>
 <body>
-    <div class="place-date">
-        {{ $generatedAt }}
-    </div>
-
-    <div class="company">
+    <div class="header">
         <div class="company-name">{{ $companyName }}</div>
-        @if (filled($companyAddress))
-            <div>{{ $companyAddress }}</div>
-        @endif
-        @if (filled($companyId))
-            <div>{{ $t['company_code'] }}: {{ $companyId }}</div>
-        @endif
+        <div class="director-title">{{ $directorTitle }}</div>
+        <div class="director-name">{{ $directorName }}</div>
     </div>
 
-    <div class="title">Prašymas<br><span style="font-size:14px;letter-spacing:0.04em;">Request</span></div>
+    <div class="addressee">{{ $addressee }}</div>
 
-    <p class="body-text">
-        Aš, <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)), {{ $employeePosition }}@endif,
-        prašau suteikti man
-        <strong>{{ $leaveTypeName }}</strong>
-        nuo <strong>{{ $dateFrom }}</strong> iki <strong>{{ $dateTo }}</strong> (imtinai).
-    </p>
-    <p class="body-text">
-        I, <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)), {{ $employeePosition }}@endif,
-        kindly request <strong>{{ $leaveTypeName }}</strong>
-        from <strong>{{ $dateFrom }}</strong> to <strong>{{ $dateTo }}</strong> (inclusive).
-    </p>
+    <div class="title">
+        PRAŠYMAS
+        <span class="title-en">REQUEST</span>
+    </div>
+    <div class="title" style="margin-top: 10px;">
+        {{ $titleLt }}
+        <span class="title-en">{{ $titleEn }}</span>
+    </div>
 
-    <p class="body-text">
-        {{ $paymentTimingSentenceLt }}<br>
-        {{ $paymentTimingSentenceEn }}
-    </p>
+    <div class="doc-date">
+        <div class="doc-date-value">{{ $documentDate }}</div>
+        <div class="doc-date-label">(data / date)</div>
+    </div>
 
-    <table class="meta-table">
-        <tr>
-            <th>Darbuotojas / Employee</th>
-            <td>{{ $employeeName }}</td>
-        </tr>
-        <tr>
-            <th>Prašymo tipas / Request type</th>
-            <td>{{ $leaveTypeName }}</td>
-        </tr>
-        <tr>
-            <th>Laikotarpis / Period</th>
-            <td>{{ $dateFrom }} – {{ $dateTo }}</td>
-        </tr>
-        <tr>
-            <th>Atostoginių išmokėjimas / Leave pay</th>
-            <td>{{ $paymentTimingLabel }}</td>
-        </tr>
-        @if (filled($comment))
-            <tr>
-                <th>Komentaras / Comment</th>
-                <td><div class="comment">{{ $comment }}</div></td>
-            </tr>
-        @endif
-    </table>
+    <p class="body-text">{{ $bodyLt }}</p>
+    <p class="body-text-en">{{ $bodyEn }}</p>
 
-    <p class="body-text">
-        Prašau patvirtinti šį prašymą.<br>
-        Please approve this request.
-    </p>
+    @if (! empty($showPayment) && filled($paymentLt))
+        <p class="body-text">{{ $paymentLt }}</p>
+        <p class="body-text-en">{{ $paymentEn }}</p>
+    @endif
+
+    @if (filled($comment))
+        <div class="comment">
+            <strong>Komentaras / Comment:</strong><br>
+            {{ $comment }}
+        </div>
+    @endif
 
     <table class="signatures">
         <tr>
+            <td class="spacer"></td>
             <td>
-                <div class="sig-label">Darbuotojas / Employee</div>
-                <div class="sig-line">{{ $employeeName }}</div>
-            </td>
-            <td>
-                <div class="sig-label">Data / Date</div>
-                <div class="sig-line">{{ $generatedAt }}</div>
+                <div class="sig-name">{{ $employeeName }}</div>
+                <table class="sig-lines">
+                    <tr>
+                        <td>
+                            <div class="sig-line">(parašas / signature)</div>
+                        </td>
+                        <td>
+                            <div class="sig-line">(vardas, pavardė / full name)</div>
+                        </td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>

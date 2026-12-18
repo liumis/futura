@@ -15,7 +15,8 @@ return new class extends Migration
         if (! Schema::hasColumn('leave_requests', 'payment_timing')) {
             Schema::table('leave_requests', function (Blueprint $table): void {
                 $table->string('payment_timing', 32)
-                    ->default('before_leave')
+                    ->nullable()
+                    ->default('with_salary')
                     ->after('payment_gross');
             });
         }
