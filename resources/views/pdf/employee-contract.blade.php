@@ -52,8 +52,7 @@
 <body>
     <p class="title">{{ $t['title'] }}</p>
     <p class="meta">
-        {{ $t['generated'] }} {{ now()->format('Y-m-d H:i:s') }}
-        · {{ $t['status'] }}: {{ $contract->status?->label() ?? '—' }}
+        {{ $t['status'] }}: {{ $contract->status?->label() ?? '—' }}
     </p>
 
     <div class="section">

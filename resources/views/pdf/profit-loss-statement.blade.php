@@ -108,12 +108,5 @@
         </tbody>
     </table>
 
-    <div class="footer">
-        {{ $t['generated'] }} {{ $generatedAt }}
-        · {{ $t['revenue'] }} {{ $revenueLabel }}
-        · {{ $t['expenses'] }} {{ $expensesLabel }}
-        · {{ $isProfit ? $t['net_profit'] : $t['net_loss'] }} {{ $netLabel }}
-        · {{ $t['note'] }}
-    </div>
 </body>
 </html>

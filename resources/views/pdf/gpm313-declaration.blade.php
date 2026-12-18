@@ -231,11 +231,5 @@
         <p>PSDĮ – privalomojo sveikatos draudimo įmokos</p>
     </div>
 
-    <div class="footer">
-        Sugeneruota sistemoje · {{ $period_label }} · {{ $generatedAt }}
-        @if (filled($directorLabel))
-            · {{ $directorLabel }}
-        @endif
-    </div>
 </body>
 </html>

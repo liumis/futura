@@ -113,7 +113,7 @@
             <td>{{ $leaveFrom }} – {{ $leaveTo }} ({{ $leaveWorkingDays }} {{ $t['working_days'] }})</td>
         </tr>
         <tr>
-            <th>VDU periodas / VDU base period</th>
+            <th>VDU skaičiavimo laikotarpis / VDU calculation period</th>
             <td>{{ $periodFrom }} – {{ $periodTo }}</td>
         </tr>
         <tr>
@@ -203,8 +203,5 @@
         {{ $t['rule_note'] }}
     </p>
 
-    <div class="footer">
-        {{ $t['footer'] }} · Leave request #{{ $leaveRequestId }} · {{ $generatedAt }}
-    </div>
 </body>
 </html>

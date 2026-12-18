@@ -30,13 +30,15 @@
 
     <div class="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[1100px] text-left text-sm">
+            <table class="w-full min-w-[1400px] text-left text-sm">
                 <thead class="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
                     <tr>
                         <th class="px-4 py-3">Person</th>
                         <th class="px-4 py-3 w-40">Hours (plan / actual)</th>
-                        <th class="px-4 py-3 w-44">Base (Gross)</th>
-                        <th class="px-4 py-3 w-44">Bonus (gross)</th>
+                        <th class="px-4 py-3 w-36">Base (Gross)</th>
+                        <th class="px-4 py-3 w-36">Bonus (gross)</th>
+                        <th class="px-4 py-3 w-36">In kind (monthly)</th>
+                        <th class="px-4 py-3 w-36">In kind (one-time)</th>
                         <th class="px-4 py-3">Comment</th>
                         <th class="px-4 py-3 w-40">Schedule</th>
                     </tr>
@@ -108,6 +110,41 @@
                                 </div>
                             </td>
                             <td class="px-4 py-3">
+                                <div class="flex flex-col gap-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-gray-500 dark:text-gray-400">{{ $this->moneyPrefix() }}</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            wire:model="rows.{{ $index }}.income_in_kind_monthly"
+                                            placeholder="—"
+                                            @disabled($isLocked)
+                                            title="Recurring (e.g. car) — from contract, editable"
+                                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:disabled:bg-gray-900"
+                                        >
+                                    </div>
+                                    @if (filled($row['income_in_kind_label'] ?? null))
+                                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ $row['income_in_kind_label'] }}</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-gray-500 dark:text-gray-400">{{ $this->moneyPrefix() }}</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        wire:model="rows.{{ $index }}.income_in_kind_one_time"
+                                        placeholder="Gift…"
+                                        @disabled($isLocked)
+                                        title="One-time income in kind for this month (e.g. gift)"
+                                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:disabled:bg-gray-900"
+                                    >
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
                                 <input
                                     type="text"
                                     wire:model="rows.{{ $index }}.comment"
@@ -139,7 +176,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                            <td colspan="8" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                                 No people with a valid contract for this date’s month.
                             </td>
                         </tr>
@@ -196,8 +233,10 @@
                         </th>
                         <th class="px-4 py-3 w-44">Date</th>
                         <th class="px-4 py-3">Person</th>
-                        <th class="px-4 py-3 w-40">Base (Gross)</th>
-                        <th class="px-4 py-3 w-40">Bonus (gross)</th>
+                        <th class="px-4 py-3 w-36">Base (Gross)</th>
+                        <th class="px-4 py-3 w-36">Bonus (gross)</th>
+                        <th class="px-4 py-3 w-36">In kind (monthly)</th>
+                        <th class="px-4 py-3 w-36">In kind (one-time)</th>
                         <th class="px-4 py-3">Comment</th>
                         <th class="px-4 py-3">Report</th>
                         <th class="px-4 py-3 w-52 text-right">Actions</th>
@@ -210,9 +249,13 @@
                             $base = (float) str_replace(',', '.', (string) ($reportRow['base_salary'] ?? 0));
                             $bonusRaw = trim((string) ($reportRow['bonus_payment'] ?? ''));
                             $bonus = $bonusRaw === '' ? 0.0 : (float) str_replace(',', '.', $bonusRaw);
+                            $kindMonthlyRaw = trim((string) ($reportRow['income_in_kind_monthly'] ?? ''));
+                            $kindMonthly = $kindMonthlyRaw === '' ? 0.0 : (float) str_replace(',', '.', $kindMonthlyRaw);
+                            $kindOneTimeRaw = trim((string) ($reportRow['income_in_kind_one_time'] ?? ''));
+                            $kindOneTime = $kindOneTimeRaw === '' ? 0.0 : (float) str_replace(',', '.', $kindOneTimeRaw);
                             $gross = $reportRow['gross_amount'] !== null
                                 ? (string) $reportRow['gross_amount']
-                                : number_format($base + $bonus, 2, '.', '');
+                                : number_format($base + $bonus + $kindMonthly + $kindOneTime, 2, '.', '');
                             $sodra = $reportRow['sodra_employee_amount'] !== null
                                 ? (string) $reportRow['sodra_employee_amount']
                                 : '—';
@@ -339,6 +382,58 @@
                                             name="bonus_payment_{{ $rowId }}"
                                             id="bonus_payment_{{ $rowId }}"
                                             placeholder="—"
+                                            autocomplete="off"
+                                            class="{{ $inputClass }}"
+                                        >
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-gray-500 dark:text-gray-400">{{ $money }}</span>
+                                    @if ($isLocked)
+                                        <input
+                                            type="number"
+                                            value="{{ $reportRow['income_in_kind_monthly'] ?? '' }}"
+                                            disabled
+                                            class="{{ $inputClass }}"
+                                        >
+                                    @else
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            wire:key="income-in-kind-monthly-{{ $rowId }}"
+                                            wire:model.live="reportRows.{{ $rowId }}.income_in_kind_monthly"
+                                            name="income_in_kind_monthly_{{ $rowId }}"
+                                            id="income_in_kind_monthly_{{ $rowId }}"
+                                            placeholder="—"
+                                            autocomplete="off"
+                                            class="{{ $inputClass }}"
+                                        >
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-gray-500 dark:text-gray-400">{{ $money }}</span>
+                                    @if ($isLocked)
+                                        <input
+                                            type="number"
+                                            value="{{ $reportRow['income_in_kind_one_time'] ?? '' }}"
+                                            disabled
+                                            class="{{ $inputClass }}"
+                                        >
+                                    @else
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            wire:key="income-in-kind-one-time-{{ $rowId }}"
+                                            wire:model.live="reportRows.{{ $rowId }}.income_in_kind_one_time"
+                                            name="income_in_kind_one_time_{{ $rowId }}"
+                                            id="income_in_kind_one_time_{{ $rowId }}"
+                                            placeholder="Gift…"
                                             autocomplete="off"
                                             class="{{ $inputClass }}"
                                         >
@@ -510,7 +605,7 @@
                             </td>
                         </tr>
                         <tr wire:key="payment-report-tax-{{ $rowId }}" class="bg-gray-50/80 dark:bg-gray-800/40">
-                            <td colspan="8" class="px-4 py-3">
+                            <td colspan="10" class="px-4 py-3">
                                 @if ($hasTaxSnapshot)
                                     @php
                                         $taxCell = 'py-2 px-3';
@@ -598,7 +693,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                            <td colspan="10" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                                 No payment report data yet.
                             </td>
                         </tr>

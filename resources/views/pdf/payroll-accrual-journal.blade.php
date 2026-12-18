@@ -125,8 +125,8 @@
                 <th rowspan="2">{{ $t['npd'] }}</th>
                 <th rowspan="2">{{ $t['name'] }}</th>
                 <th rowspan="2">{{ $t['position'] }}</th>
-                <th colspan="7">{{ $t['accruals'] }}</th>
-                <th colspan="6">{{ $t['deductions'] }}</th>
+                <th colspan="8">{{ $t['accruals'] }}</th>
+                <th colspan="7">{{ $t['deductions'] }}</th>
                 <th rowspan="2">{{ $t['net'] }}</th>
             </tr>
             <tr>
@@ -134,6 +134,7 @@
                 <th>{{ $t['accrued_work_days'] }}</th>
                 <th>{{ $t['holiday_work'] }}</th>
                 <th>{{ $t['bonus'] }}</th>
+                <th>{{ $t['income_in_kind'] }}</th>
                 <th>{{ $t['rest_days_avg'] }}</th>
                 <th>{{ $t['vacation_comp'] }}</th>
                 <th>{{ $t['total'] }}</th>
@@ -142,6 +143,7 @@
                 <th>{{ $t['vsd'] }}</th>
                 <th>{{ $t['psd'] }}</th>
                 <th>{{ $t['pillar'] }}</th>
+                <th>{{ $t['income_in_kind_deduction'] }}</th>
                 <th>{{ $t['total'] }}</th>
             </tr>
         </thead>
@@ -164,6 +166,7 @@
                     <td class="cell-num">{{ $row['accrued_work_days'] }}</td>
                     <td class="cell-num">{{ $row['holiday_work_pay'] }}</td>
                     <td class="cell-num">{{ $row['bonus'] }}</td>
+                    <td class="cell-num">{{ $row['income_in_kind'] }}</td>
                     <td class="cell-num">{{ $row['rest_days_avg_pay'] }}</td>
                     <td class="cell-num">{{ $row['vacation_compensation'] }}</td>
                     <td class="cell-num">{{ $row['accruals_total'] }}</td>
@@ -172,12 +175,13 @@
                     <td class="cell-num">{{ $row['vsd_employee'] }}</td>
                     <td class="cell-num">{{ $row['psd'] }}</td>
                     <td class="cell-num">{{ $row['second_pillar'] }}</td>
+                    <td class="cell-num">{{ $row['income_in_kind_deduction'] }}</td>
                     <td class="cell-num">{{ $row['deductions_total'] }}</td>
                     <td class="cell-num">{{ $row['net'] }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="23">{{ $t['no_data'] }}</td>
+                    <td colspan="25">{{ $t['no_data'] }}</td>
                 </tr>
             @endforelse
             @if (count($rows) > 0)
@@ -194,6 +198,7 @@
                     <td class="cell-num">{{ $totals['accrued_work_days'] }}</td>
                     <td class="cell-num"></td>
                     <td class="cell-num">{{ $totals['bonus'] }}</td>
+                    <td class="cell-num">{{ $totals['income_in_kind'] }}</td>
                     <td class="cell-num"></td>
                     <td class="cell-num"></td>
                     <td class="cell-num">{{ $totals['accruals_total'] }}</td>
@@ -202,6 +207,7 @@
                     <td class="cell-num">{{ $totals['vsd_employee'] }}</td>
                     <td class="cell-num">{{ $totals['psd'] }}</td>
                     <td class="cell-num">{{ $totals['second_pillar'] }}</td>
+                    <td class="cell-num">{{ $totals['income_in_kind_deduction'] }}</td>
                     <td class="cell-num">{{ $totals['deductions_total'] }}</td>
                     <td class="cell-num">{{ $totals['net'] }}</td>
                 </tr>

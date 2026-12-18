@@ -259,11 +259,5 @@
         <p>NPD – neapmokestinamasis pajamų dydis · GPM – gyventojų pajamų mokestis</p>
     </div>
 
-    <div class="footer">
-        Sugeneruota sistemoje · {{ $period_label }} · {{ $generatedAt }}
-        @if (filled($directorLabel))
-            · {{ $directorLabel }}
-        @endif
-    </div>
 </body>
 </html>

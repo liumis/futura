@@ -94,9 +94,10 @@ class PayrollAccrualJournalPdfGenerator
             $contractBase = (float) ($contract?->base_salary ?? $payment->base_salary ?? 0);
             $base = (float) $payment->base_salary;
             $bonus = $payment->bonus_payment !== null ? (float) $payment->bonus_payment : 0.0;
+            $incomeInKind = $payment->incomeInKindTotal();
             $gross = $payment->gross_amount !== null
                 ? (float) $payment->gross_amount
-                : round($base + $bonus, 2);
+                : round($base + $bonus + $incomeInKind, 2);
 
             $fixedTerm = filled($contract?->valid_to);
             $tax = $payment->gross_amount !== null
@@ -129,7 +130,8 @@ class PayrollAccrualJournalPdfGenerator
                 : 0.0;
             $secondPillar = round($gross * $pillarRate, 2);
             $vsdEmployeeBase = round(max(0, $tax['sodra_pension'] - $secondPillar), 2);
-            $deductionsTotal = round($tax['gpm'] + $tax['sodra_employee'], 2);
+            // Nature is taxed in gross, then deducted from payout (non-cash).
+            $deductionsTotal = round($tax['gpm'] + $tax['sodra_employee'] + $incomeInKind, 2);
             $net = $payment->net_amount !== null
                 ? (float) $payment->net_amount
                 : round(max(0, $gross - $deductionsTotal), 2);
@@ -158,6 +160,7 @@ class PayrollAccrualJournalPdfGenerator
                 'accrued_work_days' => self::fmtMoney($workDaysPay),
                 'holiday_work_pay' => '',
                 'bonus' => self::fmtMoney($bonus),
+                'income_in_kind' => self::fmtMoney($incomeInKind),
                 'rest_days_avg_pay' => '',
                 'vacation_compensation' => '',
                 'accruals_total' => self::fmtMoney($gross),
@@ -167,6 +170,7 @@ class PayrollAccrualJournalPdfGenerator
                 'vsd_employee' => self::fmtMoney($vsdEmployeeBase),
                 'psd' => self::fmtMoney($tax['sodra_health']),
                 'second_pillar' => self::fmtMoney($secondPillar),
+                'income_in_kind_deduction' => self::fmtMoney($incomeInKind),
                 'deductions_total' => self::fmtMoney($deductionsTotal),
                 'net' => self::fmtMoney($net),
             ];
@@ -182,6 +186,7 @@ class PayrollAccrualJournalPdfGenerator
                 'sick_pay_company' => 0.0,
                 'accrued_work_days' => $workDaysPay,
                 'bonus' => $bonus,
+                'income_in_kind' => $incomeInKind,
                 'accruals_total' => $gross,
                 'employer_vsd_249' => $employerVsd249,
                 'employer_vsd_177' => $employerVsd177,
@@ -189,6 +194,7 @@ class PayrollAccrualJournalPdfGenerator
                 'vsd_employee' => $vsdEmployeeBase,
                 'psd' => $tax['sodra_health'],
                 'second_pillar' => $secondPillar,
+                'income_in_kind_deduction' => $incomeInKind,
                 'deductions_total' => $deductionsTotal,
                 'net' => $net,
             ]);
@@ -203,6 +209,7 @@ class PayrollAccrualJournalPdfGenerator
             'sick_pay_company' => self::fmtMoney($totals['sick_pay_company']),
             'accrued_work_days' => self::fmtMoney($totals['accrued_work_days']),
             'bonus' => self::fmtMoney($totals['bonus']),
+            'income_in_kind' => self::fmtMoney($totals['income_in_kind']),
             'accruals_total' => self::fmtMoney($totals['accruals_total']),
             'employer_vsd_249' => self::fmtMoney($totals['employer_vsd_249']),
             'employer_vsd_177' => self::fmtMoney($totals['employer_vsd_177']),
@@ -210,6 +217,7 @@ class PayrollAccrualJournalPdfGenerator
             'vsd_employee' => self::fmtMoney($totals['vsd_employee']),
             'psd' => self::fmtMoney($totals['psd']),
             'second_pillar' => self::fmtMoney($totals['second_pillar']),
+            'income_in_kind_deduction' => self::fmtMoney($totals['income_in_kind_deduction']),
             'deductions_total' => self::fmtMoney($totals['deductions_total']),
             'net' => self::fmtMoney($totals['net']),
         ];
@@ -269,6 +277,7 @@ class PayrollAccrualJournalPdfGenerator
             'accrued_work_days' => 'Priskaityta už darbo dienas',
             'holiday_work' => 'Darbas šventinę/poilsio dieną',
             'bonus' => 'Premija',
+            'income_in_kind' => 'Pajamos natūra',
             'rest_days_avg' => 'Priskaičiuota už suteiktas poilsio dienas (vidutinis DU)',
             'vacation_comp' => 'Nepanaudotų atostogų kompensacija/ Atostogos',
             'total' => 'Iš viso',
@@ -277,6 +286,7 @@ class PayrollAccrualJournalPdfGenerator
             'vsd' => 'Valstybinis socialinis draudimas (VSD) '.$vsdRate,
             'psd' => 'Privalomas sveikatos draudimas (PSD) '.$psdRate,
             'pillar' => 'II-pakopos pensijai '.$pillarRate,
+            'income_in_kind_deduction' => 'Pajamos natūra',
             'no_data' => 'Nėra duomenų.',
             'director' => 'Direktorius',
             'chief_accountant' => 'Vyr. buhalterė',
@@ -300,6 +310,7 @@ class PayrollAccrualJournalPdfGenerator
             'accrued_work_days' => 'Accrued for working days',
             'holiday_work' => 'Work on holiday / rest day',
             'bonus' => 'Bonus',
+            'income_in_kind' => 'Income in kind',
             'rest_days_avg' => 'Accrued for granted rest days (average pay)',
             'vacation_comp' => 'Unused vacation compensation / Vacation',
             'total' => 'Total',
@@ -308,6 +319,7 @@ class PayrollAccrualJournalPdfGenerator
             'vsd' => 'State social insurance (VSD) '.$vsdRate,
             'psd' => 'Compulsory health insurance (PSD) '.$psdRate,
             'pillar' => 'Pillar II pension '.$pillarRate,
+            'income_in_kind_deduction' => 'Income in kind',
             'no_data' => 'No data.',
             'director' => 'Director',
             'chief_accountant' => 'Chief accountant',
@@ -328,6 +340,7 @@ class PayrollAccrualJournalPdfGenerator
             'sick_pay_company' => 0.0,
             'accrued_work_days' => 0.0,
             'bonus' => 0.0,
+            'income_in_kind' => 0.0,
             'accruals_total' => 0.0,
             'employer_vsd_249' => 0.0,
             'employer_vsd_177' => 0.0,
@@ -335,6 +348,7 @@ class PayrollAccrualJournalPdfGenerator
             'vsd_employee' => 0.0,
             'psd' => 0.0,
             'second_pillar' => 0.0,
+            'income_in_kind_deduction' => 0.0,
             'deductions_total' => 0.0,
             'net' => 0.0,
         ];

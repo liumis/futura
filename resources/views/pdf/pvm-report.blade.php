@@ -151,10 +151,5 @@
         </tbody>
     </table>
 
-    <div class="footer">
-        {{ $t['generated'] }} {{ $generatedAt }}
-        · {{ $t['note_sales'] }}
-        · {{ $t['note_purchase'] }}
-    </div>
 </body>
 </html>

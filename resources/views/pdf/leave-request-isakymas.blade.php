@@ -187,8 +187,5 @@
         </tr>
     </table>
 
-    <div class="footer">
-        {{ $t['footer'] }} · Leave request #{{ $leaveRequestId }} · Prašymas / Request #{{ $prasymasDocumentId ?? '—' }}
-    </div>
 </body>
 </html>

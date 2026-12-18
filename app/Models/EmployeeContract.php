@@ -23,6 +23,8 @@ class EmployeeContract extends Model
         'valid_to',
         'base_salary',
         'default_bonus',
+        'income_in_kind_monthly',
+        'income_in_kind_label',
         'status',
         'state_percentage',
         'document_id',
@@ -57,6 +59,7 @@ class EmployeeContract extends Model
             'unused_annual_leave_days' => 'decimal:2',
             'base_salary' => 'decimal:2',
             'default_bonus' => 'decimal:2',
+            'income_in_kind_monthly' => 'decimal:2',
             'status' => EmployeeContractStatus::class,
             'state_percentage' => 'decimal:2',
         ];

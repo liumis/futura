@@ -55,8 +55,7 @@
 <body>
     <p class="title">{{ $t['title'] }}</p>
     <p class="meta">
-        {{ $t['generated'] }} {{ now()->format('Y-m-d H:i:s') }}
-        · {{ $t['contract'] }} #{{ $contract->getKey() }}
+        {{ $t['contract'] }} #{{ $contract->getKey() }}
     </p>
 
     <div class="section">

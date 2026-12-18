@@ -122,8 +122,5 @@
         </tr>
     </table>
 
-    <div class="footer">
-        {{ $t['footer'] }} · Monthly payment #{{ $paymentId }}
-    </div>
 </body>
 </html>

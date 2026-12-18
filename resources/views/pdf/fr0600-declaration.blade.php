@@ -178,11 +178,5 @@
         </table>
     @endforeach
 
-    <div class="footer">
-        Sugeneruota sistemoje · {{ $period_label }} · {{ $generatedAt }}
-        @if (filled($directorLabel))
-            · {{ $directorLabel }}
-        @endif
-    </div>
 </body>
 </html>

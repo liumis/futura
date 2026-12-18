@@ -103,6 +103,21 @@ class EmployeeContractResource extends Resource
                     ->prefix(Money::prefix())
                     ->placeholder('Optional'),
 
+                Forms\Components\TextInput::make('income_in_kind_monthly')
+                    ->label('Income in kind (monthly)')
+                    ->helperText('Recurring non-cash benefit each payroll month (e.g. company car). Taxed in gross, not paid in cash.')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.01)
+                    ->prefix(Money::prefix())
+                    ->placeholder('Optional'),
+
+                Forms\Components\TextInput::make('income_in_kind_label')
+                    ->label('Income in kind label')
+                    ->helperText('Optional note, e.g. Automobilis / Car.')
+                    ->maxLength(120)
+                    ->placeholder('Car / Automobilis'),
+
                 Forms\Components\TextInput::make('state_percentage')
                     ->label('State percentage')
                     ->numeric()
@@ -283,6 +298,13 @@ class EmployeeContractResource extends Resource
                     ->label('Default bonus')
                     ->money(Money::currency())
                     ->placeholder('—')
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('income_in_kind_monthly')
+                    ->label('In kind / mo.')
+                    ->money(Money::currency())
+                    ->placeholder('—')
+                    ->toggleable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('state_percentage')

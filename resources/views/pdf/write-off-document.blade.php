@@ -118,8 +118,5 @@
         </tfoot>
     </table>
 
-    <div class="footer">
-        {{ $t['footer_generated'] }} {{ now()->format('Y-m-d H:i:s') }} · {{ $lines->count() }} {{ $t['footer_lines'] }}
-    </div>
 </body>
 </html>

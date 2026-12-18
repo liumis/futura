@@ -143,8 +143,5 @@
         </tbody>
     </table>
 
-    <div class="footer">
-        {{ $t['generated'] }} {{ $generatedAt }} · {{ $ordersCount }} {{ $t['orders_unit'] }} · {{ $audienceLabel }}
-    </div>
 </body>
 </html>

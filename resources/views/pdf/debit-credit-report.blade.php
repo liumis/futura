@@ -116,10 +116,5 @@
         </tbody>
     </table>
 
-    <div class="footer">
-        {{ $t['generated'] }} {{ $generatedAt }}
-        · {{ $lines->count() }} {{ $t['lines_unit'] }}
-        · {{ $balanced ? $t['balanced'] : $t['differ'] }}
-    </div>
 </body>
 </html>

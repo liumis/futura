@@ -152,8 +152,5 @@
         </div>
     @endif
 
-    <div class="footer">
-        {{ $t['generated'] }} {{ now()->format('Y-m-d H:i:s') }}
-    </div>
 </body>
 </html>

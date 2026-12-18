@@ -516,11 +516,8 @@ final class LithuanianLeavePaymentCalculator
             ->first();
 
         if ($payment instanceof EmployeeMonthlyPayment) {
-            if ($payment->gross_amount !== null) {
-                return (float) $payment->gross_amount;
-            }
-
-            return (float) ($payment->base_salary ?? 0) + (float) ($payment->bonus_payment ?? 0);
+            // Income in kind (car, gifts) is taxed but excluded from the VDU base.
+            return $payment->cashGrossForVdu();
         }
 
         // No payroll row: still allow schedule-based worked days; earnings stay 0.

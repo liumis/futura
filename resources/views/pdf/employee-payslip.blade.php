@@ -214,8 +214,5 @@
         </tr>
     </table>
 
-    <div class="footer">
-        {{ $t['generated'] }} · Payment #{{ $paymentId }} · {{ $generatedAt }}
-    </div>
 </body>
 </html>

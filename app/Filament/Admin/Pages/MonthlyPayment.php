@@ -82,6 +82,9 @@ class MonthlyPayment extends Page implements HasForms
      *     base_salary: string,
      *     contract_base_salary: string,
      *     bonus_payment: string,
+     *     income_in_kind_monthly: string,
+     *     income_in_kind_one_time: string,
+     *     income_in_kind_label: string|null,
      *     comment: string,
      *     status: string,
      *     is_locked: bool,
@@ -361,6 +364,13 @@ class MonthlyPayment extends Page implements HasForms
                     ? $suggestion['base_salary']
                     : null;
 
+                $contractKindMonthly = $contract->income_in_kind_monthly !== null
+                    ? (float) $contract->income_in_kind_monthly
+                    : null;
+                $kindMonthly = $payment?->income_in_kind_monthly !== null
+                    ? (float) $payment->income_in_kind_monthly
+                    : $contractKindMonthly;
+
                 return [
                     'employee_id' => (int) $contract->employee_id,
                     'employee_name' => $contract->employee->fullName(),
@@ -370,6 +380,15 @@ class MonthlyPayment extends Page implements HasForms
                     'bonus_payment' => $payment?->bonus_payment !== null
                         ? $this->formatAmount($payment->bonus_payment)
                         : $defaultBonus,
+                    'income_in_kind_monthly' => $kindMonthly !== null
+                        ? $this->formatAmount($kindMonthly)
+                        : '',
+                    'income_in_kind_one_time' => $payment?->income_in_kind_one_time !== null
+                        ? $this->formatAmount($payment->income_in_kind_one_time)
+                        : '',
+                    'income_in_kind_label' => filled($contract->income_in_kind_label)
+                        ? (string) $contract->income_in_kind_label
+                        : null,
                     'comment' => (string) ($payment?->comment ?? ''),
                     'status' => ($payment?->status ?? EmployeeMonthlyPaymentStatus::Open)->value,
                     'is_locked' => $payment?->isLocked() ?? false,
@@ -499,9 +518,21 @@ class MonthlyPayment extends Page implements HasForms
             $baseSalary = $this->parseAmount($row['base_salary'] ?? null) ?? 0;
             $bonusRaw = trim((string) ($row['bonus_payment'] ?? ''));
             $bonusPayment = $bonusRaw === '' ? null : ($this->parseAmount($bonusRaw) ?? 0);
+            $kindMonthlyRaw = trim((string) ($row['income_in_kind_monthly'] ?? ''));
+            $kindMonthly = $kindMonthlyRaw === '' ? null : ($this->parseAmount($kindMonthlyRaw) ?? 0);
+            $kindOneTimeRaw = trim((string) ($row['income_in_kind_one_time'] ?? ''));
+            $kindOneTime = $kindOneTimeRaw === '' ? null : ($this->parseAmount($kindOneTimeRaw) ?? 0);
             $comment = trim((string) ($row['comment'] ?? ''));
             $employee = $employees->get($employeeId);
-            $tax = $this->taxSnapshotAttributes($calculator, $employee, $baseSalary, $bonusPayment, $paymentDate);
+            $tax = $this->taxSnapshotAttributes(
+                $calculator,
+                $employee,
+                $baseSalary,
+                $bonusPayment,
+                $paymentDate,
+                $kindMonthly,
+                $kindOneTime,
+            );
 
             EmployeeMonthlyPayment::query()->updateOrCreate(
                 [
@@ -511,6 +542,8 @@ class MonthlyPayment extends Page implements HasForms
                 [
                     'base_salary' => $baseSalary,
                     'bonus_payment' => $bonusPayment,
+                    'income_in_kind_monthly' => $kindMonthly,
+                    'income_in_kind_one_time' => $kindOneTime,
                     'comment' => $comment !== '' ? $comment : null,
                     'status' => EmployeeMonthlyPaymentStatus::Open,
                     'is_paid' => false,
@@ -661,6 +694,12 @@ class MonthlyPayment extends Page implements HasForms
                         'base_salary' => $this->formatAmount($payment->base_salary),
                         'bonus_payment' => $payment->bonus_payment !== null
                             ? $this->formatAmount($payment->bonus_payment)
+                            : '',
+                        'income_in_kind_monthly' => $payment->income_in_kind_monthly !== null
+                            ? $this->formatAmount($payment->income_in_kind_monthly)
+                            : '',
+                        'income_in_kind_one_time' => $payment->income_in_kind_one_time !== null
+                            ? $this->formatAmount($payment->income_in_kind_one_time)
                             : '',
                         'gross_amount' => $payment->gross_amount !== null
                             ? $this->formatAmount($payment->gross_amount)
@@ -1261,6 +1300,10 @@ class MonthlyPayment extends Page implements HasForms
         $bonusRaw = trim((string) ($row['bonus_payment'] ?? ''));
         $baseSalary = $this->parseAmount($row['base_salary'] ?? null) ?? 0;
         $bonusPayment = $bonusRaw === '' ? null : ($this->parseAmount($bonusRaw) ?? 0);
+        $kindMonthlyRaw = trim((string) ($row['income_in_kind_monthly'] ?? ''));
+        $kindMonthly = $kindMonthlyRaw === '' ? null : ($this->parseAmount($kindMonthlyRaw) ?? 0);
+        $kindOneTimeRaw = trim((string) ($row['income_in_kind_one_time'] ?? ''));
+        $kindOneTime = $kindOneTimeRaw === '' ? null : ($this->parseAmount($kindOneTimeRaw) ?? 0);
         $payment->loadMissing('employee');
         $tax = $this->taxSnapshotAttributes(
             app(LithuanianPayrollCalculator::class),
@@ -1268,12 +1311,16 @@ class MonthlyPayment extends Page implements HasForms
             $baseSalary,
             $bonusPayment,
             $paymentDate,
+            $kindMonthly,
+            $kindOneTime,
         );
 
         $payment->update([
             'payment_date' => $paymentDate,
             'base_salary' => $baseSalary,
             'bonus_payment' => $bonusPayment,
+            'income_in_kind_monthly' => $kindMonthly,
+            'income_in_kind_one_time' => $kindOneTime,
             'comment' => $comment !== '' ? $comment : null,
             ...$tax,
         ]);
@@ -1683,10 +1730,16 @@ class MonthlyPayment extends Page implements HasForms
         float $baseSalary,
         ?float $bonusPayment,
         mixed $paymentDate,
+        ?float $incomeInKindMonthly = null,
+        ?float $incomeInKindOneTime = null,
     ): array {
-        $gross = round($baseSalary + (float) ($bonusPayment ?? 0), 2);
+        $incomeInKind = round((float) ($incomeInKindMonthly ?? 0) + (float) ($incomeInKindOneTime ?? 0), 2);
+        $gross = round($baseSalary + (float) ($bonusPayment ?? 0) + $incomeInKind, 2);
         $year = $calculator->yearFromDate($paymentDate);
         $tax = $calculator->calculate($gross, $employee, year: $year);
+
+        // Nature income is taxed in gross but not paid in cash — deduct from bank payout.
+        $payableNet = round(max(0, $tax['net'] - $incomeInKind), 2);
 
         return [
             'gross_amount' => $tax['gross'],
@@ -1694,7 +1747,7 @@ class MonthlyPayment extends Page implements HasForms
             'sodra_employee_amount' => $tax['sodra_employee'],
             'sodra_employer_amount' => $tax['sodra_employer'],
             'gpm_amount' => $tax['gpm'],
-            'net_amount' => $tax['net'],
+            'net_amount' => $payableNet,
         ];
     }
 

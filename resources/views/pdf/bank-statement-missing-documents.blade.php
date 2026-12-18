@@ -67,7 +67,7 @@
     <div class="header">
         <p class="title">{{ $title }}</p>
         <p class="subtitle">{{ $subtitle }}</p>
-        <p class="meta">{{ $t['generated'] }} {{ $generated_at }} · {{ $count }} {{ $t['lines_unit'] }}</p>
+        <p class="meta">{{ $count }} {{ $t['lines_unit'] }}</p>
     </div>
 
     <div class="company">

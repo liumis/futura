@@ -16,6 +16,8 @@ class EmployeeMonthlyPayment extends Model
         'payment_date',
         'base_salary',
         'bonus_payment',
+        'income_in_kind_monthly',
+        'income_in_kind_one_time',
         'gross_amount',
         'npd_amount',
         'sodra_employee_amount',
@@ -45,6 +47,8 @@ class EmployeeMonthlyPayment extends Model
             'payment_date' => 'date',
             'base_salary' => 'decimal:2',
             'bonus_payment' => 'decimal:2',
+            'income_in_kind_monthly' => 'decimal:2',
+            'income_in_kind_one_time' => 'decimal:2',
             'gross_amount' => 'decimal:2',
             'npd_amount' => 'decimal:2',
             'sodra_employee_amount' => 'decimal:2',
@@ -136,6 +140,32 @@ class EmployeeMonthlyPayment extends Model
     public function hasBonus(): bool
     {
         return round((float) ($this->bonus_payment ?? 0), 2) > 0;
+    }
+
+    /**
+     * Non-cash benefits taxed in gross (car, gifts, etc.).
+     */
+    public function incomeInKindTotal(): float
+    {
+        return round(
+            (float) ($this->income_in_kind_monthly ?? 0) + (float) ($this->income_in_kind_one_time ?? 0),
+            2,
+        );
+    }
+
+    /**
+     * Cash wage components only — used for VDU base (excludes income in kind).
+     */
+    public function cashGrossForVdu(): float
+    {
+        if ($this->gross_amount !== null) {
+            return max(0.0, round((float) $this->gross_amount - $this->incomeInKindTotal(), 2));
+        }
+
+        return round(
+            (float) ($this->base_salary ?? 0) + (float) ($this->bonus_payment ?? 0),
+            2,
+        );
     }
 
     public function scopeForDate(Builder $query, Carbon|string $date): Builder

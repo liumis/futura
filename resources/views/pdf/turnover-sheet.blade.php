@@ -135,13 +135,5 @@
         </tbody>
     </table>
 
-    <div class="footer">
-        {{ $t['generated'] }} {{ $generatedAt }}
-        · {{ $lines->count() }} {{ $t['accounts'] }}
-        · {{ $t['opening'] }} {{ $openingBalanced ? $t['balanced_state'] : $t['unbalanced_state'] }}
-        · {{ $t['turnover'] }} {{ $turnoverBalanced ? $t['balanced_state'] : $t['unbalanced_state'] }}
-        · {{ $t['closing'] }} {{ $closingBalanced ? $t['balanced_state'] : $t['unbalanced_state'] }}
-        · {{ $t['note'] }}
-    </div>
 </body>
 </html>

@@ -163,7 +163,7 @@
 
     <div class="note">
         Vidaus suvestinė pagal mėnesio DU priskaitymus. Banko pavedimas Sodrai (kodas {{ $payment_code }})
-        siejamas su šiuo dokumentu. Sugeneruota {{ $generatedAt }}.
+        siejamas su šiuo dokumentu.
     </div>
 
     <table class="signatures">
