@@ -424,7 +424,10 @@ final class LithuanianLeavePaymentCalculator
         foreach ($leaves as $leave) {
             $overlapDays = self::overlapWeekdays($leave, $periodStart, $periodEnd);
             $amount = self::proratedLeaveAmount($leave, $periodStart, $periodEnd);
-            $typeName = $leave->leaveRequestType?->name ?: 'Leave';
+            $leaveType = $leave->leaveRequestType instanceof LeaveRequestType
+                ? $leave->leaveRequestType
+                : null;
+            $typeName = $leaveType?->name ?: 'Leave';
 
             $rows[] = [
                 'leave_request_id' => $leave->getKey() !== null ? (int) $leave->getKey() : null,

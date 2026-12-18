@@ -33,16 +33,18 @@ final class LeaveRequestPrasymasText
     public static function for(LeaveRequest $leave, ?Employee $director = null): array
     {
         $leave->loadMissing(['employee', 'leaveRequestType']);
-        $type = $leave->leaveRequestType;
-        $isAnnual = AnnualLeaveBalance::isAnnualType($type instanceof LeaveRequestType ? $type : null);
+        $type = $leave->leaveRequestType instanceof LeaveRequestType
+            ? $leave->leaveRequestType
+            : null;
+        $isAnnual = AnnualLeaveBalance::isAnnualType($type);
 
-        $from = $leave->date_from instanceof Carbon ? $leave->date_from->copy()->startOfDay() : null;
-        $to = $leave->date_to instanceof Carbon ? $leave->date_to->copy()->startOfDay() : null;
-        $workingDays = ($from instanceof Carbon && $to instanceof Carbon)
+        $from = filled($leave->date_from) ? Carbon::parse($leave->date_from)->startOfDay() : null;
+        $to = filled($leave->date_to) ? Carbon::parse($leave->date_to)->startOfDay() : null;
+        $workingDays = ($from !== null && $to !== null)
             ? AnnualLeaveBalance::countWorkingDays($from, $to)
             : 0;
 
-        $leaveTypeLt = trim((string) ($type?->name ?? ''));
+        $leaveTypeLt = $type !== null ? trim((string) $type->name) : '';
         if ($leaveTypeLt === '') {
             $leaveTypeLt = $isAnnual ? AnnualLeaveBalance::TYPE_NAME : 'atostogas';
         }
@@ -57,10 +59,10 @@ final class LeaveRequestPrasymasText
         $dayPhraseLt = self::workingDaysPhraseLt($workingDays);
         $dayPhraseEn = self::workingDaysPhraseEn($workingDays);
 
-        $fromLt = $from instanceof Carbon ? self::longDateLt($from) : '—';
-        $toLt = $to instanceof Carbon ? self::longDateLt($to) : '—';
-        $fromEn = $from instanceof Carbon ? self::longDateEn($from) : '—';
-        $toEn = $to instanceof Carbon ? self::longDateEn($to) : '—';
+        $fromLt = $from !== null ? self::longDateLt($from) : '—';
+        $toLt = $to !== null ? self::longDateLt($to) : '—';
+        $fromEn = $from !== null ? self::longDateEn($from) : '—';
+        $toEn = $to !== null ? self::longDateEn($to) : '—';
 
         if ($isAnnual) {
             $titleLt = 'DĖL KASMETINIŲ ATOSTOGŲ';

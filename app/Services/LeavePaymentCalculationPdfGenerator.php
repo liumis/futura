@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\LeaveRequestType;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 
 final class LeavePaymentCalculationPdfGenerator
 {
@@ -18,6 +20,9 @@ final class LeavePaymentCalculationPdfGenerator
         $leave->loadMissing(['employee', 'leaveRequestType']);
         $company = CompanySetting::instance();
         $employee = $leave->employee instanceof Employee ? $leave->employee : null;
+        $leaveType = $leave->leaveRequestType instanceof LeaveRequestType
+            ? $leave->leaveRequestType
+            : null;
 
         $source = (string) ($calculation['source'] ?? 'none');
         $sourceLabel = match ($source) {
@@ -34,9 +39,9 @@ final class LeavePaymentCalculationPdfGenerator
             'companyName' => filled($company->company_name) ? (string) $company->company_name : 'Darbdavys',
             'companyId' => $company->company_id,
             'employeeName' => $employee?->fullName() ?: '—',
-            'leaveTypeName' => $leave->leaveRequestType?->name ?: '—',
-            'leaveFrom' => $leave->date_from?->toDateString() ?? '—',
-            'leaveTo' => $leave->date_to?->toDateString() ?? '—',
+            'leaveTypeName' => $leaveType?->name ?: '—',
+            'leaveFrom' => filled($leave->date_from) ? Carbon::parse($leave->date_from)->toDateString() : '—',
+            'leaveTo' => filled($leave->date_to) ? Carbon::parse($leave->date_to)->toDateString() : '—',
             'leaveWorkingDays' => (int) ($calculation['leave_working_days'] ?? 0),
             'periodFrom' => $calculation['period_from'] ?? '—',
             'periodTo' => $calculation['period_to'] ?? '—',

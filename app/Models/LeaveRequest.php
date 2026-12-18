@@ -46,11 +46,17 @@ class LeaveRequest extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Employee, $this>
+     */
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
     }
 
+    /**
+     * @return BelongsTo<LeaveRequestType, $this>
+     */
     public function leaveRequestType(): BelongsTo
     {
         return $this->belongsTo(LeaveRequestType::class);
@@ -63,7 +69,11 @@ class LeaveRequest extends Model
     {
         $this->loadMissing('leaveRequestType');
 
-        return AnnualLeaveBalance::isAnnualType($this->leaveRequestType);
+        $type = $this->leaveRequestType;
+
+        return AnnualLeaveBalance::isAnnualType(
+            $type instanceof LeaveRequestType ? $type : null,
+        );
     }
 
     public static function typeUsesLeavePayTiming(mixed $leaveRequestTypeId): bool
@@ -73,9 +83,16 @@ class LeaveRequest extends Model
             return false;
         }
 
-        return AnnualLeaveBalance::isAnnualType(LeaveRequestType::query()->find($typeId));
+        $type = LeaveRequestType::query()->find($typeId);
+
+        return AnnualLeaveBalance::isAnnualType(
+            $type instanceof LeaveRequestType ? $type : null,
+        );
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function confirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');

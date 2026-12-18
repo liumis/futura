@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Document;
 use App\Models\DocumentType;
+use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
@@ -102,7 +103,8 @@ final class LeavePaymentCalculationDocumentGenerator
             ['group_by_year' => true],
         );
 
-        $employeeName = $leave->employee?->fullName() ?: ('#'.$leave->employee_id);
+        $employee = $leave->employee instanceof Employee ? $leave->employee : null;
+        $employeeName = $employee?->fullName() ?: ('#'.$leave->employee_id);
         $documentName = sprintf('VDU skaičiavimas — %s', $employeeName);
         $binary = LeavePaymentCalculationPdfGenerator::generate($leave, $calculation);
         $fileName = sprintf('vdu-skaiciavimas-%s.pdf', $leave->getKey());
