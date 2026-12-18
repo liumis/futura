@@ -3,10 +3,12 @@
 namespace App\Support;
 
 use App\Enums\LeavePaymentTiming;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Services\AnnualLeaveBalance;
+use App\Services\DocumentTemplateRenderer;
 use Illuminate\Support\Carbon;
 
 /**
@@ -65,20 +67,55 @@ final class LeaveRequestPrasymasText
         $fromEn = $from !== null ? self::longDateEn($from) : '—';
         $toEn = $to !== null ? self::longDateEn($to) : '—';
 
+        $template = DocumentTemplate::findByKey(DocumentTemplate::KEY_LEAVE_REQUEST_PRASYMAS);
+        $varsLt = [
+            'days_phrase' => $dayPhraseLt,
+            'from' => $fromLt,
+            'to' => $toLt,
+            'leave_type' => $isAnnual ? $leaveTypeLt : mb_strtoupper($leaveTypeLt),
+            'salary_month' => self::monthGenitiveLt($from ?? now()),
+        ];
+        $varsEn = [
+            'days_phrase' => $dayPhraseEn,
+            'from' => $fromEn,
+            'to' => $toEn,
+            'leave_type' => $leaveTypeLt,
+            'salary_month' => self::monthNameEn($from ?? now()),
+        ];
+
         if ($isAnnual) {
-            $titleLt = 'DĖL KASMETINIŲ ATOSTOGŲ';
-            $titleEn = 'FOR ANNUAL LEAVE';
-            $bodyLt = 'Prašau suteikti man kasmetines atostogas '.$dayPhraseLt
-                .', nuo '.$fromLt.' iki '.$toLt.' imtinai.';
-            $bodyEn = 'Please grant me annual leave for '.$dayPhraseEn
-                .', from '.$fromEn.' to '.$toEn.' inclusive.';
+            $titleLt = DocumentTemplateRenderer::field($template, 'title_lt_annual', $varsLt, 'DĖL KASMETINIŲ ATOSTOGŲ');
+            $titleEn = DocumentTemplateRenderer::field($template, 'title_en_annual', $varsEn, 'FOR ANNUAL LEAVE');
+            $bodyLt = DocumentTemplateRenderer::field(
+                $template,
+                'body_lt_annual',
+                $varsLt,
+                'Prašau suteikti man kasmetines atostogas {{days_phrase}}, nuo {{from}} iki {{to}} imtinai.',
+            );
+            $bodyEn = DocumentTemplateRenderer::field(
+                $template,
+                'body_en_annual',
+                $varsEn,
+                'Please grant me annual leave for {{days_phrase}}, from {{from}} to {{to}} inclusive.',
+            );
         } else {
-            $titleLt = 'DĖL: '.mb_strtoupper($leaveTypeLt);
-            $titleEn = 'REGARDING: '.$leaveTypeLt;
-            $bodyLt = 'Prašau suteikti man '.$leaveTypeLt.' '.$dayPhraseLt
-                .', nuo '.$fromLt.' iki '.$toLt.' imtinai.';
-            $bodyEn = 'Please grant me '.$leaveTypeLt.' for '.$dayPhraseEn
-                .', from '.$fromEn.' to '.$toEn.' inclusive.';
+            $titleLt = DocumentTemplateRenderer::field($template, 'title_lt_other', $varsLt, 'DĖL: {{leave_type}}');
+            $titleEn = DocumentTemplateRenderer::field($template, 'title_en_other', $varsEn, 'REGARDING: {{leave_type}}');
+            $bodyLt = DocumentTemplateRenderer::field(
+                $template,
+                'body_lt_other',
+                [
+                    ...$varsLt,
+                    'leave_type' => $leaveTypeLt,
+                ],
+                'Prašau suteikti man {{leave_type}} {{days_phrase}}, nuo {{from}} iki {{to}} imtinai.',
+            );
+            $bodyEn = DocumentTemplateRenderer::field(
+                $template,
+                'body_en_other',
+                $varsEn,
+                'Please grant me {{leave_type}} for {{days_phrase}}, from {{from}} to {{to}} inclusive.',
+            );
         }
 
         $timing = $leave->usesLeavePayTiming() && $leave->payment_timing instanceof LeavePaymentTiming
@@ -90,7 +127,7 @@ final class LeaveRequestPrasymasText
         $paymentEn = null;
 
         if ($timing instanceof LeavePaymentTiming) {
-            [$paymentLt, $paymentEn] = self::paymentSentences($timing, $salaryMonth);
+            [$paymentLt, $paymentEn] = self::paymentSentences($timing, $salaryMonth, $template);
         }
 
         $documentDate = ($leave->created_at instanceof Carbon ? $leave->created_at : now())
@@ -99,8 +136,8 @@ final class LeaveRequestPrasymasText
         return [
             'directorTitle' => $directorTitle,
             'directorName' => $directorName,
-            'addresseeLt' => 'Direktoriui',
-            'addresseeEn' => 'To the Director',
+            'addresseeLt' => DocumentTemplateRenderer::field($template, 'addressee_lt', [], 'Direktoriui'),
+            'addresseeEn' => DocumentTemplateRenderer::field($template, 'addressee_en', [], 'To the Director'),
             'titleLt' => $titleLt,
             'titleEn' => $titleEn,
             'documentDate' => $documentDate,
@@ -124,16 +161,41 @@ final class LeaveRequestPrasymasText
     /**
      * @return array{0: string, 1: string}
      */
-    public static function paymentSentences(LeavePaymentTiming $timing, Carbon $salaryMonth): array
-    {
+    public static function paymentSentences(
+        LeavePaymentTiming $timing,
+        Carbon $salaryMonth,
+        ?DocumentTemplate $template = null,
+    ): array {
+        $template ??= DocumentTemplate::findByKey(DocumentTemplate::KEY_LEAVE_REQUEST_PRASYMAS);
+
         return match ($timing) {
             LeavePaymentTiming::WithSalary => [
-                'Atostoginius, prašau išmokėti kartu su '.self::monthGenitiveLt($salaryMonth).' mėn. atlyginimu.',
-                'Please pay the holiday pay together with the '.self::monthNameEn($salaryMonth).' salary.',
+                DocumentTemplateRenderer::field(
+                    $template,
+                    'payment_with_salary_lt',
+                    ['salary_month' => self::monthGenitiveLt($salaryMonth)],
+                    'Atostoginius, prašau išmokėti kartu su {{salary_month}} mėn. atlyginimu.',
+                ),
+                DocumentTemplateRenderer::field(
+                    $template,
+                    'payment_with_salary_en',
+                    ['salary_month' => self::monthNameEn($salaryMonth)],
+                    'Please pay the holiday pay together with the {{salary_month}} salary.',
+                ),
             ],
             LeavePaymentTiming::BeforeLeave => [
-                'Atostoginius, prašau išmokėti prieš atostogas.',
-                'Please pay the holiday pay before the leave starts.',
+                DocumentTemplateRenderer::field(
+                    $template,
+                    'payment_before_leave_lt',
+                    [],
+                    'Atostoginius, prašau išmokėti prieš atostogas.',
+                ),
+                DocumentTemplateRenderer::field(
+                    $template,
+                    'payment_before_leave_en',
+                    [],
+                    'Please pay the holiday pay before the leave starts.',
+                ),
             ],
         };
     }
