@@ -13,6 +13,7 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\AnnualLeaveBalance;
 use App\Services\LeavePaymentCalculationDocumentGenerator;
 use App\Services\LeaveRequestConfirmer;
@@ -683,10 +684,10 @@ class LeaveRequestResource extends Resource
                     ->icon('heroicon-o-arrow-path')
                     ->color('gray')
                     ->iconButton()
-                    ->tooltip('Regenerate Prašymas PDF')
+                    ->tooltip('Recalculate payment and regenerate PDFs')
                     ->requiresConfirmation()
-                    ->modalHeading('Regenerate Prašymas')
-                    ->modalDescription('Rebuild the leave request PDF with the latest template and data?')
+                    ->modalHeading('Regenerate leave documents')
+                    ->modalDescription('Recalculate leave pay (VDU) from current payroll data and rebuild Prašymas / Įsakymas PDFs?')
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canRegenerateLeaveDocuments())
                     ->action(function (LeaveRequest $record, mixed $livewire): void {
                         $record = $record->fresh([
@@ -695,14 +696,71 @@ class LeaveRequestResource extends Resource
                             'document',
                             'orderDocument',
                             'confirmedBy',
+                            'paymentCalculationDocument',
                         ]);
 
                         if ($record === null) {
                             return;
                         }
 
+                        $notes = [];
+                        $paymentRecalculated = false;
+                        $vduReportUpdated = false;
+                        $isakymasRebuilt = false;
+
                         try {
+                            $employee = $record->employee instanceof Employee ? $record->employee : null;
+                            if (
+                                $employee instanceof Employee
+                                && filled($record->date_from)
+                                && filled($record->date_to)
+                            ) {
+                                $result = LithuanianLeavePaymentCalculator::calculate(
+                                    $employee,
+                                    $record->date_from,
+                                    $record->date_to,
+                                    $record->leaveRequestType instanceof LeaveRequestType
+                                        ? $record->leaveRequestType
+                                        : null,
+                                );
+
+                                if ($result['ok']) {
+                                    $gross = (float) $result['gross'];
+                                    $record->forceFill(['payment_gross' => $gross])->save();
+                                    $paymentRecalculated = true;
+                                    $notes[] = 'Payment (gross): '.Money::format($gross);
+
+                                    try {
+                                        LeavePaymentCalculationDocumentGenerator::syncFor(
+                                            $record->fresh([
+                                                'employee',
+                                                'leaveRequestType',
+                                                'paymentCalculationDocument',
+                                            ]) ?? $record,
+                                            $result,
+                                            auth()->user(),
+                                        );
+                                        $vduReportUpdated = true;
+                                        $notes[] = 'VDU calculation report updated.';
+                                    } catch (\Throwable $exception) {
+                                        report($exception);
+                                        $notes[] = 'VDU report failed: '.$exception->getMessage();
+                                    }
+                                } else {
+                                    $notes[] = 'Payment not recalculated: '.$result['message'];
+                                }
+                            }
+
+                            $record = $record->fresh([
+                                'employee',
+                                'leaveRequestType',
+                                'document',
+                                'orderDocument',
+                                'confirmedBy',
+                            ]) ?? $record;
+
                             LeaveRequestDocumentGenerator::syncFor($record, auth()->user());
+                            $notes[] = 'Prašymas rebuilt.';
 
                             if ($record->isConfirmed() && filled($record->order_document_id)) {
                                 LeaveRequestOrderDocumentGenerator::regenerateFor(
@@ -714,24 +772,52 @@ class LeaveRequestResource extends Resource
                                         'orderDocument.documentType',
                                     ]) ?? $record,
                                 );
+                                $isakymasRebuilt = true;
+                                $notes[] = 'Įsakymas rebuilt.';
                             }
+
+                            $actor = auth()->user();
+                            $actorName = $actor instanceof User ? trim($actor->fullName()) : '';
+                            if ($actorName === '' && $actor instanceof User) {
+                                $actorName = (string) $actor->email;
+                            }
+
+                            ActivityLogger::log(
+                                'leave_request.documents_regenerated',
+                                sprintf(
+                                    '%s regenerated leave request #%s documents%s',
+                                    $actorName !== '' ? $actorName : 'User',
+                                    $record->getKey(),
+                                    $notes !== [] ? ' ('.implode(' ', $notes).')' : '',
+                                ),
+                                $record,
+                                [
+                                    'leave_request_id' => (int) $record->getKey(),
+                                    'payment_gross' => $record->payment_gross,
+                                    'notes' => $notes,
+                                    'payment_recalculated' => $paymentRecalculated,
+                                    'vdu_report_updated' => $vduReportUpdated,
+                                    'prasymas_rebuilt' => true,
+                                    'isakymas_rebuilt' => $isakymasRebuilt,
+                                ],
+                                userId: $actor instanceof User ? (int) $actor->getKey() : null,
+                            );
 
                             if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
                                 $livewire->resetTable();
                             }
 
                             Notification::make()
-                                ->title('Documents regenerated')
-                                ->body(filled($record->order_document_id) && $record->isConfirmed()
-                                    ? 'Prašymas and Įsakymas PDFs were rebuilt.'
-                                    : 'Prašymas PDF was rebuilt.')
+                                ->title('Regenerated')
+                                ->body(implode(' ', $notes))
                                 ->success()
+                                ->seconds(12)
                                 ->send();
                         } catch (\Throwable $exception) {
                             report($exception);
 
                             Notification::make()
-                                ->title('Could not regenerate documents')
+                                ->title('Could not regenerate')
                                 ->body($exception->getMessage())
                                 ->danger()
                                 ->send();
