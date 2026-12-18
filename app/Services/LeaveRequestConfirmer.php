@@ -195,14 +195,23 @@ final class LeaveRequestConfirmer
 
         if ($onBehalf) {
             $leave->loadMissing('confirmedBy');
-            $onBehalfOf = $leave->confirmedBy?->fullName()
-                ?: (string) ($leave->confirmedBy?->email ?? ('#'.$confirmerId));
+            $confirmedBy = $leave->confirmedBy;
+            if ($confirmedBy instanceof User) {
+                $confirmedByName = trim($confirmedBy->fullName());
+                $onBehalfOf = $confirmedByName !== ''
+                    ? $confirmedByName
+                    : (string) $confirmedBy->email;
+            } else {
+                $onBehalfOf = '#'.$confirmerId;
+            }
+
+            $actorName = trim($user->fullName());
 
             ActivityLogger::log(
                 'leave_request.confirmed_on_behalf',
                 sprintf(
                     'Admin %s confirmed leave request #%s on behalf of %s',
-                    $user->fullName() !== '' ? $user->fullName() : (string) $user->email,
+                    $actorName !== '' ? $actorName : (string) $user->email,
                     $leave->getKey(),
                     $onBehalfOf,
                 ),

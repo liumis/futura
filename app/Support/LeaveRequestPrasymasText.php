@@ -18,7 +18,8 @@ final class LeaveRequestPrasymasText
      * @return array{
      *     directorTitle: string,
      *     directorName: string,
-     *     addressee: string,
+     *     addresseeLt: string,
+     *     addresseeEn: string,
      *     titleLt: string,
      *     titleEn: string,
      *     documentDate: string,
@@ -84,7 +85,7 @@ final class LeaveRequestPrasymasText
             ? $leave->payment_timing
             : null;
 
-        $salaryMonth = $from instanceof Carbon ? $from : now();
+        $salaryMonth = $from !== null ? $from : now();
         $paymentLt = null;
         $paymentEn = null;
 
@@ -98,7 +99,8 @@ final class LeaveRequestPrasymasText
         return [
             'directorTitle' => $directorTitle,
             'directorName' => $directorName,
-            'addressee' => PdfBilingual::pair('Direktoriui', 'To the Director'),
+            'addresseeLt' => 'Direktoriui',
+            'addresseeEn' => 'To the Director',
             'titleLt' => $titleLt,
             'titleEn' => $titleEn,
             'documentDate' => $documentDate,

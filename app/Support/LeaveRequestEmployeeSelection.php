@@ -48,6 +48,20 @@ final class LeaveRequestEmployeeSelection
         return $user->isAdmin() || $user->isManager() || $user->isAccountant();
     }
 
+    /**
+     * Regenerate Prašymas / Įsakymas PDFs: admin and manager only.
+     */
+    public static function canRegenerateLeaveDocuments(?User $user = null): bool
+    {
+        $user ??= auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->isAdmin() || $user->isManager();
+    }
+
     public static function resolveConfirmerUserId(mixed $chosen, ?User $actor = null): ?int
     {
         $actor ??= auth()->user();

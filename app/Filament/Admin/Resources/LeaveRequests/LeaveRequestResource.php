@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Services\AnnualLeaveBalance;
 use App\Services\LeavePaymentCalculationDocumentGenerator;
 use App\Services\LeaveRequestConfirmer;
+use App\Services\LeaveRequestDocumentGenerator;
+use App\Services\LeaveRequestOrderDocumentGenerator;
 use App\Services\LithuanianLeavePaymentCalculator;
 use App\Services\ParentalLeaveCalculator;
 use App\Support\LeaveRequestEmployeeSelection;
@@ -676,6 +678,66 @@ class LeaveRequestResource extends Resource
                         $record->date_from,
                     ))
                     ->visible(fn (): bool => AbsenceCalendar::canAccess()),
+                Action::make('regenerateLeaveDocuments')
+                    ->label('Regenerate')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('Regenerate Prašymas PDF')
+                    ->requiresConfirmation()
+                    ->modalHeading('Regenerate Prašymas')
+                    ->modalDescription('Rebuild the leave request PDF with the latest template and data?')
+                    ->visible(fn (): bool => LeaveRequestEmployeeSelection::canRegenerateLeaveDocuments())
+                    ->action(function (LeaveRequest $record, mixed $livewire): void {
+                        $record = $record->fresh([
+                            'employee',
+                            'leaveRequestType',
+                            'document',
+                            'orderDocument',
+                            'confirmedBy',
+                        ]);
+
+                        if ($record === null) {
+                            return;
+                        }
+
+                        try {
+                            LeaveRequestDocumentGenerator::syncFor($record, auth()->user());
+
+                            if ($record->isConfirmed() && filled($record->order_document_id)) {
+                                LeaveRequestOrderDocumentGenerator::regenerateFor(
+                                    $record->fresh([
+                                        'employee',
+                                        'leaveRequestType',
+                                        'confirmedBy',
+                                        'orderDocument.approvedBy',
+                                        'orderDocument.documentType',
+                                    ]) ?? $record,
+                                );
+                            }
+
+                            if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
+                                $livewire->resetTable();
+                            }
+
+                            Notification::make()
+                                ->title('Documents regenerated')
+                                ->body(filled($record->order_document_id) && $record->isConfirmed()
+                                    ? 'Prašymas and Įsakymas PDFs were rebuilt.'
+                                    : 'Prašymas PDF was rebuilt.')
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $exception) {
+                            report($exception);
+
+                            Notification::make()
+                                ->title('Could not regenerate documents')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    })
+                    ->successNotification(null),
                 Action::make('confirmLeaveRequest')
                     ->label('Confirm')
                     ->icon('heroicon-o-check-badge')
@@ -812,11 +874,11 @@ class LeaveRequestResource extends Resource
 
                         Notification::make()
                             ->title(Money::format($gross))
-                            ->body(
+                            ->body(trim(
                                 'Payment (gross) updated in the list.'
-                                .(filled($result['message']) ? ' '.$result['message'] : '')
-                                .($reportNote !== '' ? ' '.$reportNote : '')
-                            )
+                                .(filled($result['message'] ?? null) ? ' '.(string) $result['message'] : '')
+                                .' '.$reportNote
+                            ))
                             ->success()
                             ->seconds(15)
                             ->send();

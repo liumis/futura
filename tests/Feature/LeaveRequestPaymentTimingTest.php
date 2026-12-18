@@ -59,12 +59,11 @@ class LeaveRequestPaymentTimingTest extends TestCase
         $this->assertSame(LeavePaymentTiming::WithSalary, $leave->payment_timing);
 
         $html = view('pdf.leave-request-prasymas', [
-            'leaveRequestId' => $leave->getKey(),
             'employeeName' => 'Jonas Jonaitis',
+            'employeePosition' => 'Specialistas / Specialist',
             'companyName' => 'Test Co',
-            'directorTitle' => 'Direktorius / Director',
-            'directorName' => 'Deividas Arman',
-            'addressee' => 'Direktoriui / To the Director',
+            'addresseeLt' => 'Direktoriui',
+            'addresseeEn' => 'To the Director',
             'titleLt' => 'DĖL KASMETINIŲ ATOSTOGŲ',
             'titleEn' => 'FOR ANNUAL LEAVE',
             'documentDate' => '2026.12.17',
@@ -74,17 +73,24 @@ class LeaveRequestPaymentTimingTest extends TestCase
             'paymentLt' => Timing::WithSalary->requestSentenceLt('gruodžio'),
             'paymentEn' => Timing::WithSalary->requestSentenceEn('December'),
             'comment' => '',
-            't' => [
-                'footer' => 'Generated',
-            ],
         ])->render();
 
+        $this->assertStringContainsString('Jonas Jonaitis', $html);
+        $this->assertStringContainsString('Specialistas / Specialist', $html);
         $this->assertStringContainsString('PRAŠYMAS', $html);
         $this->assertStringContainsString('DĖL KASMETINIŲ ATOSTOGŲ', $html);
         $this->assertStringContainsString('FOR ANNUAL LEAVE', $html);
         $this->assertStringContainsString('Atostoginius, prašau išmokėti kartu su gruodžio mėn. atlyginimu.', $html);
         $this->assertStringContainsString('together with the December salary', $html);
         $this->assertStringContainsString('(parašas / signature)', $html);
+        $this->assertStringNotContainsString('Sugeneruota sistemoje', $html);
+        $this->assertStringNotContainsString('Generated in system', $html);
+
+        $ltPayPos = strpos($html, 'Atostoginius, prašau išmokėti');
+        $enBodyPos = strpos($html, 'Please grant me annual leave');
+        $this->assertNotFalse($ltPayPos);
+        $this->assertNotFalse($enBodyPos);
+        $this->assertLessThan($enBodyPos, $ltPayPos);
     }
 
     public function test_leave_pay_timing_does_not_apply_to_sick_leave(): void

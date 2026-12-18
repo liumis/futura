@@ -181,15 +181,19 @@ class EditLeaveRequest extends EditRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalHeading('Confirm leave request')
-                ->modalDescription('Mark this leave request as confirmed?')
-                ->visible(fn (): bool => LeaveRequestConfirmer::canConfirm($this->record, auth()->user()))
-                ->modalDescription(function (): string {
-                    /** @var User|null $user */
-                    $user = auth()->user();
-                    /** @var LeaveRequest $record */
+                ->visible(function (): bool {
                     $record = $this->record;
 
-                    if ($user?->isAdmin()
+                    return $record instanceof LeaveRequest
+                        && LeaveRequestConfirmer::canConfirm($record, auth()->user());
+                })
+                ->modalDescription(function (): string {
+                    $user = auth()->user();
+                    $record = $this->record;
+
+                    if (
+                        $record instanceof LeaveRequest
+                        && $user?->isAdmin()
                         && filled($record->confirmed_by)
                         && (int) $record->confirmed_by !== (int) $user->getKey()
                     ) {

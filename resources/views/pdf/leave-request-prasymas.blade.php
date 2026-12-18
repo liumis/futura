@@ -20,16 +20,22 @@
             font-size: 13px;
             margin-bottom: 2px;
         }
-        .director-title {
+        .applicant-title {
             margin-top: 10px;
         }
-        .director-name {
+        .applicant-name {
             font-weight: 700;
         }
         .addressee {
             text-align: center;
-            margin: 28px 0 18px;
+            margin: 28px 0 4px;
             font-size: 13px;
+        }
+        .addressee-en {
+            text-align: center;
+            margin: 0 0 18px;
+            font-size: 12px;
+            color: #222222;
         }
         .title {
             text-align: center;
@@ -37,17 +43,21 @@
             font-weight: 700;
             letter-spacing: 0.04em;
             text-transform: uppercase;
-            margin: 0 0 6px;
+            margin: 0 0 4px;
             line-height: 1.35;
+        }
+        .title-block-en {
+            text-align: center;
+            margin: 14px 0 0;
         }
         .title-en {
             display: block;
-            font-size: 12px;
+            font-size: 14px;
             font-weight: 700;
             letter-spacing: 0.03em;
-            margin-top: 2px;
             text-transform: uppercase;
             color: #222222;
+            margin: 0 0 2px;
         }
         .doc-date {
             text-align: center;
@@ -70,8 +80,11 @@
         .body-text-en {
             text-align: justify;
             text-indent: 36px;
-            margin: 0 0 18px;
+            margin: 0 0 14px;
             color: #222222;
+        }
+        .lang-gap {
+            margin-top: 18px;
         }
         .comment {
             margin: 18px 0 0;
@@ -112,28 +125,25 @@
             font-size: 10px;
             color: #444444;
         }
-        .footer {
-            margin-top: 48px;
-            font-size: 9px;
-            color: #94a3b8;
-        }
     </style>
 </head>
 <body>
     <div class="header">
         <div class="company-name">{{ $companyName }}</div>
-        <div class="director-title">{{ $directorTitle }}</div>
-        <div class="director-name">{{ $directorName }}</div>
+        @if (filled($employeePosition))
+            <div class="applicant-title">{{ $employeePosition }}</div>
+        @endif
+        <div class="applicant-name">{{ $employeeName }}</div>
     </div>
 
-    <div class="addressee">{{ $addressee }}</div>
+    <div class="addressee">{{ $addresseeLt }}</div>
+    <div class="addressee-en">{{ $addresseeEn }}</div>
 
-    <div class="title">
-        PRAŠYMAS
+    <div class="title">PRAŠYMAS</div>
+    <div class="title">{{ $titleLt }}</div>
+
+    <div class="title-block-en">
         <span class="title-en">REQUEST</span>
-    </div>
-    <div class="title" style="margin-top: 10px;">
-        {{ $titleLt }}
         <span class="title-en">{{ $titleEn }}</span>
     </div>
 
@@ -142,11 +152,15 @@
         <div class="doc-date-label">(data / date)</div>
     </div>
 
+    {{-- Full Lithuanian text first --}}
     <p class="body-text">{{ $bodyLt }}</p>
-    <p class="body-text-en">{{ $bodyEn }}</p>
-
     @if (! empty($showPayment) && filled($paymentLt))
         <p class="body-text">{{ $paymentLt }}</p>
+    @endif
+
+    {{-- Then full English text --}}
+    <p class="body-text-en lang-gap">{{ $bodyEn }}</p>
+    @if (! empty($showPayment) && filled($paymentEn))
         <p class="body-text-en">{{ $paymentEn }}</p>
     @endif
 
@@ -175,9 +189,5 @@
             </td>
         </tr>
     </table>
-
-    <div class="footer">
-        {{ $t['footer'] }} · Leave request #{{ $leaveRequestId }}
-    </div>
 </body>
 </html>
