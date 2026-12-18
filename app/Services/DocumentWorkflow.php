@@ -199,13 +199,17 @@ class DocumentWorkflow
                 }
 
                 $creatorId = (int) $creator->getKey();
+                $ownerId = (int) ($document->user_uploaded_id ?? 0);
 
                 foreach ($approvers as $approver) {
-                    $isCreator = (int) $approver->getKey() === $creatorId;
+                    $approverId = (int) $approver->getKey();
+                    // Auto-approve the workflow starter and the document owner (prašantis).
+                    $autoApprove = $approverId === $creatorId
+                        || ($ownerId > 0 && $approverId === $ownerId);
                     $document->approvers()->syncWithoutDetaching([
-                        $approver->getKey() => [
-                            'approved_at' => $isCreator ? now() : null,
-                            'is_auto_approved' => $isCreator,
+                        $approverId => [
+                            'approved_at' => $autoApprove ? now() : null,
+                            'is_auto_approved' => $autoApprove,
                         ],
                     ]);
                 }

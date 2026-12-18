@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\DocumentTypeRequiredSigner;
+use App\Enums\DocumentTypeWorkflowMode;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\LeaveRequest;
@@ -16,11 +18,27 @@ final class LeaveRequestDocumentGenerator
 {
     public static function ensureDocumentTypesExist(): void
     {
+        $people = [
+            DocumentTypeRequiredSigner::Employee->value,
+            DocumentTypeRequiredSigner::Manager->value,
+        ];
+        $flags = DocumentTypeWorkflowMode::Approval->toFlags();
+
         foreach (LeaveRequestCatalog::names() as $name) {
-            DocumentType::query()->firstOrCreate(
+            $type = DocumentType::query()->firstOrCreate(
                 ['name' => $name],
-                ['group_by_year' => true],
+                [
+                    'group_by_year' => true,
+                    ...$flags,
+                    'required_signers' => $people,
+                ],
             );
+
+            // Prašymas uses internal approval: requester (auto) + manager.
+            $type->forceFill([
+                ...$flags,
+                'required_signers' => $people,
+            ])->save();
         }
     }
 
@@ -66,12 +84,13 @@ final class LeaveRequestDocumentGenerator
         ]);
 
         self::upload($leave, $document, $binary, $fileName);
+        self::autoApproveRequester($document->fresh(['approvers', 'documentType', 'uploadedBy']));
 
         $leave->forceFill([
             'document_id' => $document->getKey(),
         ])->saveQuietly();
 
-        return $document->fresh(['documentType']);
+        return $document->fresh(['documentType', 'approvers']);
     }
 
     public static function regenerateFor(LeaveRequest $leave): Document
@@ -98,8 +117,47 @@ final class LeaveRequestDocumentGenerator
         ])->save();
 
         self::upload($leave, $document->fresh(['documentType']), $binary, $fileName);
+        self::autoApproveRequester($document->fresh(['approvers', 'documentType', 'uploadedBy']));
 
-        return $document->fresh(['documentType']);
+        return $document->fresh(['documentType', 'approvers']);
+    }
+
+    /**
+     * Prašantis (document owner) is auto-approved; manager stays pending.
+     */
+    public static function autoApproveRequester(Document $document): void
+    {
+        $ownerId = (int) ($document->user_uploaded_id ?? 0);
+        if ($ownerId <= 0) {
+            return;
+        }
+
+        DocumentTypeRequiredPeopleApplier::applyIfNeeded($document->fresh(['documentType', 'uploadedBy', 'approvers']));
+
+        $document = $document->fresh(['approvers']);
+        if ($document === null) {
+            return;
+        }
+
+        if (! $document->approvers()->where('users.id', $ownerId)->exists()) {
+            if (! $document->hasDocumentApprovers() && ! ($document->documentType?->requiresAssignedPeople() ?? false)) {
+                return;
+            }
+
+            $document->approvers()->syncWithoutDetaching([
+                $ownerId => [
+                    'approved_at' => now(),
+                    'is_auto_approved' => true,
+                ],
+            ]);
+        } elseif ($document->approvers()->where('users.id', $ownerId)->wherePivotNull('approved_at')->exists()) {
+            $document->approvers()->updateExistingPivot($ownerId, [
+                'approved_at' => now(),
+                'is_auto_approved' => true,
+            ]);
+        }
+
+        DocumentWorkflow::tryFinalize($document->fresh(['approvers', 'documentSigning', 'approvedBy']));
     }
 
     /**
