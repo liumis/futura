@@ -95,7 +95,7 @@
     </div>
 
     <div class="title">
-        Atostoginių / VDU skaičiavimas
+        {{ $docTitle }}
         <span class="title-en">Leave pay / average wage (VDU) calculation</span>
     </div>
 
@@ -122,7 +122,7 @@
         </tr>
     </table>
 
-    <div class="section">1. Mėnesių suvestinė / Monthly summary</div>
+    <div class="section">{{ $sectionMonthly }}</div>
     <table class="data">
         <thead>
             <tr>
@@ -160,7 +160,7 @@
         </tbody>
     </table>
 
-    <div class="section">2. Išskirti laikotarpiai / Excluded periods</div>
+    <div class="section">{{ $sectionExcluded }}</div>
     <table class="data">
         <thead>
             <tr>

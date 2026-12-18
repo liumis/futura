@@ -6,9 +6,9 @@ use App\Enums\BusinessTripRequestStatus;
 use App\Models\BusinessTripDailyAllowance;
 use App\Models\BusinessTripRequest;
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\User;
-use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 
@@ -55,7 +55,7 @@ class BusinessTripOrderPdfGenerator
             'conditions' => trim((string) ($trip->comment ?? '')),
             'approverName' => $approverName !== '' ? $approverName : '—',
             'confirmed' => $status === BusinessTripRequestStatus::Confirmed,
-            't' => PdfBilingual::merge([
+            't' => DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_BUSINESS_TRIP_ORDER, [
                 'title' => 'Įsakymas',
                 'subtitle' => 'Dėl komandiruotės ir komandiruotpinigių išmokėjimo',
                 'company_code' => 'Įm. kodas',

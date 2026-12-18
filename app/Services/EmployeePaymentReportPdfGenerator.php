@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\EmployeePaymentReport;
 use App\Support\Money;
-use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 
@@ -78,7 +78,7 @@ class EmployeePaymentReportPdfGenerator
             'netTotal' => $netTotal,
             'workplaceCostTotal' => $workplaceCostTotal,
             'approvers' => $approvers,
-            't' => PdfBilingual::merge([
+            't' => DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_EMPLOYEE_PAYMENT_REPORT, [
                 'doc_title' => 'Darbo užmokesčio mokėjimų ataskaita',
                 'created' => 'Sukurta',
                 'by' => 'sukūrė',
@@ -95,7 +95,8 @@ class EmployeePaymentReportPdfGenerator
                 'at' => 'data',
                 'generated' => 'Sugeneruota',
                 'gross' => 'Bruto',
-                'net' => 'Neto',                'base' => 'Bazinis (bruto)',
+                'net' => 'Neto',
+                'base' => 'Bazinis (bruto)',
                 'bonus' => 'Priedas (bruto)',
                 'sodra_health' => 'Sodra sveikatos 6.98%',
                 'sodra_pension' => 'Sodra pensijų ir soc.',
@@ -118,7 +119,8 @@ class EmployeePaymentReportPdfGenerator
                 'at' => 'at',
                 'generated' => 'Generated',
                 'gross' => 'Gross',
-                'net' => 'Net',                'base' => 'Base (Gross)',
+                'net' => 'Net',
+                'base' => 'Base (Gross)',
                 'bonus' => 'Bonus (Gross)',
                 'sodra_health' => 'Sodra health 6.98%',
                 'sodra_pension' => 'Sodra pension & soc.',

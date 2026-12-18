@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\LeaveRequestStatus;
 use App\Enums\OvertimeRequestStatus;
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LtHoliday;
@@ -208,7 +209,7 @@ class WorkTimeTimesheetPdfGenerator
      */
     public static function labels(): array
     {
-        return PdfBilingual::merge([
+        return DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_WORK_TIME_TIMESHEET, [
             'title' => 'Mėnesinio darbo laiko apskaitos žiniaraštis',
             'company_code' => 'įm. k.',
             'row_no' => 'Nr.',

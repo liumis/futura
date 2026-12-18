@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
-use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class EmployeeContractTerminationPdfGenerator
@@ -24,7 +24,7 @@ class EmployeeContractTerminationPdfGenerator
             'contract' => $contract,
             'employee' => $employee,
             'company' => CompanySetting::instance(),
-            't' => PdfBilingual::merge([
+            't' => DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_EMPLOYEE_CONTRACT_TERMINATION, [
                 'employer' => 'Darbdavys',
                 'company_fallback' => 'Įmonė',
                 'company_id' => 'Įmonės kodas',
@@ -36,7 +36,8 @@ class EmployeeContractTerminationPdfGenerator
                 'address' => 'Gyvenamoji vieta',
                 'sign_date' => 'Pasirašymo data',
                 'effective_from' => 'Įsigaliojimo data',
-                'generated' => 'Sugeneruota',            'title' => 'Darbo sutarties nutraukimo sutartis',
+                'generated' => 'Sugeneruota',
+                'title' => 'Darbo sutarties nutraukimo sutartis',
                 'contract' => 'Sutartis',
                 'terminated_contract' => 'Nutraukiama sutartis',
                 'valid_to_previous' => 'Galioja iki (ankstesnė)',
@@ -59,7 +60,8 @@ class EmployeeContractTerminationPdfGenerator
                 'address' => 'Residential address',
                 'sign_date' => 'Sign date',
                 'effective_from' => 'Effective from',
-                'generated' => 'Generated',            'title' => 'Employment contract termination agreement',
+                'generated' => 'Generated',
+                'title' => 'Employment contract termination agreement',
                 'contract' => 'Contract',
                 'terminated_contract' => 'Terminated contract',
                 'valid_to_previous' => 'Valid to (previous)',

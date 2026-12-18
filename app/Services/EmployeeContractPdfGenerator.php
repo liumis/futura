@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Support\Money;
-use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class EmployeeContractPdfGenerator
@@ -26,7 +26,7 @@ class EmployeeContractPdfGenerator
             'employee' => $employee,
             'employeePosition' => $employee?->positionLabel(),
             'company' => CompanySetting::instance(),
-            't' => PdfBilingual::merge([
+            't' => DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_EMPLOYEE_CONTRACT, [
                 'employer' => 'Darbdavys',
                 'company_fallback' => 'Įmonė',
                 'company_id' => 'Įmonės kodas',
@@ -38,7 +38,8 @@ class EmployeeContractPdfGenerator
                 'address' => 'Gyvenamoji vieta',
                 'sign_date' => 'Pasirašymo data',
                 'effective_from' => 'Įsigaliojimo data',
-                'generated' => 'Sugeneruota',            'title' => 'Darbo sutartis',
+                'generated' => 'Sugeneruota',
+                'title' => 'Darbo sutartis',
                 'status' => 'Būsena',
                 'terms' => 'Sutarties sąlygos',
                 'valid_to' => 'Galioja iki',
@@ -58,7 +59,8 @@ class EmployeeContractPdfGenerator
                 'address' => 'Residential address',
                 'sign_date' => 'Sign date',
                 'effective_from' => 'Effective from',
-                'generated' => 'Generated',            'title' => 'Employment contract',
+                'generated' => 'Generated',
+                'title' => 'Employment contract',
                 'status' => 'Status',
                 'terms' => 'Contract terms',
                 'valid_to' => 'Valid to',

@@ -3,12 +3,12 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Models\EmployeeMonthlyPayment;
 use App\Models\PayrollTaxSetting;
 use App\Models\WorkSchedule;
-use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -257,7 +257,7 @@ class PayrollAccrualJournalPdfGenerator
      */
     public static function labels(string $gpmRate, string $vsdRate, string $psdRate, string $pillarRate): array
     {
-        return PdfBilingual::merge([
+        return DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_PAYROLL_ACCRUAL_JOURNAL, [
             'title' => 'Darbo užmokesčio priskaitymo žiniaraštis',
             'company_code' => 'įm. k.',
             'no_short' => 'Nr.',

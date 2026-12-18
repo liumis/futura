@@ -51,38 +51,16 @@
         @if (filled($companyId))<div>{{ $t['company_code'] }}: {{ $companyId }}</div>@endif
     </div>
 
-    <div class="title">Įsakymas<br><span style="font-size:14px;letter-spacing:0.04em;">Order</span></div>
+    <div class="title">{{ $headingLt }}<br><span style="font-size:14px;letter-spacing:0.04em;">{{ $headingEn }}</span></div>
     <div class="doc-no">Nr. / No. {{ $orderNumber }}</div>
 
-    <p class="body-text">
-        Vadovaudamasis Lietuvos Respublikos darbo kodeksu, kolektyvine sutartimi (jei taikoma) ir įmonės vidaus tvarka,
-        <strong>ĮSAKAU:</strong>
-    </p>
+    <p class="body-text">{{ $introLt }}</p>
+    <p class="body-text">{{ $point1Lt }}</p>
+    <p class="body-text">{{ $point2Lt }}</p>
 
-    <p class="body-text">
-        1. Išmokėti darbuotojui <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)) ({{ $employeePosition }})@endif
-        priedą (premiją) <strong>{{ $bonusAmount }}</strong> už {{ $periodLabel }}.
-    </p>
-
-    <p class="body-text">
-        2. Personalo ir buhalterijos tarnyboms apskaičiuoti mokesčius, įtraukti priedą į {{ $periodLabel }} darbo užmokestį
-        ir išmokėti kartu su darbo užmokesčiu arba pagal nurodytą mokėjimo datą <strong>{{ $paymentDate }}</strong>.
-    </p>
-
-    <p class="body-text">
-        In accordance with the Labour Code of the Republic of Lithuania, the collective agreement (if applicable) and the company's internal rules,
-        <strong>I HEREBY ORDER:</strong>
-    </p>
-
-    <p class="body-text">
-        1. To pay employee <strong>{{ $employeeName }}</strong>@if (filled($employeePosition)) ({{ $employeePosition }})@endif
-        a bonus of <strong>{{ $bonusAmount }}</strong> for {{ $periodLabelEn }}.
-    </p>
-
-    <p class="body-text">
-        2. The HR and accounting departments shall calculate the taxes, include the bonus in the {{ $periodLabelEn }} payroll
-        and pay it together with the salary or on the specified payment date <strong>{{ $paymentDate }}</strong>.
-    </p>
+    <p class="body-text">{{ $introEn }}</p>
+    <p class="body-text">{{ $point1En }}</p>
+    <p class="body-text">{{ $point2En }}</p>
 
     <table class="meta-table">
         <tr><th>Darbuotojas / Employee</th><td>{{ $employeeName }}</td></tr>
@@ -97,11 +75,11 @@
     <table class="signatures">
         <tr>
             <td>
-                <div class="sig-label">Generalinis direktorius / įgaliotas asmuo / General Manager / authorised person</div>
+                <div class="sig-label">{{ $sigDirector }}</div>
                 <div class="sig-line">&nbsp;</div>
             </td>
             <td>
-                <div class="sig-label">Data / Date</div>
+                <div class="sig-label">{{ $sigDate }}</div>
                 <div class="sig-line">&nbsp;</div>
             </td>
         </tr>

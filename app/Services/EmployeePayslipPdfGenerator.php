@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\LeaveRequestStatus;
 use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\EmployeeMonthlyPayment;
 use App\Models\LeaveRequest;
@@ -94,13 +95,20 @@ class EmployeePayslipPdfGenerator
             $leavePay = ['holiday' => 0.0, 'rest_days' => 0.0, 'sick' => 0.0];
         }
 
+        $labels = self::labels($lang);
+        $line = static fn (string $field, string $fallbackLt, string $fallbackEn): string => self::text(
+            DocumentTemplate::text(DocumentTemplate::KEY_EMPLOYEE_PAYSLIP, $field.'_lt', [], $fallbackLt),
+            DocumentTemplate::text(DocumentTemplate::KEY_EMPLOYEE_PAYSLIP, $field.'_en', [], $fallbackEn),
+            $lang,
+        );
+
         $earnings = [
-            ['label' => $text('Darbo užmokestis', 'Salary'), 'amount' => $salary],
-            ['label' => $text('Atostoginiai', 'Holiday pay'), 'amount' => $leavePay['holiday']],
-            ['label' => $text('Papildomos poilsio dienos', 'Additional days off'), 'amount' => $leavePay['rest_days']],
+            ['label' => $line('earning_salary', 'Darbo užmokestis', 'Salary'), 'amount' => $salary],
+            ['label' => $line('earning_holiday', 'Atostoginiai', 'Holiday pay'), 'amount' => $leavePay['holiday']],
+            ['label' => $line('earning_rest_days', 'Papildomos poilsio dienos', 'Additional days off'), 'amount' => $leavePay['rest_days']],
             ['label' => $text('Kompensacija', 'Compensation'), 'amount' => 0.0],
-            ['label' => $text('Liga', 'Sick leave'), 'amount' => $leavePay['sick']],
-            ['label' => $text('Priedai', 'Bonuses'), 'amount' => $bonus],
+            ['label' => $line('earning_sick', 'Liga', 'Sick leave'), 'amount' => $leavePay['sick']],
+            ['label' => $line('earning_bonus', 'Priedai', 'Bonuses'), 'amount' => $bonus],
         ];
         $earningsTotal = round(array_sum(array_column($earnings, 'amount')), 2);
         if (abs($earningsTotal - $gross) > 0.009) {
@@ -109,19 +117,32 @@ class EmployeePayslipPdfGenerator
         }
 
         $deductions = [
-            ['label' => $text('Pajamų mokestis (GPM) 20%', 'Personal income tax (GPM) 20%'), 'amount' => $gpm],
-            ['label' => $text('Valstyb. Soc. Draud. (VSD)', 'State social insurance (VSD)'), 'amount' => $vsd],
-            ['label' => $text('Prival. Sveik. Draud. (PSD)', 'Compulsory health insurance (PSD)'), 'amount' => $psd],
-            ['label' => $text('Pens. kaupimas 3%', 'Pension accumulation 3%'), 'amount' => $pillar],
+            ['label' => $line('deduction_gpm', 'Pajamų mokestis (GPM) 20%', 'Personal income tax (GPM) 20%'), 'amount' => $gpm],
+            ['label' => $line('deduction_vsd', 'Valstyb. Soc. Draud. (VSD)', 'State social insurance (VSD)'), 'amount' => $vsd],
+            ['label' => $line('deduction_psd', 'Prival. Sveik. Draud. (PSD)', 'Compulsory health insurance (PSD)'), 'amount' => $psd],
+            ['label' => $line('deduction_pillar', 'Pens. kaupimas 3%', 'Pension accumulation 3%'), 'amount' => $pillar],
         ];
         $deductionsTotal = round(array_sum(array_column($deductions, 'amount')), 2);
 
         $company = CompanySetting::instance();
         $employerRatePct = rtrim(rtrim(number_format($tax['employer_sodra_rate'] * 100, 2, '.', ''), '0'), '.');
 
+        $periodLt = DocumentTemplate::text(
+            DocumentTemplate::KEY_EMPLOYEE_PAYSLIP,
+            'period_lt',
+            ['year' => $year, 'month_genitive' => $monthGenitive],
+            'Už {{year}} m. {{month_genitive}} mėn.',
+        );
+        $periodEn = DocumentTemplate::text(
+            DocumentTemplate::KEY_EMPLOYEE_PAYSLIP,
+            'period_en',
+            ['month_year_en' => $paymentDate->format('F Y')],
+            'For {{month_year_en}}',
+        );
+
         return [
             'lang' => $lang === self::LANG_EN ? 'en' : 'lt',
-            't' => self::labels($lang),
+            't' => $labels,
             'logoDataUri' => self::logoDataUri(),
             'companyName' => (string) ($company->company_name ?: 'Įmonė'),
             'companyId' => (string) ($company->company_id ?? ''),
@@ -129,10 +150,7 @@ class EmployeePayslipPdfGenerator
             'companyEmail' => (string) ($company->company_email ?? ''),
             'companyPhone' => (string) ($company->company_phone ?? ''),
             'employeeName' => $employee->fullName(),
-            'periodLabel' => $text(
-                sprintf('Už %d m. %s mėn.', $year, $monthGenitive),
-                'For '.$paymentDate->format('F Y')
-            ),
+            'periodLabel' => $text($periodLt, $periodEn),
             'baseSalary' => $base,
             'npd' => $npd,
             'earnings' => $earnings,
@@ -152,7 +170,7 @@ class EmployeePayslipPdfGenerator
      */
     public static function labels(string $lang = self::LANG_BILINGUAL): array
     {
-        $lt = [
+        [$lt, $en] = DocumentTemplate::languageDictionaries(DocumentTemplate::KEY_EMPLOYEE_PAYSLIP, [
             'title' => 'Atsiskaitymo lapelis',
             'company_code' => 'įm. k.',
             'base_salary' => 'Etatinis atlyginimas',
@@ -163,8 +181,7 @@ class EmployeePayslipPdfGenerator
             'total' => 'Viso:',
             'payout' => 'Išmokėti:',
             'generated' => 'Sugeneruota sistemoje',
-        ];
-        $en = [
+        ], [
             'title' => 'Payslip',
             'company_code' => 'company code',
             'base_salary' => 'Base salary',
@@ -175,7 +192,7 @@ class EmployeePayslipPdfGenerator
             'total' => 'Total:',
             'payout' => 'Net pay:',
             'generated' => 'Generated in system',
-        ];
+        ]);
 
         return match ($lang) {
             self::LANG_LT => $lt,
