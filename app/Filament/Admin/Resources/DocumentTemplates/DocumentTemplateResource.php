@@ -7,6 +7,7 @@ use App\Support\DocumentTemplateAccess;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms;
+use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -62,11 +63,26 @@ class DocumentTemplateResource extends Resource
                                 ->label(str_replace('_', ' ', $field))
                                 ->rows($long ? 3 : 2)
                                 ->required()
+                                ->live(onBlur: true)
                                 ->columnSpanFull();
                         }
 
                         return $components;
                     })
+                    ->columnSpanFull(),
+
+                Section::make('Preview')
+                    ->description('Sample document wording with placeholders filled in.')
+                    ->schema([
+                        Forms\Components\ViewField::make('fields_preview')
+                            ->label('')
+                            ->view('filament.admin.components.document-template-preview')
+                            ->viewData(fn (Get $get): array => [
+                                'fields' => is_array($get('fields')) ? $get('fields') : [],
+                            ])
+                            ->dehydrated(false)
+                            ->columnSpanFull(),
+                    ])
                     ->columnSpanFull(),
             ]);
     }

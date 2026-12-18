@@ -40,6 +40,6 @@ class EditDocumentTemplate extends EditRecord
         return Notification::make()
             ->success()
             ->title('Template saved')
-            ->body('New leave documents will use this wording. Regenerate existing PDFs if needed.');
+            ->body('New documents will use this wording. Regenerate existing PDFs if needed.');
     }
 }
