@@ -62,10 +62,8 @@ final class AdminOwnershipTransfer
             $deividas->assignRole(User::ROLE_MANAGER);
         }
 
-        if ($liudas instanceof User && $liudas->hasRole(User::ROLE_ADMIN)) {
-            $liudas->removeRole(User::ROLE_ADMIN);
-            $result['admin_removed'] = true;
-        }
+        // Keep Liudas as admin (IT). Company ownership/docs still move to Deividas.
+        $result['admin_removed'] = false;
 
         $result['employee_linked'] = self::linkGeneralManagerEmployee($deividas);
 
