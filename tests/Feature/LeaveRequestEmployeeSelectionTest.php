@@ -242,6 +242,49 @@ class LeaveRequestEmployeeSelectionTest extends TestCase
         $this->assertSame(LeaveRequestStatus::New, $leave->status);
     }
 
+    public function test_confirmer_options_include_accountant_manager_and_admin(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        Role::findOrCreate('manager', 'web');
+        Role::findOrCreate('accountant', 'web');
+        Role::findOrCreate('employee', 'web');
+
+        $admin = User::factory()->create([
+            'name' => 'Admin',
+            'surname' => 'One',
+            'email' => 'confirmer-admin@example.com',
+        ]);
+        $admin->assignRole('admin');
+
+        $manager = User::factory()->create([
+            'name' => 'Manager',
+            'surname' => 'Two',
+            'email' => 'confirmer-manager@example.com',
+        ]);
+        $manager->assignRole('manager');
+
+        $accountant = User::factory()->create([
+            'name' => 'Accountant',
+            'surname' => 'Three',
+            'email' => 'confirmer-accountant@example.com',
+        ]);
+        $accountant->assignRole('accountant');
+
+        $employee = User::factory()->create([
+            'name' => 'Employee',
+            'surname' => 'Four',
+            'email' => 'confirmer-employee@example.com',
+        ]);
+        $employee->assignRole('employee');
+
+        $options = LeaveRequestEmployeeSelection::confirmerOptions();
+
+        $this->assertArrayHasKey($admin->getKey(), $options);
+        $this->assertArrayHasKey($manager->getKey(), $options);
+        $this->assertArrayHasKey($accountant->getKey(), $options);
+        $this->assertArrayNotHasKey($employee->getKey(), $options);
+    }
+
     public function test_accountant_can_select_others_without_forcing_subject_approval(): void
     {
         Role::findOrCreate('admin', 'web');

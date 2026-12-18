@@ -313,7 +313,7 @@ class LeaveRequestResource extends Resource
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canChooseConfirmer())
                     ->dehydrated()
                     ->disabled(fn (?LeaveRequest $record): bool => $record?->isLocked() ?? false)
-                    ->helperText('Defaults to the company manager. Visible only to admin, manager, and accountant.'),
+                    ->helperText('Defaults to the company manager. Options: admin, manager, accountant.'),
 
                 Forms\Components\Select::make('extraApprovers')
                     ->label('Extra approvers')
@@ -379,14 +379,6 @@ class LeaveRequestResource extends Resource
                     })
                     ->visible(fn (?LeaveRequest $record): bool => $record !== null && $record->extraApprovers()->exists())
                     ->columnSpanFull(),
-
-                Forms\Components\DateTimePicker::make('confirmed_at')
-                    ->label('Date of confirmation')
-                    ->seconds(false)
-                    ->native(false)
-                    ->disabled()
-                    ->dehydrated(fn (Get $get): bool => static::isConfirmedStatus($get))
-                    ->helperText('Filled automatically when the main confirmer confirms.'),
 
                 Forms\Components\Placeholder::make('prasymas_document_link')
                     ->label('Prašymas')

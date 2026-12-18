@@ -108,18 +108,24 @@ final class LeaveRequestEmployeeSelection
     }
 
     /**
-     * Admin users plus the default manager confirmer (so the select shows a name, not a raw id).
+     * Active admin / manager / accountant users (plus default GM confirmer if missing).
      *
      * @return array<int|string, string>
      */
     public static function confirmerOptions(): array
     {
         $users = User::query()
-            ->role('admin')
             ->where('is_active', true)
+            ->role([
+                User::ROLE_ADMIN,
+                User::ROLE_MANAGER,
+                User::ROLE_ACCOUNTANT,
+            ])
             ->orderBy('name')
             ->orderBy('surname')
-            ->get();
+            ->get()
+            ->unique(fn (User $user): int => (int) $user->getKey())
+            ->values();
 
         $default = self::defaultConfirmer();
         if ($default instanceof User && ! $users->contains(
