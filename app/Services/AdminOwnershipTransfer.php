@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 /**
- * Move system admin ownership from Liudas (IT) to Deividas (company manager).
+ * Company document ownership moves to Deividas (manager / GM).
+ * System admin stays with Liudas (IT).
  */
 final class AdminOwnershipTransfer
 {
@@ -53,8 +54,8 @@ final class AdminOwnershipTransfer
         Role::findOrCreate(User::ROLE_ADMIN, 'web');
         Role::findOrCreate(User::ROLE_MANAGER, 'web');
 
-        if (! $deividas->hasRole(User::ROLE_ADMIN)) {
-            $deividas->assignRole(User::ROLE_ADMIN);
+        if ($liudas instanceof User && ! $liudas->hasRole(User::ROLE_ADMIN)) {
+            $liudas->assignRole(User::ROLE_ADMIN);
             $result['admin_granted'] = true;
         }
 
@@ -62,8 +63,10 @@ final class AdminOwnershipTransfer
             $deividas->assignRole(User::ROLE_MANAGER);
         }
 
-        // Keep Liudas as admin (IT). Company ownership/docs still move to Deividas.
-        $result['admin_removed'] = false;
+        if ($deividas->hasRole(User::ROLE_ADMIN)) {
+            $deividas->removeRole(User::ROLE_ADMIN);
+            $result['admin_removed'] = true;
+        }
 
         $result['employee_linked'] = self::linkGeneralManagerEmployee($deividas);
 
