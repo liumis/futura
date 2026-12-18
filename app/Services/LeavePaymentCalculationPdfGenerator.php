@@ -76,7 +76,7 @@ final class LeavePaymentCalculationPdfGenerator
                 'payment' => 'Išmoka (bruto)',
                 'no_months' => 'Nėra mėnesių duomenų.',
                 'no_exclusions' => 'Šiame periode nėra išskirtų atostogų / nedarbingumo / mamadienio sumų.',
-                'rule_note' => 'Pagal LR VDU skaičiavimo tvarką į vidurkį neįtraukiamas užmokestis už laiką, kai nedirbta (kasmetinės atostogos, mamadienis/tėvadienis, nedarbingumas ir pan.), o dienos skaičiuojamos tik faktiškai dirbtos.',
+                'rule_note' => 'Į VDU neįtraukiamas užmokestis už nedirbtą laiką (atostogos, mamadienis/tėvadienis, nedarbingumas ir pan.), o skaičiuojamos tik faktiškai dirbtos dienos.',
             ], [
                 'company_code' => 'Company code',
                 'working_days' => 'working days',
@@ -84,7 +84,7 @@ final class LeavePaymentCalculationPdfGenerator
                 'payment' => 'Payment (gross)',
                 'no_months' => 'No monthly data.',
                 'no_exclusions' => 'No excluded leave / sick / parental-day amounts in this period.',
-                'rule_note' => 'Under Lithuanian average-wage rules, pay for non-worked time (annual leave, parental extra days, sick leave, etc.) is excluded from the VDU base, and only days actually worked are counted.',
+                'rule_note' => 'Pay for non-worked time (annual leave, parental extra days, sick leave, etc.) is excluded from the average-wage base, and only days actually worked are counted.',
             ]),
         ])
             ->setPaper('a4', 'portrait')
