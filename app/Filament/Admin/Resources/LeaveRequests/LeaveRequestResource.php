@@ -15,6 +15,7 @@ use App\Models\LeaveRequestType;
 use App\Models\User;
 use App\Services\AnnualLeaveBalance;
 use App\Services\LeavePaymentCalculationDocumentGenerator;
+use App\Services\LeaveRequestConfirmer;
 use App\Services\LithuanianLeavePaymentCalculator;
 use App\Services\ParentalLeaveCalculator;
 use App\Support\LeaveRequestEmployeeSelection;
@@ -693,6 +694,42 @@ class LeaveRequestResource extends Resource
                             )
                             ->success()
                             ->seconds(12)
+                            ->send();
+                    })
+                    ->successNotification(null),
+
+                Action::make('generateIsakymas')
+                    ->label('Generate Įsakymas')
+                    ->icon('heroicon-o-document-text')
+                    ->color('gray')
+                    ->visible(fn (LeaveRequest $record): bool => $record->isConfirmed()
+                        && blank($record->order_document_id))
+                    ->action(function (LeaveRequest $record): void {
+                        $document = LeaveRequestConfirmer::ensureOrderDocument(
+                            $record->fresh([
+                                'confirmedBy',
+                                'employee',
+                                'leaveRequestType',
+                                'document',
+                                'orderDocument',
+                            ]),
+                        );
+
+                        if ($document === null) {
+                            Notification::make()
+                                ->title('Could not create Įsakymas')
+                                ->body('Check logs or SharePoint configuration, then try again.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('Įsakymas created')
+                            ->body('Document was generated'
+                                .($document->flag_approved ? ' and auto-approved.' : '.'))
+                            ->success()
                             ->send();
                     })
                     ->successNotification(null),

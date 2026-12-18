@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AdminModule;
 use App\Enums\EmployeeStatus;
 use App\Enums\LeavePaymentTiming;
 use App\Enums\LeaveRequestStatus;
@@ -106,14 +107,41 @@ class LeaveRequestEmployeeSelectionTest extends TestCase
         );
     }
 
+    public function test_admin_manager_and_accountant_can_select_others(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        Role::findOrCreate('manager', 'web');
+        Role::findOrCreate('accountant', 'web');
+        Role::findOrCreate('employee', 'web');
+
+        $admin = User::factory()->create(['email' => 'admin-select-others@example.com']);
+        $admin->assignRole('admin');
+        $manager = User::factory()->create(['email' => 'manager-select-others@example.com']);
+        $manager->assignRole('manager');
+        $accountant = User::factory()->create(['email' => 'accountant-select-others@example.com']);
+        $accountant->assignRole('accountant');
+        $employee = User::factory()->create(['email' => 'employee-no-select-others@example.com']);
+        $employee->assignRole('employee');
+
+        $this->assertTrue(LeaveRequestEmployeeSelection::canSelectForOthers($admin));
+        $this->assertTrue(LeaveRequestEmployeeSelection::canSelectForOthers($manager));
+        $this->assertTrue(LeaveRequestEmployeeSelection::canSelectForOthers($accountant));
+        $this->assertFalse(LeaveRequestEmployeeSelection::canSelectForOthers($employee));
+    }
+
     public function test_regular_staff_defaults_to_self_and_cannot_select_others(): void
     {
         Role::findOrCreate('admin', 'web');
         Role::findOrCreate('manager', 'web');
         Role::findOrCreate('accountant', 'web');
+        Role::findOrCreate('project manager', 'web');
 
-        $staff = User::factory()->create(['email' => 'staff-leave@example.com']);
-        $staff->assignRole('admin');
+        // Project managers with Employees module can open leave requests, but not for others.
+        $staff = User::factory()->create([
+            'email' => 'staff-leave@example.com',
+            'modules' => [AdminModule::EmployeesContracts->value],
+        ]);
+        $staff->assignRole('project manager');
 
         $own = Employee::query()->create([
             'name' => 'Staff',

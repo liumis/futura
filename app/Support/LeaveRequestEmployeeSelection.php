@@ -16,7 +16,7 @@ final class LeaveRequestEmployeeSelection
             return false;
         }
 
-        return $user->isManager() || $user->isAccountant();
+        return $user->isAdmin() || $user->isManager() || $user->isAccountant();
     }
 
     /**
