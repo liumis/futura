@@ -11,6 +11,7 @@ use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\AdminHomepage;
 use App\Services\Impersonation;
 use Filament\Facades\Filament;
 use Filament\Livewire\Topbar;
@@ -72,15 +73,63 @@ class ImpersonationTest extends TestCase
         $this->assertSame((int) $staff->getKey(), (int) $stopped->subject_id);
     }
 
+    public function test_impersonation_survives_the_next_filament_request(): void
+    {
+        [$admin, $staff] = $this->accounts();
+        $this->useDistinctPasswords($admin, $staff);
+
+        $this->actingAs($admin)
+            ->get(AdminHomepage::urlFor($admin))
+            ->assertSuccessful();
+
+        Impersonation::start($staff);
+
+        $this->get(AdminHomepage::urlFor($staff))
+            ->assertSuccessful();
+
+        $this->assertAuthenticatedAs($staff);
+        $this->assertSame((int) $admin->getKey(), Impersonation::impersonatorId());
+    }
+
+    public function test_log_in_as_from_the_user_menu_survives_the_redirect(): void
+    {
+        [$admin, $staff] = $this->accounts();
+        $this->useDistinctPasswords($admin, $staff);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->actingAs($admin)
+            ->get(AdminHomepage::urlFor($admin))
+            ->assertSuccessful();
+
+        Livewire::test(Topbar::class)
+            ->assertActionVisible('impersonate')
+            ->callAction('impersonate', data: [
+                'user_id' => $staff->getKey(),
+            ])
+            ->assertRedirect();
+
+        $this->get(AdminHomepage::urlFor($staff))
+            ->assertSuccessful();
+
+        $this->assertAuthenticatedAs($staff);
+        $this->assertSame((int) $admin->getKey(), Impersonation::impersonatorId());
+    }
+
     public function test_stop_route_returns_the_administrator(): void
     {
         [$admin, $staff] = $this->accounts();
-        $this->actingAs($admin);
+        $this->useDistinctPasswords($admin, $staff);
+        $this->actingAs($admin)
+            ->get(AdminHomepage::urlFor($admin))
+            ->assertSuccessful();
         Impersonation::start($staff);
 
         $this->post(route('impersonation.stop'), [
             '_token' => session()->token(),
         ])->assertRedirect();
+
+        $this->get(AdminHomepage::urlFor($admin))
+            ->assertSuccessful();
 
         $this->assertAuthenticatedAs($admin);
         $this->assertNull(session(Impersonation::SESSION_KEY));
@@ -252,5 +301,11 @@ class ImpersonationTest extends TestCase
         $staff->assignRole('manager');
 
         return [$admin, $staff];
+    }
+
+    private function useDistinctPasswords(User $admin, User $staff): void
+    {
+        $admin->forceFill(['password' => 'admin-secret-1'])->save();
+        $staff->forceFill(['password' => 'staff-secret-2'])->save();
     }
 }

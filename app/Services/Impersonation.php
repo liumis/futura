@@ -99,6 +99,7 @@ class Impersonation
         session()->put(self::SESSION_KEY, $adminId);
         Auth::login($target);
         session()->regenerate();
+        self::syncSessionPasswordHash();
 
         ActivityLogger::log(
             ActivityLogEvent::AuthImpersonationStarted,
@@ -147,6 +148,7 @@ class Impersonation
         session()->forget(self::SESSION_KEY);
         Auth::login($admin);
         session()->regenerate();
+        self::syncSessionPasswordHash();
 
         return $admin;
     }
@@ -219,6 +221,28 @@ class Impersonation
             ->values();
 
         return $named->count() === 1 ? $named->first() : null;
+    }
+
+    /**
+     * Livewire impersonation does not run Filament AuthenticateSession, so the
+     * next panel request would see the previous user's password hash and log out.
+     */
+    private static function syncSessionPasswordHash(): void
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $passwordHash = $user->getAuthPassword();
+
+        try {
+            $passwordHash = Auth::guard()->hashPasswordForCookie($passwordHash);
+        } catch (\BadMethodCallException) {
+        }
+
+        session()->put('password_hash_'.Auth::getDefaultDriver(), $passwordHash);
     }
 
     private static function canOpenAdminPanel(User $target): bool
