@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Documents\Pages;
 
 use App\Enums\DocumentSignatureMark;
+use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
@@ -84,6 +85,8 @@ class CreateDocument extends CreateRecord
 
         $data['user_uploaded_id'] = auth()->id();
         $data['flag_approved'] = false;
+        $data['status'] = filled($data['status'] ?? null) ? $data['status'] : 'new';
+        $data['status_changed_at'] = filled($data['status_changed_at'] ?? null) ? $data['status_changed_at'] : now();
 
         $mark = DocumentSignatureMark::tryFrom((string) ($data['signature_mark'] ?? ''));
         if (! $mark instanceof DocumentSignatureMark || $mark === DocumentSignatureMark::Awaiting) {
@@ -164,6 +167,7 @@ class CreateDocument extends CreateRecord
                 DocumentApprovalForm::SIGNER_IDS => [],
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
+            $this->applyCreatedRegistryStatus();
 
             return;
         }
@@ -185,6 +189,7 @@ class CreateDocument extends CreateRecord
                 DocumentApprovalForm::SIGNER_IDS => [],
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
+            $this->applyCreatedRegistryStatus();
 
             return;
         }
@@ -208,11 +213,49 @@ class CreateDocument extends CreateRecord
             }
         }
 
+        $this->applyCreatedRegistryStatus();
+
         $this->pendingWorkflow = [
             DocumentApprovalForm::APPROVER_IDS => [],
             DocumentApprovalForm::SIGNER_IDS => [],
             DocumentApprovalForm::EXTERNAL_INVITEES => [],
         ];
+    }
+
+    private function applyCreatedRegistryStatus(): void
+    {
+        if (! $this->record instanceof Document) {
+            return;
+        }
+
+        $document = $this->record->fresh() ?? $this->record;
+        $status = $document->registryStatus();
+
+        if ($document->isApproved() && in_array($status, [DocumentStatus::New, DocumentStatus::Approved], true)) {
+            $this->record = $document;
+
+            return;
+        }
+
+        if ($status === DocumentStatus::New && ! $document->isApproved()) {
+            return;
+        }
+
+        try {
+            $this->record = DocumentResource::changeRegistryStatus(
+                $document,
+                $status,
+                $document->status_changed_at,
+                $document->approving_persons,
+            );
+        } catch (\Throwable $exception) {
+            Notification::make()
+                ->title('Could not change status')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+            $this->record->refresh();
+        }
     }
 
     protected function getCreatedNotificationTitle(): ?string

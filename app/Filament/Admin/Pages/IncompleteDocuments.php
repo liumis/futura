@@ -2,13 +2,14 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
-use App\Filament\Admin\Resources\Documents\DocumentCloneAction;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\User;
+use Filament\Notifications\Notification;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -93,8 +94,32 @@ class IncompleteDocuments extends Page implements HasTable
                     ->sortable()
                     ->searchable(),
 
+                Tables\Columns\SelectColumn::make('registry_status')
+                    ->label('Registry status')
+                    ->options(DocumentStatus::options())
+                    ->selectablePlaceholder(false)
+                    ->getStateUsing(fn (Document $record): string => $record->registryStatus()->value)
+                    ->updateStateUsing(function (Document $record, mixed $state): string {
+                        $status = DocumentStatus::tryFrom((string) $state) ?? DocumentStatus::New;
+
+                        try {
+                            DocumentResource::changeRegistryStatus($record, $status);
+                        } catch (\Throwable $exception) {
+                            Notification::make()
+                                ->title('Could not change status')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return $record->fresh()?->registryStatus()->value
+                                ?? $record->registryStatus()->value;
+                        }
+
+                        return $record->fresh()?->registryStatus()->value ?? $status->value;
+                    }),
+
                 Tables\Columns\TextColumn::make('status')
-                    ->label('Status')
+                    ->label('Workflow')
                     ->badge()
                     ->color(fn (Document $record): string => $record->pendingApproverLabels() !== [] ? 'warning' : 'gray')
                     ->getStateUsing(fn (Document $record): string => $record->statusLabel())
@@ -343,8 +368,6 @@ class IncompleteDocuments extends Page implements HasTable
                     }),
 
                 DocumentSignAction::make(),
-
-                DocumentCloneAction::make(),
 
                 EditAction::make()
                     ->url(fn (Document $record): string => DocumentResource::getUrl('edit', ['record' => $record])),

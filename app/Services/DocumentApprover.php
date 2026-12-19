@@ -59,6 +59,8 @@ class DocumentApprover
             'file_path' => null,
         ]);
 
+        DocumentStatusService::syncApproved($document->fresh(['approvedBy']) ?? $document);
+
         return $document->fresh(['uploadedBy', 'approvedBy', 'documentType']);
     }
 

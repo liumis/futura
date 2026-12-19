@@ -3,16 +3,17 @@
 namespace App\Filament\Admin\Resources\Documents\Pages;
 
 use App\Enums\DocumentSignatureMark;
+use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
-use App\Filament\Admin\Resources\Documents\DocumentCloneAction;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Support\DocumentConfirmationActions;
 use App\Models\Document;
+use App\Models\User;
 use App\Services\DocumentConfirmationService;
 use App\Services\DocumentTypeRequiredPeopleApplier;
 use Filament\Actions\Action;
@@ -54,6 +55,12 @@ class EditDocument extends EditRecord
 
     protected bool $approvedDuringSave = false;
 
+    protected ?DocumentStatus $pendingRegistryStatus = null;
+
+    protected mixed $pendingStatusChangedAt = null;
+
+    protected ?string $pendingApprovingPersons = null;
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -89,13 +96,34 @@ class EditDocument extends EditRecord
                 $this->halt();
             }
 
-            $dates = array_intersect_key($data, array_flip(['document_date', 'uploaded_on', 'signature_mark']));
-            if ($dates !== []) {
-                $this->record->update($dates);
+            $dates = array_intersect_key($data, array_flip([
+                'document_date',
+                'uploaded_on',
+                'signature_mark',
+                'status',
+                'status_changed_at',
+                'approving_persons',
+            ]));
+            if ($dates !== [] && $this->record instanceof Document) {
+                $status = DocumentStatus::tryFrom((string) ($dates['status'] ?? $this->record->registryStatus()->value));
+                unset($dates['status'], $dates['status_changed_at'], $dates['approving_persons']);
+                if ($dates !== []) {
+                    $this->record->update($dates);
+                }
+                if ($status instanceof DocumentStatus) {
+                    $fresh = $this->record->fresh();
+                    DocumentResource::changeRegistryStatus(
+                        $fresh instanceof Document ? $fresh : $this->record,
+                        $status,
+                        $data['status_changed_at'] ?? null,
+                        array_key_exists('approving_persons', $data) ? (string) $data['approving_persons'] : null,
+                    );
+                    $this->record->refresh();
+                }
             }
 
             Notification::make()
-                ->title('Document dates saved')
+                ->title('Document status saved')
                 ->success()
                 ->send();
 
@@ -137,6 +165,13 @@ class EditDocument extends EditRecord
         }
 
         unset($data['file_path']);
+
+        $this->pendingRegistryStatus = DocumentStatus::tryFrom((string) ($data['status'] ?? ''))
+            ?? ($this->record instanceof Document ? $this->record->registryStatus() : DocumentStatus::New);
+        $this->pendingStatusChangedAt = $data['status_changed_at'] ?? null;
+        $this->pendingApprovingPersons = array_key_exists('approving_persons', $data)
+            ? (string) $data['approving_persons']
+            : null;
 
         return $data;
     }
@@ -191,6 +226,7 @@ class EditDocument extends EditRecord
                 DocumentApprovalForm::SIGNER_IDS => [],
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
+            $this->applyPendingRegistryStatus();
             $this->fillForm();
 
             return;
@@ -216,6 +252,7 @@ class EditDocument extends EditRecord
                 DocumentApprovalForm::SIGNER_IDS => [],
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
+            $this->applyPendingRegistryStatus();
             $this->fillForm();
 
             return;
@@ -243,11 +280,55 @@ class EditDocument extends EditRecord
             $this->fillForm();
         }
 
+        $this->applyPendingRegistryStatus();
+
         $this->pendingWorkflow = [
             DocumentApprovalForm::APPROVER_IDS => [],
             DocumentApprovalForm::SIGNER_IDS => [],
             DocumentApprovalForm::EXTERNAL_INVITEES => [],
         ];
+    }
+
+    private function applyPendingRegistryStatus(): void
+    {
+        if (! $this->record instanceof Document || ! $this->pendingRegistryStatus instanceof DocumentStatus) {
+            return;
+        }
+
+        $status = $this->pendingRegistryStatus;
+        $this->pendingRegistryStatus = null;
+
+        if ($this->approvedDuringSave && in_array($status, [DocumentStatus::New, DocumentStatus::Approved], true)) {
+            $this->record->refresh();
+
+            return;
+        }
+
+        $document = $this->record->fresh() ?? $this->record;
+        if ($document->isApproved() && ! $status->locksDocument()) {
+            $actor = auth()->user();
+            if (! ($actor instanceof User && $actor->isAdmin())) {
+                $this->record = $document;
+
+                return;
+            }
+        }
+
+        try {
+            $this->record = DocumentResource::changeRegistryStatus(
+                $this->record->fresh() ?? $this->record,
+                $status,
+                $this->pendingStatusChangedAt,
+                $this->pendingApprovingPersons,
+            );
+        } catch (\Throwable $exception) {
+            Notification::make()
+                ->title('Could not change status')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+            $this->record->refresh();
+        }
     }
 
     public function saveAndApprove(): void
@@ -382,9 +463,6 @@ class EditDocument extends EditRecord
                 ->visible(fn (): bool => ! ($this->record?->trashed() ?? true)),
 
             $this->previewGeneratedPdfAction(),
-
-            DocumentCloneAction::make()
-                ->record($this->getRecord()),
 
             Action::make('deletePermanently')
                 ->label('Delete')

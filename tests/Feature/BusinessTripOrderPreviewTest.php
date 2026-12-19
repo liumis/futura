@@ -61,7 +61,7 @@ class BusinessTripOrderPreviewTest extends TestCase
         $url = route('business-trip-requests.order', $trip);
 
         Livewire::test(ListBusinessTripRequests::class)
-            ->assertSee('View')
+            ->assertSee('Order')
             ->assertSee($url);
 
         $response = $this->get($url);

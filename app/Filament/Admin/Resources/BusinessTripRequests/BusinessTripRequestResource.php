@@ -370,46 +370,36 @@ class BusinessTripRequestResource extends Resource
                 Tables\Columns\TextColumn::make('employee.fullName')
                     ->label('Employee')
                     ->getStateUsing(fn (BusinessTripRequest $record): string => $record->employee?->fullName() ?? '—')
-                    ->searchable(['employee.name', 'employee.surname'])
-                    ->sortable(['employee.surname', 'employee.name']),
-
-                Tables\Columns\TextColumn::make('country_name')
-                    ->label('Country')
-                    ->searchable()
-                    ->sortable(),
+                    ->description(fn (BusinessTripRequest $record): ?string => filled($record->country_name) ? (string) $record->country_name : null)
+                    ->searchable(['employee.name', 'employee.surname', 'country_name'])
+                    ->sortable(['employee.surname', 'employee.name'])
+                    ->wrap(),
 
                 Tables\Columns\TextColumn::make('date_from')
-                    ->label('From')
-                    ->date()
-                    ->sortable(),
+                    ->label('Trip')
+                    ->formatStateUsing(function (mixed $state, BusinessTripRequest $record): string {
+                        $from = self::tripDateLabel($record->date_from);
+                        $to = self::tripDateLabel($record->date_to);
 
-                Tables\Columns\TextColumn::make('date_to')
-                    ->label('To')
-                    ->date()
-                    ->sortable(),
-
-                Tables\Columns\TextColumn::make('calendar_days')
-                    ->label('Days')
-                    ->sortable(),
-
-                Tables\Columns\TextColumn::make('amount')
-                    ->label('Gross')
-                    ->money(Money::currency())
-                    ->sortable(),
-
-                Tables\Columns\TextColumn::make('gpm_amount')
-                    ->label('GPM')
-                    ->money(Money::currency())
+                        return $from === $to ? $from : $from.' – '.$to;
+                    })
+                    ->description(fn (BusinessTripRequest $record): string => ((int) $record->calendar_days).' d')
                     ->sortable()
-                    ->toggleable(),
+                    ->extraCellAttributes(['class' => 'ss-trip-dates-cell']),
 
                 Tables\Columns\TextColumn::make('payable_amount')
-                    ->label('Payable')
+                    ->label('Amounts')
                     ->money(Money::currency())
-                    ->sortable(),
+                    ->description(fn (BusinessTripRequest $record): string => 'Gross '.Money::format($record->amount).' · GPM '.Money::format($record->gpm_amount).' · Total '.Money::format($record->expectedTotal()))
+                    ->sortable()
+                    ->wrap()
+                    ->extraCellAttributes(['class' => 'ss-trip-amounts-cell'])
+                    ->extraHeaderAttributes(['class' => 'ss-trip-amounts-cell']),
 
                 Tables\Columns\TextInputColumn::make('expenses_amount')
                     ->label('Expenses')
+                    ->extraCellAttributes(['class' => 'ss-trip-expenses-cell'])
+                    ->extraHeaderAttributes(['class' => 'ss-trip-expenses-cell'])
                     ->type('number')
                     ->inputMode('decimal')
                     ->step(0.01)
@@ -423,71 +413,24 @@ class BusinessTripRequestResource extends Resource
                     })
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('expected_total')
-                    ->label('Total')
-                    ->getStateUsing(fn (BusinessTripRequest $record): float => $record->expectedTotal())
-                    ->money(Money::currency())
-                    ->toggleable(),
-
                 Tables\Columns\TextColumn::make('documents')
                     ->label('Documents')
                     ->html()
-                    ->getStateUsing(function (BusinessTripRequest $record): string {
-                        $record->loadMissing('documents');
-
-                        if ($record->documents->isEmpty()) {
-                            return '—';
-                        }
-
-                        $links = $record->documents->flatMap(function (Document $document): array {
-                            $fileLinks = $document->attachedFileLinks();
-                            if ($fileLinks === []) {
-                                $url = $document->displayFileUrl() ?: $document->sharepoint_web_url;
-                                if (! filled($url)) {
-                                    return [];
-                                }
-
-                                return [[
-                                    'name' => $document->name ?: 'Document',
-                                    'url' => (string) $url,
-                                ]];
-                            }
-
-                            return collect($fileLinks)
-                                ->filter(fn (array $file): bool => filled($file['url'] ?? null))
-                                ->map(fn (array $file): array => [
-                                    'name' => (string) ($file['name'] ?? $document->name ?: 'Document'),
-                                    'url' => (string) $file['url'],
-                                ])
-                                ->all();
-                        });
-
-                        if ($links->isEmpty()) {
-                            return '—';
-                        }
-
-                        return $links
-                            ->map(function (array $file): string {
-                                $label = e(Str::limit((string) $file['name'], 42));
-
-                                return '<a href="'.e($file['url']).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline dark:text-primary-400" title="'.e($file['name']).'">'.$label.'</a>';
-                            })
-                            ->implode('<br>');
-                    })
-                    ->placeholder('—'),
-
-                Tables\Columns\TextColumn::make('order_pdf')
-                    ->label('Order')
-                    ->state('View')
-                    ->url(fn (BusinessTripRequest $record): string => route('business-trip-requests.order', $record))
-                    ->openUrlInNewTab()
-                    ->color('primary'),
+                    ->wrap()
+                    ->getStateUsing(fn (BusinessTripRequest $record): string => self::documentsColumnHtml($record))
+                    ->placeholder('—')
+                    ->extraCellAttributes(['class' => 'ss-trip-docs-cell'])
+                    ->extraHeaderAttributes(['class' => 'ss-trip-docs-cell']),
 
                 Tables\Columns\TextColumn::make('status')
+                    ->label('Status')
                     ->badge()
                     ->formatStateUsing(fn (BusinessTripRequestStatus|string|null $state): string => $state instanceof BusinessTripRequestStatus
                         ? $state->label()
                         : (BusinessTripRequestStatus::tryFrom((string) $state)?->label() ?? (string) $state))
+                    ->description(fn (BusinessTripRequest $record): string => $record->payment_status instanceof BusinessTripPaymentStatus
+                        ? $record->payment_status->label()
+                        : (BusinessTripPaymentStatus::tryFrom((string) $record->payment_status)?->label() ?? (string) $record->payment_status))
                     ->color(fn (BusinessTripRequestStatus|string|null $state): string => match ($state instanceof BusinessTripRequestStatus ? $state : BusinessTripRequestStatus::tryFrom((string) $state)) {
                         BusinessTripRequestStatus::Confirmed => 'success',
                         BusinessTripRequestStatus::Canceled => 'danger',
@@ -497,18 +440,6 @@ class BusinessTripRequestResource extends Resource
                         $user = $record->confirmedBy;
 
                         return ConfirmationTooltip::text($user instanceof User ? $user : null, $record->confirmed_at);
-                    }),
-
-                Tables\Columns\TextColumn::make('payment_status')
-                    ->label('Payment')
-                    ->badge()
-                    ->formatStateUsing(fn (BusinessTripPaymentStatus|string|null $state): string => $state instanceof BusinessTripPaymentStatus
-                        ? $state->label()
-                        : (BusinessTripPaymentStatus::tryFrom((string) $state)?->label() ?? (string) $state))
-                    ->color(fn (BusinessTripPaymentStatus|string|null $state): string => match ($state instanceof BusinessTripPaymentStatus ? $state : BusinessTripPaymentStatus::tryFrom((string) $state)) {
-                        BusinessTripPaymentStatus::Paid => 'success',
-                        BusinessTripPaymentStatus::Partly => 'warning',
-                        default => 'gray',
                     }),
             ])
             ->defaultSort('date_from', 'desc')
@@ -543,12 +474,16 @@ class BusinessTripRequestResource extends Resource
                         $record->date_from,
                     ))
                     ->visible(fn (): bool => AbsenceCalendar::canAccess()),
-                EditAction::make(),
+                EditAction::make()
+                    ->iconButton()
+                    ->tooltip('Edit'),
                 Action::make('documents')
                     ->label('Documents')
                     ->icon('heroicon-o-paper-clip')
+                    ->iconButton()
+                    ->tooltip('Documents')
                     ->color('gray')
-                    ->modalHeading(fn (BusinessTripRequest $record): string => 'Documents — '.$record->employee?->fullName().' ('.$record->date_from?->format('Y-m-d').')')
+                    ->modalHeading(fn (BusinessTripRequest $record): string => 'Documents — '.$record->employee?->fullName().' ('.self::tripDateLabel($record->date_from).')')
                     ->modalSubmitActionLabel('Upload additional')
                     ->schema(fn (BusinessTripRequest $record): array => [
                         Forms\Components\Placeholder::make('sharepoint_files')
@@ -635,6 +570,7 @@ class BusinessTripRequestResource extends Resource
                 Action::make('fillExpenses')
                     ->label('Fill expenses')
                     ->icon('heroicon-o-calculator')
+                    ->iconButton()
                     ->color('gray')
                     ->tooltip('Read “Other expenses total” from attached expense-report PDFs')
                     ->action(function (BusinessTripRequest $record): void {
@@ -652,6 +588,8 @@ class BusinessTripRequestResource extends Resource
                 Action::make('confirm')
                     ->label('Confirm')
                     ->icon('heroicon-o-check')
+                    ->iconButton()
+                    ->tooltip('Confirm')
                     ->color('success')
                     ->requiresConfirmation()
                     ->visible(fn (BusinessTripRequest $record): bool => $record->canConfirm())
@@ -661,6 +599,8 @@ class BusinessTripRequestResource extends Resource
                 Action::make('sepa')
                     ->label('SEPA payment')
                     ->icon('heroicon-o-banknotes')
+                    ->iconButton()
+                    ->tooltip('SEPA payment')
                     ->color('primary')
                     ->requiresConfirmation()
                     ->modalHeading('Generate SEPA payment?')
@@ -925,5 +865,68 @@ class BusinessTripRequestResource extends Resource
             'create' => Pages\CreateBusinessTripRequest::route('/create'),
             'edit' => Pages\EditBusinessTripRequest::route('/{record}/edit'),
         ];
+    }
+
+    private static function tripDateLabel(mixed $value): string
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+
+        $raw = trim((string) $value);
+
+        return $raw !== '' ? substr($raw, 0, 10) : '—';
+    }
+
+    private static function documentsColumnHtml(BusinessTripRequest $record): string
+    {
+        $record->loadMissing('documents');
+        $orderLink = '<a href="'.e(route('business-trip-requests.order', $record)).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline dark:text-primary-400">Order</a>';
+
+        if ($record->documents->isEmpty()) {
+            return $orderLink;
+        }
+
+        $links = $record->documents->flatMap(function (Document $document): array {
+            $fileLinks = $document->attachedFileLinks();
+            if ($fileLinks === []) {
+                $url = $document->displayFileUrl() ?: $document->sharepoint_web_url;
+                if (! filled($url)) {
+                    return [];
+                }
+
+                return [[
+                    'name' => $document->name ?: 'Document',
+                    'url' => (string) $url,
+                ]];
+            }
+
+            return collect($fileLinks)
+                ->filter(fn (array $file): bool => filled($file['url'] ?? null))
+                ->map(fn (array $file): array => [
+                    'name' => (string) ($file['name'] ?? $document->name ?: 'Document'),
+                    'url' => (string) $file['url'],
+                ])
+                ->all();
+        });
+
+        if ($links->isEmpty()) {
+            return $orderLink;
+        }
+
+        $visible = $links->take(2)
+            ->map(function (array $file): string {
+                $label = e(Str::limit((string) $file['name'], 22));
+
+                return '<a href="'.e($file['url']).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:underline dark:text-primary-400" title="'.e($file['name']).'">'.$label.'</a>';
+            })
+            ->implode('<br>');
+
+        $hiddenCount = $links->count() - 2;
+        if ($hiddenCount > 0) {
+            $visible .= '<br><span class="text-gray-500">+'.$hiddenCount.' more</span>';
+        }
+
+        return $visible.'<br>'.$orderLink;
     }
 }

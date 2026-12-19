@@ -599,46 +599,51 @@ class LeaveRequestResource extends Resource
             ])
             ->defaultSort('date_from', 'desc')
             ->filters([
-                Tables\Filters\Filter::make('date_range')
-                    ->label('Date range')
+                Tables\Filters\Filter::make('from')
                     ->schema([
                         Forms\Components\DatePicker::make('from')
                             ->label('From')
-                            ->native(false),
-                        Forms\Components\DatePicker::make('until')
-                            ->label('To')
                             ->native(false),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         $from = filled($data['from'] ?? null)
                             ? Carbon::parse((string) $data['from'])->toDateString()
                             : null;
+
+                        return $query->when(
+                            $from !== null,
+                            fn (Builder $q): Builder => $q->whereDate('date_to', '>=', $from),
+                        );
+                    })
+                    ->indicateUsing(function (array $data): array {
+                        if (! filled($data['from'] ?? null)) {
+                            return [];
+                        }
+
+                        return ['From '.Carbon::parse((string) $data['from'])->toDateString()];
+                    }),
+                Tables\Filters\Filter::make('until')
+                    ->schema([
+                        Forms\Components\DatePicker::make('until')
+                            ->label('To')
+                            ->native(false),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
                         $until = filled($data['until'] ?? null)
                             ? Carbon::parse((string) $data['until'])->toDateString()
                             : null;
 
-                        return $query
-                            ->when(
-                                $from !== null,
-                                fn (Builder $q): Builder => $q->whereDate('date_to', '>=', $from),
-                            )
-                            ->when(
-                                $until !== null,
-                                fn (Builder $q): Builder => $q->whereDate('date_from', '<=', $until),
-                            );
+                        return $query->when(
+                            $until !== null,
+                            fn (Builder $q): Builder => $q->whereDate('date_from', '<=', $until),
+                        );
                     })
                     ->indicateUsing(function (array $data): array {
-                        $indicators = [];
-
-                        if (filled($data['from'] ?? null)) {
-                            $indicators[] = 'From '.Carbon::parse((string) $data['from'])->toDateString();
+                        if (! filled($data['until'] ?? null)) {
+                            return [];
                         }
 
-                        if (filled($data['until'] ?? null)) {
-                            $indicators[] = 'To '.Carbon::parse((string) $data['until'])->toDateString();
-                        }
-
-                        return $indicators;
+                        return ['To '.Carbon::parse((string) $data['until'])->toDateString()];
                     }),
                 Tables\Filters\SelectFilter::make('leave_request_type_id')
                     ->label('Type')
@@ -669,7 +674,7 @@ class LeaveRequestResource extends Resource
                     ->options(LeaveRequestStatus::options()),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)
-            ->filtersFormColumns(4)
+            ->filtersFormColumns(3)
             ->deferFilters(false)
             ->recordActions([
                 Action::make('viewCalendar')

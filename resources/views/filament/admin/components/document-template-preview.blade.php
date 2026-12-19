@@ -14,7 +14,7 @@
     <div class="flex flex-wrap gap-2">
         @foreach ($sampleVars as $key => $value)
             <span class="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                <code class="font-mono">{{ '{{'.$key.'}}' }}</code>
+                <code class="font-mono">{{ '{'.'{'.$key.'}'.'}' }}</code>
                 <span class="text-gray-400">→</span>
                 <span>{{ $value }}</span>
             </span>

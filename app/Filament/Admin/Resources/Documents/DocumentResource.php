@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Documents;
 
 use App\Enums\DocumentConfirmationAudience;
 use App\Enums\DocumentSignatureMark;
+use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Support\DokobitSigningUi;
 use App\Models\Document;
@@ -11,6 +12,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\DividendPaymentReportApprover;
 use App\Services\DocumentApprover;
+use App\Services\DocumentStatusService;
 use App\Services\DocumentDokobitSigner;
 use App\Services\DocumentWorkflow;
 use App\Services\EmployeeContractSigner;
@@ -19,6 +21,7 @@ use App\Services\SharepointDocumentUploader;
 use App\Support\UploadLimits;
 use BackedEnum;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -94,6 +97,29 @@ class DocumentResource extends Resource
                     ->native(false)
                     ->placeholder('Awaiting e-signature')
                     ->helperText('Unsigned, signed on paper, or signed electronically.')
+                    ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
+
+                Forms\Components\Select::make('status')
+                    ->label('Status')
+                    ->options(DocumentStatus::options())
+                    ->default(DocumentStatus::New->value)
+                    ->required()
+                    ->native(false)
+                    ->helperText('New, approved in or outside the system, signed, paper signed, no approval needed, or cancelled.')
+                    ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
+
+                Forms\Components\DateTimePicker::make('status_changed_at')
+                    ->label('Status date')
+                    ->native(false)
+                    ->seconds(false)
+                    ->displayFormat('Y-m-d H:i')
+                    ->helperText('Date of the latest status change.')
+                    ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
+
+                Forms\Components\TextInput::make('approving_persons')
+                    ->label('Approving persons')
+                    ->maxLength(500)
+                    ->helperText('People who approved or signed. Leave blank to use the workflow names.')
                     ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
 
                 DatePicker::make('valid_to')
@@ -427,6 +453,60 @@ class DocumentResource extends Resource
                     ->searchable()
                     ->wrap(),
 
+                Tables\Columns\SelectColumn::make('status')
+                    ->label('Status')
+                    ->options(DocumentStatus::options())
+                    ->selectablePlaceholder(false)
+                    ->native(false)
+                    ->sortable()
+                    ->getStateUsing(fn (Document $record): string => $record->registryStatus()->value)
+                    ->disabled(fn (Document $record): bool => $record->trashed()
+                        || ($record->isLocked() && ! self::userCanEditDocumentDates()))
+                    ->extraAttributes(['class' => 'min-w-[11rem]'])
+                    ->updateStateUsing(function (Document $record, mixed $state): string {
+                        $status = DocumentStatus::tryFrom((string) $state) ?? DocumentStatus::New;
+
+                        try {
+                            static::changeRegistryStatus($record, $status);
+                        } catch (\Throwable $exception) {
+                            Notification::make()
+                                ->title('Could not change status')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return $record->fresh()?->registryStatus()->value
+                                ?? $record->registryStatus()->value;
+                        }
+
+                        return $record->fresh()?->registryStatus()->value ?? $status->value;
+                    }),
+
+                Tables\Columns\TextColumn::make('status_changed_at')
+                    ->label('Status date')
+                    ->date('Y-m-d')
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(),
+
+                Tables\Columns\TextInputColumn::make('approving_persons')
+                    ->label('Approving persons')
+                    ->placeholder('—')
+                    ->getStateUsing(fn (Document $record): string => $record->approvingPersonsLabel())
+                    ->disabled(fn (Document $record): bool => $record->trashed()
+                        || ($record->isLocked() && ! self::userCanEditDocumentDates()))
+                    ->rules(['nullable', 'string', 'max:500'])
+                    ->updateStateUsing(function (Document $record, mixed $state): string {
+                        $persons = trim((string) $state);
+                        $record->forceFill([
+                            'approving_persons' => $persons !== '' ? $persons : null,
+                        ])->save();
+
+                        return $record->approvingPersonsLabel();
+                    })
+                    ->extraAttributes(['class' => 'min-w-[9rem] max-w-[12rem]'])
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('project.name')
                     ->label('Project')
                     ->formatStateUsing(fn (Document $record): string => $record->project?->label() ?: '—')
@@ -455,7 +535,7 @@ class DocumentResource extends Resource
                         });
                     })
                     ->sortable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\ViewColumn::make('attached_files_display')
                     ->label('Files')
@@ -474,6 +554,7 @@ class DocumentResource extends Resource
 
                 Tables\Columns\TextColumn::make('approver_full_name')
                     ->label('Approved')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->getStateUsing(function (Document $record): string {
                         $labels = $record->approvalColumnLabels();
 
@@ -505,6 +586,7 @@ class DocumentResource extends Resource
 
                 Tables\Columns\TextColumn::make('signed_summary')
                     ->label('Signed')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->getStateUsing(function (Document $record): string {
                         $labels = $record->signedColumnLabels();
 
@@ -531,6 +613,11 @@ class DocumentResource extends Resource
                     ->getOptionLabelFromRecordUsing(fn (Project $record): string => $record->label())
                     ->searchable(['name', 'code'])
                     ->preload()
+                    ->native(false),
+
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options(DocumentStatus::options())
                     ->native(false),
 
                 Tables\Filters\TernaryFilter::make('flag_approved')
@@ -593,33 +680,6 @@ class DocumentResource extends Resource
             ->recordActionsColumnLabel('Actions')
             ->recordActionsAlignment('start')
             ->recordActions([
-                Action::make('approve')
-                    ->label('Approve')
-                    ->icon('heroicon-o-check-badge')
-                    ->iconButton()
-                    ->tooltip('Approve')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve document')
-                    ->modalDescription(fn (Document $record): string => $record->currentUserHasPendingApproval()
-                        || $record->hasDocumentApprovers()
-                        ? 'Confirm your approval for "'.$record->name.'"? Other pending approvals/signatures may still be required.'
-                        : 'Approve and lock "'.$record->name.'"? This will store approval metadata and prevent further edits.')
-                    ->modalSubmitActionLabel('Approve')
-                    ->visible(fn (Document $record): bool => ! $record->trashed())
-                    ->disabled(fn (Document $record): bool => ! $record->currentUserCanApprove())
-                    ->action(function (Document $record): void {
-                        if ($record->paymentReport !== null) {
-                            static::confirmPaymentReportDocument($record);
-                        } elseif ($record->dividendPaymentReport !== null) {
-                            static::confirmDividendPaymentReportDocument($record);
-                        } elseif ($record->currentUserHasPendingApproval() || $record->hasDocumentApprovers()) {
-                            static::confirmOrJoinDocumentApproval($record);
-                        } else {
-                            static::approveDocument($record);
-                        }
-                    }),
-
                 Action::make('sign')
                     ->label('Sign')
                     ->icon('heroicon-o-finger-print')
@@ -645,10 +705,6 @@ class DocumentResource extends Resource
                         : 'Open Dokobit')
                     ->visible(fn (Document $record): bool => ! $record->trashed() && auth()->user() instanceof User)
                     ->disabled(fn (Document $record): bool => ! DocumentSignAction::canUse($record)),
-
-                DocumentCloneAction::make()
-                    ->iconButton()
-                    ->tooltip('Clone'),
 
                 EditAction::make()
                     ->iconButton()
@@ -735,6 +791,53 @@ class DocumentResource extends Resource
             $get('document_date') ?? $record?->document_date,
             $get('name') ?? $record?->name,
             $fileCount,
+        );
+    }
+
+    public static function changeRegistryStatus(
+        Document $record,
+        DocumentStatus $status,
+        mixed $changedAt = null,
+        ?string $approvingPersons = null,
+    ): Document {
+        $previous = $record->registryStatus();
+
+        if ($status === DocumentStatus::Approved && ! $record->isApproved()) {
+            $ok = false;
+
+            if ($record->paymentReport !== null) {
+                $ok = static::confirmPaymentReportDocument($record);
+            } elseif ($record->dividendPaymentReport !== null) {
+                $ok = static::confirmDividendPaymentReportDocument($record);
+            } elseif ($record->currentUserHasPendingApproval() || $record->hasDocumentApprovers()) {
+                $ok = static::confirmOrJoinDocumentApproval($record);
+            } else {
+                $ok = static::approveDocument($record, notify: false);
+            }
+
+            $record->refresh();
+
+            if (! $ok) {
+                throw new \RuntimeException('Approval was not completed.');
+            }
+
+            if (! $record->isApproved()) {
+                if ($record->registryStatus() !== $previous) {
+                    $record->forceFill(['status' => $previous->value])->save();
+                }
+
+                return $record->fresh() ?? $record;
+            }
+        }
+
+        $at = filled($changedAt) ? Carbon::parse($changedAt) : now();
+
+        return DocumentStatusService::apply(
+            $record,
+            $status,
+            $at,
+            $approvingPersons ?? $record->approving_persons,
+            auth()->user() instanceof User ? auth()->user() : null,
         );
     }
 

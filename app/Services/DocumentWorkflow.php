@@ -92,6 +92,7 @@ class DocumentWorkflow
             }
 
             $document->update($payload);
+            DocumentStatusService::syncApproved($document->fresh(['approvedBy']) ?? $document);
         });
 
         return $document->fresh(['documentSigning.signers', 'approvedBy']);
@@ -343,6 +344,8 @@ class DocumentWorkflow
                 'confirmed_user_agent' => $document->confirmed_user_agent
                     ?: substr((string) request()->userAgent(), 0, 500),
             ]);
+
+            DocumentStatusService::syncApproved($document->fresh(['approvedBy']) ?? $document);
 
             return $document->fresh(['approvers', 'documentSigning', 'approvedBy']);
         }

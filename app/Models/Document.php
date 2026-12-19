@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DocumentConfirmationAudience;
 use App\Enums\DocumentSignatureMark;
+use App\Enums\DocumentStatus;
 use App\Enums\DocumentSigningStatus;
 use App\Enums\EmployeeContractSigningStatus;
 use App\Services\DocumentBinaryStore;
@@ -62,6 +63,9 @@ class Document extends Model
         'document_date',
         'uploaded_on',
         'signature_mark',
+        'status',
+        'status_changed_at',
+        'approving_persons',
         'valid_to',
         'confirmation_audience',
         'name',
@@ -95,6 +99,8 @@ class Document extends Model
             'confirmation_audience' => DocumentConfirmationAudience::class,
             'flag_approved' => 'boolean',
             'approval_date' => 'datetime',
+            'status' => DocumentStatus::class,
+            'status_changed_at' => 'datetime',
             'sharepoint_files' => 'array',
             'deleted_at' => 'datetime',
         ];
@@ -553,7 +559,37 @@ class Document extends Model
      */
     public function scopeIncomplete(Builder $query): Builder
     {
-        return $query->where('flag_approved', false);
+        return $query
+            ->where('flag_approved', false)
+            ->where(function (Builder $status): void {
+                $status
+                    ->whereNull('status')
+                    ->orWhereNotIn('status', [
+                        DocumentStatus::NotNeeded->value,
+                        DocumentStatus::Cancelled->value,
+                        DocumentStatus::Approved->value,
+                        DocumentStatus::ApprovedOutside->value,
+                    ]);
+            });
+    }
+
+    public function registryStatus(): DocumentStatus
+    {
+        return $this->status instanceof DocumentStatus
+            ? $this->status
+            : (DocumentStatus::tryFrom((string) $this->status) ?? DocumentStatus::New);
+    }
+
+    public function approvingPersonsLabel(): string
+    {
+        $stored = trim((string) $this->approving_persons);
+        if ($stored !== '') {
+            return $stored;
+        }
+
+        $labels = $this->approvalColumnLabels();
+
+        return $labels !== [] ? implode(', ', $labels) : '';
     }
 
     public function statusLabel(): string

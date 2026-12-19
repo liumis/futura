@@ -5019,6 +5019,107 @@ span.ss-cell-edit.ss-cell-edit--armed {
     background-color: rgb(249 250 251);
 }
 
+/* Business trip list: grouped columns should fit without sideways scrolling. */
+.fi-resource-business-trip-requests .fi-ta-content-ctn {
+    overflow-x: auto;
+}
+
+.fi-resource-business-trip-requests .fi-ta-table {
+    width: 100%;
+    table-layout: auto;
+}
+
+.fi-resource-business-trip-requests .fi-ta-text,
+.fi-resource-business-trip-requests .fi-ta-cell {
+    white-space: normal;
+}
+
+.fi-resource-business-trip-requests .ss-trip-amounts-cell .fi-ta-text-description {
+    white-space: normal;
+    line-height: 1.25;
+}
+
+.fi-resource-business-trip-requests .ss-trip-expenses-cell,
+.fi-resource-business-trip-requests .fi-ta-cell-expenses-amount {
+    width: 6.75rem;
+}
+
+.fi-resource-business-trip-requests .fi-ta-text-input {
+    min-width: 6.25rem;
+    width: 6.25rem;
+}
+
+.fi-resource-business-trip-requests .fi-ta-text-input .fi-input-wrp,
+.fi-resource-business-trip-requests .fi-ta-text-input input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.fi-resource-business-trip-requests .ss-trip-dates-cell,
+.fi-resource-business-trip-requests .ss-trip-dates-cell .fi-ta-text {
+    white-space: nowrap;
+}
+
+.fi-resource-business-trip-requests .ss-trip-docs-cell {
+    max-width: 9.25rem;
+}
+
+.fi-resource-business-trip-requests .ss-trip-docs-cell a {
+    display: inline-block;
+    max-width: 8.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.fi-resource-business-trip-requests .fi-ta-actions-header-cell,
+.fi-resource-business-trip-requests .fi-ta-actions-cell {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    width: 11rem;
+    min-width: 11rem;
+    background: #ffffff;
+    box-shadow: -8px 0 8px -8px rgb(0 0 0 / 0.18);
+}
+
+.fi-resource-business-trip-requests .fi-ta-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 0.15rem;
+}
+
+.fi-resource-business-trip-requests .fi-ta-actions .fi-icon-btn {
+    flex: 0 0 auto;
+}
+
+.dark .fi-resource-business-trip-requests .fi-ta-actions-header-cell,
+.dark .fi-resource-business-trip-requests .fi-ta-actions-cell {
+    background: rgb(17 24 39);
+}
+
 .dark .fi-report-scroll-panel thead th {
     background-color: rgb(31 41 55);
+}
+
+/* Documents list: keep status, date and approving persons on screen. */
+.fi-resource-documents .fi-ta-table {
+    width: 100%;
+}
+
+.fi-resource-documents .fi-ta-cell-name,
+.fi-resource-documents .fi-ta-header-cell-name {
+    max-width: 16rem;
+}
+
+.fi-resource-documents .fi-ta-select,
+.fi-resource-documents .fi-ta-text-input {
+    min-width: 0;
+}
+
+.fi-resource-documents .fi-ta-select .fi-select-input,
+.fi-resource-documents .fi-ta-text-input input {
+    min-width: 8.5rem;
 }
