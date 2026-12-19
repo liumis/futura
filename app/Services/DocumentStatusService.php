@@ -87,8 +87,7 @@ final class DocumentStatusService
             return;
         }
 
-        $status = DocumentStatus::tryFrom((string) $document->status);
-        if ($status === DocumentStatus::ApprovedOutside) {
+        if ($document->registryStatus() === DocumentStatus::ApprovedOutside) {
             return;
         }
 
