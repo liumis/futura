@@ -156,6 +156,52 @@ class DocumentRegistryStatusTest extends TestCase
         $this->assertSame('Deividas Arman, Žaneta Jocienė', $document->approving_persons);
     }
 
+    public function test_approving_persons_cannot_be_changed_after_approval_or_signing(): void
+    {
+        $admin = $this->admin();
+        $original = User::factory()->create(['name' => 'Deividas', 'surname' => 'Arman']);
+        $other = User::factory()->create(['name' => 'Žaneta', 'surname' => 'Jocienė']);
+
+        $approved = $this->document('Approved persons');
+        $approved->syncApprovingPersons([$original->getKey()]);
+        DocumentStatusService::apply($approved, DocumentStatus::ApprovedOutside, now(), null, $admin);
+
+        $signed = $this->document('Signed persons');
+        $signed->syncApprovingPersons([$original->getKey()]);
+        DocumentStatusService::apply($signed, DocumentStatus::PaperSigned, now(), null, $admin);
+
+        $approved->refresh();
+        $signed->refresh();
+        $this->assertTrue($approved->approvingPersonsAreLocked());
+        $this->assertTrue($signed->approvingPersonsAreLocked());
+        $this->assertFalse($signed->isLocked());
+
+        Livewire::actingAs($admin)
+            ->test(ListDocuments::class)
+            ->call('updateTableColumnState', 'approving_person_ids', (string) $approved->getKey(), [$other->getKey()])
+            ->assertHasNoErrors()
+            ->call('updateTableColumnState', 'approving_person_ids', (string) $signed->getKey(), [$other->getKey()])
+            ->assertHasNoErrors();
+
+        $approved->refresh();
+        $signed->refresh();
+        $this->assertSame([$original->getKey()], $approved->approvingPersonIds());
+        $this->assertSame([$original->getKey()], $signed->approvingPersonIds());
+
+        Livewire::actingAs($admin)
+            ->test(EditDocument::class, ['record' => $signed->getKey()])
+            ->fillForm([
+                'approving_person_ids' => [$other->getKey()],
+                'name' => 'Signed persons',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $signed->refresh();
+        $this->assertSame([$original->getKey()], $signed->approvingPersonIds());
+        $this->assertSame('Deividas Arman', $signed->approving_persons);
+    }
+
     private function admin(): User
     {
         return $this->userWithRole('admin');

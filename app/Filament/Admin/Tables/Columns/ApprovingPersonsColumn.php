@@ -6,12 +6,13 @@ use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
 use App\Models\User;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\Concerns\CanBeValidated;
 use Filament\Tables\Columns\Concerns\CanUpdateState;
 use Filament\Tables\Columns\Contracts\Editable;
-use Filament\Tables\Table;
 use Illuminate\Support\Js;
+use Livewire\Component;
 
 class ApprovingPersonsColumn extends Column implements Editable, HasEmbeddedView
 {
@@ -43,124 +44,106 @@ class ApprovingPersonsColumn extends Column implements Editable, HasEmbeddedView
             }
         }
 
-        $optionList = [];
+        if ($this->isDisabled()) {
+            $label = $record instanceof Document
+                ? $record->approvingPersonsLabel()
+                : '—';
+
+            $attributes = $this->getExtraAttributeBag()
+                ->class(['fi-ta-approving-persons', 'fi-ta-approving-persons-locked']);
+
+            ob_start(); ?>
+
+            <div <?= $attributes->toHtml() ?>>
+                <span><?= e($label !== '' ? $label : '—') ?></span>
+            </div>
+
+            <?php return (string) ob_get_clean();
+        }
+
+        $jsOptions = [];
+        $initialLabels = [];
+        $selectedValues = [];
+
         foreach ($options as $id => $label) {
-            $optionList[] = [
-                'id' => (int) $id,
-                'name' => (string) $label,
+            $jsOptions[] = [
+                'label' => (string) $label,
+                'value' => (string) $id,
+                'isDisabled' => false,
             ];
         }
 
-        $isDisabled = $this->isDisabled();
+        foreach ($selected as $id) {
+            if ($id <= 0) {
+                continue;
+            }
+
+            $selectedValues[] = (string) $id;
+
+            if (array_key_exists($id, $options)) {
+                $initialLabels[] = [
+                    'label' => (string) $options[$id],
+                    'value' => (string) $id,
+                ];
+            }
+        }
+
         $name = $this->getName();
         $recordKey = $this->getRecordKey();
-
-        $component = '{
-            open: false,
-            search: \'\',
-            isLoading: false,
-            isDisabled: '.Js::from($isDisabled).',
-            name: '.Js::from($name).',
-            recordKey: '.Js::from($recordKey).',
-            selected: '.Js::from($selected).',
-            options: '.Js::from($optionList).',
-            label() {
-                const names = this.options
-                    .filter((option) => this.selected.includes(option.id))
-                    .map((option) => option.name);
-                return names.length ? names.join(\', \') : \'—\';
-            },
-            filtered() {
-                const term = this.search.trim().toLowerCase();
-                if (term === \'\') {
-                    return this.options;
-                }
-                return this.options.filter((option) => option.name.toLowerCase().includes(term));
-            },
-            toggle() {
-                if (this.isDisabled) {
-                    return;
-                }
-                this.open = ! this.open;
-                if (this.open) {
-                    this.search = \'\';
-                }
-            },
-            close() {
-                this.open = false;
-            },
-            async toggleUser(id) {
-                if (this.isDisabled || this.isLoading) {
-                    return;
-                }
-                if (this.selected.includes(id)) {
-                    this.selected = this.selected.filter((value) => value !== id);
-                } else {
-                    this.selected = [...this.selected, id];
-                }
-                this.isLoading = true;
-                try {
-                    const response = await this.$wire.updateTableColumnState(this.name, this.recordKey, this.selected);
-                    if (Array.isArray(response)) {
-                        this.selected = response.map((value) => Number(value));
-                    }
-                } finally {
-                    this.isLoading = false;
-                }
-            },
-        }';
+        $livewire = $this->getLivewire();
+        $livewireId = $livewire instanceof Component ? $livewire->getId() : '';
+        $placeholder = __('filament-forms::components.select.placeholder');
 
         $attributes = $this->getExtraAttributeBag()
-            ->class(['fi-ta-approving-persons'])
+            ->class(['fi-ta-approving-persons', 'fi-select-input'])
             ->merge([
-                'wire:ignore.self' => true,
-                'x-data' => $component,
+                'wire:ignore' => true,
+                'wire:key' => 'approving-persons-'.$recordKey.'-'.implode('-', $selectedValues),
+                'x-load' => true,
+                'x-load-src' => FilamentAsset::getAlpineComponentSrc('select', 'filament/forms'),
+                'x-data' => 'selectFormComponent({
+                    canOptionLabelsWrap: true,
+                    canSelectPlaceholder: true,
+                    getOptionLabelUsing: async () => null,
+                    getOptionLabelsUsing: async () => '.Js::from($initialLabels).',
+                    getOptionsUsing: async () => '.Js::from($jsOptions).',
+                    getSearchResultsUsing: async () => '.Js::from($jsOptions).',
+                    hasDynamicOptions: false,
+                    hasDynamicSearchResults: false,
+                    hasInitialNoOptionsMessage: false,
+                    initialOptionLabel: null,
+                    initialOptionLabels: '.Js::from($initialLabels).',
+                    initialState: '.Js::from($selectedValues).',
+                    isAutofocused: false,
+                    isDisabled: false,
+                    isHtmlAllowed: false,
+                    isMultiple: true,
+                    isReorderable: false,
+                    isSearchable: true,
+                    livewireId: '.Js::from($livewireId).',
+                    loadingMessage: '.Js::from(__('filament-forms::components.select.loading_message')).',
+                    maxItems: null,
+                    maxItemsMessage: null,
+                    noOptionsMessage: '.Js::from(__('filament-forms::components.select.no_options_message')).',
+                    noSearchResultsMessage: '.Js::from(__('filament-forms::components.select.no_search_results_message')).',
+                    options: '.Js::from($jsOptions).',
+                    optionsLimit: null,
+                    placeholder: '.Js::from($placeholder).',
+                    position: null,
+                    searchDebounce: 300,
+                    searchingMessage: '.Js::from(__('filament-forms::components.select.searching_message')).',
+                    searchPrompt: '.Js::from(__('filament-forms::components.select.search_prompt')).',
+                    searchableOptionFields: [\'label\'],
+                    state: '.Js::from($selectedValues).',
+                    statePath: null,
+                })',
+                'x-init' => '$el.dataset.saved = JSON.stringify('.Js::from($selectedValues).'); $el.dataset.saving = \'0\'; $watch(\'state\', async (value) => { const next = (Array.isArray(value) ? value : []).map((item) => String(item)); const key = JSON.stringify(next); if ($el.dataset.saving === \'1\' || key === $el.dataset.saved) { return; } $el.dataset.saving = \'1\'; try { const response = await $wire.updateTableColumnState('.Js::from($name).', '.Js::from($recordKey).', next); const saved = Array.isArray(response) ? response.map((item) => String(item)) : next; $el.dataset.saved = JSON.stringify(saved); state = saved; } finally { $el.dataset.saving = \'0\'; } })',
             ], escape: false);
 
         ob_start(); ?>
 
         <div <?= $attributes->toHtml() ?>>
-            <button
-                type="button"
-                class="fi-ta-approving-persons-button"
-                x-on:click.prevent.stop="toggle()"
-                x-bind:disabled="isDisabled || isLoading"
-                wire:loading.attr="disabled"
-                wire:target="<?= e(implode(',', Table::LOADING_TARGETS)) ?>"
-            >
-                <span x-text="label()"></span>
-            </button>
-
-            <div
-                class="fi-ta-approving-persons-panel"
-                x-cloak
-                x-show="open"
-                x-on:click.outside="close()"
-                x-on:click.stop
-            >
-                <input
-                    type="search"
-                    class="fi-input"
-                    placeholder="Search users"
-                    x-model="search"
-                    x-on:keydown.escape.prevent="close()"
-                >
-
-                <div class="fi-ta-approving-persons-options">
-                    <template x-for="option in filtered()" :key="option.id">
-                        <label class="fi-ta-approving-persons-option">
-                            <input
-                                type="checkbox"
-                                x-bind:checked="selected.includes(option.id)"
-                                x-on:change="toggleUser(option.id)"
-                            >
-                            <span x-text="option.name"></span>
-                        </label>
-                    </template>
-
-                    <p class="fi-ta-approving-persons-empty" x-show="filtered().length === 0">No users found</p>
-                </div>
-            </div>
+            <div x-ref="select"></div>
         </div>
 
         <?php return (string) ob_get_clean();

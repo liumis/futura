@@ -26,7 +26,7 @@ final class DocumentStatusService
             throw new RuntimeException('Approved documents can only be reopened by an administrator.');
         }
 
-        if ($approvingPersonIds !== null) {
+        if ($approvingPersonIds !== null && ! $document->approvingPersonsAreLocked()) {
             $document->syncApprovingPersons($approvingPersonIds);
             $document->refresh();
         }

@@ -124,7 +124,9 @@ class EditDocument extends EditRecord
                         $status,
                         $data['status_changed_at'] ?? null,
                         null,
-                        self::approvingPersonIdsFromForm($data),
+                        $this->record->approvingPersonsAreLocked()
+                            ? null
+                            : self::approvingPersonIdsFromForm($data),
                     );
                     $this->record->refresh();
                 }
@@ -177,7 +179,13 @@ class EditDocument extends EditRecord
         $this->pendingRegistryStatus = DocumentStatus::tryFrom((string) ($data['status'] ?? ''))
             ?? ($this->record instanceof Document ? $this->record->registryStatus() : DocumentStatus::New);
         $this->pendingStatusChangedAt = $data['status_changed_at'] ?? null;
-        $this->pendingApprovingPersonIds = self::approvingPersonIdsFromForm($data);
+
+        if ($this->record instanceof Document && $this->record->approvingPersonsAreLocked()) {
+            unset($data['approving_person_ids'], $data['approving_persons']);
+            $this->pendingApprovingPersonIds = null;
+        } else {
+            $this->pendingApprovingPersonIds = self::approvingPersonIdsFromForm($data);
+        }
 
         return $data;
     }

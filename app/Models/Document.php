@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Enums\DocumentConfirmationAudience;
 use App\Enums\DocumentSignatureMark;
-use App\Enums\DocumentStatus;
 use App\Enums\DocumentSigningStatus;
+use App\Enums\DocumentStatus;
 use App\Enums\EmployeeContractSigningStatus;
 use App\Services\DocumentBinaryStore;
 use App\Services\SharepointDocumentUploader;
@@ -303,6 +303,30 @@ class Document extends Model
     public function isLocked(): bool
     {
         return $this->isApproved();
+    }
+
+    /**
+     * Approving persons stay fixed once the document is approved or signed.
+     */
+    public function approvingPersonsAreLocked(): bool
+    {
+        if ($this->isApproved()) {
+            return true;
+        }
+
+        $status = $this->registryStatus();
+        if ($status === DocumentStatus::Signed || $status === DocumentStatus::PaperSigned) {
+            return true;
+        }
+
+        if ($this->hasCompletedSignature()) {
+            return true;
+        }
+
+        $mark = DocumentSignatureMark::tryFrom((string) $this->signature_mark);
+
+        return $mark === DocumentSignatureMark::Physical
+            || $mark === DocumentSignatureMark::Electronic;
     }
 
     public function hasCompletedSignature(): bool
@@ -626,6 +650,10 @@ class Document extends Model
      */
     public function syncApprovingPersons(array $ids): void
     {
+        if ($this->approvingPersonsAreLocked()) {
+            return;
+        }
+
         $ids = array_values(array_unique(array_filter(
             array_map(static fn (mixed $id): int => (int) $id, $ids),
             static fn (int $id): bool => $id > 0,

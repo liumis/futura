@@ -6,15 +6,15 @@ use App\Enums\DocumentConfirmationAudience;
 use App\Enums\DocumentSignatureMark;
 use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
-use App\Filament\Admin\Tables\Columns\ApprovingPersonsColumn;
 use App\Filament\Admin\Support\DokobitSigningUi;
+use App\Filament\Admin\Tables\Columns\ApprovingPersonsColumn;
 use App\Models\Document;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\DividendPaymentReportApprover;
 use App\Services\DocumentApprover;
-use App\Services\DocumentStatusService;
 use App\Services\DocumentDokobitSigner;
+use App\Services\DocumentStatusService;
 use App\Services\DocumentWorkflow;
 use App\Services\EmployeeContractSigner;
 use App\Services\EmployeePaymentReportApprover;
@@ -22,7 +22,6 @@ use App\Services\SharepointDocumentUploader;
 use App\Support\UploadLimits;
 use BackedEnum;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -43,6 +42,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 use Livewire\Component;
 use UnitEnum;
@@ -125,7 +125,7 @@ class DocumentResource extends Resource
                     ->preload()
                     ->native(false)
                     ->helperText('People who approved or signed. Leave blank to use the workflow names.')
-                    ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
+                    ->disabled(fn (?Document $record): bool => $record?->approvingPersonsAreLocked() ?? false),
 
                 DatePicker::make('valid_to')
                     ->label('Valid to')
@@ -498,12 +498,14 @@ class DocumentResource extends Resource
                     ->label('Approving persons')
                     ->getStateUsing(fn (Document $record): array => $record->resolvedApprovingPersonIds())
                     ->disabled(fn (Document $record): bool => $record->trashed()
-                        || ($record->isLocked() && ! self::userCanEditDocumentDates()))
+                        || $record->approvingPersonsAreLocked())
                     ->rules(['nullable', 'array'])
                     ->updateStateUsing(function (Document $record, mixed $state): array {
-                        $record->syncApprovingPersons(is_array($state) ? $state : []);
+                        if (! $record->approvingPersonsAreLocked()) {
+                            $record->syncApprovingPersons(is_array($state) ? $state : []);
+                        }
 
-                        return $record->fresh()?->approvingPersonIds() ?? [];
+                        return $record->fresh()?->resolvedApprovingPersonIds() ?? [];
                     })
                     ->toggleable(),
 
@@ -820,6 +822,11 @@ class DocumentResource extends Resource
     ): Document {
         $previous = $record->registryStatus();
 
+        if ($approvingPersonIds !== null && ! $record->approvingPersonsAreLocked()) {
+            $record->syncApprovingPersons($approvingPersonIds);
+            $record->refresh();
+        }
+
         if ($status === DocumentStatus::Approved && ! $record->isApproved()) {
             $ok = false;
 
@@ -856,7 +863,7 @@ class DocumentResource extends Resource
             $at,
             $approvingPersons ?? $record->approving_persons,
             auth()->user() instanceof User ? auth()->user() : null,
-            $approvingPersonIds,
+            null,
         );
     }
 
