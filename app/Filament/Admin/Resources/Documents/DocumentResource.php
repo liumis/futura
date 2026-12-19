@@ -6,6 +6,7 @@ use App\Enums\DocumentConfirmationAudience;
 use App\Enums\DocumentSignatureMark;
 use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
+use App\Filament\Admin\Tables\Columns\ApprovingPersonsColumn;
 use App\Filament\Admin\Support\DokobitSigningUi;
 use App\Models\Document;
 use App\Models\Project;
@@ -116,9 +117,13 @@ class DocumentResource extends Resource
                     ->helperText('Date of the latest status change.')
                     ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
 
-                Forms\Components\TextInput::make('approving_persons')
+                Forms\Components\Select::make('approving_person_ids')
                     ->label('Approving persons')
-                    ->maxLength(500)
+                    ->options(fn (): array => self::approvingPersonOptions())
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
                     ->helperText('People who approved or signed. Leave blank to use the workflow names.')
                     ->disabled(fn (?Document $record): bool => ($record?->isLocked() ?? false) && ! self::userCanEditDocumentDates()),
 
@@ -489,22 +494,17 @@ class DocumentResource extends Resource
                     ->sortable()
                     ->toggleable(),
 
-                Tables\Columns\TextInputColumn::make('approving_persons')
+                ApprovingPersonsColumn::make('approving_person_ids')
                     ->label('Approving persons')
-                    ->placeholder('—')
-                    ->getStateUsing(fn (Document $record): string => $record->approvingPersonsLabel())
+                    ->getStateUsing(fn (Document $record): array => $record->resolvedApprovingPersonIds())
                     ->disabled(fn (Document $record): bool => $record->trashed()
                         || ($record->isLocked() && ! self::userCanEditDocumentDates()))
-                    ->rules(['nullable', 'string', 'max:500'])
-                    ->updateStateUsing(function (Document $record, mixed $state): string {
-                        $persons = trim((string) $state);
-                        $record->forceFill([
-                            'approving_persons' => $persons !== '' ? $persons : null,
-                        ])->save();
+                    ->rules(['nullable', 'array'])
+                    ->updateStateUsing(function (Document $record, mixed $state): array {
+                        $record->syncApprovingPersons(is_array($state) ? $state : []);
 
-                        return $record->approvingPersonsLabel();
+                        return $record->fresh()?->approvingPersonIds() ?? [];
                     })
-                    ->extraAttributes(['class' => 'min-w-[9rem] max-w-[12rem]'])
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('project.name')
@@ -771,6 +771,23 @@ class DocumentResource extends Resource
         ]);
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public static function approvingPersonOptions(): array
+    {
+        return User::query()
+            ->where('is_active', true)
+            ->whereDoesntHave('roles', fn (Builder $roles): Builder => $roles->where('name', User::ROLE_CUSTOMER))
+            ->orderBy('surname')
+            ->orderBy('name')
+            ->get(['id', 'name', 'surname', 'email'])
+            ->mapWithKeys(fn (User $user): array => [
+                (int) $user->getKey() => $user->displayName(),
+            ])
+            ->all();
+    }
+
     public static function filenamePreviewFromForm(Get $get, ?Document $record): string
     {
         $files = $get('file_path');
@@ -799,6 +816,7 @@ class DocumentResource extends Resource
         DocumentStatus $status,
         mixed $changedAt = null,
         ?string $approvingPersons = null,
+        ?array $approvingPersonIds = null,
     ): Document {
         $previous = $record->registryStatus();
 
@@ -838,6 +856,7 @@ class DocumentResource extends Resource
             $at,
             $approvingPersons ?? $record->approving_persons,
             auth()->user() instanceof User ? auth()->user() : null,
+            $approvingPersonIds,
         );
     }
 

@@ -17,6 +17,7 @@ final class DocumentStatusService
         ?Carbon $changedAt = null,
         ?string $approvingPersons = null,
         ?User $actor = null,
+        ?array $approvingPersonIds = null,
     ): Document {
         $actor ??= auth()->user();
         $changedAt ??= now();
@@ -25,18 +26,32 @@ final class DocumentStatusService
             throw new RuntimeException('Approved documents can only be reopened by an administrator.');
         }
 
-        $persons = $approvingPersons !== null
-            ? trim($approvingPersons)
-            : trim((string) $document->approving_persons);
+        if ($approvingPersonIds !== null) {
+            $document->syncApprovingPersons($approvingPersonIds);
+            $document->refresh();
+        }
 
-        if ($persons === '') {
+        $persons = $approvingPersonIds !== null
+            ? trim((string) $document->approving_persons)
+            : ($approvingPersons !== null
+                ? trim($approvingPersons)
+                : trim((string) $document->approving_persons));
+
+        if ($persons === '' && $approvingPersonIds === null) {
             $persons = implode(', ', $document->completedApproverLabels());
         }
+
+        $ids = $approvingPersonIds !== null
+            ? $document->approvingPersonIds()
+            : ($document->approvingPersonIds() !== []
+                ? $document->approvingPersonIds()
+                : $document->resolvedApprovingPersonIds());
 
         $payload = [
             'status' => $status->value,
             'status_changed_at' => $changedAt,
             'approving_persons' => $persons !== '' ? $persons : null,
+            'approving_person_ids' => $ids !== [] ? $ids : null,
         ];
 
         if ($status === DocumentStatus::Approved) {
@@ -91,12 +106,17 @@ final class DocumentStatusService
             return;
         }
 
+        $ids = $document->approvingPersonIds();
         $persons = trim((string) $document->approving_persons);
-        if ($persons === '') {
-            $document->loadMissing('approvedBy');
+        if ($ids === [] && $persons === '') {
+            $document->loadMissing(['approvedBy', 'approvers']);
+            $ids = $document->resolvedApprovingPersonIds();
             $approver = $document->approvedBy;
+            if ($ids === [] && $approver instanceof User) {
+                $ids = [(int) $approver->getKey()];
+            }
             if ($approver instanceof User) {
-                $persons = trim($approver->fullName() ?: (string) $approver->email);
+                $persons = trim($approver->displayName());
             }
         }
 
@@ -104,6 +124,7 @@ final class DocumentStatusService
             'status' => DocumentStatus::Approved->value,
             'status_changed_at' => $changedAt ?? $document->approval_date ?? now(),
             'approving_persons' => $persons !== '' ? $persons : $document->approving_persons,
+            'approving_person_ids' => $ids !== [] ? $ids : $document->approving_person_ids,
         ])->saveQuietly();
     }
 }

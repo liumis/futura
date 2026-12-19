@@ -114,6 +114,7 @@ class DocumentRegistryStatusTest extends TestCase
     public function test_edit_form_can_mark_approved_outside_the_system(): void
     {
         $admin = $this->admin();
+        $approver = User::factory()->create(['name' => 'Rasa', 'surname' => 'Kazlauskienė']);
         $document = $this->document('Form status');
 
         Livewire::actingAs($admin)
@@ -121,7 +122,7 @@ class DocumentRegistryStatusTest extends TestCase
             ->fillForm([
                 'status' => DocumentStatus::ApprovedOutside->value,
                 'status_changed_at' => '2026-12-18 09:30:00',
-                'approving_persons' => 'Rasa Kazlauskienė',
+                'approving_person_ids' => [$approver->getKey()],
             ])
             ->call('save')
             ->assertHasNoFormErrors();
@@ -129,8 +130,30 @@ class DocumentRegistryStatusTest extends TestCase
         $document->refresh();
         $this->assertSame(DocumentStatus::ApprovedOutside, $document->registryStatus());
         $this->assertTrue($document->isLocked());
+        $this->assertSame([$approver->getKey()], $document->approvingPersonIds());
         $this->assertSame('Rasa Kazlauskienė', $document->approving_persons);
         $this->assertSame('2026-12-18 09:30', $document->status_changed_at?->format('Y-m-d H:i'));
+    }
+
+    public function test_documents_list_saves_approving_persons_from_user_ids(): void
+    {
+        $admin = $this->admin();
+        $first = User::factory()->create(['name' => 'Deividas', 'surname' => 'Arman']);
+        $second = User::factory()->create(['name' => 'Žaneta', 'surname' => 'Jocienė']);
+        $document = $this->document('Approving persons');
+
+        Livewire::actingAs($admin)
+            ->test(ListDocuments::class)
+            ->assertSee('Approving persons')
+            ->call('updateTableColumnState', 'approving_person_ids', (string) $document->getKey(), [
+                $first->getKey(),
+                $second->getKey(),
+            ])
+            ->assertHasNoErrors();
+
+        $document->refresh();
+        $this->assertSame([$first->getKey(), $second->getKey()], $document->approvingPersonIds());
+        $this->assertSame('Deividas Arman, Žaneta Jocienė', $document->approving_persons);
     }
 
     private function admin(): User

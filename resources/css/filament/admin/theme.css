@@ -5115,11 +5115,63 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-resource-documents .fi-ta-select,
-.fi-resource-documents .fi-ta-text-input {
+.fi-resource-documents .fi-ta-approving-persons {
     min-width: 0;
 }
 
-.fi-resource-documents .fi-ta-select .fi-select-input,
-.fi-resource-documents .fi-ta-text-input input {
+.fi-resource-documents .fi-ta-select .fi-select-input {
     min-width: 8.5rem;
+}
+
+.fi-ta-approving-persons {
+    position: relative;
+    min-width: 11rem;
+}
+
+.fi-ta-approving-persons-button {
+    width: 100%;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #C9C9C9;
+    background: #fff;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+}
+
+.fi-ta-approving-persons-panel {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    width: 16rem;
+    padding: 0.5rem;
+    border: 1px solid #C9C9C9;
+    background: #fff;
+    box-shadow: 0 8px 20px rgb(0 0 0 / 0.08);
+}
+
+.fi-ta-approving-persons-options {
+    max-height: 12rem;
+    overflow: auto;
+    margin-top: 0.4rem;
+}
+
+.fi-ta-approving-persons-option {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0;
+}
+
+.fi-ta-approving-persons-empty {
+    margin: 0.4rem 0 0;
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.dark .fi-ta-approving-persons-button,
+.dark .fi-ta-approving-persons-panel {
+    background: rgb(17 24 39);
+    border-color: rgb(55 65 81);
 }

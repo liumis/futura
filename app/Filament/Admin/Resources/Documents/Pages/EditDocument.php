@@ -59,7 +59,10 @@ class EditDocument extends EditRecord
 
     protected mixed $pendingStatusChangedAt = null;
 
-    protected ?string $pendingApprovingPersons = null;
+    /**
+     * @var list<int>|null
+     */
+    protected ?array $pendingApprovingPersonIds = null;
 
     /**
      * @param  array<string, mixed>  $data
@@ -72,6 +75,10 @@ class EditDocument extends EditRecord
             if ($mark !== DocumentSignatureMark::Awaiting) {
                 $data['signature_mark'] = $mark->value;
             }
+        }
+
+        if ($this->record instanceof Document) {
+            $data['approving_person_ids'] = $this->record->resolvedApprovingPersonIds();
         }
 
         return $data;
@@ -102,11 +109,11 @@ class EditDocument extends EditRecord
                 'signature_mark',
                 'status',
                 'status_changed_at',
-                'approving_persons',
+                'approving_person_ids',
             ]));
             if ($dates !== [] && $this->record instanceof Document) {
                 $status = DocumentStatus::tryFrom((string) ($dates['status'] ?? $this->record->registryStatus()->value));
-                unset($dates['status'], $dates['status_changed_at'], $dates['approving_persons']);
+                unset($dates['status'], $dates['status_changed_at'], $dates['approving_person_ids']);
                 if ($dates !== []) {
                     $this->record->update($dates);
                 }
@@ -116,7 +123,8 @@ class EditDocument extends EditRecord
                         $fresh instanceof Document ? $fresh : $this->record,
                         $status,
                         $data['status_changed_at'] ?? null,
-                        array_key_exists('approving_persons', $data) ? (string) $data['approving_persons'] : null,
+                        null,
+                        self::approvingPersonIdsFromForm($data),
                     );
                     $this->record->refresh();
                 }
@@ -169,9 +177,7 @@ class EditDocument extends EditRecord
         $this->pendingRegistryStatus = DocumentStatus::tryFrom((string) ($data['status'] ?? ''))
             ?? ($this->record instanceof Document ? $this->record->registryStatus() : DocumentStatus::New);
         $this->pendingStatusChangedAt = $data['status_changed_at'] ?? null;
-        $this->pendingApprovingPersons = array_key_exists('approving_persons', $data)
-            ? (string) $data['approving_persons']
-            : null;
+        $this->pendingApprovingPersonIds = self::approvingPersonIdsFromForm($data);
 
         return $data;
     }
@@ -319,7 +325,8 @@ class EditDocument extends EditRecord
                 $this->record->fresh() ?? $this->record,
                 $status,
                 $this->pendingStatusChangedAt,
-                $this->pendingApprovingPersons,
+                null,
+                $this->pendingApprovingPersonIds,
             );
         } catch (\Throwable $exception) {
             Notification::make()
@@ -489,5 +496,26 @@ class EditDocument extends EditRecord
         return parent::makeHeaderSaveAction()
             ->visible(fn (): bool => ! ($this->record?->isLocked() ?? false)
                 && ! ($this->record?->trashed() ?? false));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<int>|null
+     */
+    private static function approvingPersonIdsFromForm(array $data): ?array
+    {
+        if (! array_key_exists('approving_person_ids', $data)) {
+            return null;
+        }
+
+        $ids = $data['approving_person_ids'];
+        if (! is_array($ids)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map(static fn (mixed $id): int => (int) $id, $ids),
+            static fn (int $id): bool => $id > 0,
+        ));
     }
 }

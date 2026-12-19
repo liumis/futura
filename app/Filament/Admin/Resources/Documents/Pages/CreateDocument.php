@@ -247,6 +247,7 @@ class CreateDocument extends CreateRecord
                 $status,
                 $document->status_changed_at,
                 $document->approving_persons,
+                $document->approvingPersonIds() !== [] ? $document->approvingPersonIds() : null,
             );
         } catch (\Throwable $exception) {
             Notification::make()

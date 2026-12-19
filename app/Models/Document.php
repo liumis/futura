@@ -66,6 +66,7 @@ class Document extends Model
         'status',
         'status_changed_at',
         'approving_persons',
+        'approving_person_ids',
         'valid_to',
         'confirmation_audience',
         'name',
@@ -101,6 +102,7 @@ class Document extends Model
             'approval_date' => 'datetime',
             'status' => DocumentStatus::class,
             'status_changed_at' => 'datetime',
+            'approving_person_ids' => 'array',
             'sharepoint_files' => 'array',
             'deleted_at' => 'datetime',
         ];
@@ -580,8 +582,92 @@ class Document extends Model
             : (DocumentStatus::tryFrom((string) $this->status) ?? DocumentStatus::New);
     }
 
+    /**
+     * @return list<int>
+     */
+    public function approvingPersonIds(): array
+    {
+        $ids = $this->getAttribute('approving_person_ids');
+        if (! is_array($ids)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($ids as $id) {
+            if (! is_numeric($id)) {
+                continue;
+            }
+
+            $value = (int) $id;
+            if ($value > 0) {
+                $normalized[$value] = $value;
+            }
+        }
+
+        return array_values($normalized);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function resolvedApprovingPersonIds(): array
+    {
+        $ids = $this->approvingPersonIds();
+        if ($ids !== []) {
+            return $ids;
+        }
+
+        return $this->matchApprovingPersonIdsFromNames($this->approvingPersonNameCandidates());
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    public function syncApprovingPersons(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn (mixed $id): int => (int) $id, $ids),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        $users = $ids === []
+            ? collect()
+            : User::query()->whereIn('id', $ids)->get()->keyBy('id');
+
+        $names = [];
+        foreach ($ids as $id) {
+            $user = $users->get($id);
+            if ($user instanceof User) {
+                $names[] = $user->displayName();
+            }
+        }
+
+        $this->forceFill([
+            'approving_person_ids' => $ids !== [] ? $ids : null,
+            'approving_persons' => $names !== [] ? implode(', ', $names) : null,
+        ])->save();
+    }
+
     public function approvingPersonsLabel(): string
     {
+        $ids = $this->resolvedApprovingPersonIds();
+        if ($ids !== []) {
+            $users = User::query()->whereIn('id', $ids)->get()->keyBy('id');
+            $names = [];
+
+            foreach ($ids as $id) {
+                $user = $users->get($id);
+                if ($user instanceof User) {
+                    $names[] = $user->displayName();
+                }
+            }
+
+            if ($names !== []) {
+                return implode(', ', $names);
+            }
+        }
+
         $stored = trim((string) $this->approving_persons);
         if ($stored !== '') {
             return $stored;
@@ -589,7 +675,51 @@ class Document extends Model
 
         $labels = $this->approvalColumnLabels();
 
-        return $labels !== [] ? implode(', ', $labels) : '';
+        return $labels !== [] && $labels !== ['—'] ? implode(', ', $labels) : '';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function approvingPersonNameCandidates(): array
+    {
+        $stored = trim((string) $this->approving_persons);
+        if ($stored !== '') {
+            return array_values(array_filter(array_map('trim', preg_split('/\s*,\s*/', $stored) ?: [])));
+        }
+
+        return array_values(array_filter(
+            $this->approvalColumnLabels(),
+            static fn (string $label): bool => $label !== '' && $label !== '—',
+        ));
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @return list<int>
+     */
+    private function matchApprovingPersonIdsFromNames(array $names): array
+    {
+        if ($names === []) {
+            return [];
+        }
+
+        $users = User::query()->get(['id', 'name', 'surname', 'email']);
+        $byName = [];
+
+        foreach ($users as $user) {
+            $byName[mb_strtolower($user->displayName())] = (int) $user->getKey();
+        }
+
+        $ids = [];
+        foreach ($names as $name) {
+            $id = $byName[mb_strtolower($name)] ?? null;
+            if ($id !== null) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     public function statusLabel(): string
