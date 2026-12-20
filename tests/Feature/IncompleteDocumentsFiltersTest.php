@@ -31,8 +31,14 @@ class IncompleteDocumentsFiltersTest extends TestCase
         $other = User::factory()->create(['name' => 'Kristina', 'surname' => 'Arman']);
         $approver = User::factory()->create(['name' => 'Liudas', 'surname' => 'Petraitis']);
 
-        $contract = DocumentType::query()->create(['name' => 'Contract']);
-        $order = DocumentType::query()->create(['name' => 'Order']);
+        $contract = DocumentType::query()->create([
+            'name' => 'Contract',
+            'signature_required' => true,
+        ]);
+        $order = DocumentType::query()->create([
+            'name' => 'Order',
+            'approval_required' => true,
+        ]);
 
         $awaitingNamed = Document::query()->create([
             'document_date' => '2026-03-10',

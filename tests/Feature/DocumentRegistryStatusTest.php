@@ -485,8 +485,11 @@ class DocumentRegistryStatusTest extends TestCase
 
     private function document(string $name): Document
     {
-        $type = DocumentType::query()->first()
-            ?? DocumentType::query()->create(['name' => 'Contract']);
+        $type = DocumentType::query()->where('signature_required', true)->first()
+            ?? DocumentType::query()->create([
+                'name' => 'Contract',
+                'signature_required' => true,
+            ]);
 
         return Document::query()->create([
             'document_date' => '2026-03-01',

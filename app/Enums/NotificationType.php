@@ -9,6 +9,7 @@ enum NotificationType: string
     case Personal = 'personal';
     case Direct = 'direct';
     case ContractExpiration = 'contract_expiration';
+    case RegularPayment = 'regular_payment';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum NotificationType: string
             self::Personal => 'Personal',
             self::Direct => 'Direct messages',
             self::ContractExpiration => 'Fixed-term contract ending',
+            self::RegularPayment => 'Regular payments',
         };
     }
 

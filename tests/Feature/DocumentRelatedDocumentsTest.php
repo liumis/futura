@@ -76,7 +76,10 @@ class DocumentRelatedDocumentsTest extends TestCase
         $admin->assignRole('admin');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-        $type = DocumentType::query()->create(['name' => 'Order']);
+        $type = DocumentType::query()->create([
+            'name' => 'Order',
+            'signature_required' => true,
+        ]);
         $main = Document::query()->create([
             'document_date' => '2026-12-01',
             'uploaded_on' => '2026-12-01',

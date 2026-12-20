@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Documents\Pages;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
 use App\Filament\Admin\Concerns\ShowsRelatedDocuments;
+use App\Enums\DocumentStatus;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -40,6 +41,12 @@ class ListDocuments extends ListRecords
     #[Url(as: 'until', except: '', history: true)]
     public string $dateUntil = '';
 
+    #[Url(as: 'status', except: '', history: true)]
+    public string $status = '';
+
+    #[Url(as: 'file', except: '', history: true)]
+    public string $file = '';
+
     protected function getHeaderActions(): array
     {
         return [
@@ -56,6 +63,7 @@ class ListDocuments extends ListRecords
                 ->viewData(fn (): array => [
                     'authors' => $this->authorFilterOptions(),
                     'types' => $this->typeFilterOptions(),
+                    'statuses' => DocumentStatus::options(),
                 ]),
             EmbeddedTable::make(),
             RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
@@ -88,6 +96,35 @@ class ListDocuments extends ListRecords
 
         if ($until !== null) {
             $query->whereDate($dateColumn, '<=', $until);
+        }
+
+        $status = DocumentStatus::tryFrom($this->status);
+        if ($status instanceof DocumentStatus) {
+            $statusColumn = $query->getModel()->qualifyColumn('status');
+            if ($status === DocumentStatus::New) {
+                $query->where(function (Builder $statuses) use ($statusColumn): void {
+                    $statuses
+                        ->whereNull($statusColumn)
+                        ->orWhere($statusColumn, '')
+                        ->orWhere($statusColumn, DocumentStatus::New->value);
+                });
+            } else {
+                $query->where($statusColumn, $status->value);
+            }
+        }
+
+        if ($this->file === 'yes' || $this->file === 'no') {
+            $model = $query->getModel();
+            if ($model instanceof Document) {
+                $matching = $this->file === 'yes'
+                    ? Document::query()->withFiles()
+                    : Document::query()->withoutFiles();
+
+                $query->whereIn(
+                    $model->getQualifiedKeyName(),
+                    $matching->select($model->getQualifiedKeyName()),
+                );
+            }
         }
 
         return $query;

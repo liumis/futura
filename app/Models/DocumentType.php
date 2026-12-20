@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DocumentTypeRequiredSigner;
 use App\Enums\DocumentTypeWorkflowMode;
+use App\Services\DocumentNoApprovalNeeded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Schema;
@@ -24,7 +25,34 @@ class DocumentType extends Model
                 $type->attributes['approval_required'] = false;
             }
         });
+
+        static::updating(function (DocumentType $type): void {
+            if (! Schema::hasColumn($type->getTable(), 'signature_required')) {
+                return;
+            }
+
+            self::$workflowWasNone[(int) $type->getKey()] = DocumentTypeWorkflowMode::fromFlags(
+                (bool) $type->getOriginal('signature_required'),
+                (bool) $type->getOriginal('approval_required'),
+            ) === DocumentTypeWorkflowMode::None;
+        });
+
+        static::saved(function (DocumentType $type): void {
+            $id = (int) $type->getKey();
+            $wasNone = self::$workflowWasNone[$id] ?? false;
+            unset(self::$workflowWasNone[$id]);
+
+            DocumentNoApprovalNeeded::syncType(
+                $type,
+                $wasNone && $type->workflowMode() !== DocumentTypeWorkflowMode::None,
+            );
+        });
     }
+
+    /**
+     * @var array<int, bool>
+     */
+    private static array $workflowWasNone = [];
 
     /**
      * @var list<string>

@@ -12,7 +12,7 @@ class DashboardLayout
      * Bump when the shared starter layout (order / colors / limits) changes.
      * Users below this version see the new defaults until they customize & save.
      */
-    public const LAYOUT_VERSION = 3;
+    public const LAYOUT_VERSION = 4;
 
     public const BLOCK_MISSING_APPROVALS = 'missing_approvals';
 
@@ -33,6 +33,8 @@ class DashboardLayout
     public const BLOCK_ORDERS = 'orders';
 
     public const BLOCK_NOTIFICATIONS = 'notifications';
+
+    public const BLOCK_REGULAR_PAYMENTS = 'regular_payments';
 
     public const BLOCK_MY_LATE_PAYMENTS = 'my_late_payments';
 
@@ -89,6 +91,7 @@ class DashboardLayout
             self::BLOCK_NOTIFICATIONS => '#EDE8F4', // violet — alerts
             self::BLOCK_ORDERS => '#E5EAF5', // indigo — sales
             self::BLOCK_STOCK_ALERTS => '#F5EFDA', // paper — warehouse
+            self::BLOCK_REGULAR_PAYMENTS => '#F5E4E6', // rose — upcoming payables
             self::BLOCK_MY_LATE_PAYMENTS => '#F5E4E6', // rose — payables
             self::BLOCK_CUSTOMER_LATE_PAYMENTS => '#F5E6D3', // amber — receivables
         ];
@@ -118,6 +121,7 @@ class DashboardLayout
             self::BLOCK_NOTIFICATIONS => 8,
             self::BLOCK_ORDERS => 8,
             self::BLOCK_STOCK_ALERTS => 5,
+            self::BLOCK_REGULAR_PAYMENTS => 5,
             self::BLOCK_MY_LATE_PAYMENTS => 5,
             self::BLOCK_CUSTOMER_LATE_PAYMENTS => 5,
         ];
@@ -156,6 +160,7 @@ class DashboardLayout
             self::BLOCK_NOTIFICATIONS,
             self::BLOCK_ORDERS,
             self::BLOCK_STOCK_ALERTS,
+            self::BLOCK_REGULAR_PAYMENTS,
             self::BLOCK_MY_LATE_PAYMENTS,
             self::BLOCK_CUSTOMER_LATE_PAYMENTS,
         ];
@@ -177,6 +182,7 @@ class DashboardLayout
             self::BLOCK_NEVER_CONTACTS => 'New and never contacted',
             self::BLOCK_ORDERS => 'Orders',
             self::BLOCK_NOTIFICATIONS => 'Notifications',
+            self::BLOCK_REGULAR_PAYMENTS => 'Regular payments',
             self::BLOCK_MY_LATE_PAYMENTS => 'My late payments',
             self::BLOCK_CUSTOMER_LATE_PAYMENTS => 'Customer late payments',
             self::BLOCK_STOCK_ALERTS => 'Stock alerts',
@@ -216,6 +222,7 @@ class DashboardLayout
                     self::defaultBlock(self::BLOCK_NOTIFICATIONS, background: self::defaultBackgroundFor(self::BLOCK_NOTIFICATIONS)),
                     self::defaultBlock(self::BLOCK_ORDERS, background: self::defaultBackgroundFor(self::BLOCK_ORDERS)),
                     self::defaultBlock(self::BLOCK_STOCK_ALERTS, background: self::defaultBackgroundFor(self::BLOCK_STOCK_ALERTS)),
+                    self::defaultBlock(self::BLOCK_REGULAR_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_REGULAR_PAYMENTS)),
                     self::defaultBlock(self::BLOCK_MY_LATE_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_MY_LATE_PAYMENTS)),
                     self::defaultBlock(self::BLOCK_CUSTOMER_LATE_PAYMENTS, background: self::defaultBackgroundFor(self::BLOCK_CUSTOMER_LATE_PAYMENTS)),
                 ],

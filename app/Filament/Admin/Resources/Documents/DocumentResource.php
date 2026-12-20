@@ -631,11 +631,6 @@ class DocumentResource extends Resource
                     ->preload()
                     ->native(false),
 
-                SelectFilter::make('status')
-                    ->label('Status')
-                    ->options(DocumentStatus::options())
-                    ->native(false),
-
                 Tables\Filters\TernaryFilter::make('flag_approved')
                     ->label('Approved')
                     ->placeholder('All')
@@ -672,17 +667,6 @@ class DocumentResource extends Resource
                     ->queries(
                         true: fn (Builder $query): Builder => $query->pendingSigning(),
                         false: fn (Builder $query): Builder => $query->notPendingSigning(),
-                        blank: fn (Builder $query): Builder => $query,
-                    ),
-
-                Tables\Filters\TernaryFilter::make('has_files')
-                    ->label('Files')
-                    ->placeholder('All')
-                    ->trueLabel('Has files')
-                    ->falseLabel('No files')
-                    ->queries(
-                        true: fn (Builder $query): Builder => $query->withFiles(),
-                        false: fn (Builder $query): Builder => $query->withoutFiles(),
                         blank: fn (Builder $query): Builder => $query,
                     ),
 

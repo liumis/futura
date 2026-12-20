@@ -14,6 +14,7 @@ use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Notes\NoteResource;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
+use App\Filament\Admin\Resources\RegularPayments\RegularPaymentResource;
 use App\Filament\Admin\Resources\Tasks\TaskResource;
 use App\Models\Cargo;
 use App\Models\Document;
@@ -23,6 +24,8 @@ use App\Models\Invoice;
 use App\Models\Note;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\RegularPayment;
+use App\Models\RegularPaymentPeriod;
 use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\Todo;
@@ -1341,6 +1344,55 @@ class Dashboard extends Page
             })
             ->values()
             ->take($this->blockLimit(DashboardLayout::BLOCK_CUSTOMER_LATE_PAYMENTS));
+    }
+
+    /**
+     * @return Collection<int, array{title: string, note: string, due: ?string, amount: string, late: bool, badge: string, url: string}>
+     */
+    public function getRegularPayments(): Collection
+    {
+        if (! $this->canSeeFinancesPayments()) {
+            return collect();
+        }
+
+        $today = now()->startOfDay();
+        $horizon = $today->copy()->addDays(30)->toDateString();
+
+        return RegularPaymentPeriod::query()
+            ->with('regularPayment')
+            ->whereNull('paid_at')
+            ->whereDate('due_on', '<=', $horizon)
+            ->whereHas('regularPayment', fn ($query) => $query->where('is_active', true))
+            ->orderBy('due_on')
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_REGULAR_PAYMENTS))
+            ->get()
+            ->map(function (RegularPaymentPeriod $period) use ($today): array {
+                $payment = $period->regularPayment;
+                $due = $period->dueDateString();
+                $late = $due !== null && $due < $today->toDateString();
+                $needsAmount = $payment instanceof RegularPayment
+                    && ! $payment->fixed_price
+                    && $period->amount === null;
+                $title = $payment instanceof RegularPayment ? (string) $payment->name : 'Regular payment';
+                $payee = $payment instanceof RegularPayment ? (string) ($payment->payee ?? '') : '';
+
+                return [
+                    'title' => $title !== '' ? $title : 'Regular payment',
+                    'note' => trim(($payee !== '' ? $payee.' · ' : '').$period->period_key),
+                    'due' => $due,
+                    'amount' => $needsAmount ? 'Enter amount' : ($period->amount !== null ? Money::format($period->amount) : '—'),
+                    'late' => $late || $needsAmount,
+                    'badge' => $needsAmount ? 'Amount needed' : ($late ? 'Due' : 'Upcoming'),
+                    'url' => $payment instanceof RegularPayment
+                        ? RegularPaymentResource::getUrl('edit', ['record' => $payment])
+                        : RegularPaymentResource::getUrl('index'),
+                ];
+            });
+    }
+
+    public function regularPaymentsUrl(): string
+    {
+        return RegularPaymentResource::getUrl('index');
     }
 
     public function canSeeFinancesPayments(): bool

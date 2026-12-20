@@ -620,6 +620,7 @@
         $neverContacts = $this->getNewNeverContactedContacts();
         $orders = $this->getNewOrders();
         $notifications = $this->getNotifications();
+        $regularPayments = $this->getRegularPayments();
         $myLatePayments = $this->getMyLatePayments();
         $customerLatePayments = $this->getCustomerLatePayments();
         $stock = $this->getStockAlerts();

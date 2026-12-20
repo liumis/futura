@@ -76,6 +76,7 @@ class DashboardLayoutTest extends TestCase
                 DashboardLayout::BLOCK_NOTIFICATIONS,
                 DashboardLayout::BLOCK_ORDERS,
                 DashboardLayout::BLOCK_STOCK_ALERTS,
+                DashboardLayout::BLOCK_REGULAR_PAYMENTS,
                 DashboardLayout::BLOCK_MY_LATE_PAYMENTS,
                 DashboardLayout::BLOCK_CUSTOMER_LATE_PAYMENTS,
             ],

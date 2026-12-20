@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DocumentStatus;
 use App\Filament\Admin\Resources\Documents\Pages\ListDocuments;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -65,5 +66,50 @@ class DocumentListFiltersTest extends TestCase
             ->set('dateUntil', '2026-03-31')
             ->assertCanSeeTableRecords([$deividasContract])
             ->assertCanNotSeeTableRecords([$kristinaOrder]);
+    }
+
+    public function test_status_and_file_filters_limit_the_documents_list(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create(['name' => 'Admin', 'surname' => 'User']);
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $type = DocumentType::query()->create([
+            'name' => 'Contract',
+            'signature_required' => true,
+        ]);
+
+        $withFile = Document::query()->create([
+            'document_date' => '2026-03-10',
+            'uploaded_on' => '2026-03-10',
+            'name' => 'Signed contract',
+            'document_type_id' => $type->getKey(),
+            'status' => DocumentStatus::Signed->value,
+            'file_path' => 'documents/signed-contract.pdf',
+        ]);
+        $withoutFile = Document::query()->create([
+            'document_date' => '2026-06-01',
+            'uploaded_on' => '2026-06-01',
+            'name' => 'Open contract',
+            'document_type_id' => $type->getKey(),
+            'status' => DocumentStatus::New->value,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(ListDocuments::class)
+            ->assertSee('Status')
+            ->assertSee('File')
+            ->assertCanSeeTableRecords([$withFile, $withoutFile])
+            ->set('status', DocumentStatus::Signed->value)
+            ->assertCanSeeTableRecords([$withFile])
+            ->assertCanNotSeeTableRecords([$withoutFile])
+            ->set('status', '')
+            ->set('file', 'yes')
+            ->assertCanSeeTableRecords([$withFile])
+            ->assertCanNotSeeTableRecords([$withoutFile])
+            ->set('file', 'no')
+            ->assertCanSeeTableRecords([$withoutFile])
+            ->assertCanNotSeeTableRecords([$withFile]);
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\DocumentSigningStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\EmployeeContractSigningStatus;
 use App\Services\DocumentBinaryStore;
+use App\Services\DocumentNoApprovalNeeded;
 use App\Services\SharepointDocumentUploader;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,10 @@ class Document extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (Document $document): void {
+            DocumentNoApprovalNeeded::assignIfNeeded($document);
+        });
+
         static::forceDeleting(function (Document $document): void {
             // Bank statement imports share the same SharePoint item — clear their
             // remote links so they do not keep pointing at a deleted file.
@@ -493,6 +498,10 @@ class Document extends Model
                     $item->whereNotNull('sharepoint_item_id')
                         ->where('sharepoint_item_id', '!=', '');
                 })
+                ->orWhere(function (Builder $url): void {
+                    $url->whereNotNull('sharepoint_web_url')
+                        ->where('sharepoint_web_url', '!=', '');
+                })
                 ->orWhere(function (Builder $path): void {
                     $path->whereNotNull('file_path')
                         ->where('file_path', '!=', '');
@@ -517,6 +526,10 @@ class Document extends Model
                 ->where(function (Builder $item): void {
                     $item->whereNull('sharepoint_item_id')
                         ->orWhere('sharepoint_item_id', '=', '');
+                })
+                ->where(function (Builder $url): void {
+                    $url->whereNull('sharepoint_web_url')
+                        ->orWhere('sharepoint_web_url', '=', '');
                 })
                 ->where(function (Builder $path): void {
                     $path->whereNull('file_path')
