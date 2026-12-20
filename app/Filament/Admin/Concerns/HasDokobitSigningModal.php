@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Concerns;
 
+use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
 use App\Models\DocumentSigning;
 use App\Models\DokobitSetting;
@@ -69,6 +70,7 @@ trait HasDokobitSigningModal
             return;
         }
 
+        $previousStatus = $document->registryStatus();
         $synced = false;
         $error = null;
 
@@ -120,6 +122,10 @@ trait HasDokobitSigningModal
                 ->body('Signed PDF downloaded and saved in Documents.')
                 ->success()
                 ->send();
+
+            if (DocumentResource::shouldAskApprovingPersons($previousStatus, $document)) {
+                $this->openApprovingPersonsPopup($document);
+            }
         } elseif ($synced) {
             Notification::make()
                 ->title('Signature recorded')

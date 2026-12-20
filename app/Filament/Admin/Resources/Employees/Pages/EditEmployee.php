@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Employees\Pages;
 
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
+use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
 use App\Filament\Admin\Resources\EmployeeContracts\EmployeeContractEndAction;
 use App\Filament\Admin\Resources\Employees\Concerns\SavesEmployeeChildBirthCertificates;
 use App\Filament\Admin\Resources\Employees\EmployeeResource;
@@ -14,6 +15,7 @@ class EditEmployee extends EditRecord
 {
     use HasDokobitSigningModal;
     use SavesEmployeeChildBirthCertificates;
+    use SelectsApprovingPersonsAfterStatus;
 
     protected static string $resource = EmployeeResource::class;
 

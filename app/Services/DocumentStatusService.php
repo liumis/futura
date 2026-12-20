@@ -21,6 +21,7 @@ final class DocumentStatusService
     ): Document {
         $actor ??= auth()->user();
         $changedAt ??= now();
+        $previousStatus = $document->registryStatus();
 
         if ($document->isLocked() && ! ($actor instanceof User && $actor->isAdmin())) {
             throw new RuntimeException('Approved documents can only be reopened by an administrator.');
@@ -89,6 +90,17 @@ final class DocumentStatusService
             $payload['signature_mark'] = DocumentSignatureMark::Electronic->value;
         } elseif ($status === DocumentStatus::PaperSigned) {
             $payload['signature_mark'] = DocumentSignatureMark::Physical->value;
+        } elseif (
+            ! $document->hasCompletedSignature()
+            && (
+                in_array($previousStatus, [DocumentStatus::Signed, DocumentStatus::PaperSigned], true)
+                || ($previousStatus->locksDocument() && ! $status->locksDocument())
+            )
+        ) {
+            $storedMark = DocumentSignatureMark::tryFrom((string) $document->signature_mark);
+            if ($storedMark === DocumentSignatureMark::Physical || $storedMark === DocumentSignatureMark::Electronic) {
+                $payload['signature_mark'] = DocumentSignatureMark::Unsigned->value;
+            }
         }
 
         $document->forceFill($payload)->save();

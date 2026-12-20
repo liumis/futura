@@ -6,6 +6,8 @@ use App\Enums\DocumentSignatureMark;
 use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
+use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
+use App\Filament\Admin\Concerns\ShowsRelatedDocuments;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
@@ -25,6 +27,8 @@ class EditDocument extends EditRecord
 {
     use CreatesBrandedDocumentPdf;
     use HasDokobitSigningModal;
+    use SelectsApprovingPersonsAfterStatus;
+    use ShowsRelatedDocuments;
     use UploadsDocumentToSharepoint;
 
     protected static string $resource = DocumentResource::class;
@@ -64,6 +68,8 @@ class EditDocument extends EditRecord
      */
     protected ?array $pendingApprovingPersonIds = null;
 
+    protected ?DocumentStatus $statusBeforeSave = null;
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -81,12 +87,34 @@ class EditDocument extends EditRecord
             $data['approving_person_ids'] = $this->record->resolvedApprovingPersonIds();
         }
 
+        if (blank($data['uploaded_on'] ?? null)) {
+            $data['uploaded_on'] = now()->toDateString();
+        }
+
         return $data;
+    }
+
+    public function mount(int | string $record): void
+    {
+        parent::mount($record);
+
+        $pendingId = session()->pull('select_approving_persons');
+        if ($this->record instanceof Document && (int) $pendingId === (int) $this->record->getKey()) {
+            $this->openApprovingPersonsPopup($this->record);
+        }
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $this->statusBeforeSave = $this->record instanceof Document
+            ? $this->record->registryStatus()
+            : null;
+
         $data = $this->keepSignatureMark($data);
+
+        if (DocumentResource::userCanEditDocumentDates() && blank($data['uploaded_on'] ?? null)) {
+            $data['uploaded_on'] = now()->toDateString();
+        }
 
         if (! DocumentResource::userCanEditDocumentDates()) {
             unset($data['document_date'], $data['uploaded_on']);
@@ -106,7 +134,6 @@ class EditDocument extends EditRecord
             $dates = array_intersect_key($data, array_flip([
                 'document_date',
                 'uploaded_on',
-                'signature_mark',
                 'status',
                 'status_changed_at',
                 'approving_person_ids',
@@ -132,10 +159,16 @@ class EditDocument extends EditRecord
                 }
             }
 
+            if ($this->record instanceof Document) {
+                $this->record = DocumentResource::alignRegistryStatusWithSignature($this->record->fresh() ?? $this->record);
+            }
+
             Notification::make()
                 ->title('Document status saved')
                 ->success()
                 ->send();
+
+            $this->openApprovingPersonsPopupIfStatusChanged();
 
             $this->halt();
         }
@@ -241,7 +274,11 @@ class EditDocument extends EditRecord
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
             $this->applyPendingRegistryStatus();
+            if ($this->record instanceof Document) {
+                $this->record = DocumentResource::alignRegistryStatusWithSignature($this->record->fresh() ?? $this->record);
+            }
             $this->fillForm();
+            $this->openApprovingPersonsPopupIfStatusChanged();
 
             return;
         }
@@ -267,7 +304,11 @@ class EditDocument extends EditRecord
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
             $this->applyPendingRegistryStatus();
+            if ($this->record instanceof Document) {
+                $this->record = DocumentResource::alignRegistryStatusWithSignature($this->record->fresh() ?? $this->record);
+            }
             $this->fillForm();
+            $this->openApprovingPersonsPopupIfStatusChanged();
 
             return;
         }
@@ -296,11 +337,32 @@ class EditDocument extends EditRecord
 
         $this->applyPendingRegistryStatus();
 
+        if ($this->record instanceof Document) {
+            $this->record = DocumentResource::alignRegistryStatusWithSignature($this->record->fresh() ?? $this->record);
+        }
+
         $this->pendingWorkflow = [
             DocumentApprovalForm::APPROVER_IDS => [],
             DocumentApprovalForm::SIGNER_IDS => [],
             DocumentApprovalForm::EXTERNAL_INVITEES => [],
         ];
+
+        $this->openApprovingPersonsPopupIfStatusChanged();
+    }
+
+    private function openApprovingPersonsPopupIfStatusChanged(): void
+    {
+        if (! $this->record instanceof Document || ! $this->statusBeforeSave instanceof DocumentStatus) {
+            return;
+        }
+
+        $this->record->refresh();
+
+        if (! DocumentResource::shouldAskApprovingPersons($this->statusBeforeSave, $this->record)) {
+            return;
+        }
+
+        $this->openApprovingPersonsPopup($this->record);
     }
 
     private function applyPendingRegistryStatus(): void
@@ -381,6 +443,17 @@ class EditDocument extends EditRecord
             }
         }
 
+        $result[] = Action::make('showRelatedDocuments')
+            ->label(fn (): string => 'Related ('.($this->record instanceof Document ? $this->record->linkedDocumentsCount() : 0).')')
+            ->icon('heroicon-o-link')
+            ->color('gray')
+            ->visible(fn (): bool => $this->record instanceof Document && $this->record->linkedDocumentsCount() > 0)
+            ->action(function (): void {
+                if ($this->record instanceof Document) {
+                    $this->openRelatedDocuments((int) $this->record->getKey());
+                }
+            });
+
         return $result;
     }
 
@@ -440,6 +513,11 @@ class EditDocument extends EditRecord
                     && ($this->record?->currentUserCanApprove() ?? false))
                 ->action(function (): void {
                     $record = $this->record;
+                    if (! $record instanceof Document) {
+                        return;
+                    }
+
+                    $previous = $record->registryStatus();
                     if ($record->paymentReport !== null) {
                         DocumentResource::confirmPaymentReportDocument($record);
                     } elseif ($record->dividendPaymentReport !== null) {
@@ -451,6 +529,10 @@ class EditDocument extends EditRecord
                     }
                     $this->record->refresh();
                     $this->fillForm();
+
+                    if ($this->record instanceof Document && DocumentResource::shouldAskApprovingPersons($previous, $this->record)) {
+                        $this->openApprovingPersonsPopup($this->record);
+                    }
                 }),
 
             Action::make('sign')

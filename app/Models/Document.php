@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
@@ -170,6 +171,51 @@ class Document extends Model
             'document_id',
             'related_document_id',
         );
+    }
+
+    /**
+     * Documents that point at this record from their related-documents list.
+     */
+    public function documentsLinkingHere(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            self::class,
+            'document_relations',
+            'related_document_id',
+            'document_id',
+        );
+    }
+
+    /**
+     * Related documents in either direction, without duplicates.
+     *
+     * @return Collection<int, Document>
+     */
+    public function linkedDocuments(): Collection
+    {
+        $this->loadMissing([
+            'relatedDocuments.documentType',
+            'documentsLinkingHere.documentType',
+        ]);
+
+        $documents = [];
+
+        foreach ([$this->relatedDocuments, $this->documentsLinkingHere] as $related) {
+            foreach ($related as $document) {
+                if ($document instanceof self) {
+                    $documents[(int) $document->getKey()] = $document;
+                }
+            }
+        }
+
+        return collect($documents)
+            ->sortByDesc(fn (Document $document): string => $document->documentDateString() ?? '')
+            ->values();
+    }
+
+    public function linkedDocumentsCount(): int
+    {
+        return $this->linkedDocuments()->count();
     }
 
     public function documentDateString(): ?string
@@ -654,6 +700,37 @@ class Document extends Model
             return;
         }
 
+        $this->writeApprovingPersons($ids);
+    }
+
+    /**
+     * Save the people chosen in the status popup after the document is approved or signed.
+     *
+     * @param  list<int>  $ids
+     */
+    public function recordApprovingPersons(array $ids): void
+    {
+        if (! $this->registryStatus()->asksForApprovingPersons()) {
+            return;
+        }
+
+        $ids = array_values(array_filter(
+            array_map(static fn (mixed $id): int => (int) $id, $ids),
+            static fn (int $id): bool => $id > 0,
+        ));
+
+        if ($ids === []) {
+            return;
+        }
+
+        $this->writeApprovingPersons($ids);
+    }
+
+    /**
+     * @param  list<int>|array<int, mixed>  $ids
+     */
+    private function writeApprovingPersons(array $ids): void
+    {
         $ids = array_values(array_unique(array_filter(
             array_map(static fn (mixed $id): int => (int) $id, $ids),
             static fn (int $id): bool => $id > 0,

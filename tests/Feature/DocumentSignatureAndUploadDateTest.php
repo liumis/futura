@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\DocumentSignatureMark;
+use App\Filament\Admin\Resources\Documents\Pages\CreateDocument;
 use App\Filament\Admin\Resources\Documents\Pages\EditDocument;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -16,6 +17,33 @@ use Tests\TestCase;
 class DocumentSignatureAndUploadDateTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_upload_date_defaults_to_today_when_missing(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $document = $this->document();
+        $document->forceFill(['uploaded_on' => null])->save();
+
+        Livewire::actingAs($admin)
+            ->test(CreateDocument::class)
+            ->assertFormSet([
+                'uploaded_on' => now()->toDateString(),
+            ]);
+
+        Livewire::actingAs($admin)
+            ->test(EditDocument::class, ['record' => $document->getKey()])
+            ->assertFormSet([
+                'uploaded_on' => now()->toDateString(),
+            ])
+            ->fillForm([
+                'name' => 'Supply contract',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $document->refresh();
+        $this->assertSame(now()->toDateString(), $document->uploaded_on?->toDateString());
+    }
 
     public function test_admin_can_set_signature_and_a_different_upload_date(): void
     {

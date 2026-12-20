@@ -4,7 +4,6 @@ namespace App\Filament\Admin\Tables\Columns;
 
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
-use App\Models\User;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Columns\Column;
@@ -31,18 +30,7 @@ class ApprovingPersonsColumn extends Column implements Editable, HasEmbeddedView
         $record = $this->getRecord();
         $state = $this->getState();
         $selected = is_array($state) ? array_values(array_map('intval', $state)) : [];
-        $options = DocumentResource::approvingPersonOptions();
-
-        if ($record instanceof Document) {
-            foreach ($record->resolvedApprovingPersonIds() as $id) {
-                if (! array_key_exists($id, $options)) {
-                    $user = User::query()->find($id);
-                    if ($user instanceof User) {
-                        $options[$id] = $user->displayName();
-                    }
-                }
-            }
-        }
+        $options = DocumentResource::approvingPersonOptions($record instanceof Document ? $record : null);
 
         if ($this->isDisabled()) {
             $label = $record instanceof Document

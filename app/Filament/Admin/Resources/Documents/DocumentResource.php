@@ -119,7 +119,8 @@ class DocumentResource extends Resource
 
                 Forms\Components\Select::make('approving_person_ids')
                     ->label('Approving persons')
-                    ->options(fn (): array => self::approvingPersonOptions())
+                    ->options(fn (?Document $record): array => self::approvingPersonOptions($record))
+                    ->getOptionLabelsUsing(fn (array $values): array => self::approvingPersonLabels($values))
                     ->multiple()
                     ->searchable()
                     ->preload()
@@ -452,6 +453,12 @@ class DocumentResource extends Resource
                     ->openUrlInNewTab()
                     ->placeholder('—'),
 
+                Tables\Columns\ViewColumn::make('related_documents_count')
+                    ->label('Related')
+                    ->view('filament.admin.tables.columns.document-related-count')
+                    ->alignCenter()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('documentType.name')
                     ->label('Document type')
                     ->sortable()
@@ -468,8 +475,9 @@ class DocumentResource extends Resource
                     ->disabled(fn (Document $record): bool => $record->trashed()
                         || ($record->isLocked() && ! self::userCanEditDocumentDates()))
                     ->extraAttributes(['class' => 'min-w-[11rem]'])
-                    ->updateStateUsing(function (Document $record, mixed $state): string {
+                    ->updateStateUsing(function (Document $record, mixed $state, mixed $livewire): string {
                         $status = DocumentStatus::tryFrom((string) $state) ?? DocumentStatus::New;
+                        $previous = $record->registryStatus();
 
                         try {
                             static::changeRegistryStatus($record, $status);
@@ -484,7 +492,13 @@ class DocumentResource extends Resource
                                 ?? $record->registryStatus()->value;
                         }
 
-                        return $record->fresh()?->registryStatus()->value ?? $status->value;
+                        $fresh = $record->fresh() ?? $record;
+
+                        if (static::shouldAskApprovingPersons($previous, $fresh) && is_object($livewire) && method_exists($livewire, 'openApprovingPersonsPopup')) {
+                            $livewire->openApprovingPersonsPopup($fresh);
+                        }
+
+                        return $fresh->registryStatus()->value;
                     }),
 
                 Tables\Columns\TextColumn::make('status_changed_at')
@@ -770,19 +784,61 @@ class DocumentResource extends Resource
             'dividendPaymentReport.approvers',
             'contractSigning.signers',
             'documentSigning.signers',
+            'relatedDocuments.documentType',
+            'documentsLinkingHere.documentType',
         ]);
     }
 
     /**
      * @return array<int, string>
      */
-    public static function approvingPersonOptions(): array
+    public static function approvingPersonOptions(?Document $record = null): array
     {
-        return User::query()
+        $options = User::query()
             ->where('is_active', true)
             ->whereDoesntHave('roles', fn (Builder $roles): Builder => $roles->where('name', User::ROLE_CUSTOMER))
             ->orderBy('surname')
             ->orderBy('name')
+            ->get(['id', 'name', 'surname', 'email'])
+            ->mapWithKeys(fn (User $user): array => [
+                (int) $user->getKey() => $user->displayName(),
+            ])
+            ->all();
+
+        $selectedIds = $record?->resolvedApprovingPersonIds() ?? [];
+        $missingIds = array_values(array_filter(
+            $selectedIds,
+            static fn (int $id): bool => ! array_key_exists($id, $options),
+        ));
+
+        if ($missingIds === []) {
+            return $options;
+        }
+
+        foreach (self::approvingPersonLabels($missingIds) as $id => $label) {
+            $options[(int) $id] = $label;
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param  array<int|string>  $values
+     * @return array<int, string>
+     */
+    public static function approvingPersonLabels(array $values): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn (mixed $id): int => (int) $id, $values),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return User::query()
+            ->whereIn('id', $ids)
             ->get(['id', 'name', 'surname', 'email'])
             ->mapWithKeys(fn (User $user): array => [
                 (int) $user->getKey() => $user->displayName(),
@@ -813,6 +869,34 @@ class DocumentResource extends Resource
         );
     }
 
+    public static function shouldAskApprovingPersons(DocumentStatus $previous, Document $document): bool
+    {
+        $status = $document->registryStatus();
+
+        return $previous !== $status
+            && $status->asksForApprovingPersons()
+            && ! $previous->asksForApprovingPersons();
+    }
+
+    public static function alignRegistryStatusWithSignature(Document $document): Document
+    {
+        $status = $document->registryStatus();
+        if ($status->asksForApprovingPersons() || $document->isApproved() || $document->awaitsDokobitSignature()) {
+            return $document;
+        }
+
+        $mark = DocumentSignatureMark::tryFrom((string) $document->signature_mark);
+        if ($mark === DocumentSignatureMark::Physical) {
+            return static::changeRegistryStatus($document, DocumentStatus::PaperSigned);
+        }
+
+        if ($mark === DocumentSignatureMark::Electronic) {
+            return static::changeRegistryStatus($document, DocumentStatus::Signed);
+        }
+
+        return $document;
+    }
+
     public static function changeRegistryStatus(
         Document $record,
         DocumentStatus $status,
@@ -828,14 +912,21 @@ class DocumentResource extends Resource
         }
 
         if ($status === DocumentStatus::Approved && ! $record->isApproved()) {
+            $user = auth()->user();
+            if (! $user instanceof User || ! $record->currentUserCanApprove()) {
+                throw new \RuntimeException('You cannot approve this document.');
+            }
+
+            if ($record->awaitsDokobitSignature()) {
+                throw new \RuntimeException('Finish or cancel Dokobit signing before approving this document.');
+            }
+
             $ok = false;
 
             if ($record->paymentReport !== null) {
                 $ok = static::confirmPaymentReportDocument($record);
             } elseif ($record->dividendPaymentReport !== null) {
                 $ok = static::confirmDividendPaymentReportDocument($record);
-            } elseif ($record->currentUserHasPendingApproval() || $record->hasDocumentApprovers()) {
-                $ok = static::confirmOrJoinDocumentApproval($record);
             } else {
                 $ok = static::approveDocument($record, notify: false);
             }
@@ -851,7 +942,7 @@ class DocumentResource extends Resource
                     $record->forceFill(['status' => $previous->value])->save();
                 }
 
-                return $record->fresh() ?? $record;
+                throw new \RuntimeException('Approval was not completed. Remaining confirmations are still required.');
             }
         }
 

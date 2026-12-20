@@ -3,6 +3,8 @@
 namespace App\Filament\Admin\Resources\Documents\Pages;
 
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
+use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
+use App\Filament\Admin\Concerns\ShowsRelatedDocuments;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Models\Document;
 use App\Models\DocumentType;
@@ -21,6 +23,8 @@ use Livewire\Attributes\Url;
 class ListDocuments extends ListRecords
 {
     use HasDokobitSigningModal;
+    use SelectsApprovingPersonsAfterStatus;
+    use ShowsRelatedDocuments;
 
     protected static string $resource = DocumentResource::class;
 

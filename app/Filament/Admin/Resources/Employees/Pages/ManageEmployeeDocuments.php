@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Employees\Pages;
 
 use App\Enums\DocumentSignatureMark;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
+use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Employees\EmployeeResource;
@@ -37,6 +38,7 @@ class ManageEmployeeDocuments extends Page implements HasTable
     use HasDokobitSigningModal;
     use InteractsWithRecord;
     use InteractsWithTable;
+    use SelectsApprovingPersonsAfterStatus;
 
     protected static string $resource = EmployeeResource::class;
 
@@ -218,6 +220,8 @@ class ManageEmployeeDocuments extends Page implements HasTable
                     ->modalSubmitActionLabel('Approve')
                     ->visible(fn (Document $record): bool => $record->currentUserCanApprove())
                     ->action(function (Document $record): void {
+                        $previous = $record->registryStatus();
+
                         if ($record->paymentReport !== null) {
                             DocumentResource::confirmPaymentReportDocument($record);
                         } elseif ($record->dividendPaymentReport !== null) {
@@ -226,6 +230,12 @@ class ManageEmployeeDocuments extends Page implements HasTable
                             DocumentResource::confirmOrJoinDocumentApproval($record);
                         } else {
                             DocumentResource::approveDocument($record);
+                        }
+
+                        $record->refresh();
+
+                        if (DocumentResource::shouldAskApprovingPersons($previous, $record)) {
+                            $this->openApprovingPersonsPopup($record);
                         }
                     }),
                 Action::make('sign')

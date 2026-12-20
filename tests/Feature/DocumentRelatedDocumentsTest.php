@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Admin\Pages\IncompleteDocuments;
 use App\Filament\Admin\Resources\Documents\Pages\EditDocument;
+use App\Filament\Admin\Resources\Documents\Pages\ListDocuments;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\User;
@@ -65,5 +67,66 @@ class DocumentRelatedDocumentsTest extends TestCase
         $this->assertTrue($main->relatedDocuments->contains($related));
         $this->assertFalse($main->relatedDocuments->contains($other));
         $this->assertFalse($main->relatedDocuments->contains($main));
+    }
+
+    public function test_documents_list_shows_related_count_and_opens_the_related_documents_modal(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $type = DocumentType::query()->create(['name' => 'Order']);
+        $main = Document::query()->create([
+            'document_date' => '2026-12-01',
+            'uploaded_on' => '2026-12-01',
+            'name' => 'Main order',
+            'document_type_id' => $type->getKey(),
+            'user_uploaded_id' => $admin->getKey(),
+            'status' => 'new',
+        ]);
+        $related = Document::query()->create([
+            'document_date' => '2026-11-20',
+            'uploaded_on' => '2026-11-20',
+            'name' => 'Linked request',
+            'document_type_id' => $type->getKey(),
+            'user_uploaded_id' => $admin->getKey(),
+            'status' => 'new',
+        ]);
+        $lonely = Document::query()->create([
+            'document_date' => '2026-10-01',
+            'uploaded_on' => '2026-10-01',
+            'name' => 'Lonely contract',
+            'document_type_id' => $type->getKey(),
+            'user_uploaded_id' => $admin->getKey(),
+            'status' => 'new',
+        ]);
+        $main->relatedDocuments()->attach($related->getKey());
+
+        $this->assertSame(1, $main->fresh()->linkedDocumentsCount());
+        $this->assertSame(1, $related->fresh()->linkedDocumentsCount());
+        $this->assertSame(0, $lonely->fresh()->linkedDocumentsCount());
+
+        Livewire::actingAs($admin)
+            ->test(ListDocuments::class)
+            ->assertSee('Related documents: 1')
+            ->call('openRelatedDocuments', $main->getKey())
+            ->assertActionMounted('relatedDocuments')
+            ->assertSee('Linked request')
+            ->assertSee('Related documents');
+
+        Livewire::actingAs($admin)
+            ->test(IncompleteDocuments::class)
+            ->assertSee('Related documents: 1')
+            ->call('openRelatedDocuments', $related->getKey())
+            ->assertActionMounted('relatedDocuments')
+            ->assertSee('Main order');
+
+        Livewire::actingAs($admin)
+            ->test(EditDocument::class, ['record' => $main->getKey()])
+            ->assertSee('Related (1)')
+            ->call('openRelatedDocuments', $main->getKey())
+            ->assertActionMounted('relatedDocuments')
+            ->assertSee('Linked request');
     }
 }

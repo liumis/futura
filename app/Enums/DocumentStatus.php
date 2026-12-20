@@ -41,6 +41,11 @@ enum DocumentStatus: string
         return $this === self::Approved || $this === self::ApprovedOutside;
     }
 
+    public function asksForApprovingPersons(): bool
+    {
+        return in_array($this, [self::Approved, self::ApprovedOutside, self::Signed, self::PaperSigned], true);
+    }
+
     public function excludesFromIncomplete(): bool
     {
         return $this->locksDocument()

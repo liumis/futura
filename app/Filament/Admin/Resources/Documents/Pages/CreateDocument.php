@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Documents\Pages;
 use App\Enums\DocumentSignatureMark;
 use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\CreatesBrandedDocumentPdf;
+use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
 use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
@@ -20,6 +21,7 @@ use RuntimeException;
 class CreateDocument extends CreateRecord
 {
     use CreatesBrandedDocumentPdf;
+    use SelectsApprovingPersonsAfterStatus;
     use HasDokobitSigningModal;
     use UploadsDocumentToSharepoint;
 
@@ -168,6 +170,7 @@ class CreateDocument extends CreateRecord
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
             $this->applyCreatedRegistryStatus();
+            $this->rememberApprovingPersonsPopup();
 
             return;
         }
@@ -190,6 +193,7 @@ class CreateDocument extends CreateRecord
                 DocumentApprovalForm::EXTERNAL_INVITEES => [],
             ];
             $this->applyCreatedRegistryStatus();
+            $this->rememberApprovingPersonsPopup();
 
             return;
         }
@@ -220,6 +224,23 @@ class CreateDocument extends CreateRecord
             DocumentApprovalForm::SIGNER_IDS => [],
             DocumentApprovalForm::EXTERNAL_INVITEES => [],
         ];
+
+        $this->rememberApprovingPersonsPopup();
+    }
+
+    private function rememberApprovingPersonsPopup(): void
+    {
+        if (! $this->record instanceof Document) {
+            return;
+        }
+
+        $document = $this->record->fresh() ?? $this->record;
+        $document = DocumentResource::alignRegistryStatusWithSignature($document);
+        $this->record = $document;
+
+        if ($document->registryStatus()->asksForApprovingPersons()) {
+            session()->flash('select_approving_persons', $document->getKey());
+        }
     }
 
     private function applyCreatedRegistryStatus(): void

@@ -4,6 +4,8 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\DocumentStatus;
 use App\Filament\Admin\Concerns\HasDokobitSigningModal;
+use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
+use App\Filament\Admin\Concerns\ShowsRelatedDocuments;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
 use App\Models\Document;
@@ -29,6 +31,8 @@ class IncompleteDocuments extends Page implements HasTable
 {
     use HasDokobitSigningModal;
     use InteractsWithTable;
+    use SelectsApprovingPersonsAfterStatus;
+    use ShowsRelatedDocuments;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clock';
 
@@ -76,6 +80,8 @@ class IncompleteDocuments extends Page implements HasTable
                         'dividendPaymentReport.pendingApprovers',
                         'contractSigning.signers',
                         'documentSigning.signers',
+                        'relatedDocuments.documentType',
+                        'documentsLinkingHere.documentType',
                     ])
             )
             ->columns([
@@ -89,6 +95,11 @@ class IncompleteDocuments extends Page implements HasTable
                     ->searchable()
                     ->sortable(),
 
+                Tables\Columns\ViewColumn::make('related_documents_count')
+                    ->label('Related')
+                    ->view('filament.admin.tables.columns.document-related-count')
+                    ->alignCenter(),
+
                 Tables\Columns\TextColumn::make('documentType.name')
                     ->label('Document type')
                     ->sortable()
@@ -99,8 +110,9 @@ class IncompleteDocuments extends Page implements HasTable
                     ->options(DocumentStatus::options())
                     ->selectablePlaceholder(false)
                     ->getStateUsing(fn (Document $record): string => $record->registryStatus()->value)
-                    ->updateStateUsing(function (Document $record, mixed $state): string {
+                    ->updateStateUsing(function (Document $record, mixed $state, mixed $livewire): string {
                         $status = DocumentStatus::tryFrom((string) $state) ?? DocumentStatus::New;
+                        $previous = $record->registryStatus();
 
                         try {
                             DocumentResource::changeRegistryStatus($record, $status);
@@ -115,7 +127,13 @@ class IncompleteDocuments extends Page implements HasTable
                                 ?? $record->registryStatus()->value;
                         }
 
-                        return $record->fresh()?->registryStatus()->value ?? $status->value;
+                        $fresh = $record->fresh() ?? $record;
+
+                        if (DocumentResource::shouldAskApprovingPersons($previous, $fresh) && is_object($livewire) && method_exists($livewire, 'openApprovingPersonsPopup')) {
+                            $livewire->openApprovingPersonsPopup($fresh);
+                        }
+
+                        return $fresh->registryStatus()->value;
                     }),
 
                 Tables\Columns\TextColumn::make('status')
@@ -336,6 +354,7 @@ class IncompleteDocuments extends Page implements HasTable
                     ->visible(fn (Document $record): bool => $record->currentUserCanApprove())
                     ->action(function (Document $record): void {
                         $ok = false;
+                        $previous = $record->registryStatus();
 
                         if ($record->paymentReport !== null) {
                             $ok = DocumentResource::confirmPaymentReportDocument($record);
@@ -347,8 +366,14 @@ class IncompleteDocuments extends Page implements HasTable
                             $ok = DocumentResource::approveDocument($record);
                         }
 
+                        $record->refresh();
+
                         if ($ok) {
                             $this->resetTable();
+                        }
+
+                        if ($ok && DocumentResource::shouldAskApprovingPersons($previous, $record)) {
+                            $this->openApprovingPersonsPopup($record);
                         }
                     }),
 
