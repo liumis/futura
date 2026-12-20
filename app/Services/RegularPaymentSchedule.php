@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\RegularPaymentPeriodicity;
 use App\Models\RegularPayment;
 use App\Models\RegularPaymentPeriod;
 use Illuminate\Support\Carbon;
@@ -11,33 +10,39 @@ final class RegularPaymentSchedule
 {
     public static function sync(RegularPayment $payment): void
     {
-        $periodicity = $payment->periodicity;
-        if (! $periodicity instanceof RegularPaymentPeriodicity || $payment->starts_on === null || $payment->ends_on === null) {
+        if ($payment->starts_on === null || $payment->ends_on === null) {
             return;
         }
 
-        $cursor = Carbon::parse($payment->starts_on)->startOfDay();
+        $interval = max(1, (int) $payment->interval_months);
+        $dueDay = $payment->resolvedDueDay();
+        $start = Carbon::parse($payment->starts_on)->startOfDay();
         $end = Carbon::parse($payment->ends_on)->startOfDay();
+        $month = $start->copy()->startOfMonth();
         $keep = [];
         $guard = 0;
 
-        while ($cursor->lte($end) && $guard < 600) {
-            $key = $periodicity->periodKey($cursor);
-            $keep[] = $key;
+        while ($month->lte($end) && $guard < 600) {
+            $due = self::dueDateInMonth($month, $dueDay);
 
-            $period = RegularPaymentPeriod::query()->firstOrNew([
-                'regular_payment_id' => $payment->getKey(),
-                'period_key' => $key,
-            ]);
-            $period->due_on = $cursor->toDateString();
+            if ($due->gte($start) && $due->lte($end)) {
+                $key = $due->format('Y-m');
+                $keep[] = $key;
 
-            if ($payment->fixed_price && $period->recorded_at === null) {
-                $period->amount = $payment->amount;
+                $period = RegularPaymentPeriod::query()->firstOrNew([
+                    'regular_payment_id' => $payment->getKey(),
+                    'period_key' => $key,
+                ]);
+                $period->due_on = $due->toDateString();
+
+                if ($payment->fixed_price && $period->recorded_at === null) {
+                    $period->amount = $payment->amount;
+                }
+
+                $period->save();
             }
 
-            $period->save();
-
-            $cursor = $periodicity->advance($cursor);
+            $month = $month->copy()->addMonthsNoOverflow($interval)->startOfMonth();
             $guard++;
         }
 
@@ -46,5 +51,13 @@ final class RegularPaymentSchedule
             ->whereNull('recorded_at')
             ->when($keep !== [], fn ($query) => $query->whereNotIn('period_key', $keep))
             ->delete();
+    }
+
+    public static function dueDateInMonth(Carbon $month, int $dueDay): Carbon
+    {
+        $day = max(1, min(31, $dueDay));
+        $lastDay = $month->copy()->endOfMonth()->day;
+
+        return $month->copy()->startOfMonth()->day(min($day, $lastDay))->startOfDay();
     }
 }

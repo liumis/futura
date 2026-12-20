@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources\RegularPayments;
 
-use App\Enums\RegularPaymentPeriodicity;
 use App\Filament\Admin\Resources\RegularPayments\Pages\CreateRegularPayment;
 use App\Filament\Admin\Resources\RegularPayments\Pages\EditRegularPayment;
 use App\Filament\Admin\Resources\RegularPayments\Pages\ListRegularPayments;
@@ -21,7 +20,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
@@ -56,23 +54,6 @@ class RegularPaymentResource extends Resource
                     ->helperText('What this payment is, for example office lease or insurance.')
                     ->columnSpanFull(),
 
-                Forms\Components\TextInput::make('payee')
-                    ->label('Payee')
-                    ->maxLength(255),
-
-                Forms\Components\Select::make('periodicity')
-                    ->label('Periodicity')
-                    ->options(RegularPaymentPeriodicity::options())
-                    ->default(RegularPaymentPeriodicity::Monthly->value)
-                    ->required()
-                    ->native(false),
-
-                Forms\Components\Toggle::make('fixed_price')
-                    ->label('Fixed price')
-                    ->default(true)
-                    ->live()
-                    ->helperText('Turn off when the amount changes each period.'),
-
                 Forms\Components\TextInput::make('amount')
                     ->label('Amount')
                     ->numeric()
@@ -82,6 +63,32 @@ class RegularPaymentResource extends Resource
                     ->required(fn (Get $get): bool => (bool) $get('fixed_price'))
                     ->visible(fn (Get $get): bool => (bool) $get('fixed_price'))
                     ->dehydrated(fn (Get $get): bool => (bool) $get('fixed_price')),
+
+                Forms\Components\TextInput::make('interval_months')
+                    ->label('Every')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(120)
+                    ->default(1)
+                    ->required()
+                    ->suffix('months')
+                    ->helperText('1 is every month, 12 is once a year.'),
+
+                Forms\Components\Toggle::make('fixed_price')
+                    ->label('Fixed price')
+                    ->default(true)
+                    ->live()
+                    ->helperText('Turn off when the amount changes each period.'),
+
+                Forms\Components\TextInput::make('due_day')
+                    ->label('Pay until day')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(31)
+                    ->required()
+                    ->helperText('Day of the month. Shorter months use the last day.'),
 
                 Forms\Components\DatePicker::make('starts_on')
                     ->label('First payment')
@@ -166,22 +173,20 @@ class RegularPaymentResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('payee')
-                    ->placeholder('—')
-                    ->searchable()
-                    ->sortable(),
-
-                Tables\Columns\TextColumn::make('periodicity')
-                    ->formatStateUsing(fn (RegularPaymentPeriodicity|string|null $state): string => $state instanceof RegularPaymentPeriodicity
-                        ? $state->label()
-                        : (RegularPaymentPeriodicity::tryFrom((string) $state)?->label() ?? '—'))
-                    ->sortable(),
-
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Amount')
                     ->getStateUsing(fn (RegularPayment $record): string => $record->fixed_price && $record->amount !== null
                         ? Money::format($record->amount)
                         : 'Variable')
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('interval_months')
+                    ->label('Every')
+                    ->getStateUsing(fn (RegularPayment $record): string => $record->intervalLabel())
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('due_day')
+                    ->label('Pay until day')
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('next_due')
@@ -199,9 +204,6 @@ class RegularPaymentResource extends Resource
             ])
             ->defaultSort('name')
             ->filters([
-                SelectFilter::make('periodicity')
-                    ->options(RegularPaymentPeriodicity::options())
-                    ->native(false),
                 TernaryFilter::make('fixed_price')
                     ->label('Fixed price')
                     ->placeholder('All')

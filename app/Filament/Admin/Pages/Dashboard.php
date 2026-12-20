@@ -1374,11 +1374,10 @@ class Dashboard extends Page
                     && ! $payment->fixed_price
                     && $period->amount === null;
                 $title = $payment instanceof RegularPayment ? (string) $payment->name : 'Regular payment';
-                $payee = $payment instanceof RegularPayment ? (string) ($payment->payee ?? '') : '';
 
                 return [
                     'title' => $title !== '' ? $title : 'Regular payment',
-                    'note' => trim(($payee !== '' ? $payee.' · ' : '').$period->period_key),
+                    'note' => (string) $period->period_key,
                     'due' => $due,
                     'amount' => $needsAmount ? 'Enter amount' : ($period->amount !== null ? Money::format($period->amount) : '—'),
                     'late' => $late || $needsAmount,

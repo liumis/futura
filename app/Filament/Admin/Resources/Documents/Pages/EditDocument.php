@@ -19,6 +19,8 @@ use App\Models\User;
 use App\Services\DocumentConfirmationService;
 use App\Services\DocumentTypeRequiredPeopleApplier;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Notifications\Notification;
 use RuntimeException;
@@ -561,20 +563,39 @@ class EditDocument extends EditRecord
 
             $this->previewGeneratedPdfAction(),
 
-            Action::make('deletePermanently')
-                ->label('Delete')
-                ->icon('heroicon-o-trash')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalHeading('Permanently delete document')
-                ->modalDescription(fn (): string => 'This will permanently delete "'.($this->record?->name ?? 'this document').'" and remove its file(s) from SharePoint. This cannot be undone.')
-                ->modalSubmitActionLabel('Delete permanently')
-                ->visible(fn (): bool => $this->record !== null)
-                ->action(function (): void {
-                    $this->record?->forceDelete();
+            DeleteAction::make()
+                ->modalHeading('Delete document')
+                ->modalDescription(function (): string {
+                    $record = $this->getRecord();
+                    $name = $record instanceof Document ? $record->name : 'this document';
+
+                    return 'Move "'.$name.'" to Deleted? The file stays, and the document can be restored.';
                 })
+                ->modalSubmitActionLabel('Delete')
+                ->successNotificationTitle('Document moved to Deleted')
+                ->visible(function (): bool {
+                    $record = $this->getRecord();
+
+                    return $record instanceof Document && ! $record->trashed();
+                }),
+
+            ForceDeleteAction::make()
+                ->modalHeading('Permanently delete document')
+                ->modalDescription(function (): string {
+                    $record = $this->getRecord();
+                    $name = $record instanceof Document ? $record->name : 'this document';
+
+                    return 'This will permanently delete "'.$name.'" and remove its file(s) from SharePoint. This cannot be undone.';
+                })
+                ->modalSubmitActionLabel('Delete permanently')
                 ->successNotificationTitle('Document deleted')
-                ->successRedirectUrl(DocumentResource::getUrl('index')),
+                ->visible(function (): bool {
+                    $record = $this->getRecord();
+
+                    return $record instanceof Document
+                        && $record->trashed()
+                        && DocumentResource::userCanForceDeleteDocuments();
+                }),
 
             RestoreAction::make()
                 ->visible(fn (): bool => $this->record?->trashed() ?? false),

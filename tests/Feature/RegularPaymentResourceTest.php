@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\RegularPaymentPeriodicity;
 use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Resources\RegularPayments\Pages\CreateRegularPayment;
 use App\Filament\Admin\Resources\RegularPayments\Pages\ListRegularPayments;
@@ -28,10 +27,10 @@ class RegularPaymentResourceTest extends TestCase
         Livewire::test(CreateRegularPayment::class)
             ->fillForm([
                 'name' => 'Office lease',
-                'payee' => 'Landlord UAB',
-                'periodicity' => RegularPaymentPeriodicity::Monthly->value,
-                'fixed_price' => true,
                 'amount' => 1200,
+                'interval_months' => 1,
+                'fixed_price' => true,
+                'due_day' => 15,
                 'starts_on' => '2026-01-15',
                 'ends_on' => '2026-03-15',
                 'notify_days_before' => 7,
@@ -52,6 +51,29 @@ class RegularPaymentResourceTest extends TestCase
         $this->assertSame('1200.00', (string) $payment->periods()->first()?->amount);
     }
 
+    public function test_every_three_months_uses_the_pay_until_day(): void
+    {
+        $this->actingAsAdmin();
+
+        $payment = RegularPayment::query()->create([
+            'name' => 'Quarterly rent',
+            'interval_months' => 3,
+            'due_day' => 31,
+            'fixed_price' => true,
+            'amount' => 900,
+            'starts_on' => '2026-01-01',
+            'ends_on' => '2026-07-31',
+            'notify_days_before' => 7,
+            'is_active' => true,
+        ]);
+
+        $this->assertSame(['2026-01', '2026-04', '2026-07'], $payment->periods()->pluck('period_key')->all());
+        $this->assertSame(
+            ['2026-01-31', '2026-04-30', '2026-07-31'],
+            $payment->periods()->reorder()->orderBy('due_on')->get()->map(fn ($period) => $period->dueDateString())->all(),
+        );
+    }
+
     public function test_variable_payment_notifies_and_the_month_amount_can_be_recorded(): void
     {
         Notification::fake();
@@ -60,7 +82,8 @@ class RegularPaymentResourceTest extends TestCase
 
         $payment = RegularPayment::query()->create([
             'name' => 'Electricity',
-            'periodicity' => RegularPaymentPeriodicity::Monthly->value,
+            'interval_months' => 1,
+            'due_day' => 1,
             'fixed_price' => false,
             'amount' => null,
             'starts_on' => '2026-12-01',
@@ -95,8 +118,8 @@ class RegularPaymentResourceTest extends TestCase
 
         RegularPayment::query()->create([
             'name' => 'Insurance',
-            'payee' => 'Insurer',
-            'periodicity' => RegularPaymentPeriodicity::Yearly->value,
+            'interval_months' => 12,
+            'due_day' => (int) now()->addDays(5)->format('j'),
             'fixed_price' => true,
             'amount' => 300,
             'starts_on' => now()->addDays(5)->toDateString(),

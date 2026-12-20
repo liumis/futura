@@ -24,6 +24,7 @@ use BackedEnum;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
@@ -711,21 +712,14 @@ class DocumentResource extends Resource
                     ->tooltip('Edit')
                     ->visible(fn (Document $record): bool => ! $record->trashed()),
 
-                Action::make('deletePermanently')
-                    ->label('Delete')
-                    ->icon('heroicon-o-trash')
+                DeleteAction::make()
                     ->iconButton()
-                    ->tooltip('Delete permanently (incl. SharePoint)')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Permanently delete document')
-                    ->modalDescription(fn (Document $record): string => 'This will permanently delete "'.$record->name.'" and remove its file(s) from SharePoint. This cannot be undone.')
-                    ->modalSubmitActionLabel('Delete permanently')
-                    ->visible(fn (Document $record): bool => ! $record->trashed())
-                    ->action(function (Document $record): void {
-                        $record->forceDelete();
-                    })
-                    ->successNotificationTitle('Document deleted'),
+                    ->tooltip('Delete')
+                    ->modalHeading('Delete document')
+                    ->modalDescription(fn (Document $record): string => 'Move "'.$record->name.'" to Deleted? The file stays, and the document can be restored.')
+                    ->modalSubmitActionLabel('Delete')
+                    ->successNotificationTitle('Document moved to Deleted')
+                    ->visible(fn (Document $record): bool => ! $record->trashed()),
 
                 ForceDeleteAction::make()
                     ->iconButton()
@@ -733,7 +727,8 @@ class DocumentResource extends Resource
                     ->modalHeading('Permanently delete document')
                     ->modalDescription(fn (Document $record): string => 'This will permanently delete "'.$record->name.'" and remove its file(s) from SharePoint. This cannot be undone.')
                     ->modalSubmitActionLabel('Delete permanently')
-                    ->successNotificationTitle('Document deleted'),
+                    ->successNotificationTitle('Document deleted')
+                    ->visible(fn (Document $record): bool => $record->trashed() && static::userCanForceDeleteDocuments()),
 
                 RestoreAction::make()
                     ->iconButton()
@@ -741,12 +736,24 @@ class DocumentResource extends Resource
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->modalHeading('Delete selected documents')
+                        ->modalDescription('Selected documents will be moved to Deleted. Files stay, and the documents can be restored.')
+                        ->modalSubmitActionLabel('Delete')
+                        ->successNotificationTitle('Documents moved to Deleted'),
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make()
                         ->modalHeading('Permanently delete selected')
-                        ->modalDescription('Selected documents and their SharePoint file(s) will be permanently deleted. This cannot be undone.')
-                        ->modalSubmitActionLabel('Delete permanently'),
+                        ->modalDescription('Selected deleted documents and their SharePoint file(s) will be permanently deleted. This cannot be undone.')
+                        ->modalSubmitActionLabel('Delete permanently')
+                        ->visible(fn (): bool => static::userCanForceDeleteDocuments())
+                        ->action(function (iterable $records): void {
+                            foreach ($records as $record) {
+                                if ($record instanceof Document && $record->trashed()) {
+                                    $record->forceDelete();
+                                }
+                            }
+                        }),
                 ]),
             ])
             ->checkIfRecordIsSelectableUsing(
@@ -1246,6 +1253,11 @@ class DocumentResource extends Resource
         return auth()->user()?->isAdmin() ?? false;
     }
 
+    public static function userCanForceDeleteDocuments(): bool
+    {
+        return auth()->user()?->isAdmin() ?? false;
+    }
+
     public static function canViewAny(): bool
     {
         return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
@@ -1268,7 +1280,9 @@ class DocumentResource extends Resource
 
     public static function canForceDelete(Model $record): bool
     {
-        return auth()->user()?->canAccessNavigationGroup(static::$navigationGroup) ?? false;
+        return static::userCanForceDeleteDocuments()
+            && $record instanceof Document
+            && $record->trashed();
     }
 
     public static function canRestore(Model $record): bool

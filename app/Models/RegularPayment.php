@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\RegularPaymentPeriodicity;
 use App\Services\RegularPaymentSchedule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,8 +15,8 @@ class RegularPayment extends Model
      */
     protected $fillable = [
         'name',
-        'payee',
-        'periodicity',
+        'interval_months',
+        'due_day',
         'fixed_price',
         'amount',
         'starts_on',
@@ -34,7 +33,8 @@ class RegularPayment extends Model
     protected function casts(): array
     {
         return [
-            'periodicity' => RegularPaymentPeriodicity::class,
+            'interval_months' => 'integer',
+            'due_day' => 'integer',
             'fixed_price' => 'boolean',
             'amount' => 'decimal:2',
             'starts_on' => 'date',
@@ -46,9 +46,40 @@ class RegularPayment extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (RegularPayment $payment): void {
+            $payment->interval_months = max(1, (int) $payment->interval_months);
+            $payment->due_day = $payment->resolvedDueDay();
+        });
+
         static::saved(function (RegularPayment $payment): void {
             RegularPaymentSchedule::sync($payment);
         });
+    }
+
+    public function resolvedDueDay(): int
+    {
+        $day = (int) $this->due_day;
+        if ($day >= 1 && $day <= 31) {
+            return $day;
+        }
+
+        $start = $this->starts_on;
+        if ($start instanceof \DateTimeInterface) {
+            return (int) $start->format('j');
+        }
+
+        if (is_string($start) && preg_match('/^\d{4}-\d{2}-(\d{2})/', $start, $matches) === 1) {
+            return max(1, min(31, (int) $matches[1]));
+        }
+
+        return 1;
+    }
+
+    public function intervalLabel(): string
+    {
+        $months = max(1, (int) $this->interval_months);
+
+        return $months === 1 ? 'Every month' : 'Every '.$months.' months';
     }
 
     /**
