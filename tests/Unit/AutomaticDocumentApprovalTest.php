@@ -18,8 +18,16 @@ class AutomaticDocumentApprovalTest extends TestCase
     public function test_imported_files_and_bank_statements_lose_an_unconfirmed_approved_flag(): void
     {
         $user = User::factory()->create();
-        $other = DocumentType::query()->firstOrCreate(['name' => 'Other']);
-        $bank = DocumentType::query()->firstOrCreate(['name' => BankStatementDocumentGenerator::DOCUMENT_TYPE_NAME]);
+        $other = DocumentType::query()->firstOrCreate(
+            ['name' => 'Other'],
+            ['signature_required' => true, 'approval_required' => false],
+        );
+        $other->forceFill(['signature_required' => true, 'approval_required' => false])->save();
+        $bank = DocumentType::query()->firstOrCreate(
+            ['name' => BankStatementDocumentGenerator::DOCUMENT_TYPE_NAME],
+            ['signature_required' => true, 'approval_required' => false],
+        );
+        $bank->forceFill(['signature_required' => true, 'approval_required' => false])->save();
 
         $schedule = Document::query()->create([
             'document_date' => '2026-12-14',

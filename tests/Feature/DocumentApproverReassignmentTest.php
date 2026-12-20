@@ -32,7 +32,11 @@ class DocumentApproverReassignmentTest extends TestCase
             'surname' => 'Arman',
             'email' => 'kristina@futuratextiles.eu',
         ]);
-        $type = DocumentType::query()->create(['name' => 'Contract']);
+        $type = DocumentType::query()->create([
+            'name' => 'Contract',
+            'signature_required' => true,
+            'approval_required' => false,
+        ]);
 
         $fromLiudas = Document::query()->create([
             'document_date' => '2026-12-14',

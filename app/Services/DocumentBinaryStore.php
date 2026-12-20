@@ -50,6 +50,54 @@ class DocumentBinaryStore
         return $binary;
     }
 
+    /**
+     * Files to attach when emailing the document.
+     *
+     * @return list<array{name: string, binary: string, mime: string}>
+     */
+    public static function emailAttachments(Document $document): array
+    {
+        $attachments = [];
+
+        if (is_array($document->sharepoint_files)) {
+            foreach ($document->sharepoint_files as $file) {
+                if (! is_array($file) || blank($file['item_id'] ?? null)) {
+                    continue;
+                }
+
+                $binary = SharepointGraphClient::make()->downloadItemContent((string) $file['item_id']);
+                if ($binary === '') {
+                    throw new RuntimeException('SharePoint returned an empty file.');
+                }
+
+                $name = filled($file['name'] ?? null)
+                    ? (string) $file['name']
+                    : (filled($file['path'] ?? null)
+                        ? basename(str_replace('\\', '/', (string) $file['path']))
+                        : self::downloadFileName($document));
+
+                $attachments[] = [
+                    'name' => $name,
+                    'binary' => $binary,
+                    'mime' => self::guessMime($name),
+                ];
+            }
+        }
+
+        if ($attachments !== []) {
+            return $attachments;
+        }
+
+        $binary = self::getBinary($document);
+        $fileName = self::downloadFileName($document);
+
+        return [[
+            'name' => $fileName,
+            'binary' => $binary,
+            'mime' => self::guessMime($fileName),
+        ]];
+    }
+
     public static function downloadFileName(Document $document): string
     {
         if (filled($document->sharepoint_path)) {

@@ -20,4 +20,11 @@ foreach (['DB_HOST', 'DB_PORT', 'DB_USERNAME', 'DB_PASSWORD'] as $key) {
     $_SERVER[$key] = '';
 }
 
+// Keep invoice OCR tests offline unless a test sets these keys itself.
+foreach (['OCR_SPACE_API_KEY', 'INVOICE_AI_API_KEY', 'OPENAI_API_KEY'] as $key) {
+    putenv($key.'=');
+    $_ENV[$key] = '';
+    $_SERVER[$key] = '';
+}
+
 require dirname(__DIR__).'/vendor/autoload.php';

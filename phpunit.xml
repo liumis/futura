@@ -31,6 +31,9 @@
         <env name="DB_USERNAME" value="" force="true"/>
         <env name="DB_PASSWORD" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="OCR_SPACE_API_KEY" value="" force="true"/>
+        <env name="INVOICE_AI_API_KEY" value="" force="true"/>
+        <env name="OPENAI_API_KEY" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

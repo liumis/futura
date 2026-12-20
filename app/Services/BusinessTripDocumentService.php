@@ -20,7 +20,11 @@ final class BusinessTripDocumentService
     {
         return DocumentType::query()->firstOrCreate(
             ['name' => self::DOCUMENT_TYPE_NAME],
-            ['group_by_year' => true],
+            [
+                'group_by_year' => true,
+                'signature_required' => false,
+                'approval_required' => true,
+            ],
         );
     }
 

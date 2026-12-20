@@ -347,7 +347,10 @@ class EmployeeContractTerminationTest extends TestCase
 
     protected function makeSignedContract(Employee $employee, string $from): EmployeeContract
     {
-        $type = DocumentType::query()->firstOrCreate(['name' => 'Employee contract']);
+        $type = DocumentType::query()->firstOrCreate(
+            ['name' => 'Employee contract'],
+            ['signature_required' => true, 'approval_required' => false],
+        );
         $document = Document::query()->create([
             'document_date' => $from,
             'name' => 'Employment contract — '.$employee->fullName(),
@@ -370,7 +373,10 @@ class EmployeeContractTerminationTest extends TestCase
 
     protected function makeTerminationDocument(EmployeeContract $contract): Document
     {
-        $type = DocumentType::query()->firstOrCreate(['name' => 'Employee contract termination']);
+        $type = DocumentType::query()->firstOrCreate(
+            ['name' => 'Employee contract termination'],
+            ['signature_required' => true, 'approval_required' => false],
+        );
 
         return Document::query()->create([
             'document_date' => now(),

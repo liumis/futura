@@ -694,7 +694,7 @@ class EmployeeContractSigner
     ): Document {
         $type = DocumentType::query()->firstOrCreate(
             ['name' => 'Employee contract'],
-            [],
+            ['signature_required' => true, 'approval_required' => false],
         );
 
         $employeeName = $contract->employee?->fullName() ?: ('#'.$contract->employee_id);

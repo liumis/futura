@@ -712,6 +712,8 @@ class DocumentResource extends Resource
                     ->tooltip('Edit')
                     ->visible(fn (Document $record): bool => ! $record->trashed()),
 
+                DocumentEmailAction::make(),
+
                 DeleteAction::make()
                     ->iconButton()
                     ->tooltip('Delete')

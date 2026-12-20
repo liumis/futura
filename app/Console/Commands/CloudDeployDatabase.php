@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\DocumentNoApprovalNeeded;
 use App\Services\ProdDatabaseBootstrap;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,13 @@ class CloudDeployDatabase extends Command
 
         // ALL-CAPS product/color/customer display names → title case (codes untouched).
         $case = $this->call('app:fix-uppercase-names');
+        if ($case !== self::SUCCESS) {
+            return $case;
+        }
 
-        return $bootstrap !== self::SUCCESS ? $bootstrap : $case;
+        // Dump reload happens after migrate, so no-workflow statuses are applied again here.
+        DocumentNoApprovalNeeded::syncAllOpenDocuments();
+
+        return $bootstrap !== self::SUCCESS ? $bootstrap : self::SUCCESS;
     }
 }

@@ -223,6 +223,7 @@ TXT;
     public function test_parses_lithuanian_pvm_saskaita_faktura(): void
     {
         config(['services.ocr_space.key' => null]);
+        config(['services.invoice_ai.key' => null]);
         Http::fake();
 
         $path = dirname(__DIR__).DIRECTORY_SEPARATOR.'Fixtures'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'pvm-sf-sp-522324.pdf';
@@ -245,6 +246,7 @@ TXT;
     public function test_parses_german_rechnung_hotel_invoice(): void
     {
         config(['services.ocr_space.key' => null]);
+        config(['services.invoice_ai.key' => null]);
         Http::fake();
 
         $path = dirname(__DIR__).DIRECTORY_SEPARATOR.'Fixtures'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'german-rechnung-ar-20113.pdf';

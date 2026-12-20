@@ -265,7 +265,7 @@ class EmployeeContractTerminator
     ): Document {
         $type = DocumentType::query()->firstOrCreate(
             ['name' => 'Employee contract termination'],
-            [],
+            ['signature_required' => true, 'approval_required' => false],
         );
 
         $employeeName = $contract->employee?->fullName() ?: ('#'.$contract->employee_id);

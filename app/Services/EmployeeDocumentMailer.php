@@ -22,8 +22,13 @@ class EmployeeDocumentMailer
         return $hello."\n\nPlease find the attached document: ".$title.".\n";
     }
 
-    public static function send(Document $document, string $to, string $body, ?User $actor = null): void
-    {
+    public static function send(
+        Document $document,
+        string $to,
+        string $body,
+        ?User $actor = null,
+        SystemEmailType $type = SystemEmailType::EmployeeDocument,
+    ): void {
         $to = trim($to);
         $body = trim($body);
         $subject = trim((string) $document->name) ?: 'Document';
@@ -46,10 +51,10 @@ class EmployeeDocumentMailer
         $fromName = $from['name'];
         $fromLabel = sprintf('%s <%s>', $fromName, $fromAddress);
 
-        if (! SystemMail::canSend(SystemEmailType::EmployeeDocument)) {
+        if (! SystemMail::canSend($type)) {
             $blocked = EmailTestMode::isEnabled()
                 ? EmailTestMode::blockedMessage()
-                : SystemMail::disabledMessage(SystemEmailType::EmployeeDocument);
+                : SystemMail::disabledMessage($type);
 
             self::record($document, $to, $subject, $body, $fromLabel, $actorId, 'blocked', $blocked);
 
@@ -57,15 +62,20 @@ class EmployeeDocumentMailer
         }
 
         try {
-            $binary = DocumentBinaryStore::getBinary($document);
-            $fileName = DocumentBinaryStore::downloadFileName($document);
-            $mime = DocumentBinaryStore::guessMime($fileName);
+            $attachments = DocumentBinaryStore::emailAttachments($document);
+            $fileNames = array_map(
+                static fn (array $attachment): string => $attachment['name'],
+                $attachments,
+            );
 
-            Mail::raw($body, function ($message) use ($to, $subject, $fromAddress, $fromName, $binary, $fileName, $mime): void {
+            Mail::raw($body, function ($message) use ($to, $subject, $fromAddress, $fromName, $attachments): void {
                 $message->getHeaders()->addTextHeader('X-Futura-Email-Log', 'handled');
                 $message->from($fromAddress, $fromName);
                 $message->to($to)->subject($subject);
-                $message->attachData($binary, $fileName, ['mime' => $mime]);
+
+                foreach ($attachments as $attachment) {
+                    $message->attachData($attachment['binary'], $attachment['name'], ['mime' => $attachment['mime']]);
+                }
             });
         } catch (Throwable $exception) {
             self::record($document, $to, $subject, $body, $fromLabel, $actorId, 'failed', $exception->getMessage());
@@ -73,7 +83,16 @@ class EmployeeDocumentMailer
             throw new RuntimeException('Document email failed: '.$exception->getMessage(), previous: $exception);
         }
 
-        self::record($document, $to, $subject, $body, $fromLabel, $actorId, 'sent', 'Attachment: '.$fileName);
+        self::record(
+            $document,
+            $to,
+            $subject,
+            $body,
+            $fromLabel,
+            $actorId,
+            'sent',
+            'Attachment: '.implode(', ', $fileNames),
+        );
     }
 
     private static function record(

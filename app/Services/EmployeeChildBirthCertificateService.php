@@ -49,7 +49,11 @@ final class EmployeeChildBirthCertificateService
 
         $type = DocumentType::query()->firstOrCreate(
             ['name' => self::DOCUMENT_TYPE],
-            ['group_by_year' => true],
+            [
+                'group_by_year' => true,
+                'signature_required' => true,
+                'approval_required' => false,
+            ],
         );
 
         $baseName = sprintf('Gimimo liudijimas — %s — %s', $employeeName, $birthdate);
