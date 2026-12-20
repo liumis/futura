@@ -111,20 +111,44 @@ class DocumentApprovalForm
      */
     public static function modalFormComponents(): array
     {
+        return [
+            ...self::approvalModalFormComponents(),
+            ...self::signingModalFormComponents(),
+        ];
+    }
+
+    /**
+     * @return list<\Filament\Schemas\Components\Component>
+     */
+    public static function approvalModalFormComponents(): array
+    {
         $select = DocumentDokobitSigner::signerSelectOptions(
             auth()->user() instanceof User ? auth()->user() : null,
         );
 
         return [
-            self::approverFieldset($select['options']),
-            self::signerFieldset($select['options']),
+            self::approverFieldset($select['options'], required: true),
+        ];
+    }
+
+    /**
+     * @return list<\Filament\Schemas\Components\Component>
+     */
+    public static function signingModalFormComponents(): array
+    {
+        $select = DocumentDokobitSigner::signerSelectOptions(
+            auth()->user() instanceof User ? auth()->user() : null,
+        );
+
+        return [
+            self::signerFieldset($select['options'], $select['defaults']),
         ];
     }
 
     /**
      * @param  array<int|string, string>  $options
      */
-    public static function approverFieldset(array $options): Fieldset
+    public static function approverFieldset(array $options, bool $required = false): Fieldset
     {
         return Fieldset::make('Internal approval')
             ->schema([
@@ -134,14 +158,16 @@ class DocumentApprovalForm
                     ->searchable()
                     ->preload()
                     ->options($options)
+                    ->required($required)
                     ->helperText('Selected users must confirm inside this system.'),
             ]);
     }
 
     /**
      * @param  array<int|string, string>  $options
+     * @param  list<int>  $defaults
      */
-    public static function signerFieldset(array $options): Fieldset
+    public static function signerFieldset(array $options, array $defaults = []): Fieldset
     {
         return Fieldset::make('Dokobit signing')
             ->schema([
@@ -151,6 +177,7 @@ class DocumentApprovalForm
                     ->searchable()
                     ->preload()
                     ->options($options)
+                    ->default($defaults)
                     ->helperText('Sandbox rejects real Mobile-ID data — use Dokobit test identities.'),
 
                 Repeater::make(self::EXTERNAL_INVITEES)

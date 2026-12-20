@@ -15,6 +15,7 @@ class RegularPayment extends Model
      */
     protected $fillable = [
         'name',
+        'contact_id',
         'interval_months',
         'due_day',
         'fixed_price',
@@ -96,6 +97,26 @@ class RegularPayment extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return BelongsTo<Contact, $this>
+     */
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    public function payeeName(): ?string
+    {
+        $contact = $this->contact;
+        if (! $contact instanceof Contact) {
+            return null;
+        }
+
+        $name = trim((string) $contact->company_name);
+
+        return $name !== '' ? $name : null;
     }
 
     public function nextOpenPeriod(?Carbon $from = null): ?RegularPaymentPeriod

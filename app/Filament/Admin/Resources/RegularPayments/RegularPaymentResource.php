@@ -5,6 +5,8 @@ namespace App\Filament\Admin\Resources\RegularPayments;
 use App\Filament\Admin\Resources\RegularPayments\Pages\CreateRegularPayment;
 use App\Filament\Admin\Resources\RegularPayments\Pages\EditRegularPayment;
 use App\Filament\Admin\Resources\RegularPayments\Pages\ListRegularPayments;
+use App\Filament\Admin\Support\CompanyProfileSchema;
+use App\Models\Contact;
 use App\Models\RegularPayment;
 use App\Models\RegularPaymentPeriod;
 use App\Support\Money;
@@ -52,6 +54,22 @@ class RegularPaymentResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->helperText('What this payment is, for example office lease or insurance.')
+                    ->columnSpanFull(),
+
+                Forms\Components\Select::make('contact_id')
+                    ->label('Payee')
+                    ->relationship(
+                        'contact',
+                        'company_name',
+                        fn ($query) => $query->orderBy('company_name'),
+                    )
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->helperText('Contact or supplier who receives this payment.')
+                    ->createOptionForm(CompanyProfileSchema::components(forContact: true))
+                    ->createOptionModalHeading('New contact')
+                    ->createOptionUsing(fn (array $data): int => self::createContactOption($data))
                     ->columnSpanFull(),
 
                 Forms\Components\TextInput::make('amount')
@@ -173,6 +191,12 @@ class RegularPaymentResource extends Resource
                     ->searchable()
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('contact.company_name')
+                    ->label('Payee')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—'),
+
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Amount')
                     ->getStateUsing(fn (RegularPayment $record): string => $record->fixed_price && $record->amount !== null
@@ -227,6 +251,36 @@ class RegularPaymentResource extends Resource
             ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public static function createContactOption(array $data): int
+    {
+        $contact = Contact::query()->create([
+            'company_name' => trim((string) ($data['company_name'] ?? '')),
+            'company_country' => filled($data['company_country'] ?? null) ? trim((string) $data['company_country']) : null,
+            'company_id' => trim((string) ($data['company_id'] ?? '')),
+            'company_vat' => filled($data['company_vat'] ?? null) ? trim((string) $data['company_vat']) : null,
+            'company_address' => trim((string) ($data['company_address'] ?? '')),
+            'company_email' => filled($data['company_email'] ?? null) ? trim((string) $data['company_email']) : null,
+            'company_phone' => filled($data['company_phone'] ?? null) ? trim((string) $data['company_phone']) : null,
+            'contact_name' => filled($data['contact_name'] ?? null) ? trim((string) $data['contact_name']) : null,
+            'contact_email' => filled($data['contact_email'] ?? null) ? trim((string) $data['contact_email']) : null,
+            'contact_phone' => filled($data['contact_phone'] ?? null) ? trim((string) $data['contact_phone']) : null,
+            'private_provider' => (bool) ($data['private_provider'] ?? false),
+            'default_finance_type' => filled($data['default_finance_type'] ?? null) ? (string) $data['default_finance_type'] : null,
+            'payment_term' => filled($data['payment_term'] ?? null) ? (int) $data['payment_term'] : null,
+            'bank_account' => filled($data['bank_account'] ?? null)
+                ? strtoupper(preg_replace('/\s+/', '', (string) $data['bank_account']) ?? '')
+                : null,
+            'bank_bic' => filled($data['bank_bic'] ?? null)
+                ? strtoupper(preg_replace('/\s+/', '', (string) $data['bank_bic']) ?? '')
+                : null,
+        ]);
+
+        return (int) $contact->getKey();
+    }
+
     public static function recordPeriodAction(): Action
     {
         return Action::make('recordPeriod')
@@ -279,6 +333,11 @@ class RegularPaymentResource extends Resource
 
                 Notification::make()->title('Period saved')->success()->send();
             });
+    }
+
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getEloquentQuery()->with('contact');
     }
 
     public static function canViewAny(): bool

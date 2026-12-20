@@ -1359,7 +1359,7 @@ class Dashboard extends Page
         $horizon = $today->copy()->addDays(30)->toDateString();
 
         return RegularPaymentPeriod::query()
-            ->with('regularPayment')
+            ->with('regularPayment.contact')
             ->whereNull('paid_at')
             ->whereDate('due_on', '<=', $horizon)
             ->whereHas('regularPayment', fn ($query) => $query->where('is_active', true))
@@ -1374,10 +1374,15 @@ class Dashboard extends Page
                     && ! $payment->fixed_price
                     && $period->amount === null;
                 $title = $payment instanceof RegularPayment ? (string) $payment->name : 'Regular payment';
+                $payee = $payment instanceof RegularPayment ? $payment->payeeName() : null;
+                $note = (string) $period->period_key;
+                if ($payee !== null) {
+                    $note .= ' · '.$payee;
+                }
 
                 return [
                     'title' => $title !== '' ? $title : 'Regular payment',
-                    'note' => (string) $period->period_key,
+                    'note' => $note,
                     'due' => $due,
                     'amount' => $needsAmount ? 'Enter amount' : ($period->amount !== null ? Money::format($period->amount) : '—'),
                     'late' => $late || $needsAmount,

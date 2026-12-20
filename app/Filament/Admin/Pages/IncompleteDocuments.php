@@ -8,6 +8,7 @@ use App\Filament\Admin\Concerns\SelectsApprovingPersonsAfterStatus;
 use App\Filament\Admin\Concerns\ShowsRelatedDocuments;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
+use App\Filament\Admin\Resources\Documents\DocumentSigningAction;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\User;
@@ -377,20 +378,7 @@ class IncompleteDocuments extends Page implements HasTable
                         }
                     }),
 
-                Action::make('sign')
-                    ->label('Sign')
-                    ->icon('heroicon-o-finger-print')
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Sign document')
-                    ->modalDescription(fn (Document $record): string => $record->awaitsDokobitSignature()
-                        ? 'Open Dokobit to complete your digital signature for "'.$record->name.'".'
-                        : 'Start Dokobit digital signing for "'.$record->name.'"? You will be the signer.')
-                    ->modalSubmitActionLabel('Sign')
-                    ->visible(fn (Document $record): bool => $record->currentUserCanSign())
-                    ->action(function (Document $record) {
-                        return DocumentResource::signDocument($record, $this);
-                    }),
+                DocumentSigningAction::make(iconButton: false),
 
                 DocumentSignAction::make(),
 

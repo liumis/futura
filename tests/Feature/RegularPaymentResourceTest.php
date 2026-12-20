@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Resources\RegularPayments\Pages\CreateRegularPayment;
 use App\Filament\Admin\Resources\RegularPayments\Pages\ListRegularPayments;
+use App\Filament\Admin\Resources\RegularPayments\RegularPaymentResource;
+use App\Models\Contact;
 use App\Models\RegularPayment;
 use App\Models\User;
 use App\Services\InAppNotificationPreferences;
@@ -49,6 +51,61 @@ class RegularPaymentResourceTest extends TestCase
             $payment->periods()->reorder()->orderBy('due_on')->get()->map(fn ($period) => $period->due_on?->toDateString())->all(),
         );
         $this->assertSame('1200.00', (string) $payment->periods()->first()?->amount);
+    }
+
+    public function test_regular_payment_can_be_saved_with_a_payee_contact(): void
+    {
+        $this->actingAsAdmin();
+
+        $contact = Contact::query()->create([
+            'company_name' => 'Office landlord, UAB',
+            'company_id' => '123456789',
+            'company_address' => 'Vilnius',
+        ]);
+
+        Livewire::test(CreateRegularPayment::class)
+            ->fillForm([
+                'name' => 'Office lease',
+                'contact_id' => $contact->getKey(),
+                'amount' => 1200,
+                'interval_months' => 1,
+                'fixed_price' => true,
+                'due_day' => 15,
+                'starts_on' => '2026-01-15',
+                'ends_on' => '2026-03-15',
+                'notify_days_before' => 7,
+                'is_active' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $payment = RegularPayment::query()->where('name', 'Office lease')->first();
+
+        $this->assertNotNull($payment);
+        $this->assertSame($contact->getKey(), $payment->contact_id);
+        $this->assertSame('Office landlord, UAB', $payment->payeeName());
+
+        Livewire::test(ListRegularPayments::class)
+            ->assertOk()
+            ->assertSee('Office landlord, UAB');
+    }
+
+    public function test_inline_contact_create_stores_a_new_payee(): void
+    {
+        $this->actingAsAdmin();
+
+        $contactId = RegularPaymentResource::createContactOption([
+            'company_name' => 'New supplier, UAB',
+            'company_id' => '987654321',
+            'company_address' => 'Kaunas',
+            'bank_account' => 'LT12 1000 0111 0100 1000',
+        ]);
+
+        $contact = Contact::query()->find($contactId);
+
+        $this->assertNotNull($contact);
+        $this->assertSame('New supplier, UAB', $contact->company_name);
+        $this->assertSame('LT121000011101001000', $contact->bank_account);
     }
 
     public function test_every_three_months_uses_the_pay_until_day(): void

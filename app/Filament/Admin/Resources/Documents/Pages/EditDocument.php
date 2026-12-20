@@ -12,6 +12,7 @@ use App\Filament\Admin\Concerns\UploadsDocumentToSharepoint;
 use App\Filament\Admin\Resources\Documents\DocumentApprovalForm;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Documents\DocumentSignAction;
+use App\Filament\Admin\Resources\Documents\DocumentSigningAction;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Support\DocumentConfirmationActions;
 use App\Models\Document;
@@ -537,29 +538,25 @@ class EditDocument extends EditRecord
                     }
                 }),
 
-            Action::make('sign')
-                ->label('Sign')
-                ->icon('heroicon-o-finger-print')
-                ->color('info')
-                ->requiresConfirmation()
-                ->modalHeading('Sign document')
-                ->modalDescription(fn (): string => ($this->record?->awaitsDokobitSignature() ?? false)
-                    ? 'Open Dokobit to complete your digital signature for "'.$this->record->name.'".'
-                    : 'Start Dokobit digital signing for "'.$this->record->name.'"? You will be the signer.')
-                ->modalSubmitActionLabel('Sign')
-                ->visible(fn (): bool => ! ($this->record?->trashed() ?? true)
-                    && ($this->record?->currentUserCanSign() ?? false))
-                ->action(function () {
-                    $result = DocumentResource::signDocument($this->record, $this);
-                    $this->record->refresh();
-                    $this->fillForm();
-
-                    return $result;
+            DocumentSigningAction::make(iconButton: false)
+                ->record($this->getRecord())
+                ->visible(fn (): bool => ! ($this->record?->trashed() ?? true))
+                ->after(function (): void {
+                    if ($this->record instanceof Document) {
+                        $this->record->refresh();
+                        $this->fillForm();
+                    }
                 }),
 
             DocumentSignAction::make()
                 ->record($this->getRecord())
-                ->visible(fn (): bool => ! ($this->record?->trashed() ?? true)),
+                ->visible(fn (): bool => ! ($this->record?->trashed() ?? true))
+                ->after(function (): void {
+                    if ($this->record instanceof Document) {
+                        $this->record->refresh();
+                        $this->fillForm();
+                    }
+                }),
 
             $this->previewGeneratedPdfAction(),
 

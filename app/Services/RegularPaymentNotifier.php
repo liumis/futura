@@ -21,6 +21,7 @@ final class RegularPaymentNotifier
         $sent = 0;
 
         RegularPayment::query()
+            ->with('contact')
             ->where('is_active', true)
             ->orderBy('id')
             ->each(function (RegularPayment $payment) use ($today, &$sent): void {
@@ -53,9 +54,11 @@ final class RegularPaymentNotifier
         $title = $needsAmount
             ? 'Enter amount for regular payment'
             : 'Upcoming regular payment';
+        $payee = $payment->payeeName();
+        $label = $payment->name.($payee !== null ? ' · '.$payee : '');
         $body = $needsAmount
-            ? $payment->name.' — '.$period->period_key.' is due '.$due.'. Enter this period’s amount.'
-            : $payment->name.' — '.$due.($period->amount !== null ? ' · '.Money::format($period->amount) : '');
+            ? $label.' — '.$period->period_key.' is due '.$due.'. Enter this period’s amount.'
+            : $label.' — '.$due.($period->amount !== null ? ' · '.Money::format($period->amount) : '');
 
         $delivered = 0;
 

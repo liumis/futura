@@ -681,31 +681,11 @@ class DocumentResource extends Resource
             ->recordActionsColumnLabel('Actions')
             ->recordActionsAlignment('start')
             ->recordActions([
-                Action::make('sign')
-                    ->label('Sign')
-                    ->icon('heroicon-o-finger-print')
-                    ->iconButton()
-                    ->tooltip('Sign')
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Sign document')
-                    ->modalDescription(fn (Document $record): string => $record->awaitsDokobitSignature()
-                        ? 'Open Dokobit to complete your digital signature for "'.$record->name.'".'
-                        : 'Start Dokobit digital signing for "'.$record->name.'"? You will be the signer.')
-                    ->modalSubmitActionLabel('Sign')
-                    ->visible(fn (Document $record): bool => ! $record->trashed())
-                    ->disabled(fn (Document $record): bool => ! $record->currentUserCanSign())
-                    ->action(function (Document $record, Component $livewire) {
-                        return static::signDocument($record, $livewire);
-                    }),
+                DocumentSigningAction::make(),
 
                 DocumentSignAction::make()
                     ->iconButton()
-                    ->tooltip(fn (Document $record): string => $record->canManageApprovalOrSigningWorkflow()
-                        ? 'Approvals & Sign'
-                        : 'Open Dokobit')
-                    ->visible(fn (Document $record): bool => ! $record->trashed() && auth()->user() instanceof User)
-                    ->disabled(fn (Document $record): bool => ! DocumentSignAction::canUse($record)),
+                    ->tooltip('Approvals'),
 
                 EditAction::make()
                     ->iconButton()

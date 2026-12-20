@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Support;
 use App\Models\Invoice;
 use App\Models\OriginCountry;
 use Filament\Forms;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 
 class CompanyProfileSchema
@@ -23,7 +24,7 @@ class CompanyProfileSchema
     }
 
     /**
-     * @return array<int, Forms\Components\Component>
+     * @return list<Component>
      */
     public static function components(bool $forContact = false): array
     {
