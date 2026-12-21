@@ -383,6 +383,22 @@ html.fi,
     z-index: 80 !important;
 }
 
+/*
+ * Modal selects stay position:absolute, and the modal scrolls with overflow.
+ * An open option list then gets clipped by the modal edge. Let that list
+ * paint outside the modal while the select is open.
+ */
+.fi-modal:has(.fi-select-input-btn[aria-expanded='true']) > .fi-modal-window-ctn,
+.fi-modal:has(.fi-select-input-btn[aria-expanded='true']) > .fi-modal-window-ctn > .fi-modal-window,
+.fi-modal:has(.fi-select-input-btn[aria-expanded='true']) .fi-modal-content {
+    overflow: visible !important;
+}
+
+.fi-modal .fi-select-input .fi-dropdown-panel {
+    z-index: 50;
+    max-height: min(20rem, calc(100dvh - 2rem));
+}
+
 .fi-section,
 .fi-ta-ctn,
 .fi-wi-widget {
