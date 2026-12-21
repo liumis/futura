@@ -12,7 +12,19 @@ class OriginCountry extends Model
      */
     protected $fillable = [
         'name',
+        'iso_code',
+        'population',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'population' => 'integer',
+        ];
+    }
 
     /**
      * Country options keyed by name (values are stored as the country name).

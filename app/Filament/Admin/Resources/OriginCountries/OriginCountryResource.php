@@ -38,6 +38,17 @@ class OriginCountryResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->unique(ignoreRecord: true),
+                Forms\Components\TextInput::make('iso_code')
+                    ->label('ISO code')
+                    ->maxLength(2)
+                    ->extraInputAttributes(['style' => 'text-transform: uppercase'])
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? strtoupper(trim($state)) : null)
+                    ->helperText('Used to place the country on the sales map.'),
+                Forms\Components\TextInput::make('population')
+                    ->label('Population')
+                    ->numeric()
+                    ->minValue(0)
+                    ->helperText('Used for meters per 1 million inhabitants.'),
             ]);
     }
 
@@ -47,6 +58,16 @@ class OriginCountryResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('iso_code')
+                    ->label('ISO')
+                    ->placeholder('—')
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('population')
+                    ->numeric()
+                    ->placeholder('—')
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('created_at')
