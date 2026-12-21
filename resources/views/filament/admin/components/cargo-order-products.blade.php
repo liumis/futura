@@ -9,6 +9,7 @@
     $costs = is_array($costs ?? null) ? $costs : [];
     $notes = is_array($notes ?? null) ? $notes : [];
     $isEdit = (bool) ($isEdit ?? false);
+    $linesEditable = (bool) ($linesEditable ?? true);
 
     $formatMeters = static function (float $meters): string {
         return rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.').'m';
@@ -140,6 +141,7 @@
                             value="{{ $amount }}"
                             data-cargo-product-amount="{{ $productId }}"
                             class="fi-input block w-full"
+                            @disabled(! $linesEditable)
                         />
                     </div>
                     <div class="fi-cargo-order-cost">
@@ -151,6 +153,7 @@
                                 value="{{ $unitCost }}"
                                 data-cargo-product-cost="{{ $productId }}"
                                 class="fi-input block w-full"
+                                @disabled(! $linesEditable)
                             />
                         @else
                             <span>{{ Money::format($product->collectionUnitCost()) }}</span>
@@ -165,6 +168,7 @@
                         value="{{ $note }}"
                         data-cargo-product-note="{{ $productId }}"
                         class="fi-input block w-full"
+                        @disabled(! $linesEditable)
                     />
                 </div>
             </div>

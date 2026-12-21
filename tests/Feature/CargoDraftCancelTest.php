@@ -120,6 +120,87 @@ class CargoDraftCancelTest extends TestCase
         );
     }
 
+    public function test_update_status_can_cancel_a_draft_and_reopen_auto_order(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'Status Cancel Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '106',
+            'color_name' => 'Sand',
+            'recommended_stock' => 200,
+            'default_order' => 12,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '25',
+            'product_code' => 'AGNONA106SAND25',
+            'current_amount' => 1,
+        ]);
+
+        $draft = Cargo::query()->create([
+            'supplier_id' => $supplier->id,
+            'status' => CargoStatus::Draft,
+            'date_shipped' => now()->toDateString(),
+            'estimated_arrival' => now()->addWeeks(2)->toDateString(),
+        ]);
+        CargoItem::query()->create([
+            'cargo_id' => $draft->id,
+            'product_id' => $product->id,
+            'amount' => 8,
+            'self_cost' => 0,
+        ]);
+
+        $this->assertArrayHasKey('cancel', CargoResource::statusUpdateOptions($draft));
+        $this->assertSame([], WarehouseOrderSuggester::mustOrderForSupplier((int) $supplier->id)['amounts']);
+
+        Livewire::test(ListCargos::class)
+            ->assertOk()
+            ->mountTableAction('changeStatus', $draft)
+            ->setTableActionData([
+                'status' => 'cancel',
+            ])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors()
+            ->assertRedirect(CargoResource::getUrl('create').'?'.http_build_query([
+                'auto_order' => 1,
+                'supplier_id' => $supplier->id,
+            ]));
+
+        $this->assertNull(Cargo::query()->find($draft->id));
+        $this->assertArrayHasKey(
+            (string) $product->id,
+            WarehouseOrderSuggester::mustOrderForSupplier((int) $supplier->id)['amounts'],
+        );
+    }
+
+    public function test_update_status_does_not_offer_cancel_for_an_ordered_factory_order(): void
+    {
+        $this->actingAsAdmin();
+
+        $ordered = Cargo::factory()->create([
+            'status' => CargoStatus::Ordered,
+        ]);
+
+        $this->assertArrayNotHasKey('cancel', CargoResource::statusUpdateOptions($ordered));
+
+        Livewire::test(ListCargos::class)
+            ->mountTableAction('changeStatus', $ordered)
+            ->setTableActionData([
+                'status' => 'cancel',
+            ])
+            ->callMountedTableAction()
+            ->assertHasTableActionErrors(['status']);
+
+        $this->assertNotNull(Cargo::query()->find($ordered->id));
+        $this->assertSame(CargoStatus::Ordered, $ordered->fresh()->status);
+    }
+
     public function test_ordered_factory_order_keeps_delete_and_hides_cancel(): void
     {
         $this->actingAsAdmin();

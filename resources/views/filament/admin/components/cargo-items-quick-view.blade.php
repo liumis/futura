@@ -1,137 +1,195 @@
 @php
-    use App\Support\Money;
+    use App\Services\FactoryOrderWindow;
 
-    $lines = \App\Filament\Admin\Resources\Cargos\CargoResource::cargoLineItemsSummary($cargo);
-    $goodsTotal = collect($lines)->sum('line_total');
-    $shipping = (float) ($cargo->shipping_cost ?? 0);
-    $additional = (float) ($cargo->additional_cost ?? 0);
-    $full = $goodsTotal + $shipping + $additional;
-    $headingBits = array_filter([
-        $cargo->supplier?->name,
-        filled($cargo->tracking) ? (string) $cargo->tracking : null,
-    ]);
+    $formatMeters = static function (float $meters): string {
+        return rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.');
+    };
+
+    $editable = (bool) ($editable ?? false);
+    $items = is_array($items ?? null) ? $items : FactoryOrderWindow::items($cargo);
+    $addableProducts = is_array($addableProducts ?? null) ? $addableProducts : [];
+    $totalMeters = collect($items)->sum(fn (array $item): float => (float) ($item['qty_meters'] ?? 0));
+    $supplierName = trim((string) ($cargo->supplier?->name ?? ''));
 @endphp
 
-<div class="space-y-4 text-sm text-gray-700 dark:text-gray-200">
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Factory order</p>
-            <p>#{{ $cargo->id }}{{ $headingBits !== [] ? ' · '.implode(' · ', $headingBits) : '' }}</p>
-        </div>
+@once
+    <style>
+        .fi-cargo-order-window__supplier {
+            margin: 0 0 8px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .fi-cargo-order-window__meta {
+            display: grid;
+            gap: 8px 16px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            margin-bottom: 12px;
+            font-size: 12px;
+        }
+        .fi-cargo-order-window__meta span {
+            display: block;
+            color: #8E9095;
+        }
+        .fi-cargo-order-window__qty,
+        .fi-cargo-order-window__note {
+            width: 100%;
+            border: 1px solid #D5D6D2;
+            background: #fff;
+            padding: 3px 6px;
+            font: inherit;
+        }
+        .fi-cargo-order-window__qty { width: 5.5rem; text-align: right; }
+        .fi-cargo-order-window__total {
+            margin: 8px 0 0;
+            text-align: right;
+            font-size: 12px;
+            letter-spacing: 0.04em;
+        }
+        .fi-cargo-order-window__add {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 10px;
+        }
+        .fi-cargo-order-window__add select { flex: 1; min-width: 0; }
+    </style>
+@endonce
 
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Status</p>
-            <p>{{ $cargo->status?->getLabel() ?? '—' }}</p>
-        </div>
-
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Order / Invoice no</p>
-            <p>{{ filled($cargo->tracking) ? $cargo->tracking : '—' }}</p>
-        </div>
-
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Tracking</p>
-            <p>{{ filled($cargo->tracking_number) ? $cargo->tracking_number : '—' }}</p>
-        </div>
-
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Order date</p>
-            <p>{{ $cargo->date_shipped?->format('Y-m-d') ?: '—' }}</p>
-        </div>
-
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Estimated arrival</p>
-            <p>{{ $cargo->estimated_arrival?->format('Y-m-d') ?: '—' }}</p>
-        </div>
-
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Actual date</p>
-            <p>{{ $cargo->actual_date?->format('Y-m-d') ?: '—' }}</p>
-        </div>
-
-        <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Lines</p>
-            <p>{{ count($lines) }}</p>
-        </div>
+<div class="fi-cargo-cart-expanded fi-cargo-order-window">
+    <div class="fi-cargo-order-window__meta">
+        <div><span>Factory order</span>#{{ $cargo->id }}</div>
+        <div><span>Status</span>{{ $cargo->status?->getLabel() ?? '—' }}</div>
+        <div><span>Order / Invoice no</span>{{ filled($cargo->tracking) ? $cargo->tracking : '—' }}</div>
+        <div><span>Tracking</span>{{ filled($cargo->tracking_number) ? $cargo->tracking_number : '—' }}</div>
+        <div><span>Order date</span>{{ $cargo->date_shipped?->format('Y-m-d') ?: '—' }}</div>
+        <div><span>Estimated arrival</span>{{ $cargo->estimated_arrival?->format('Y-m-d') ?: '—' }}</div>
+        <div><span>Actual date</span>{{ $cargo->actual_date?->format('Y-m-d') ?: '—' }}</div>
+        <div><span>Lines</span>{{ count($items) }}</div>
     </div>
 
-    @php($relatedDocs = $cargo->relatedDocumentsList())
+    @php
+        $relatedDocs = $cargo->relatedDocumentsList();
+    @endphp
     @if ($relatedDocs !== [])
-        <div>
+        <div class="mb-3">
             <p class="mb-1 font-medium text-gray-500 dark:text-gray-400">Related documents</p>
             <ul class="list-disc space-y-1 pl-5">
                 @foreach ($relatedDocs as $doc)
                     <li>
-                        <a
-                            href="{{ $doc['web_url'] }}"
-                            target="_blank"
-                            rel="noopener"
-                            class="text-primary-600 underline"
-                        >{{ $doc['label'] }}</a>
+                        <a href="{{ $doc['web_url'] }}" target="_blank" rel="noopener" class="text-primary-600 underline">{{ $doc['label'] }}</a>
                     </li>
                 @endforeach
             </ul>
         </div>
     @endif
 
-    @if ($lines === [])
-        <p class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-6 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+    @if ($supplierName !== '')
+        <p class="fi-cargo-order-window__supplier">{{ $supplierName }}</p>
+    @endif
+
+    @if ($items === [])
+        <div class="fi-cargo-cart-expanded__empty">
             No items on this factory order.
-        </p>
+        </div>
     @else
-        <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900">
+        <div class="fi-cargo-cart-expanded__table-wrap">
+            <table class="fi-cargo-cart-expanded__table">
+                <thead>
                     <tr>
-                        <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Collection</th>
-                        <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Color</th>
-                        <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Product code</th>
-                        <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Size</th>
-                        <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Qty (rolls)</th>
-                        <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Unit cost</th>
-                        <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Line total</th>
-                        <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Notes</th>
+                        @if ($editable)
+                            <th class="fi-cargo-cart-expanded__check"><span class="sr-only">Include</span></th>
+                        @endif
+                        <th>CODE</th>
+                        <th>DESCRIPTION</th>
+                        <th class="is-num">LIKUTIS M</th>
+                        <th class="is-num">PLAUKIA M</th>
+                        <th class="is-num">QTY (M)</th>
+                        <th>NOTES</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-950">
-                    @foreach ($lines as $line)
-                        <tr>
-                            <td class="px-3 py-2">{{ $line['collection'] }}</td>
-                            <td class="px-3 py-2">{{ $line['color'] }}</td>
-                            <td class="px-3 py-2">{{ $line['product_code'] }}</td>
-                            <td class="px-3 py-2">{{ $line['size'] }}</td>
-                            <td class="px-3 py-2 text-right tabular-nums">{{ number_format($line['amount']) }}</td>
-                            <td class="px-3 py-2 text-right tabular-nums">{{ Money::format($line['unit_cost']) }}</td>
-                            <td class="px-3 py-2 text-right tabular-nums">{{ Money::format($line['line_total']) }}</td>
-                            <td class="px-3 py-2">{{ $line['notes'] !== '' ? $line['notes'] : '—' }}</td>
+                <tbody>
+                    @foreach ($items as $item)
+                        @php
+                            $productId = (int) $item['product_id'];
+                            $recommended = (int) ($item['recommended_meters'] ?? 0);
+                            $months = $item['months'] ?? null;
+                            $monthsLabel = $months !== null ? ' · '.$months.' MEN.' : '';
+                            $note = (string) ($item['note'] ?? '');
+                        @endphp
+                        <tr wire:key="factory-order-window-{{ $cargo->id }}-{{ $productId }}">
+                            @if ($editable)
+                                <td class="fi-cargo-cart-expanded__check">
+                                    <input
+                                        type="checkbox"
+                                        checked
+                                        wire:click.prevent="removeQuickViewLine({{ $productId }})"
+                                        title="Remove from this factory order"
+                                    >
+                                </td>
+                            @endif
+                            <td class="fi-cargo-cart-expanded__code">{{ $item['code'] }}</td>
+                            <td class="fi-cargo-cart-expanded__description">{{ $item['description'] }}</td>
+                            <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}">
+                                <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters((float) $item['color_stock_meters']) }}</span>
+                                @if ($recommended > 0)
+                                    <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}{{ $monthsLabel }}</span>
+                                @endif
+                            </td>
+                            <td class="is-num fi-cargo-cart-expanded__on-order">
+                                @if ((float) ($item['on_order_meters'] ?? 0) > 0)
+                                    <span class="fi-cargo-cart-expanded__on-order-value">{{ $formatMeters((float) $item['on_order_meters']) }}</span>
+                                    <span class="fi-cargo-cart-expanded__on-order-label">plaukia</span>
+                                @else
+                                    <span class="fi-cargo-cart-expanded__on-order-empty">0</span>
+                                @endif
+                            </td>
+                            <td class="is-num">
+                                @if ($editable)
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        class="fi-cargo-order-window__qty"
+                                        value="{{ $formatMeters((float) $item['qty_meters']) }}"
+                                        wire:change="updateQuickViewMeters({{ $productId }}, $event.target.value)"
+                                    >
+                                @else
+                                    {{ $formatMeters((float) $item['qty_meters']) }}
+                                @endif
+                            </td>
+                            <td>
+                                @if ($editable)
+                                    <input
+                                        type="text"
+                                        class="fi-cargo-order-window__note"
+                                        value="{{ $note }}"
+                                        wire:change="updateQuickViewNote({{ $productId }}, $event.target.value)"
+                                    >
+                                @else
+                                    {{ $note !== '' ? $note : '—' }}
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
-                <tfoot class="bg-gray-50 dark:bg-gray-900">
-                    <tr>
-                        <td colspan="6" class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Goods</td>
-                        <td class="px-3 py-2 text-right font-medium tabular-nums">{{ Money::format($goodsTotal) }}</td>
-                        <td></td>
-                    </tr>
-                    <tr>
-                        <td colspan="6" class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Shipping</td>
-                        <td class="px-3 py-2 text-right font-medium tabular-nums">{{ Money::format($shipping) }}</td>
-                        <td></td>
-                    </tr>
-                    @if ($additional > 0)
-                        <tr>
-                            <td colspan="6" class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Additional</td>
-                            <td class="px-3 py-2 text-right font-medium tabular-nums">{{ Money::format($additional) }}</td>
-                            <td></td>
-                        </tr>
-                    @endif
-                    <tr>
-                        <td colspan="6" class="px-3 py-2 text-right font-semibold">Full cost</td>
-                        <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ Money::format($full) }}</td>
-                        <td></td>
-                    </tr>
-                </tfoot>
             </table>
+        </div>
+        <p class="fi-cargo-order-window__total">
+            VISO {{ count($items) }} POZ. · {{ $formatMeters((float) $totalMeters) }} m
+        </p>
+    @endif
+
+    @if ($editable)
+        <div class="fi-cargo-order-window__add">
+            <select wire:model="quickViewAddProductId" class="fi-cargo-order-window__note">
+                <option value="">Add line</option>
+                @foreach ($addableProducts as $productId => $label)
+                    <option value="{{ $productId }}">{{ $label }}</option>
+                @endforeach
+            </select>
+            <button type="button" class="fi-btn fi-btn-color-gray" wire:click="addQuickViewLine">Add line</button>
         </div>
     @endif
 </div>

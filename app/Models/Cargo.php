@@ -163,6 +163,11 @@ class Cargo extends Model
         return $this->relatedDocumentsList() !== [];
     }
 
+    public function allowsLineEdit(): bool
+    {
+        return CargoStatus::tryFromMixed($this->status)?->allowsLineEdit() ?? false;
+    }
+
     /**
      * Manual SharePoint (or other) links kept on the warehouse order.
      *

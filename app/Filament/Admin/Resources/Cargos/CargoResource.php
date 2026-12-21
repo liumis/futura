@@ -422,6 +422,8 @@ class CargoResource extends Resource
                                 'costs' => is_array($get('cargo_costs')) ? $get('cargo_costs') : [],
                                 'notes' => is_array($get('cargo_notes')) ? $get('cargo_notes') : [],
                                 'isEdit' => self::$costContextCargo instanceof Cargo,
+                                'linesEditable' => ! (self::$costContextCargo instanceof Cargo)
+                                    || self::$costContextCargo->allowsLineEdit(),
                             ];
                         }),
                 ]),
@@ -821,6 +823,33 @@ class CargoResource extends Resource
         $cargo->delete();
     }
 
+    public static function isCancelStatusSelection(mixed $status): bool
+    {
+        if ($status instanceof CargoStatus) {
+            return false;
+        }
+
+        return (string) $status === 'cancel';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function statusUpdateOptions(Cargo $record): array
+    {
+        $options = [];
+
+        foreach (CargoStatus::cases() as $status) {
+            $options[$status->value] = $status->getLabel() ?? $status->name;
+        }
+
+        if ($record->status === CargoStatus::Draft) {
+            $options['cancel'] = 'Cancel';
+        }
+
+        return $options;
+    }
+
     public static function cancelDraftAction(): Action
     {
         return Action::make('cancelDraft')
@@ -1052,12 +1081,17 @@ class CargoResource extends Resource
                             ->schema([
                                 Forms\Components\Select::make('status')
                                     ->label('Status')
-                    ->options(CargoStatus::class)
+                                    ->options(fn (Cargo $record): array => self::statusUpdateOptions($record))
                                     ->required()
                                     ->native(false)
                                     ->live()
                                     ->helperText(function (Get $get, Cargo $record): ?string {
                                         $selected = $get('status');
+
+                                        if (self::isCancelStatusSelection($selected)) {
+                                            return 'The draft will be removed.';
+                                        }
+
                                         $selectedStatus = $selected instanceof CargoStatus
                                             ? $selected
                                             : CargoStatus::tryFrom((string) $selected);
@@ -1123,7 +1157,32 @@ class CargoResource extends Resource
                                         ->color('success'),
                                 ]
                                 : [])
-                            ->action(function (Cargo $record, array $data, array $arguments): void {
+                            ->action(function (Cargo $record, array $data, array $arguments) {
+                                if (self::isCancelStatusSelection($data['status'] ?? null)) {
+                                    try {
+                                        self::cancelDraft($record);
+                                    } catch (\RuntimeException $exception) {
+                                        Notification::make()
+                                            ->title($exception->getMessage())
+                                            ->warning()
+                                            ->send();
+
+                                        return;
+                                    }
+
+                                    Notification::make()
+                                        ->title('Draft factory order cancelled')
+                                        ->success()
+                                        ->send();
+
+                                    $url = self::autoOrderUrlWhenNeeded();
+                                    if ($url !== null) {
+                                        return redirect()->to($url);
+                                    }
+
+                                    return;
+                                }
+
                                 $newStatus = ($data['status'] ?? null) instanceof CargoStatus
                                     ? $data['status']
                                     : CargoStatus::from((string) ($data['status'] ?? ''));
@@ -1236,18 +1295,44 @@ class CargoResource extends Resource
                     ->modalHeading(fn (Cargo $record): string => 'Factory order #'.$record->id
                         .(filled($record->tracking) ? ' · '.$record->tracking : '')
                         .' items')
-                    ->modalContent(fn (Cargo $record): HtmlString => new HtmlString(
-                        view('filament.admin.components.cargo-items-quick-view', [
-                            'cargo' => $record->loadMissing([
-                                'supplier',
-                                'cargoItems.product.productType',
-                                'cargoItems.product.color.collection',
-                            ]),
-                        ])->render()
-                    ))
-                    ->modalSubmitAction(false)
+                    ->mountUsing(function (Cargo $record, Component $livewire): void {
+                        if (method_exists($livewire, 'startQuickView')) {
+                            $livewire->startQuickView($record);
+                        }
+                    })
+                    ->modalContent(function (Cargo $record, Component $livewire): HtmlString {
+                        $record->loadMissing([
+                            'supplier',
+                            'cargoItems.product.productType',
+                            'cargoItems.product.color.collection',
+                        ]);
+
+                        $editable = $record->allowsLineEdit();
+                        $items = method_exists($livewire, 'quickViewItems')
+                            ? $livewire->quickViewItems($record)
+                            : null;
+                        $addableProducts = $editable && method_exists($livewire, 'quickViewAddableProducts')
+                            ? $livewire->quickViewAddableProducts($record)
+                            : [];
+
+                        return new HtmlString(
+                            view('filament.admin.components.cargo-items-quick-view', [
+                                'cargo' => $record,
+                                'items' => $items,
+                                'editable' => $editable,
+                                'addableProducts' => $addableProducts,
+                            ])->render()
+                        );
+                    })
+                    ->modalSubmitAction(fn (Action $action, Cargo $record): Action|false => $record->allowsLineEdit() ? $action : false)
+                    ->modalSubmitActionLabel('Save')
                     ->modalCancelActionLabel('Close')
-                    ->modalWidth('5xl'),
+                    ->modalWidth('7xl')
+                    ->action(function (Cargo $record, Component $livewire): void {
+                        if (method_exists($livewire, 'saveQuickView')) {
+                            $livewire->saveQuickView($record);
+                        }
+                    }),
                 Action::make('uploadCustomsInvoice')
                     ->label('Upload')
                     ->icon('heroicon-o-arrow-up-tray')

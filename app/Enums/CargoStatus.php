@@ -64,6 +64,14 @@ enum CargoStatus: string implements HasColor, HasLabel
         };
     }
 
+    /**
+     * Line quantities and notes stay editable until the factory order is shipped.
+     */
+    public function allowsLineEdit(): bool
+    {
+        return $this === self::Draft || $this === self::Ordered;
+    }
+
     public static function tryFromMixed(mixed $status): ?self
     {
         if ($status instanceof self) {
