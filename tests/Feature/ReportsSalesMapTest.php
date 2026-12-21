@@ -31,7 +31,8 @@ class ReportsSalesMapTest extends TestCase
             ->assertOk()
             ->assertSee('Sales map')
             ->assertSee('Average meters / month')
-            ->assertSee('No mapped sales in this period.');
+            ->assertSee('No mapped sales in this period.')
+            ->assertSee('#9ca3af', false);
     }
 
     public function test_map_averages_meters_and_can_scale_by_population(): void
@@ -56,7 +57,10 @@ class ReportsSalesMapTest extends TestCase
         $this->assertSame('LT', $report['countries'][0]['iso_code']);
         $this->assertSame(100.0, $report['countries'][0]['meters']);
         $this->assertSame(100.0, $report['countries'][0]['avg_meters']);
+        $this->assertSame(50.0, $report['countries'][0]['per_million']);
         $this->assertSame(100.0, $report['countries'][0]['value']);
+        $this->assertSame(2, $report['countries'][0]['customers']);
+        $this->assertSame(2, $report['countries'][0]['orders']);
 
         $perMillion = SalesMapReportBuilder::build(
             now()->startOfMonth()->toDateString(),
@@ -64,13 +68,15 @@ class ReportsSalesMapTest extends TestCase
             SalesMapReportBuilder::METRIC_PER_MILLION,
         );
 
+        $this->assertSame(50.0, $perMillion['countries'][0]['per_million']);
         $this->assertSame(50.0, $perMillion['countries'][0]['value']);
 
         Livewire::test(ReportsSalesMap::class)
             ->assertSee('Lithuania')
             ->assertSee('100.00')
-            ->set('data.metric', SalesMapReportBuilder::METRIC_PER_MILLION)
-            ->assertSee('50.00 m / 1 mln');
+            ->assertSee('Avg / population (millions)')
+            ->assertSee('Customers')
+            ->assertSee('50.00 m / mln');
     }
 
     public function test_two_month_period_divides_meters_by_month_count(): void

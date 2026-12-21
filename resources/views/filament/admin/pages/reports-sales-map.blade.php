@@ -5,7 +5,7 @@
         <div class="fi-report-filters__header">
             <h2 class="fi-report-filters__title">Filters</h2>
             <p class="fi-report-filters__description">
-                Sold meters by customer country. Average month divides the period total by the number of months. Population comes from Countries.
+                Sold meters by customer country. Average month divides the period total by the number of months. Average / population (millions) divides that monthly average by population in millions.
             </p>
         </div>
         <div class="fi-report-filters__body">
@@ -48,7 +48,8 @@
                     <th class="px-3 py-2 text-right font-medium text-gray-500">Population</th>
                     <th class="px-3 py-2 text-right font-medium text-gray-500">Meters</th>
                     <th class="px-3 py-2 text-right font-medium text-gray-500">Avg / month</th>
-                    <th class="px-3 py-2 text-right font-medium text-gray-500">{{ $report['metric_label'] }}</th>
+                    <th class="px-3 py-2 text-right font-medium text-gray-500">Avg / population (millions)</th>
+                    <th class="px-3 py-2 text-right font-medium text-gray-500">Customers</th>
                     <th class="px-3 py-2 text-right font-medium text-gray-500">Orders</th>
                 </tr>
             </thead>
@@ -59,12 +60,13 @@
                         <td class="px-3 py-2 text-right tabular-nums">{{ $country['population'] !== null ? number_format($country['population']) : '—' }}</td>
                         <td class="px-3 py-2 text-right tabular-nums">{{ number_format($country['meters'], 2, '.', ' ') }}</td>
                         <td class="px-3 py-2 text-right tabular-nums">{{ number_format($country['avg_meters'], 2, '.', ' ') }}</td>
-                        <td class="px-3 py-2 text-right tabular-nums">{{ \App\Services\SalesMapReportBuilder::formatValue($country['value'], $report['metric']) }}</td>
+                        <td class="px-3 py-2 text-right tabular-nums">{{ \App\Services\SalesMapReportBuilder::formatPerMillion($country['per_million']) }}</td>
+                        <td class="px-3 py-2 text-right tabular-nums">{{ number_format($country['customers']) }}</td>
                         <td class="px-3 py-2 text-right tabular-nums">{{ number_format($country['orders']) }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-3 py-6 text-center text-gray-500">No mapped sales in this period.</td>
+                        <td colspan="7" class="px-3 py-6 text-center text-gray-500">No mapped sales in this period.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -98,11 +100,13 @@
                     const byIso = {};
                     let max = 0;
                     rows.forEach((row) => {
-                        if (!row.iso_code || row.value === null) {
+                        if (!row.iso_code) {
                             return;
                         }
                         byIso[String(row.iso_code).toUpperCase()] = row;
-                        max = Math.max(max, Number(row.value) || 0);
+                        if (row.value !== null) {
+                            max = Math.max(max, Number(row.value) || 0);
+                        }
                     });
 
                     if (this.map) {
@@ -123,29 +127,38 @@
                                 style: (feature) => {
                                     const iso = String(feature.properties?.iso_a2 || '').toUpperCase();
                                     const row = byIso[iso];
-                                    const value = row ? Number(row.value) || 0 : 0;
+                                    const hasSales = Boolean(row) && Number(row.meters) > 0;
+                                    const value = hasSales && row.value !== null ? Number(row.value) || 0 : 0;
                                     const intensity = max > 0 && value > 0 ? value / max : 0;
                                     return {
-                                        color: '#6b7280',
+                                        color: '#4b5563',
                                         weight: 1,
-                                        fillColor: value > 0 ? this.color(intensity) : '#e5e7eb',
-                                        fillOpacity: value > 0 ? 0.75 : 0.25,
+                                        fillColor: hasSales && value > 0 ? this.color(intensity) : '#9ca3af',
+                                        fillOpacity: hasSales && value > 0 ? 0.78 : 0.62,
                                     };
                                 },
                                 onEachFeature: (feature, layer) => {
                                     const iso = String(feature.properties?.iso_a2 || '').toUpperCase();
                                     const row = byIso[iso];
                                     const name = row?.name || feature.properties?.name || iso;
-                                    if (!row) {
-                                        layer.bindTooltip(name);
+                                    if (!row || Number(row.meters) <= 0) {
+                                        layer.bindTooltip(
+                                            '<strong>' + name + '</strong><br>'
+                                            + 'Avg / month: 0.00 m<br>'
+                                            + 'Customers: 0'
+                                        );
                                         return;
                                     }
                                     const population = row.population ? Number(row.population).toLocaleString('en-US') : '—';
+                                    const perMillion = row.per_million === null || row.per_million === undefined
+                                        ? '—'
+                                        : Number(row.per_million).toFixed(2) + ' m / mln';
                                     layer.bindTooltip(
                                         '<strong>' + name + '</strong><br>'
                                         + 'Avg / month: ' + Number(row.avg_meters).toFixed(2) + ' m<br>'
                                         + 'Population: ' + population + '<br>'
-                                        + (report.metric_label || '') + ': ' + (row.value === null ? '—' : Number(row.value).toFixed(2))
+                                        + 'Avg / population (millions): ' + perMillion + '<br>'
+                                        + 'Customers: ' + Number(row.customers || 0)
                                     );
                                 },
                             }).addTo(this.map);

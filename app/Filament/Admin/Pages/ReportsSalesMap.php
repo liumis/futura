@@ -53,7 +53,7 @@ class ReportsSalesMap extends Page implements HasForms
                     ->label('Show')
                     ->options([
                         SalesMapReportBuilder::METRIC_AVG_METERS => 'Average meters / month',
-                        SalesMapReportBuilder::METRIC_PER_MILLION => 'Meters / 1 mln people',
+                        SalesMapReportBuilder::METRIC_PER_MILLION => 'Average / population (millions)',
                     ])
                     ->default(SalesMapReportBuilder::METRIC_AVG_METERS)
                     ->native(false)

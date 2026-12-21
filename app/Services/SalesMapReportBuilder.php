@@ -37,8 +37,10 @@ final class SalesMapReportBuilder
      *         population: ?int,
      *         meters: float,
      *         avg_meters: float,
+     *         per_million: ?float,
      *         value: ?float,
-     *         orders: int
+     *         orders: int,
+     *         customers: int
      *     }>,
      *     unmatched: list<array{name: string, meters: float, orders: int}>,
      *     grand_meters: float,
@@ -59,7 +61,7 @@ final class SalesMapReportBuilder
 
         $orders = SalesReportBuilder::ordersQuery($fromDate, $untilDate)->get();
 
-        /** @var array<string, array{name: string, iso_code: ?string, population: ?int, meters: float, orders: int}> $totals */
+        /** @var array<string, array{name: string, iso_code: ?string, population: ?int, meters: float, orders: int, customer_ids: array<int, true>}> $totals */
         $totals = [];
         /** @var array<string, array{name: string, meters: float, orders: int}> $unmatched */
         $unmatched = [];
@@ -104,24 +106,32 @@ final class SalesMapReportBuilder
                     'population' => $country->population !== null ? (int) $country->population : null,
                     'meters' => 0.0,
                     'orders' => 0,
+                    'customer_ids' => [],
                 ];
             }
 
             $totals[$key]['meters'] += $meters;
             $totals[$key]['orders']++;
+            $customerId = (int) ($order->user_id ?? 0);
+            if ($customerId > 0) {
+                $totals[$key]['customer_ids'][$customerId] = true;
+            }
         }
 
         $rows = [];
         foreach ($totals as $row) {
             $avg = round($row['meters'] / $months, 2);
+            $perMillion = self::perMillion($avg, $row['population']);
             $rows[] = [
                 'name' => $row['name'],
                 'iso_code' => $row['iso_code'],
                 'population' => $row['population'],
                 'meters' => round($row['meters'], 2),
                 'avg_meters' => $avg,
-                'value' => self::metricValue($metric, $avg, $row['population']),
+                'per_million' => $perMillion,
+                'value' => $metric === self::METRIC_PER_MILLION ? $perMillion : $avg,
                 'orders' => $row['orders'],
+                'customers' => count($row['customer_ids']),
             ];
         }
 
@@ -136,7 +146,7 @@ final class SalesMapReportBuilder
         return [
             'metric' => $metric,
             'metric_label' => $metric === self::METRIC_PER_MILLION
-                ? 'Average meters / month per 1 mln people'
+                ? 'Average / population (millions)'
                 : 'Average meters / month',
             'title' => 'Sales map',
             'period_label' => self::periodLabel($fromDate, $untilDate, $months),
@@ -160,16 +170,21 @@ final class SalesMapReportBuilder
         $formatted = number_format($value, 2, '.', ' ');
 
         return self::normalizeMetric($metric) === self::METRIC_PER_MILLION
-            ? $formatted.' m / 1 mln'
+            ? $formatted.' m / mln'
             : $formatted.' m';
     }
 
-    private static function metricValue(string $metric, float $avgMeters, ?int $population): ?float
+    public static function formatPerMillion(?float $value): string
     {
-        if ($metric !== self::METRIC_PER_MILLION) {
-            return $avgMeters;
+        if ($value === null) {
+            return '—';
         }
 
+        return number_format($value, 2, '.', ' ').' m / mln';
+    }
+
+    private static function perMillion(float $avgMeters, ?int $population): ?float
+    {
         if ($population === null || $population <= 0) {
             return null;
         }
