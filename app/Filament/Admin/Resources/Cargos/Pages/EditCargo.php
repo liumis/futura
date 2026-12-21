@@ -314,14 +314,19 @@ class EditCargo extends EditRecord
                 ->label('Cancel')
                 ->icon('heroicon-o-x-mark')
                 ->color('danger')
-                ->visible(fn (): bool => $this->record?->status === CargoStatus::Draft)
+                ->visible(fn (): bool => $this->cargoRecord()?->status === CargoStatus::Draft)
                 ->requiresConfirmation()
                 ->modalHeading('Cancel draft factory order?')
                 ->modalDescription('The draft will be removed.')
                 ->modalSubmitActionLabel('Cancel draft')
                 ->action(function (): void {
+                    $cargo = $this->cargoRecord();
+                    if (! $cargo instanceof Cargo) {
+                        return;
+                    }
+
                     try {
-                        CargoResource::cancelDraft($this->record);
+                        CargoResource::cancelDraft($cargo);
                     } catch (\RuntimeException $exception) {
                         Notification::make()
                             ->title($exception->getMessage())
@@ -339,7 +344,7 @@ class EditCargo extends EditRecord
                     $this->redirect(CargoResource::getUrl('index'));
                 }),
             DeleteAction::make()
-                ->visible(fn (): bool => $this->record?->status !== CargoStatus::Draft),
+                ->visible(fn (): bool => $this->cargoRecord()?->status !== CargoStatus::Draft),
         ];
     }
 
@@ -558,5 +563,12 @@ class EditCargo extends EditRecord
         }
 
         return is_string($state) ? [$state] : [];
+    }
+
+    protected function cargoRecord(): ?Cargo
+    {
+        $record = $this->getRecord();
+
+        return $record instanceof Cargo ? $record : null;
     }
 }

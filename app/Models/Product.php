@@ -235,7 +235,10 @@ class Product extends Model
                 return $name;
             }
 
-            $collection = trim((string) ($color->collection?->name ?? ''));
+            $collectionModel = $color->collection;
+            $collection = $collectionModel instanceof Collection
+                ? trim((string) $collectionModel->name)
+                : '';
             $colorCode = trim((string) ($color->color_code ?? ''));
             $colorName = trim((string) ($color->color_name ?? ''));
             $description = trim(implode(' ', array_filter([
