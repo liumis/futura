@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CargoStatus;
+use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Cargos\Pages\CreateCargo;
 use App\Filament\Admin\Resources\Cargos\Pages\ListCargos;
 use App\Models\Cargo;
@@ -253,6 +254,64 @@ class CargoQuickOrderTest extends TestCase
             \App\Services\WarehouseOrderSuggester::DEFAULT_NOTE,
             (string) ($notes[(string) $lowProduct->id] ?? ''),
         );
+    }
+
+    public function test_factory_orders_list_opens_auto_order_when_suggested_qty_is_not_zero(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'List Auto Order Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '104',
+            'color_name' => 'Navy',
+            'recommended_stock' => 200,
+            'default_order' => 12,
+        ]);
+        Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '25',
+            'product_code' => 'AGNONA104NAVY25',
+            'current_amount' => 1,
+        ]);
+
+        Livewire::test(ListCargos::class)
+            ->assertRedirect(CargoResource::getUrl('create').'?'.http_build_query([
+                'auto_order' => 1,
+                'supplier_id' => $supplier->id,
+            ]));
+    }
+
+    public function test_factory_orders_list_stays_when_auto_order_qty_is_zero(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'List Covered Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '105',
+            'color_name' => 'Grey',
+            'recommended_stock' => 200,
+            'default_order' => 12,
+        ]);
+        Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '25',
+            'product_code' => 'AGNONA105GREY25',
+            'current_amount' => 20,
+        ]);
+
+        Livewire::test(ListCargos::class)
+            ->assertOk()
+            ->assertNoRedirect();
     }
 
     public function test_auto_order_query_prefills_and_opens_expanded_cart(): void

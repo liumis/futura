@@ -155,6 +155,9 @@ class ProductResource extends Resource
                             ->default(10)
                             ->suffix('rolls')
                             ->required(),
+                        Forms\Components\Toggle::make('auto_checked_order')
+                            ->label('Auto checked order')
+                            ->default(true),
                         Forms\Components\ColorPicker::make('hex')
                             ->label('Real color')
                             ->hex()
@@ -168,6 +171,7 @@ class ProductResource extends Resource
                             'color_name' => trim((string) ($data['color_name'] ?? '')),
                             'recommended_stock' => (int) ($data['recommended_stock'] ?? 200),
                             'default_order' => (int) ($data['default_order'] ?? 10),
+                            'auto_checked_order' => (bool) ($data['auto_checked_order'] ?? true),
                             'hex' => filled($data['hex'] ?? null) ? (string) $data['hex'] : null,
                         ]);
 

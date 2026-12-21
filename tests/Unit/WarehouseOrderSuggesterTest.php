@@ -102,4 +102,31 @@ class WarehouseOrderSuggesterTest extends TestCase
             $result['notes'][(string) $product->id],
         );
     }
+
+    public function test_must_order_skips_colors_that_are_not_auto_checked(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Suggest Unchecked Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'UniqueUncheckedColl',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '9003',
+            'color_name' => 'Skip',
+            'recommended_stock' => 200,
+            'default_order' => 10,
+            'auto_checked_order' => false,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'SKIP9003-30',
+            'current_amount' => 1,
+        ]);
+
+        $result = WarehouseOrderSuggester::mustOrderForSupplier((int) $supplier->id);
+
+        $this->assertArrayNotHasKey((string) $product->id, $result['amounts']);
+    }
 }

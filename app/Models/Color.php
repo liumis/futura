@@ -24,6 +24,7 @@ class Color extends Model
         'color_name',
         'recommended_stock',
         'default_order',
+        'auto_checked_order',
         'image',
         'hex',
     ];
@@ -36,6 +37,7 @@ class Color extends Model
         return [
             'recommended_stock' => 'integer',
             'default_order' => 'integer',
+            'auto_checked_order' => 'boolean',
         ];
     }
 

@@ -103,6 +103,10 @@ class WarehouseOrderSuggester
         $out = [];
 
         foreach ($colors as $color) {
+            if (! $color->auto_checked_order) {
+                continue;
+            }
+
             if (ColorReorderPolicy::isNoMark($color)) {
                 continue;
             }

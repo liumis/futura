@@ -24,6 +24,7 @@ class ColorFactory extends Factory
             'color_name' => fake()->colorName(),
             'recommended_stock' => 200,
             'default_order' => 10,
+            'auto_checked_order' => true,
             'hex' => null,
         ];
     }

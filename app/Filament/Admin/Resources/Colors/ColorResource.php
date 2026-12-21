@@ -74,6 +74,11 @@ class ColorResource extends Resource
                     ->required()
                     ->helperText('Default order quantity in rolls (items), used by Auto order.'),
 
+                Forms\Components\Toggle::make('auto_checked_order')
+                    ->label('Auto checked order')
+                    ->default(true)
+                    ->helperText('Auto order includes this color only when this is on.'),
+
                 Forms\Components\ColorPicker::make('hex')
                     ->label('Real color')
                     ->hex()
@@ -154,6 +159,11 @@ class ColorResource extends Resource
                     'default_order',
                 ),
 
+                Tables\Columns\ToggleColumn::make('auto_checked_order')
+                    ->label('Auto checked order')
+                    ->sortable()
+                    ->tooltip('Auto order includes this color only when this is on.'),
+
                 Tables\Columns\TextColumn::make('products_count')
                     ->counts('products')
                     ->label('Products')
@@ -176,6 +186,12 @@ class ColorResource extends Resource
                     ->searchable()
                     ->placeholder('Collection: All')
                     ->preload(),
+
+                Tables\Filters\TernaryFilter::make('auto_checked_order')
+                    ->label('Auto checked order')
+                    ->placeholder('All')
+                    ->trueLabel('Checked')
+                    ->falseLabel('Unchecked'),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)
             ->deferFilters(false)

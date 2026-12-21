@@ -36,7 +36,9 @@ class ColorListDoubleClickCellEditTest extends TestCase
         $this->assertStringContainsString('data-ss-cell-field="color_code"', $html);
         $this->assertStringContainsString('data-ss-cell-field="recommended_stock"', $html);
         $this->assertStringContainsString('data-ss-cell-field="default_order"', $html);
+        $this->assertStringContainsString('Auto checked order', $html);
         $this->assertStringContainsString('data-ss-record-key="'.$color->id.'"', $html);
+        $this->assertTrue((bool) $color->fresh()?->auto_checked_order);
 
         Livewire::test(ListColors::class)
             ->callAction('doubleClickCellEdit', data: ['value' => $other->id], arguments: [
@@ -77,6 +79,11 @@ class ColorListDoubleClickCellEditTest extends TestCase
             ])
             ->assertHasNoActionErrors();
         $this->assertSame(24, (int) $color->fresh()?->default_order);
+
+        Livewire::test(ListColors::class)
+            ->call('updateTableColumnState', 'auto_checked_order', (string) $color->id, false)
+            ->assertHasNoErrors();
+        $this->assertFalse((bool) $color->fresh()?->auto_checked_order);
     }
 
     private function actingAsAdmin(): User
