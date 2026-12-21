@@ -6,6 +6,8 @@ enum ActivityLogEvent: string
 {
     case AuthLogin = 'auth.login';
     case AuthLoginFailed = 'auth.login_failed';
+    case AuthLoginIpBanned = 'auth.login_ip_banned';
+    case AuthLoginIpUnblocked = 'auth.login_ip_unblocked';
     case AuthImpersonationStarted = 'auth.impersonation_started';
     case AuthImpersonationStopped = 'auth.impersonation_stopped';
 

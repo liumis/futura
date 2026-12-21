@@ -50,7 +50,7 @@ class WarehouseOrderMailer
         $cargo->loadMissing(['supplier.mailTemplate', 'cargoItems']);
 
         if ($cargo->supplier === null) {
-            throw new \RuntimeException('No supplier selected for this warehouse order.');
+            throw new \RuntimeException('No supplier selected for this factory order.');
         }
 
         $amounts = [];
@@ -96,7 +96,7 @@ class WarehouseOrderMailer
         $subject = trim((string) ($supplier->mailTemplate?->subject ?? ''));
 
         if ($subject === '') {
-            return 'Warehouse order #'.$orderId;
+            return 'Factory order #'.$orderId;
         }
 
         return str_replace('{order_id}', (string) $orderId, $subject);

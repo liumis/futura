@@ -7,8 +7,8 @@ use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\Concerns\HandlesOrderQuickOrder;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
-use App\Models\Color;
 use App\Models\Collection;
+use App\Models\Color;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -22,10 +22,9 @@ use App\Services\OrderPackageCalculator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -266,7 +265,7 @@ class EditOrder extends EditRecord
             }
         }
 
-        return $data;
+        return OrderResource::normalizeCustomerCourierData($data);
     }
 
     public function confirmOrderApprovalAction(): Action
@@ -685,7 +684,7 @@ class EditOrder extends EditRecord
                 : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []),
         );
 
-        return FulfillmentOrderMailer::buildBody(
+        $body = FulfillmentOrderMailer::buildBody(
             (int) $order->getKey(),
             $amounts,
             $this->resolveFormCustomer(),
@@ -693,6 +692,11 @@ class EditOrder extends EditRecord
             $warehouseComment,
             $notes,
         );
+
+        $previewOrder = $order->replicate();
+        $previewOrder->customer_courier = (bool) ($data['customer_courier'] ?? $order->customer_courier);
+
+        return FulfillmentOrderMailer::withCustomerCourierNote($body, $previewOrder);
     }
 
     protected function isTransitioningToApproved(): bool

@@ -24,6 +24,7 @@ use App\Services\OrderShippedMailer;
 use App\Services\OrderStockAllocator;
 use App\Support\Money;
 use App\Support\SingleOptionField;
+use App\Support\UploadLimits;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -132,6 +133,36 @@ class OrderResource extends Resource
                     ->dehydrated(fn (): bool => ! self::isCustomerUser())
                     ->visible(fn (Get $get): bool => ! self::isCustomerUser() || filled($get('customer_order_number'))),
 
+                Forms\Components\Checkbox::make('customer_courier')
+                    ->label('I will collect with my own courier and send the label')
+                    ->helperText('The shipping label is attached to the fulfillment email sent to DSV.')
+                    ->live()
+                    ->default(false)
+                    ->visible(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record))
+                    ->dehydrated(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record)),
+
+                Forms\Components\FileUpload::make('attachment')
+                    ->label('Attachment')
+                    ->disk((string) config('filesystems.default', 'local'))
+                    ->directory('order-courier-labels')
+                    ->visibility('private')
+                    ->acceptedFileTypes([
+                        'application/pdf',
+                        'image/jpeg',
+                        'image/png',
+                    ])
+                    ->maxSize(UploadLimits::MAX_KILOBYTES)
+                    ->downloadable()
+                    ->openable()
+                    ->storeFileNamesIn('attachment_name')
+                    ->required(fn (Get $get): bool => (bool) $get('customer_courier'))
+                    ->visible(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record) && (bool) $get('customer_courier'))
+                    ->dehydrated(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record) && (bool) $get('customer_courier'))
+                    ->helperText(UploadLimits::withExistingNote('Upload the courier shipping label (PDF, JPG, or PNG).'))
+                    ->columnSpanFull(),
+
+                Forms\Components\Hidden::make('attachment_name'),
+
                 DatePicker::make('order_date')
                     ->label('Date')
                     ->default(fn (): string => now()->toDateString())
@@ -236,6 +267,55 @@ class OrderResource extends Resource
     private static function isCustomerUser(): bool
     {
         return auth()->user()?->hasRole('customer') ?? false;
+    }
+
+    public static function customerCourierFieldsVisible(Get $get, ?Order $record): bool
+    {
+        if (! SchemaFacade::hasColumn('orders', 'customer_courier')) {
+            return false;
+        }
+
+        $customer = self::resolveCustomerForStatusOptions($get('user_id'), $record);
+
+        if (! $customer instanceof User && self::isCustomerUser()) {
+            $customer = auth()->user();
+        }
+
+        return ! ($customer instanceof User && $customer->hasNoShipping());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function normalizeCustomerCourierData(array $data): array
+    {
+        if (! SchemaFacade::hasColumn('orders', 'customer_courier')) {
+            unset($data['customer_courier'], $data['attachment'], $data['attachment_name']);
+
+            return $data;
+        }
+
+        $usesCourier = (bool) ($data['customer_courier'] ?? false);
+        $data['customer_courier'] = $usesCourier;
+
+        if (! $usesCourier) {
+            $data['attachment'] = null;
+            $data['attachment_name'] = null;
+
+            return $data;
+        }
+
+        if (array_key_exists('attachment', $data)) {
+            $data['attachment'] = Order::normalizeAttachmentPath($data['attachment']);
+        }
+
+        if (array_key_exists('attachment_name', $data) && is_array($data['attachment_name'])) {
+            $name = reset($data['attachment_name']);
+            $data['attachment_name'] = is_string($name) && trim($name) !== '' ? trim($name) : null;
+        }
+
+        return $data;
     }
 
     /**
@@ -1348,6 +1428,11 @@ class OrderResource extends Resource
                         ->sortable(),
                     'tracking_number',
                 ),
+
+                Tables\Columns\IconColumn::make('customer_courier')
+                    ->label('Own courier')
+                    ->boolean()
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('customer_order_number')
                     ->label('Customer order no.')

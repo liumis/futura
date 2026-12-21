@@ -125,7 +125,7 @@
             >
                 <div>{!! ProductLineItemCard::thumbHtml($product) !!}</div>
                 <div class="fi-cargo-order-name">{{ $product->color?->color_name ?? '—' }}</div>
-                <div class="fi-cargo-order-code">{{ $product->product_code ?? '—' }}</div>
+                <div class="fi-cargo-order-code">{{ $product->oldSystemCode() }}</div>
                 <div class="fi-cargo-order-meta" title="{{ $formatMeters($stockMeters) }} in stock">
                     <span class="fi-cargo-order-meta-formula">{!! $formulaHtml !!}</span>
                     <span class="fi-cargo-order-meta-rec">({!! $recommendedControl !!})</span>

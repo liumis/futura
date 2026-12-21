@@ -88,6 +88,8 @@ use App\Observers\UserObserver;
 use App\Services\ActivityLogger;
 use App\Services\Calendar\CalendarSyncService;
 use App\Services\Calendar\MicrosoftCalendarProvider;
+use App\Services\LoginIpBanService;
+use App\Services\SystemMail;
 use App\Support\DateFormats;
 use App\Support\UploadLimits;
 use Filament\Actions\Action;
@@ -148,7 +150,7 @@ class AppServiceProvider extends ServiceProvider
         UploadLimits::configureDefaults();
 
         // System → Other Resend key overrides env and forces MAIL_MAILER=resend when present.
-        \App\Services\SystemMail::applyTransportConfig();
+        SystemMail::applyTransportConfig();
 
         FilamentTable::configureUsing(function (FilamentTable $table): void {
             $table
@@ -256,10 +258,15 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(Login::class, function (Login $event): void {
             ActivityLogger::logLogin($event->user);
+            app(LoginIpBanService::class)->recordSuccessfulLogin(request()->ip());
         });
 
         Event::listen(Failed::class, function (Failed $event): void {
             ActivityLogger::logFailedLogin($event->user, $event->credentials);
+
+            $identifier = (string) ($event->credentials['email'] ?? $event->credentials['name'] ?? $event->credentials['login'] ?? '');
+
+            app(LoginIpBanService::class)->recordFailedAttempt(request()->ip(), $identifier);
         });
 
         Event::listen(MessageSending::class, BrandOutgoingEmail::class);

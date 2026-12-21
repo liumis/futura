@@ -193,6 +193,10 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => view('filament.components.darbai-fonts')->render(),
             )
             ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<script src="'.asset('js/login-signin-lock.js').'?v=3"></script>',
+            )
+            ->renderHook(
                 PanelsRenderHook::TOPBAR_BEFORE,
                 function (): HtmlString {
                     if (! Impersonation::isImpersonating()) {

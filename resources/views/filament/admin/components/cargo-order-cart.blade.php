@@ -31,7 +31,7 @@
             <div>
                 <div class="fi-cargo-order-cart__title">Order cart</div>
                 <div class="fi-cargo-order-cart__subtitle">
-                    <span data-cargo-cart-count>{{ $this->orderCartCount() }}</span> item(s) on this warehouse order
+                    <span data-cargo-cart-count>{{ $this->orderCartCount() }}</span> item(s) on this factory order
                 </div>
             </div>
             <button type="button" class="fi-cargo-order-cart__close" wire:click="toggleOrderCart" title="Close">×</button>

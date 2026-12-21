@@ -91,6 +91,10 @@ class CustomerPanelProvider extends PanelProvider
                 fn (): string => view('filament.components.darbai-fonts')->render()
                     .'<script src="'.asset('js/cargo-order-picker.js').'?v=8"></script>',
             )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<script src="'.asset('js/login-signin-lock.js').'?v=3"></script>',
+            )
             ->navigationGroups([
                 'Orders',
                 'Documents',

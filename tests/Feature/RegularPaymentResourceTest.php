@@ -9,6 +9,7 @@ use App\Filament\Admin\Resources\RegularPayments\RegularPaymentResource;
 use App\Models\Contact;
 use App\Models\RegularPayment;
 use App\Models\User;
+use App\Notifications\RegularPaymentNotification;
 use App\Services\InAppNotificationPreferences;
 use App\Services\RegularPaymentNotifier;
 use Filament\Facades\Filament;
@@ -85,8 +86,13 @@ class RegularPaymentResourceTest extends TestCase
         $this->assertSame($contact->getKey(), $payment->contact_id);
         $this->assertSame('Office landlord, UAB', $payment->payeeName());
 
+        Livewire::test(CreateRegularPayment::class)
+            ->assertSee('Provider')
+            ->assertDontSee('Payee');
+
         Livewire::test(ListRegularPayments::class)
             ->assertOk()
+            ->assertSee('Provider')
             ->assertSee('Office landlord, UAB');
     }
 
@@ -156,7 +162,7 @@ class RegularPaymentResourceTest extends TestCase
 
         $sent = RegularPaymentNotifier::run(now()->setDate(2026, 11, 26)->startOfDay());
         $this->assertGreaterThan(0, $sent);
-        Notification::assertSentTo($admin, \App\Notifications\RegularPaymentNotification::class);
+        Notification::assertSentTo($admin, RegularPaymentNotification::class);
 
         $period->setRelation('regularPayment', $payment);
         $period->record(84.50, 'December invoice', true);

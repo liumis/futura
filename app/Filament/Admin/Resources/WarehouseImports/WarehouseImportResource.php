@@ -307,7 +307,7 @@ class WarehouseImportResource extends Resource
             ])
             ->defaultGroup(
                 Group::make('cargo_id')
-                    ->label('Warehouse order')
+                    ->label('Factory order')
                     ->titlePrefixedWithLabel(false)
                     ->collapsible()
                     ->getTitleFromRecordUsing(function (WarehouseImport $record): string {
@@ -341,7 +341,7 @@ class WarehouseImportResource extends Resource
             ->groupingSettingsHidden()
             ->filters([
                 SelectFilter::make('cargo_link')
-                    ->label('Warehouse order link')
+                    ->label('Factory order link')
                     ->options([
                         'linked' => 'Linked orders only',
                         'unlinked' => 'Unlinked lines only',
@@ -393,7 +393,7 @@ class WarehouseImportResource extends Resource
             ->deferFilters(false)
             ->defaultSort('received_date', 'desc')
             ->emptyStateHeading('No imports yet')
-            ->emptyStateDescription('Lines appear when a warehouse order is marked Received. Unlinked lines are hidden by default — use “Unlinked lines only” to find orphans. Click Pending | Import to add stock.')
+            ->emptyStateDescription('Lines appear when a factory order is marked Received. Unlinked lines are hidden by default — use “Unlinked lines only” to find orphans. Click Pending | Import to add stock.')
             ->recordActions([
                 EditAction::make(),
             ])

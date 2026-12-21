@@ -68,7 +68,7 @@ class CustomsContactResource extends Resource
                     ->searchable()
                     ->preload()
                     ->native(false)
-                    ->helperText('Used when sending customs documents from a confirmed warehouse order.'),
+                    ->helperText('Used when sending customs documents from a confirmed factory order.'),
 
                 Forms\Components\Textarea::make('email_signature')
                     ->label('Email signature')

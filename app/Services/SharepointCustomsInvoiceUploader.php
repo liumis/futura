@@ -152,7 +152,7 @@ class SharepointCustomsInvoiceUploader
         $cargo = $payment->cargo;
 
         if ($cargo === null) {
-            throw new RuntimeException('Warehouse order is missing for this import tax payment.');
+            throw new RuntimeException('Factory order is missing for this import tax payment.');
         }
 
         $localPaths = array_values(array_filter($localPaths, fn ($path): bool => filled($path) && is_string($path)));

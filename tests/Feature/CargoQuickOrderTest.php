@@ -379,6 +379,18 @@ class CargoQuickOrderTest extends TestCase
         $component
             ->call('mountAction', 'expandOrderCart')
             ->assertActionMounted('expandOrderCart');
+
+        $html = view('filament.admin.components.cargo-order-cart-expanded', [
+            'items' => $items,
+        ])->render();
+
+        $this->assertStringContainsString('CODE', $html);
+        $this->assertStringContainsString('DESCRIPTION', $html);
+        $this->assertStringContainsString('LIKUTIS M', $html);
+        $this->assertStringContainsString('PLAUKIA M', $html);
+        $this->assertStringContainsString('QTY (M)', $html);
+        $this->assertStringContainsString('NOTES', $html);
+        $this->assertStringContainsString('300', $html);
     }
 
     private function actingAsAdmin(): User

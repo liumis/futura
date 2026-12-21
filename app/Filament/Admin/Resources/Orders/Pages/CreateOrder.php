@@ -6,6 +6,7 @@ use App\Enums\ActivityLogEvent;
 use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\Concerns\HandlesOrderQuickOrder;
 use App\Filament\Admin\Resources\Orders\OrderResource;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\FulfillmentOrderMailer;
@@ -194,7 +195,7 @@ class CreateOrder extends CreateRecord
             unset($data['shipping_cost']);
         }
 
-        return $data;
+        return OrderResource::normalizeCustomerCourierData($data);
     }
 
     protected function afterCreate(): void
@@ -290,7 +291,7 @@ class CreateOrder extends CreateRecord
                 : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []),
         );
 
-        return FulfillmentOrderMailer::buildBody(
+        $body = FulfillmentOrderMailer::buildBody(
             0,
             $amounts,
             $this->resolveFormCustomer(),
@@ -298,6 +299,12 @@ class CreateOrder extends CreateRecord
             $warehouseComment,
             $notes,
         );
+
+        if ((bool) ($data['customer_courier'] ?? false)) {
+            $body = trim($body)."\n\nCustomer courier: the customer will collect with their own courier. The shipping label is attached.";
+        }
+
+        return $body;
     }
 
     protected function isApprovedStatus(): bool
@@ -311,7 +318,7 @@ class CreateOrder extends CreateRecord
     {
         $record = $this->record;
 
-        return $record instanceof \App\Models\Order && $record->status === OrderStatus::Draft
+        return $record instanceof Order && $record->status === OrderStatus::Draft
             ? 'Order saved as draft'
             : parent::getCreatedNotificationTitle();
     }

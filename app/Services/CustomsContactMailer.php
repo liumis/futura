@@ -46,7 +46,7 @@ class CustomsContactMailer
         $subject = trim((string) ($contact->mailTemplate?->subject ?? ''));
 
         if ($subject === '') {
-            return 'Customs documents — warehouse order #'.$cargo->id;
+            return 'Customs documents — factory order #'.$cargo->id;
         }
 
         return self::applyPlaceholders($subject, $cargo, $contact);
@@ -103,7 +103,7 @@ class CustomsContactMailer
         $lines = [
             'Hello '.$contact->company_name.',',
             '',
-            'Please find the customs documents for warehouse order #'.$cargo->id.'.',
+            'Please find the customs documents for factory order #'.$cargo->id.'.',
         ];
 
         if (filled($cargo->tracking)) {

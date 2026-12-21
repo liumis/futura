@@ -128,6 +128,7 @@ class CreateOrder extends CreateRecord
 
         unset($data['tracking_number']);
         $data['pallet_count'] = null;
+        $data = AdminOrderResource::normalizeCustomerCourierData($data);
 
         $data['package_id'] = AdminOrderResource::packageIdFromAmounts(
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],

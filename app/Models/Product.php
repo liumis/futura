@@ -179,6 +179,97 @@ class Product extends Model
     }
 
     /**
+     * Old-system product code (F Duomenys), including roll length when the stored code is missing it.
+     */
+    public function oldSystemCode(): string
+    {
+        $size = trim((string) $this->name);
+        $alternative = trim((string) ($this->alternative_code ?? ''));
+
+        if ($this->looksLikeOldSystemCode($alternative)) {
+            return $this->withRollLength($alternative, $size);
+        }
+
+        $code = trim((string) ($this->product_code ?? ''));
+
+        return $code !== '' ? $code : (string) $this->getKey();
+    }
+
+    /**
+     * Old auto-order colour code, without roll length. Example: ERASER2115BE.
+     */
+    public function oldSystemOrderCode(): string
+    {
+        $this->loadMissing('color.collection');
+        $color = $this->color;
+
+        if ($color instanceof Color) {
+            $rule = \App\Services\ColorReorderPolicy::findStockRule($color);
+            $ruleId = is_array($rule) ? trim((string) ($rule['id'] ?? '')) : '';
+
+            if ($ruleId !== '') {
+                return $ruleId;
+            }
+        }
+
+        $code = $this->oldSystemCode();
+        $size = trim((string) $this->name);
+
+        if ($size !== '' && is_numeric($size) && str_ends_with($code, $size)) {
+            return substr($code, 0, -strlen($size));
+        }
+
+        return $code;
+    }
+
+    public function oldSystemDescription(): string
+    {
+        $this->loadMissing('color.collection');
+        $color = $this->color;
+
+        if ($color instanceof Color) {
+            $rule = \App\Services\ColorReorderPolicy::findStockRule($color);
+            $name = is_array($rule) ? trim((string) ($rule['name'] ?? '')) : '';
+
+            if ($name !== '') {
+                return $name;
+            }
+
+            $collection = trim((string) ($color->collection?->name ?? ''));
+            $colorCode = trim((string) ($color->color_code ?? ''));
+            $colorName = trim((string) ($color->color_name ?? ''));
+            $description = trim(implode(' ', array_filter([
+                $collection,
+                $colorCode !== '' && $colorName !== '' ? $colorCode.'-'.$colorName : ($colorName !== '' ? $colorName : $colorCode),
+            ])));
+
+            if ($description !== '') {
+                return $description;
+            }
+        }
+
+        return $this->oldSystemCode();
+    }
+
+    private function looksLikeOldSystemCode(string $code): bool
+    {
+        return $code !== '' && preg_match('/[A-Za-z]/', $code) === 1 && preg_match('/^\d/', $code) !== 1;
+    }
+
+    private function withRollLength(string $code, string $size): string
+    {
+        if ($size === '' || ! is_numeric($size) || preg_match('/^(.*?)(\d{2})$/', $code, $matches) !== 1) {
+            return $code;
+        }
+
+        if ($matches[2] === $size || ! in_array($matches[2], ['20', '25', '28', '30'], true)) {
+            return $code;
+        }
+
+        return $matches[1].$size;
+    }
+
+    /**
      * Convert a meter quantity into roll/piece amount when size divides evenly.
      * Historical imports often provide meters; live orders store roll counts.
      */

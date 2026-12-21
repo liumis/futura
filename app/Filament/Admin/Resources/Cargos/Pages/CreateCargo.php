@@ -134,7 +134,7 @@ class CreateCargo extends CreateRecord
     public function confirmWarehouseOrderAction(): Action
     {
         return Action::make('confirmWarehouseOrder')
-            ->modalHeading('Confirm warehouse order')
+            ->modalHeading('Confirm factory order')
             ->modalDescription('Review and edit the supplier email, then choose how to save the order.')
             ->schema([
                 Forms\Components\Textarea::make('email_body')
@@ -219,7 +219,7 @@ class CreateCargo extends CreateRecord
         $cargo->loadCount('cargoItems');
         ActivityLogger::log(
             ActivityLogEvent::CargoLineItemsSynced,
-            'Warehouse order #'.$cargo->id.' line items set ('.$cargo->cargo_items_count.' lines)',
+            'Factory order #'.$cargo->id.' line items set ('.$cargo->cargo_items_count.' lines)',
             $cargo,
         );
 
@@ -241,7 +241,7 @@ class CreateCargo extends CreateRecord
                 ->send();
         } catch (\Throwable $exception) {
             Notification::make()
-                ->title('Warehouse order created, but email was not sent')
+                ->title('Factory order created, but email was not sent')
                 ->body($exception->getMessage())
                 ->warning()
                 ->send();

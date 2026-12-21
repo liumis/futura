@@ -250,6 +250,11 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         return $this->isStaff();
     }
 
+    public function canUnblockLoginIps(): bool
+    {
+        return $this->isStaff();
+    }
+
     public function canEditUser(self $target): bool
     {
         if ($this->isAdmin()) {

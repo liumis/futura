@@ -46,7 +46,7 @@ trait HandlesCargoQuickOrder
             ->icon('heroicon-o-bolt')
             ->color('gray')
             ->modalHeading('Quick order')
-            ->modalDescription('Paste plain text from an email. Map collection/color codes and amounts, edit, then add to this warehouse order.')
+            ->modalDescription('Paste plain text from an email. Map collection/color codes and amounts, edit, then add to this factory order.')
             ->modalWidth('5xl')
             ->schema([
                 Grid::make(2)
@@ -266,7 +266,7 @@ trait HandlesCargoQuickOrder
         return Action::make('expandOrderCart')
             ->label('Expand cart')
             ->modalHeading('Order cart')
-            ->modalDescription(fn (): string => $this->orderCartCount().' item(s) on this warehouse order')
+            ->modalDescription(fn (): string => $this->orderCartCount().' item(s) on this factory order')
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Close')
@@ -371,7 +371,7 @@ trait HandlesCargoQuickOrder
                     ->required()
                     ->minValue(1)
                     ->default(1)
-                    ->helperText('Rolls on this warehouse order.'),
+                    ->helperText('Rolls on this factory order.'),
                 Forms\Components\TextInput::make('note')
                     ->label('Notes')
                     ->default(WarehouseOrderSuggester::DEFAULT_NOTE)
@@ -731,6 +731,28 @@ trait HandlesCargoQuickOrder
     /**
      * Used from the expanded cart modal so the table re-renders after edits.
      */
+    public function updateExpandedCartMeters(int $productId, mixed $meters = null): void
+    {
+        $product = Product::query()->find($productId);
+        $size = $product?->sizeMeters();
+        $meterQty = max(0, (float) $meters);
+        $rolls = $size !== null && $size > 0
+            ? (int) round($meterQty / $size)
+            : (int) round($meterQty);
+
+        $this->updateExpandedCartAmount($productId, $rolls);
+    }
+
+    public function toggleExpandedCartItem(int $productId): void
+    {
+        $amounts = is_array($this->data['cargo_amounts'] ?? null)
+            ? $this->data['cargo_amounts']
+            : [];
+        $current = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
+
+        $this->updateExpandedCartAmount($productId, $current > 0 ? 0 : 1);
+    }
+
     public function updateExpandedCartAmount(int $productId, mixed $amount = null): void
     {
         $this->updateOrderCartAmount($productId, $amount);
@@ -901,16 +923,13 @@ trait HandlesCargoQuickOrder
 
             $items[] = [
                 'product_id' => $productId,
-                'code' => (string) ($product->alternative_code ?: $product->product_code ?: $productId),
+                'code' => $product->oldSystemOrderCode(),
                 'label' => trim(implode(' · ', array_filter([
                     $collection,
                     $color !== '' ? $color : null,
                     $size ? $size.' m' : null,
                 ]))),
-                'description' => trim(implode(' ', array_filter([
-                    $collection,
-                    $colorCode !== '' && $colorName !== '' ? $colorCode.'-'.$colorName : ($color !== '' ? $color : null),
-                ]))),
+                'description' => $product->oldSystemDescription(),
                 'amount' => (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
                 'note' => (string) ($notes[(string) $productId] ?? $notes[$productId] ?? ''),
                 'size_meters' => $size,
@@ -934,7 +953,7 @@ trait HandlesCargoQuickOrder
     }
 
     /**
-     * Rolls already on other warehouse orders that are not received yet.
+     * Rolls already on other factory orders that are not received yet.
      *
      * @param  list<int>  $productIds
      * @return array<int, int>

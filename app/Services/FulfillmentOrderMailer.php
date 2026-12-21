@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\SystemEmailType;
+use App\Models\CustomerShippingAddress;
 use App\Models\MailTemplate;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -35,14 +36,29 @@ class FulfillmentOrderMailer
         $notes = self::notesFromOrder($order);
         $stats = OrderPackageCalculator::calculate($order);
 
-        return self::buildBody(
+        return self::withCustomerCourierNote(self::buildBody(
             $order->id,
             $amounts,
             $customer,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
             $notes,
-        );
+        ), $order);
+    }
+
+    public static function withCustomerCourierNote(string $body, Order $order): string
+    {
+        if (! $order->usesCustomerCourier()) {
+            return $body;
+        }
+
+        $note = 'Customer courier: the customer will collect with their own courier. The shipping label is attached.';
+
+        if (str_contains($body, $note)) {
+            return $body;
+        }
+
+        return trim($body)."\n\n".$note;
     }
 
     /**
@@ -86,6 +102,7 @@ class FulfillmentOrderMailer
             $notes,
         );
         $body = self::finalizeBodyForOrder($body, $order->id);
+        $body = self::withCustomerCourierNote($body, $order);
         $customer = $order->user instanceof User ? $order->user : null;
         $resolvedSubject = filled($subject)
             ? trim((string) $subject)
@@ -109,7 +126,19 @@ class FulfillmentOrderMailer
             static fn (string $email): bool => ! in_array($email, $to, true),
         ));
 
-        Mail::raw($body, function ($message) use ($settings, $to, $cc, $resolvedSubject, $customer): void {
+        $labelContents = null;
+        $labelFilename = null;
+
+        if ($order->usesCustomerCourier()) {
+            $labelContents = $order->courierLabelContents();
+            $labelFilename = $order->courierLabelFilename();
+
+            if ($labelContents === null) {
+                throw new \RuntimeException('Customer courier label is missing. Upload the attachment before emailing DSV.');
+            }
+        }
+
+        Mail::raw($body, function ($message) use ($settings, $to, $cc, $resolvedSubject, $customer, $labelContents, $labelFilename): void {
             $message->to($to);
 
             if ($cc !== []) {
@@ -118,6 +147,10 @@ class FulfillmentOrderMailer
 
             self::applyFrom($message, $settings, $customer);
             $message->subject($resolvedSubject);
+
+            if (is_string($labelContents) && is_string($labelFilename)) {
+                $message->attachData($labelContents, $labelFilename);
+            }
         });
 
         Order::query()
@@ -372,7 +405,7 @@ class FulfillmentOrderMailer
 
         $name = self::customerDisplayName($customer);
 
-        $defaultShipping = $customer->defaultShippingAddress instanceof \App\Models\CustomerShippingAddress
+        $defaultShipping = $customer->defaultShippingAddress instanceof CustomerShippingAddress
             ? $customer->defaultShippingAddress
             : null;
 

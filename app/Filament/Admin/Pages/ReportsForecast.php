@@ -127,11 +127,11 @@ class ReportsForecast extends Page implements HasForms
     public function createWarehouseOrderAction(): Action
     {
         return Action::make('createWarehouseOrder')
-            ->label('Create warehouse order')
+            ->label('Create factory order')
             ->icon('heroicon-o-truck')
             ->color('primary')
-            ->modalHeading('Create warehouse order from forecast')
-            ->modalDescription('Opens a new warehouse order. Prefill uses low-stock defaults for the selected supplier; use forecast buy quantities as a checklist.')
+            ->modalHeading('Create factory order from forecast')
+            ->modalDescription('Opens a new factory order. Prefill uses low-stock defaults for the selected supplier; use forecast buy quantities as a checklist.')
             ->modalSubmitActionLabel('Continue')
             ->modalWidth('md')
             ->fillForm(function (): array {

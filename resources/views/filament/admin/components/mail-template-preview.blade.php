@@ -13,7 +13,7 @@
     </div>
 
     <p class="text-xs text-gray-400 dark:text-gray-500">
-        This is a preview. When sending a warehouse order, the ordered items are appended below the body and
+        This is a preview. When sending a factory order, the ordered items are appended below the body and
         <code>{order_id}</code> in the subject is replaced with the actual order number.
     </p>
 </div>

@@ -52,7 +52,7 @@ class ImportTaxPaymentResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('cargo.id')
-                    ->label('Warehouse order')
+                    ->label('Factory order')
                     ->formatStateUsing(fn ($state): string => filled($state) ? '#'.$state : '—')
                     ->searchable()
                     ->sortable(),
@@ -149,8 +149,8 @@ class ImportTaxPaymentResource extends Resource
                     ->icon('heroicon-o-banknotes')
                     ->color('primary')
                     ->requiresConfirmation()
-                    ->modalHeading(fn (ImportTaxPayment $record): string => 'Generate SEPA payment — WO #'.$record->cargo_id)
-                    ->modalDescription('Downloads a SEPA pain.001 file, marks this payment as payed, and sets the warehouse order to Import fee payed.')
+                    ->modalHeading(fn (ImportTaxPayment $record): string => 'Generate SEPA payment — Factory order #'.$record->cargo_id)
+                    ->modalDescription('Downloads a SEPA pain.001 file, marks this payment as payed, and sets the factory order to Import fee payed.')
                     ->modalSubmitActionLabel('Generate SEPA')
                     ->action(fn (ImportTaxPayment $record): ?StreamedResponse => self::makeSepaPayments(
                         Collection::make([$record]),
@@ -159,7 +159,7 @@ class ImportTaxPaymentResource extends Resource
                 Action::make('documents')
                     ->label('Documents')
                     ->icon('heroicon-o-paper-clip')
-                    ->modalHeading(fn (ImportTaxPayment $record): string => 'Documents for warehouse order #'.$record->cargo_id)
+                    ->modalHeading(fn (ImportTaxPayment $record): string => 'Documents for factory order #'.$record->cargo_id)
                     ->modalSubmitActionLabel('Upload additional')
                     ->schema(fn (ImportTaxPayment $record): array => [
                         Forms\Components\Placeholder::make('sharepoint_files')
@@ -224,13 +224,13 @@ class ImportTaxPaymentResource extends Resource
                         ->icon('heroicon-o-banknotes')
                         ->requiresConfirmation()
                         ->modalHeading('Generate SEPA payments')
-                        ->modalDescription('Downloads one SEPA pain.001 file for the selected rows, marks them as payed, and sets each warehouse order to Import fee payed.')
+                        ->modalDescription('Downloads one SEPA pain.001 file for the selected rows, marks them as payed, and sets each factory order to Import fee payed.')
                         ->modalSubmitActionLabel('Generate SEPA')
                         ->action(fn (Collection $records): ?StreamedResponse => self::makeSepaPayments($records)),
                 ]),
             ])
             ->emptyStateHeading('No import tax payments yet')
-            ->emptyStateDescription('Payments appear here when a customs invoice is uploaded on a warehouse order.');
+            ->emptyStateDescription('Payments appear here when a customs invoice is uploaded on a factory order.');
     }
 
     /**
@@ -298,7 +298,7 @@ class ImportTaxPaymentResource extends Resource
 
         Notification::make()
             ->title('SEPA payment generated')
-            ->body('Payment(s) marked as payed. Warehouse order status set to Import fee payed.')
+            ->body('Payment(s) marked as payed. Factory order status set to Import fee payed.')
             ->success()
             ->send();
 

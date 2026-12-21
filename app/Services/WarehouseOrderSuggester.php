@@ -161,7 +161,7 @@ class WarehouseOrderSuggester
             $collection = $relatedCollection instanceof CollectionModel
                 ? trim((string) $relatedCollection->name)
                 : '';
-            $code = trim((string) ($product->alternative_code ?: $product->product_code ?: ''));
+            $code = $product->oldSystemOrderCode();
             $colorCode = trim((string) ($color->color_code ?? ''));
             $colorName = trim((string) ($color->color_name ?? ''));
             $description = trim(implode(' ', array_filter([
@@ -173,7 +173,7 @@ class WarehouseOrderSuggester
                 'product_id' => (int) $product->id,
                 'color_id' => (int) $color->id,
                 'code' => $code !== '' ? $code : (string) $product->id,
-                'description' => $description !== '' ? $description : (string) ($product->product_code ?? '—'),
+                'description' => $product->oldSystemDescription() ?: ($description !== '' ? $description : (string) ($product->product_code ?? '—')),
                 'stock_meters' => $stockMeters,
                 'on_order_meters' => $onOrderMeters,
                 'recommended_meters' => $limit,

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 class Order extends Model
 {
@@ -43,6 +44,9 @@ class Order extends Model
         'package_id',
         'pallet_count',
         'warehouse_comment',
+        'customer_courier',
+        'attachment',
+        'attachment_name',
     ];
 
     /**
@@ -58,7 +62,59 @@ class Order extends Model
             'order_date' => 'date',
             'warehouse_email_sent_at' => 'datetime',
             'pallet_count' => 'integer',
+            'customer_courier' => 'boolean',
         ];
+    }
+
+    public function usesCustomerCourier(): bool
+    {
+        return (bool) $this->customer_courier;
+    }
+
+    public function courierLabelDisk(): string
+    {
+        return (string) config('filesystems.default', 'local');
+    }
+
+    public function courierLabelContents(): ?string
+    {
+        $path = trim((string) ($this->attachment ?? ''));
+
+        if ($path === '' || ! Storage::disk($this->courierLabelDisk())->exists($path)) {
+            return null;
+        }
+
+        $contents = Storage::disk($this->courierLabelDisk())->get($path);
+
+        return is_string($contents) ? $contents : null;
+    }
+
+    public function courierLabelFilename(): string
+    {
+        $name = trim((string) ($this->attachment_name ?? ''));
+
+        if ($name !== '') {
+            return $name;
+        }
+
+        $path = trim((string) ($this->attachment ?? ''));
+
+        return $path !== '' ? basename($path) : 'shipping-label.pdf';
+    }
+
+    public static function normalizeAttachmentPath(mixed $value): ?string
+    {
+        if (is_array($value)) {
+            $value = reset($value);
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value !== '' ? $value : null;
     }
 
     public function warehouseEmailSentTooltip(): ?string

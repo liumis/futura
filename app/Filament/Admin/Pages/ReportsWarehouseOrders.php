@@ -31,9 +31,9 @@ class ReportsWarehouseOrders extends Page implements HasForms, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-truck';
 
-    protected static ?string $navigationLabel = 'Warehouse orders report';
+    protected static ?string $navigationLabel = 'Factory orders report';
 
-    protected static ?string $title = 'Warehouse orders report';
+    protected static ?string $title = 'Factory orders report';
 
     protected static string|UnitEnum|null $navigationGroup = 'Stock';
 
@@ -184,7 +184,7 @@ class ReportsWarehouseOrders extends Page implements HasForms, HasTable
         $fileName = 'warehouse-orders-report-'.now()->format('Ymd-His').'.csv';
         $rows = $this->cargosQuery()->orderBy('date_shipped')->orderBy('id')->get();
 
-        ActivityLogger::logReportDownloaded('Warehouse orders report CSV', 'csv', properties: [
+        ActivityLogger::logReportDownloaded('Factory orders report CSV', 'csv', properties: [
             'file_name' => $fileName,
             'count' => $rows->count(),
         ]);
@@ -217,7 +217,7 @@ class ReportsWarehouseOrders extends Page implements HasForms, HasTable
         $fileName = 'warehouse-orders-report-'.now()->format('Ymd-His').'.xls';
         $rows = $this->cargosQuery()->orderBy('date_shipped')->orderBy('id')->get();
 
-        ActivityLogger::logReportDownloaded('Warehouse orders report XLS', 'xls', properties: [
+        ActivityLogger::logReportDownloaded('Factory orders report XLS', 'xls', properties: [
             'file_name' => $fileName,
             'count' => $rows->count(),
         ]);

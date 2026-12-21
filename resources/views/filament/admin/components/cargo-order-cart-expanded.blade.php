@@ -4,9 +4,25 @@
     };
 @endphp
 
+@once
+    <style>
+        .fi-cargo-cart-expanded__check { width: 2rem; text-align: center; }
+        .fi-cargo-cart-expanded__likutis { white-space: nowrap; }
+        .fi-cargo-cart-expanded__limit { color: #8E9095; font-weight: 500; }
+        .fi-cargo-cart-expanded__qty-input {
+            width: 4.5rem;
+            border: 1px solid #D5D6D2;
+            background: #fff;
+            padding: 3px 6px;
+            text-align: right;
+            font: inherit;
+        }
+    </style>
+@endonce
+
 <div class="fi-cargo-cart-expanded">
     <div class="fi-cargo-cart-expanded__hint">
-        Stock shows color total vs limit · On order = plaukia (unreceived warehouse orders) · Qty is rolls · Double-click Qty or Notes to edit
+        CODE · DESCRIPTION · LIKUTIS M · PLAUKIA M · QTY (M) · NOTES. Double-click Notes to edit.
     </div>
 
     @if ($items === [])
@@ -18,13 +34,13 @@
             <table class="fi-cargo-cart-expanded__table">
                 <thead>
                     <tr>
-                        <th>Code</th>
-                        <th>Description</th>
-                        <th class="is-num">Stock (m)</th>
-                        <th class="is-num">On order (m)</th>
-                        <th class="is-num">Qty (rolls)</th>
-                        <th>Notes</th>
-                        <th class="is-actions"><span class="sr-only">Actions</span></th>
+                        <th class="fi-cargo-cart-expanded__check"><span class="sr-only">Include</span></th>
+                        <th>CODE</th>
+                        <th>DESCRIPTION</th>
+                        <th class="is-num">LIKUTIS M</th>
+                        <th class="is-num">PLAUKIA M</th>
+                        <th class="is-num">QTY (M)</th>
+                        <th>NOTES</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -33,22 +49,28 @@
                             $stockDisplay = (float) ($item['color_stock_meters'] ?? $item['stock_meters']);
                             $recommended = (int) ($item['recommended_meters'] ?? 0);
                             $months = $item['months'] ?? null;
-                            $stockHint = $recommended > 0
-                                ? ' / '.$recommended.($months !== null ? ' · '.$months.' MEN.' : '')
-                                : '';
-                            $amount = (int) ($item['amount'] ?? 0);
+                            $amountRolls = (int) ($item['amount'] ?? 0);
+                            $sizeMeters = (float) ($item['size_meters'] ?? 0);
+                            $qtyMeters = $sizeMeters > 0 ? $amountRolls * $sizeMeters : $amountRolls;
                             $note = (string) ($item['note'] ?? '');
                             $productId = (int) $item['product_id'];
+                            $monthsLabel = $months !== null ? ' · '.$months.' MEN.' : '';
                         @endphp
-                        <tr wire:key="expanded-cart-{{ $productId }}-{{ $amount }}">
+                        <tr wire:key="expanded-cart-{{ $productId }}-{{ $amountRolls }}">
+                            <td class="fi-cargo-cart-expanded__check">
+                                <input
+                                    type="checkbox"
+                                    checked
+                                    wire:click.prevent="toggleExpandedCartItem({{ $productId }})"
+                                    title="Include in this factory order"
+                                >
+                            </td>
                             <td class="fi-cargo-cart-expanded__code">{{ $item['code'] }}</td>
                             <td class="fi-cargo-cart-expanded__description">{{ $item['description'] ?: $item['label'] }}</td>
-                            <td class="is-num {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}">
+                            <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}">
                                 <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters($stockDisplay) }}</span>
-                                @if ($stockHint !== '')
-                                    <span class="fi-cargo-cart-expanded__hint-inline" title="Limit / months of cover at current stock + on order">
-                                        {{ $stockHint }}
-                                    </span>
+                                @if ($recommended > 0)
+                                    <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}{{ $monthsLabel }}</span>
                                 @endif
                             </td>
                             <td class="is-num fi-cargo-cart-expanded__on-order">
@@ -61,51 +83,14 @@
                                     <span class="fi-cargo-cart-expanded__on-order-empty">0</span>
                                 @endif
                             </td>
-                            <td
-                                class="is-num ss-cell-edit fi-cargo-cart-expanded__editable"
-                                title="Double-click to edit"
-                                x-data="{
-                                    editing: false,
-                                    value: {{ $amount }},
-                                    start() {
-                                        this.editing = true;
-                                        this.$nextTick(() => {
-                                            this.$refs.input?.focus();
-                                            this.$refs.input?.select();
-                                        });
-                                    },
-                                    commit() {
-                                        if (! this.editing) {
-                                            return;
-                                        }
-                                        this.editing = false;
-                                        const next = Math.max(0, parseInt(this.value, 10) || 0);
-                                        this.value = next;
-                                        $wire.updateExpandedCartAmount({{ $productId }}, next);
-                                    },
-                                    cancel() {
-                                        this.editing = false;
-                                        this.value = {{ $amount }};
-                                    }
-                                }"
-                                @dblclick="if (! editing) start()"
-                            >
-                                <span
-                                    class="fi-cargo-cart-expanded__value"
-                                    x-show="! editing"
-                                    x-text="value"
-                                ></span>
+                            <td class="is-num">
                                 <input
                                     type="number"
                                     min="0"
                                     step="1"
-                                    class="fi-cargo-cart-expanded__qty"
-                                    x-show="editing"
-                                    x-ref="input"
-                                    x-model="value"
-                                    @keydown.enter.prevent="commit()"
-                                    @keydown.escape.prevent="cancel()"
-                                    @blur="commit()"
+                                    class="fi-cargo-cart-expanded__qty-input"
+                                    value="{{ $formatMeters($qtyMeters) }}"
+                                    wire:change="updateExpandedCartMeters({{ $productId }}, $event.target.value)"
                                 >
                             </td>
                             <td
@@ -148,20 +133,13 @@
                                     class="fi-cargo-cart-expanded__note"
                                     placeholder="Notes"
                                     x-show="editing"
+                                    x-cloak
                                     x-ref="input"
                                     x-model="value"
                                     @keydown.enter.prevent="commit()"
                                     @keydown.escape.prevent="cancel()"
                                     @blur="commit()"
                                 >
-                            </td>
-                            <td class="is-actions">
-                                <button
-                                    type="button"
-                                    class="fi-cargo-cart-expanded__remove"
-                                    wire:click="removeExpandedCartItem({{ $productId }})"
-                                    title="Remove"
-                                >×</button>
                             </td>
                         </tr>
                     @endforeach

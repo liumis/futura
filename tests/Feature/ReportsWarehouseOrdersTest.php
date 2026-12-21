@@ -25,7 +25,7 @@ class ReportsWarehouseOrdersTest extends TestCase
 
         Livewire::test(ReportsWarehouseOrders::class)
             ->assertOk()
-            ->assertSee('Warehouse orders')
+            ->assertSee('Factory orders')
             ->assertSee('From')
             ->assertSee('Until')
             ->assertSee('Supplier');

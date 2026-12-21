@@ -84,7 +84,7 @@ class EditOrder extends EditRecord
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
         );
 
-        return $data;
+        return AdminOrderResource::normalizeCustomerCourierData($data);
     }
 
     protected function afterSave(): void

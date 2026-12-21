@@ -34,7 +34,7 @@ class ImportTaxPaymentSepaExporter
 
             if ($contact === null) {
                 throw new RuntimeException(
-                    'Select a customs company for warehouse order #'.$payment->cargo_id.'.',
+                    'Select a customs company for factory order #'.$payment->cargo_id.'.',
                 );
             }
 
@@ -60,7 +60,7 @@ class ImportTaxPaymentSepaExporter
 
             if ($amount <= 0) {
                 throw new RuntimeException(
-                    'Total cost must be greater than zero for warehouse order #'.$payment->cargo_id.'.',
+                    'Total cost must be greater than zero for factory order #'.$payment->cargo_id.'.',
                 );
             }
 

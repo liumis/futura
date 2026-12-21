@@ -33,7 +33,7 @@
                     <tr>
                         <td style="padding:16px 32px 24px;border-top:1px solid #e8ecf1;background-color:#fafbfc;">
                             <p style="margin:0;font-size:12px;line-height:1.5;color:#94a3b8;">
-                                Preview of template "{{ $templateName }}". When sending a warehouse order, ordered items are appended below the body and <code>{order_id}</code> in the subject is replaced with the order number.
+                                Preview of template "{{ $templateName }}". When sending a factory order, ordered items are appended below the body and <code>{order_id}</code> in the subject is replaced with the order number.
                             </p>
                         </td>
                     </tr>

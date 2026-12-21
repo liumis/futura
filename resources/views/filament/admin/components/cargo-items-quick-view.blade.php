@@ -15,7 +15,7 @@
 <div class="space-y-4 text-sm text-gray-700 dark:text-gray-200">
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Warehouse order</p>
+            <p class="font-medium text-gray-500 dark:text-gray-400">Factory order</p>
             <p>#{{ $cargo->id }}{{ $headingBits !== [] ? ' · '.implode(' · ', $headingBits) : '' }}</p>
         </div>
 
@@ -76,7 +76,7 @@
 
     @if ($lines === [])
         <p class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-6 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
-            No items on this warehouse order.
+            No items on this factory order.
         </p>
     @else
         <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">

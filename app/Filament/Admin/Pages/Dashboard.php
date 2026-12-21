@@ -1635,8 +1635,8 @@ class Dashboard extends Page
     {
         return Action::make('createLowStockOrder')
             ->label('Create new order')
-            ->modalHeading('Create warehouse order')
-            ->modalDescription('Opens a new warehouse order with low-stock products filled at each color’s default order amount.')
+            ->modalHeading('Create factory order')
+            ->modalDescription('Opens a new factory order with low-stock products filled at each color’s default order amount.')
             ->modalSubmitActionLabel('Continue')
             ->modalWidth('md')
             ->visible(fn (): bool => $this->canSeeModule(AdminModule::WarehouseShipping))

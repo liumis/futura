@@ -18,6 +18,7 @@ use App\Services\SharepointCustomsDocumentsUploader;
 use App\Services\WarehouseOrderMailer;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Set;
@@ -63,7 +64,7 @@ class EditCargo extends EditRecord
     public function confirmWarehouseOrderAction(): Action
     {
         return Action::make('confirmWarehouseOrder')
-            ->modalHeading('Confirm warehouse order')
+            ->modalHeading('Confirm factory order')
             ->modalDescription('Review and edit the supplier email, then confirm the status change to Ordered.')
             ->schema([
                 Forms\Components\Textarea::make('email_body')
@@ -292,7 +293,7 @@ class EditCargo extends EditRecord
             Action::make('resend')
                 ->label('Resend')
                 ->color('gray')
-                ->modalHeading('Resend warehouse order email?')
+                ->modalHeading('Resend factory order email?')
                 ->modalDescription('Edit the email text if needed, then resend it to the supplier.')
                 ->schema([
                     Forms\Components\Textarea::make('email_body')
@@ -309,7 +310,36 @@ class EditCargo extends EditRecord
                 ->action(function (array $data): void {
                     $this->resendEmail($data['email_body'] ?? null);
                 }),
-            ...parent::buildHeaderActions(),
+            Action::make('cancelDraft')
+                ->label('Cancel')
+                ->icon('heroicon-o-x-mark')
+                ->color('danger')
+                ->visible(fn (): bool => $this->record?->status === CargoStatus::Draft)
+                ->requiresConfirmation()
+                ->modalHeading('Cancel draft factory order?')
+                ->modalDescription('The draft will be removed.')
+                ->modalSubmitActionLabel('Cancel draft')
+                ->action(function (): void {
+                    try {
+                        CargoResource::cancelDraft($this->record);
+                    } catch (\RuntimeException $exception) {
+                        Notification::make()
+                            ->title($exception->getMessage())
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Draft factory order cancelled')
+                        ->success()
+                        ->send();
+
+                    $this->redirect(CargoResource::getUrl('index'));
+                }),
+            DeleteAction::make()
+                ->visible(fn (): bool => $this->record?->status !== CargoStatus::Draft),
         ];
     }
 
@@ -376,7 +406,7 @@ class EditCargo extends EditRecord
     {
         if ($this->record->status === CargoStatus::Received) {
             Notification::make()
-                ->title('Warehouse order already received')
+                ->title('Factory order already received')
                 ->warning()
                 ->send();
 
@@ -408,7 +438,7 @@ class EditCargo extends EditRecord
         $this->fillForm();
 
         Notification::make()
-            ->title('Warehouse order received and stock imported')
+            ->title('Factory order received and stock imported')
             ->success()
             ->send();
     }
@@ -437,7 +467,7 @@ class EditCargo extends EditRecord
         $cargo->loadCount('cargoItems');
         ActivityLogger::log(
             ActivityLogEvent::CargoLineItemsSynced,
-            'Warehouse order #'.$cargo->id.' line items updated ('.$cargo->cargo_items_count.' lines)',
+            'Factory order #'.$cargo->id.' line items updated ('.$cargo->cargo_items_count.' lines)',
             $cargo,
         );
 
@@ -461,7 +491,7 @@ class EditCargo extends EditRecord
                 ->send();
         } catch (Throwable $exception) {
             Notification::make()
-                ->title('Warehouse order saved, but email was not sent')
+                ->title('Factory order saved, but email was not sent')
                 ->body($exception->getMessage())
                 ->warning()
                 ->send();

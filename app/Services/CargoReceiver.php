@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class CargoReceiver
 {
     /**
-     * Mark a warehouse order as received and import stock.
+     * Mark a factory order as received and import stock.
      * Import tax payment rows are created when the customs invoice is uploaded;
      * receive still refreshes amounts/dates on that row.
      *
@@ -28,7 +28,7 @@ class CargoReceiver
         ?array $attributes = null,
     ): Cargo {
         if ($cargo->status === CargoStatus::Received) {
-            throw new \RuntimeException('Warehouse order already received.');
+            throw new \RuntimeException('Factory order already received.');
         }
 
         $cargo->loadMissing('cargoItems');
@@ -66,7 +66,7 @@ class CargoReceiver
 
         ActivityLogger::log(
             ActivityLogEvent::CargoUpdated,
-            'Warehouse order #'.$receivedCargo->id.' received — pending stock import',
+            'Factory order #'.$receivedCargo->id.' received — pending stock import',
             $receivedCargo,
         );
 

@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
 
@@ -57,7 +58,7 @@ class RegularPaymentResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Select::make('contact_id')
-                    ->label('Payee')
+                    ->label('Provider')
                     ->relationship(
                         'contact',
                         'company_name',
@@ -66,7 +67,7 @@ class RegularPaymentResource extends Resource
                     ->searchable()
                     ->preload()
                     ->native(false)
-                    ->helperText('Contact or supplier who receives this payment.')
+                    ->helperText('Provider who receives this payment.')
                     ->createOptionForm(CompanyProfileSchema::components(forContact: true))
                     ->createOptionModalHeading('New contact')
                     ->createOptionUsing(fn (array $data): int => self::createContactOption($data))
@@ -192,7 +193,7 @@ class RegularPaymentResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('contact.company_name')
-                    ->label('Payee')
+                    ->label('Provider')
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
@@ -335,7 +336,7 @@ class RegularPaymentResource extends Resource
             });
     }
 
-    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->with('contact');
     }

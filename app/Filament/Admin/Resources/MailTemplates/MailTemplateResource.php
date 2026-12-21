@@ -46,7 +46,7 @@ class MailTemplateResource extends Resource
                 Forms\Components\TextInput::make('subject')
                     ->label('Subject')
                     ->maxLength(255)
-                    ->helperText('Use {order_id} for the warehouse order number.'),
+                    ->helperText('Use {order_id} for the factory order number.'),
 
                 Forms\Components\TextInput::make('from_name')
                     ->label('From name')

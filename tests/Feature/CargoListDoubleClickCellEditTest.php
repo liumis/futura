@@ -17,6 +17,30 @@ class CargoListDoubleClickCellEditTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_factory_orders_list_shows_newest_order_date_first(): void
+    {
+        $this->actingAsAdmin();
+
+        $older = Cargo::factory()->create([
+            'tracking' => 'OLD-ORDER',
+            'date_shipped' => '2026-01-10',
+            'status' => CargoStatus::Ordered,
+        ]);
+        $newer = Cargo::factory()->create([
+            'tracking' => 'NEW-ORDER',
+            'date_shipped' => '2026-11-24',
+            'status' => CargoStatus::Shipped,
+        ]);
+        $backdatedNewerId = Cargo::factory()->create([
+            'tracking' => 'BACKDATED-ORDER',
+            'date_shipped' => '2026-03-01',
+            'status' => CargoStatus::Ordered,
+        ]);
+
+        Livewire::test(ListCargos::class)
+            ->assertCanSeeTableRecords([$newer, $backdatedNewerId, $older], inOrder: true);
+    }
+
     public function test_warehouse_orders_list_marks_order_invoice_for_double_click_edit(): void
     {
         $this->actingAsAdmin();
@@ -25,7 +49,7 @@ class CargoListDoubleClickCellEditTest extends TestCase
         $cargo = Cargo::factory()->create([
             'supplier_id' => $supplier->id,
             'tracking' => '9611000190',
-            'tracking_number' => null,
+            'tracking_number' => 'TRACK-HIDDEN-LIST',
             'status' => CargoStatus::Ordered,
         ]);
 
@@ -35,8 +59,8 @@ class CargoListDoubleClickCellEditTest extends TestCase
         $this->assertStringContainsString('data-ss-record-key="'.$cargo->id.'"', $html);
         $this->assertStringContainsString('Double-click to edit', $html);
         $this->assertStringContainsString('9611000190', $html);
-        $this->assertStringContainsString('Tracking', $html);
-        $this->assertStringContainsString('fi-ta-text-input', $html);
+        $this->assertStringNotContainsString('TRACK-HIDDEN-LIST', $html);
+        $this->assertStringNotContainsString('tracking_number', $html);
     }
 
     public function test_double_click_edit_updates_order_invoice_number(): void

@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\ProductType;
 use App\Services\ActivityLogger;
 use App\Services\ExternalStockImporter;
+use App\Services\IncomingStock;
 use App\Services\StockManualUpdateLogger;
 use App\Support\Money;
 use App\Support\UploadLimits;
@@ -24,6 +25,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Tables;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
@@ -76,110 +78,7 @@ class Stock extends Page implements HasTable
     {
         return $table
             ->query(fn (): Builder => Product::query()->with(['productType', 'color.collection']))
-            ->columns([
-                DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('color.collection.name')
-                        ->label('Collection')
-                        ->searchable()
-                        ->sortable()
-                        ->placeholder('—'),
-                    'collection',
-                    fn (Product $record): bool => $record->color_id !== null,
-                ),
-
-                DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('color.color_name')
-                        ->label('Color/Name')
-                        ->searchable()
-                        ->sortable()
-                        ->placeholder('—'),
-                    'color_name',
-                    fn (Product $record): bool => $record->color_id !== null,
-                ),
-
-                DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('color.color_code')
-                        ->label('Color code')
-                        ->searchable()
-                        ->sortable()
-                        ->placeholder('—'),
-                    'color_code',
-                    fn (Product $record): bool => $record->color_id !== null,
-                ),
-
-                Tables\Columns\TextColumn::make('name')
-                    ->label('Size (m)')
-                    ->getStateUsing(fn (Product $record): ?string => $record->isCatalog() ? null : (string) $record->name)
-                    ->placeholder('—')
-                    ->searchable()
-                    ->sortable(),
-
-                DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('product_code')
-                        ->label('Product code')
-                        ->searchable()
-                        ->sortable(),
-                    'product_code',
-                ),
-
-                Tables\Columns\TextColumn::make('alternative_code')
-                    ->label('Alternative code')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->toggleable(isToggledHiddenByDefault: true),
-
-                Tables\Columns\TextColumn::make('cost')
-                    ->label('Cost')
-                    ->money(Money::currency())
-                    ->getStateUsing(fn (Product $record): float => $record->collectionUnitCost())
-                    ->placeholder('—')
-                    ->summarize(QuantityTableSummaries::euroTotal()),
-
-                Tables\Columns\TextColumn::make('current_amount')
-                    ->label('Stock items')
-                    ->numeric()
-                    ->alignEnd()
-                    ->sortable()
-                    ->summarize(QuantityTableSummaries::integerTotal()),
-
-                Tables\Columns\TextColumn::make('stock_meters')
-                    ->label('Stock (m)')
-                    ->getStateUsing(fn (Product $record): ?float => $record->sizeMeters() === null
-                        ? null
-                        : $record->stockMeters())
-                    ->formatStateUsing(function (mixed $state): string {
-                        if ($state === null || $state === '') {
-                            return '—';
-                        }
-
-                        return rtrim(rtrim(number_format((float) $state, 3, '.', ''), '0'), '.');
-                    })
-                    ->placeholder('—')
-                    ->alignEnd()
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query->orderByRaw(Product::stockMetersSqlExpression().' '.$direction);
-                    })
-                    ->summarize(QuantityTableSummaries::stockMetersSqlTotal()),
-
-                DoubleClickCellEdit::enable(
-                    Tables\Columns\TextColumn::make('write_off')
-                        ->label('Write off')
-                        ->getStateUsing(function (Product $record): string {
-                            $key = (string) $record->getKey();
-
-                            return isset($this->writeOffAmounts[$key])
-                                ? (string) $this->writeOffAmounts[$key]
-                                : '';
-                        })
-                        ->placeholder('—')
-                        ->alignEnd()
-                        ->tooltip(fn (Product $record): string => (int) $record->current_amount < 1
-                            ? 'No stock to write off'
-                            : 'Double-click to set amount, then confirm with Write off (max '.(int) $record->current_amount.')'),
-                    'write_off',
-                    fn (Product $record): bool => (int) $record->current_amount >= 1,
-                ),
-            ])
+            ->columns($this->stockTableColumns())
             ->filters([
                 Tables\Filters\SelectFilter::make('product_type_id')
                     ->label('Type')
@@ -202,6 +101,161 @@ class Stock extends Page implements HasTable
             ->defaultPaginationPageOption(50)
             ->emptyStateHeading('No stock items')
             ->emptyStateDescription('Products will appear here once they are added to the catalog.');
+    }
+
+    /**
+     * @return list<\Filament\Tables\Columns\Column>
+     */
+    protected function stockTableColumns(): array
+    {
+        $incoming = IncomingStock::load();
+
+        $columns = [
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('color.collection.name')
+                    ->label('Collection')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—'),
+                'collection',
+                fn (Product $record): bool => $record->color_id !== null,
+            ),
+
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('color.color_name')
+                    ->label('Color/Name')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—'),
+                'color_name',
+                fn (Product $record): bool => $record->color_id !== null,
+            ),
+
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('color.color_code')
+                    ->label('Color code')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—'),
+                'color_code',
+                fn (Product $record): bool => $record->color_id !== null,
+            ),
+
+            Tables\Columns\TextColumn::make('name')
+                ->label('Size (m)')
+                ->getStateUsing(fn (Product $record): ?string => $record->isCatalog() ? null : (string) $record->name)
+                ->placeholder('—')
+                ->searchable()
+                ->sortable(),
+
+            DoubleClickCellEdit::enable(
+                Tables\Columns\TextColumn::make('product_code')
+                    ->label('Product code')
+                    ->searchable()
+                    ->sortable(),
+                'product_code',
+            ),
+
+            Tables\Columns\TextColumn::make('alternative_code')
+                ->label('Alternative code')
+                ->searchable()
+                ->placeholder('—')
+                ->toggleable(isToggledHiddenByDefault: true),
+
+            Tables\Columns\TextColumn::make('cost')
+                ->label('Cost')
+                ->money(Money::currency())
+                ->getStateUsing(fn (Product $record): float => $record->collectionUnitCost())
+                ->placeholder('—')
+                ->summarize(QuantityTableSummaries::euroTotal()),
+
+            Tables\Columns\TextColumn::make('current_amount')
+                ->label('Stock items')
+                ->numeric()
+                ->alignEnd()
+                ->sortable()
+                ->summarize(QuantityTableSummaries::integerTotal()),
+
+            Tables\Columns\TextColumn::make('stock_meters')
+                ->label('Stock (m)')
+                ->getStateUsing(fn (Product $record): ?float => $record->sizeMeters() === null
+                    ? null
+                    : $record->stockMeters())
+                ->formatStateUsing(function (mixed $state): string {
+                    if ($state === null || $state === '') {
+                        return '—';
+                    }
+
+                    return rtrim(rtrim(number_format((float) $state, 3, '.', ''), '0'), '.');
+                })
+                ->placeholder('—')
+                ->alignEnd()
+                ->sortable(query: function (Builder $query, string $direction): Builder {
+                    return $query->orderByRaw(Product::stockMetersSqlExpression().' '.$direction);
+                })
+                ->summarize(QuantityTableSummaries::stockMetersSqlTotal()),
+        ];
+
+        foreach ($incoming->shipments() as $shipment) {
+            $cargoId = $shipment['id'];
+            $tooltip = 'Incoming factory order · '.$shipment['status'];
+            if (filled($shipment['eta'])) {
+                $tooltip .= ' · ETA '.$shipment['eta'];
+            }
+
+            $columns[] = Tables\Columns\TextColumn::make('incoming_'.$cargoId)
+                ->label($shipment['label'])
+                ->headerTooltip($tooltip)
+                ->getStateUsing(fn (Product $record): ?float => $incoming->metersOrNull((int) $record->id, $cargoId))
+                ->formatStateUsing(fn (mixed $state): string => QuantityTableSummaries::formatMeters((float) $state))
+                ->placeholder('—')
+                ->alignEnd()
+                ->toggleable()
+                ->summarize($this->incomingMetersSummary($incoming, $cargoId));
+        }
+
+        $columns[] = Tables\Columns\TextColumn::make('incoming_total')
+            ->label('Total incoming')
+            ->headerTooltip('Unreceived factory orders, meters')
+            ->getStateUsing(fn (Product $record): ?float => $incoming->totalMetersOrNull((int) $record->id))
+            ->formatStateUsing(fn (mixed $state): string => QuantityTableSummaries::formatMeters((float) $state))
+            ->placeholder('—')
+            ->alignEnd()
+            ->summarize($this->incomingMetersSummary($incoming));
+
+        $columns[] = DoubleClickCellEdit::enable(
+            Tables\Columns\TextColumn::make('write_off')
+                ->label('Write off')
+                ->getStateUsing(function (Product $record): string {
+                    $key = (string) $record->getKey();
+
+                    return isset($this->writeOffAmounts[$key])
+                        ? (string) $this->writeOffAmounts[$key]
+                        : '';
+                })
+                ->placeholder('—')
+                ->alignEnd()
+                ->tooltip(fn (Product $record): string => (int) $record->current_amount < 1
+                    ? 'No stock to write off'
+                    : 'Double-click to set amount, then confirm with Write off (max '.(int) $record->current_amount.')'),
+            'write_off',
+            fn (Product $record): bool => (int) $record->current_amount >= 1,
+        );
+
+        return $columns;
+    }
+
+    protected function incomingMetersSummary(IncomingStock $incoming, ?int $cargoId = null): Summarizer
+    {
+        return Summarizer::make()
+            ->label('Total')
+            ->using(function (\Illuminate\Database\Query\Builder $query) use ($incoming, $cargoId): string {
+                $productIds = $query->pluck('id');
+
+                return QuantityTableSummaries::formatMeters(
+                    $incoming->totalMetersForProducts($productIds, $cargoId),
+                );
+            });
     }
 
     protected function stockRowClasses(Product $record): ?string
@@ -505,6 +559,8 @@ class Stock extends Page implements HasTable
             'count' => $products->count(),
         ]);
 
+        $incoming = IncomingStock::load();
+
         $headers = [
             'Type',
             'Collection',
@@ -518,6 +574,12 @@ class Stock extends Page implements HasTable
             'Stock (m)',
         ];
 
+        foreach ($incoming->shipments() as $shipment) {
+            $headers[] = $shipment['label'];
+        }
+
+        $headers[] = 'Total incoming';
+
         $rows = [];
         foreach ($products as $product) {
             if (! $product instanceof Product) {
@@ -529,7 +591,7 @@ class Stock extends Page implements HasTable
             $collection = $color instanceof Color ? $color->collection : null;
             $stockMeters = $product->sizeMeters() === null ? null : $product->stockMeters();
 
-            $rows[] = [
+            $row = [
                 $productType instanceof ProductType ? (string) $productType->name : '',
                 $collection instanceof Collection ? (string) $collection->name : '',
                 $color instanceof Color ? (string) $color->color_name : '',
@@ -543,6 +605,13 @@ class Stock extends Page implements HasTable
                     ? ''
                     : rtrim(rtrim(number_format((float) $stockMeters, 3, '.', ''), '0'), '.'),
             ];
+
+            foreach ($incoming->shipments() as $shipment) {
+                $row[] = IncomingStock::formatMeters($incoming->metersOrNull((int) $product->id, $shipment['id']));
+            }
+
+            $row[] = IncomingStock::formatMeters($incoming->totalMetersOrNull((int) $product->id));
+            $rows[] = $row;
         }
 
         return response()->streamDownload(function () use ($headers, $rows): void {
@@ -717,10 +786,12 @@ class Stock extends Page implements HasTable
     public function stockSummary(): array
     {
         $query = $this->getFilteredTableQuery() ?? Product::query();
+        $productIds = (clone $query)->pluck('id');
 
         return [
             'products' => (int) (clone $query)->count(),
             'units' => (int) (clone $query)->sum('current_amount'),
+            'incoming_meters' => IncomingStock::load()->totalMetersForProducts($productIds),
         ];
     }
 }

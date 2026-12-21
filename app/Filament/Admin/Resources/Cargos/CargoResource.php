@@ -65,11 +65,11 @@ class CargoResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-truck';
 
-    protected static ?string $navigationLabel = 'Warehouse order';
+    protected static ?string $navigationLabel = 'Factory order';
 
-    protected static ?string $modelLabel = 'Warehouse order';
+    protected static ?string $modelLabel = 'Factory order';
 
-    protected static ?string $pluralModelLabel = 'Warehouse orders';
+    protected static ?string $pluralModelLabel = 'Factory orders';
 
     protected static string|UnitEnum|null $navigationGroup = 'Stock';
 
@@ -253,8 +253,8 @@ class CargoResource extends Resource
                                 ->button()
                                 ->color('success')
                                 ->requiresConfirmation()
-                                ->modalHeading('Receive warehouse order and import stock?')
-                                ->modalDescription('The warehouse order will be marked as received. Shipping and other costs will be divided across imported items and merged into current stock cost.')
+                                ->modalHeading('Receive factory order and import stock?')
+                                ->modalDescription('The factory order will be marked as received. Shipping and other costs will be divided across imported items and merged into current stock cost.')
                                 ->visible(fn (?Cargo $record): bool => filled($record) && $record->status !== CargoStatus::Received)
                                 ->action(function (Component $livewire): void {
                                     if (method_exists($livewire, 'receiveAndImport')) {
@@ -797,6 +797,47 @@ class CargoResource extends Resource
         self::$productSizeMeters = null;
     }
 
+    public static function cancelDraft(Cargo $cargo): void
+    {
+        $cargo->refresh();
+
+        if ($cargo->status !== CargoStatus::Draft) {
+            throw new \RuntimeException('Only a draft factory order can be cancelled.');
+        }
+
+        $cargo->delete();
+    }
+
+    public static function cancelDraftAction(): Action
+    {
+        return Action::make('cancelDraft')
+            ->label('Cancel')
+            ->icon('heroicon-o-x-mark')
+            ->color('danger')
+            ->visible(fn (Cargo $record): bool => $record->status === CargoStatus::Draft)
+            ->requiresConfirmation()
+            ->modalHeading('Cancel draft factory order?')
+            ->modalDescription('The draft will be removed.')
+            ->modalSubmitActionLabel('Cancel draft')
+            ->action(function (Cargo $record): void {
+                try {
+                    self::cancelDraft($record);
+                } catch (\RuntimeException $exception) {
+                    Notification::make()
+                        ->title($exception->getMessage())
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Draft factory order cancelled')
+                    ->success()
+                    ->send();
+            });
+    }
+
     public static function isOrderedStatus(mixed $status): bool
     {
         if ($status instanceof CargoStatus) {
@@ -882,9 +923,7 @@ class CargoResource extends Resource
 
                 $productCode = '—';
                 if ($product instanceof Product) {
-                    $productCode = filled($product->alternative_code)
-                        ? (string) $product->alternative_code
-                        : (string) ($product->product_code ?: '—');
+                    $productCode = $product->oldSystemCode();
                 }
 
                 return [
@@ -925,13 +964,6 @@ class CargoResource extends Resource
                     'tracking',
                     fn (Cargo $record): bool => $record->status !== CargoStatus::Received,
                 ),
-
-                Tables\Columns\TextInputColumn::make('tracking_number')
-                    ->label('Tracking')
-                    ->placeholder('—')
-                    ->searchable()
-                    ->rules(['nullable', 'string', 'max:255'])
-                    ->disabled(fn (Cargo $record): bool => $record->status === CargoStatus::Received),
 
                 Tables\Columns\TextColumn::make('date_shipped')
                     ->date()
@@ -1071,7 +1103,7 @@ class CargoResource extends Resource
                                     }
 
                                     Notification::make()
-                                        ->title('Warehouse order received and stock imported')
+                                        ->title('Factory order received and stock imported')
                                         ->success()
                                         ->send();
 
@@ -1085,7 +1117,7 @@ class CargoResource extends Resource
                                 if (! self::isTransitionToOrdered($newStatus, $oldStatus)) {
                                     if ($newStatus !== $oldStatus) {
                                         Notification::make()
-                                            ->title('Warehouse order status updated')
+                                            ->title('Factory order status updated')
                                             ->success()
                                             ->send();
                                     }
@@ -1095,7 +1127,7 @@ class CargoResource extends Resource
 
                                 if (! $shouldSendEmail) {
                                     Notification::make()
-                                        ->title('Warehouse order status updated')
+                                        ->title('Factory order status updated')
                                         ->success()
                                         ->send();
 
@@ -1140,6 +1172,7 @@ class CargoResource extends Resource
                     ->money(Money::currency())
                     ->placeholder('—'),
             ])
+            ->defaultSort('date_shipped', 'desc')
             ->filters([
                 Tables\Filters\SelectFilter::make('supplier_id')
                     ->label('Supplier')
@@ -1154,7 +1187,7 @@ class CargoResource extends Resource
                     ->icon('heroicon-o-eye')
                     ->iconButton()
                     ->tooltip('Quick view')
-                    ->modalHeading(fn (Cargo $record): string => 'Warehouse order #'.$record->id
+                    ->modalHeading(fn (Cargo $record): string => 'Factory order #'.$record->id
                         .(filled($record->tracking) ? ' · '.$record->tracking : '')
                         .' items')
                     ->modalContent(fn (Cargo $record): HtmlString => new HtmlString(
@@ -1174,7 +1207,7 @@ class CargoResource extends Resource
                     ->icon('heroicon-o-arrow-up-tray')
                     ->color('gray')
                     ->visible(fn (Cargo $record): bool => $record->status !== CargoStatus::Received)
-                    ->modalHeading(fn (Cargo $record): string => 'Upload customs invoice — WO #'.$record->id)
+                    ->modalHeading(fn (Cargo $record): string => 'Upload customs invoice — Factory order #'.$record->id)
                     ->modalSubmitActionLabel('Upload to SharePoint')
                     ->fillForm(fn (Cargo $record): array => [
                         'existing_url' => $record->customs_invoice_sharepoint_web_url,
@@ -1260,8 +1293,8 @@ class CargoResource extends Resource
                     ->visible(fn (Cargo $record): bool => $record->hasCustomsInvoice()
                         && ! in_array($record->status, [CargoStatus::ImportFeePayed, CargoStatus::Received], true))
                     ->requiresConfirmation()
-                    ->modalHeading(fn (Cargo $record): string => 'Generate SEPA payment — WO #'.$record->id)
-                    ->modalDescription('Downloads a SEPA pain.001 file for the customs import tax (and service cost if set), then marks the warehouse order as Import fee payed.')
+                    ->modalHeading(fn (Cargo $record): string => 'Generate SEPA payment — Factory order #'.$record->id)
+                    ->modalDescription('Downloads a SEPA pain.001 file for the customs import tax (and service cost if set), then marks the factory order as Import fee payed.')
                     ->modalSubmitActionLabel('Generate SEPA')
                     ->action(function (Cargo $record): ?StreamedResponse {
                         $payment = ImportTaxPayment::syncFromCargo($record->fresh([
@@ -1274,6 +1307,7 @@ class CargoResource extends Resource
                         );
                     }),
 
+                self::cancelDraftAction(),
                 EditAction::make(),
             ])
             ->toolbarActions([

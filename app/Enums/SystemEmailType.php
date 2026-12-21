@@ -29,7 +29,7 @@ enum SystemEmailType: string
         return match ($this) {
             self::FulfillmentOrder => 'Fulfillment order (warehouse)',
             self::OrderShipped => 'Order shipped (customer)',
-            self::WarehouseOrder => 'Warehouse order (supplier)',
+            self::WarehouseOrder => 'Factory order (supplier)',
             self::CustomsDocs => 'Customs documents',
             self::Invoice => 'Invoice',
             self::Payslip => 'Payslip PDF',
