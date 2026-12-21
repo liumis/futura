@@ -534,6 +534,19 @@ class CargoResource extends Resource
         return $unitCosts;
     }
 
+    public static function autoOrderUrlWhenNeeded(): ?string
+    {
+        $supplierId = self::supplierIdForAutoOrder();
+        if ($supplierId === null) {
+            return null;
+        }
+
+        return self::getUrl('create').'?'.http_build_query([
+            'auto_order' => 1,
+            'supplier_id' => $supplierId,
+        ]);
+    }
+
     public static function defaultSupplierId(): ?int
     {
         $supplierIds = Supplier::query()
@@ -819,7 +832,7 @@ class CargoResource extends Resource
             ->modalHeading('Cancel draft factory order?')
             ->modalDescription('The draft will be removed.')
             ->modalSubmitActionLabel('Cancel draft')
-            ->action(function (Cargo $record): void {
+            ->action(function (Cargo $record) {
                 try {
                     self::cancelDraft($record);
                 } catch (\RuntimeException $exception) {
@@ -835,7 +848,40 @@ class CargoResource extends Resource
                     ->title('Draft factory order cancelled')
                     ->success()
                     ->send();
+
+                $url = self::autoOrderUrlWhenNeeded();
+                if ($url !== null) {
+                    return redirect()->to($url);
+                }
             });
+    }
+
+    protected static function supplierIdForAutoOrder(): ?int
+    {
+        $defaultSupplierId = self::defaultSupplierId();
+        if ($defaultSupplierId !== null && self::supplierHasAutoOrderAmounts($defaultSupplierId)) {
+            return $defaultSupplierId;
+        }
+
+        foreach (Supplier::query()->orderBy('name')->pluck('id') as $supplierId) {
+            $id = (int) $supplierId;
+            if (self::supplierHasAutoOrderAmounts($id)) {
+                return $id;
+            }
+        }
+
+        return null;
+    }
+
+    protected static function supplierHasAutoOrderAmounts(int $supplierId): bool
+    {
+        foreach (self::lowStockDefaultOrderAmounts($supplierId) as $amount) {
+            if ((int) $amount > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function isOrderedStatus(mixed $status): bool
