@@ -56,6 +56,8 @@ class StockIncomingColumnsTest extends TestCase
 
         Livewire::test(Stock::class)
             ->assertOk()
+            ->assertSee('CODE')
+            ->assertSee('DESCRIPTION')
             ->assertSee('Stock (m)')
             ->assertSee('9611000208')
             ->assertSee('Total incoming')

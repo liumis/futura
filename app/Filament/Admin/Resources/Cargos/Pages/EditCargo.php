@@ -288,10 +288,6 @@ class EditCargo extends EditRecord
     protected function buildHeaderActions(): array
     {
         return [
-            $this->quickOrderAction()
-                ->visible(fn (): bool => (bool) $this->cargoRecord()?->allowsLineEdit()),
-            $this->autoOrderAction()
-                ->visible(fn (): bool => (bool) $this->cargoRecord()?->allowsLineEdit()),
             $this->expandOrderCartAction()
                 ->visible(fn (): bool => (bool) $this->cargoRecord()?->allowsLineEdit()),
             $this->sendCustomsEmailAction()

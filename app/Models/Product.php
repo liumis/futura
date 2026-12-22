@@ -254,6 +254,51 @@ class Product extends Model
         return $this->oldSystemCode();
     }
 
+    /**
+     * Stock list code in the old balances layout, including roll length.
+     * Example: ERASER2115BE30
+     */
+    public function stockReportCode(): string
+    {
+        $code = $this->oldSystemCode();
+        $size = trim((string) $this->name);
+
+        if ($this->isCatalog() || $size === '' || ! is_numeric($size) || str_ends_with($code, $size)) {
+            return $code;
+        }
+
+        $alternative = trim((string) ($this->alternative_code ?? ''));
+        if ($this->looksLikeOldSystemCode($alternative) && $this->looksLikeOldSystemCode($code)) {
+            return $code.$size;
+        }
+
+        return $code;
+    }
+
+    /**
+     * Stock list description in the old balances layout, including roll length.
+     * Example: ERASER 2115-BEIGE 30M
+     */
+    public function stockReportDescription(): string
+    {
+        if ($this->isCatalog()) {
+            $this->loadMissing('color');
+            $color = $this->color;
+            $name = $color instanceof Color ? trim((string) $color->color_name) : '';
+
+            return $name !== '' ? $name : $this->oldSystemDescription();
+        }
+
+        $description = $this->oldSystemDescription();
+        $size = trim((string) $this->name);
+
+        if ($size !== '' && is_numeric($size) && ! str_ends_with(mb_strtoupper($description), mb_strtoupper($size).'M')) {
+            return trim($description.' '.$size.'M');
+        }
+
+        return $description;
+    }
+
     private function looksLikeOldSystemCode(string $code): bool
     {
         return $code !== '' && preg_match('/[A-Za-z]/', $code) === 1 && preg_match('/^\d/', $code) !== 1;

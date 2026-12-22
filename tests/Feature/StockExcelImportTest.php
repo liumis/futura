@@ -33,7 +33,40 @@ class StockExcelImportTest extends TestCase
             ->assertSee('Stock items')
             ->assertSee('Stock (m)')
             ->assertSee('Write off')
-            ->assertSee('Collection');
+            ->assertSee('CODE')
+            ->assertSee('DESCRIPTION');
+    }
+
+    public function test_stock_page_shows_old_system_code_and_description(): void
+    {
+        $this->actingAsAdmin();
+
+        $collection = Collection::factory()->create(['name' => 'Eraser']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '2115',
+            'color_name' => 'Beige',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'ERASER-2115-30',
+            'alternative_code' => 'ERASER2115BE',
+            'current_amount' => 0,
+        ]);
+
+        Livewire::test(Stock::class)
+            ->assertOk()
+            ->assertSee('CODE')
+            ->assertSee('DESCRIPTION')
+            ->assertCanSeeTableRecords([$product])
+            ->assertTableColumnStateSet('stock_code', $product->stockReportCode(), $product)
+            ->assertTableColumnStateSet('stock_description', $product->stockReportDescription(), $product)
+            ->assertSee('ERASER2115BE30')
+            ->assertSee($product->stockReportDescription());
+
+        $this->assertSame('ERASER2115BE30', $product->stockReportCode());
+        $this->assertStringEndsWith('30M', $product->stockReportDescription());
     }
 
     public function test_stock_page_shows_item_count_and_meters(): void

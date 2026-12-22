@@ -28,8 +28,7 @@ class StockDoubleClickCellEditTest extends TestCase
         $html = Livewire::test(Stock::class)->html();
 
         $this->assertStringContainsString('data-ss-cell-edit="1"', $html);
-        $this->assertStringContainsString('data-ss-cell-field="product_code"', $html);
-        $this->assertStringContainsString('data-ss-cell-field="collection"', $html);
+        $this->assertStringContainsString('data-ss-cell-field="write_off"', $html);
         $this->assertStringNotContainsString('data-ss-cell-field="product_type"', $html);
         $this->assertStringContainsString('data-ss-record-key="'.$product->id.'"', $html);
         $this->assertFileExists(public_path('js/ss-double-click-cell-edit.js'));

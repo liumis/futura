@@ -96,7 +96,7 @@ class Stock extends Page implements HasTable
             ->deferFilters(false)
             ->recordActions([])
             ->recordClasses(fn (Product $record): ?string => $this->stockRowClasses($record))
-            ->defaultSort('product_code')
+            ->defaultSort('stock_code')
             ->paginated([20, 50, 100])
             ->defaultPaginationPageOption(50)
             ->emptyStateHeading('No stock items')
@@ -111,12 +111,46 @@ class Stock extends Page implements HasTable
         $incoming = IncomingStock::load();
 
         $columns = [
+            Tables\Columns\TextColumn::make('stock_code')
+                ->label('CODE')
+                ->getStateUsing(fn (Product $record): string => $record->stockReportCode())
+                ->searchable(query: function (Builder $query, string $search): Builder {
+                    return $query->where(function (Builder $inner) use ($search): void {
+                        $inner->where('alternative_code', 'like', '%'.$search.'%')
+                            ->orWhere('product_code', 'like', '%'.$search.'%');
+                    });
+                })
+                ->sortable(query: function (Builder $query, string $direction): Builder {
+                    return $query
+                        ->orderByRaw("COALESCE(NULLIF(alternative_code, ''), product_code) ".$direction)
+                        ->orderBy('id');
+                }),
+
+            Tables\Columns\TextColumn::make('stock_description')
+                ->label('DESCRIPTION')
+                ->getStateUsing(fn (Product $record): string => $record->stockReportDescription())
+                ->searchable(query: function (Builder $query, string $search): Builder {
+                    return $query->where(function (Builder $inner) use ($search): void {
+                        $inner->where('name', 'like', '%'.$search.'%')
+                            ->orWhere('product_code', 'like', '%'.$search.'%')
+                            ->orWhereHas('color', function (Builder $color) use ($search): void {
+                                $color->where('color_name', 'like', '%'.$search.'%')
+                                    ->orWhere('color_code', 'like', '%'.$search.'%');
+                            })
+                            ->orWhereHas('color.collection', function (Builder $collection) use ($search): void {
+                                $collection->where('name', 'like', '%'.$search.'%');
+                            });
+                    });
+                })
+                ->wrap(),
+
             DoubleClickCellEdit::enable(
                 Tables\Columns\TextColumn::make('color.collection.name')
                     ->label('Collection')
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 'collection',
                 fn (Product $record): bool => $record->color_id !== null,
             ),
@@ -126,7 +160,8 @@ class Stock extends Page implements HasTable
                     ->label('Color/Name')
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 'color_name',
                 fn (Product $record): bool => $record->color_id !== null,
             ),
@@ -136,7 +171,8 @@ class Stock extends Page implements HasTable
                     ->label('Color code')
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 'color_code',
                 fn (Product $record): bool => $record->color_id !== null,
             ),
@@ -146,13 +182,15 @@ class Stock extends Page implements HasTable
                 ->getStateUsing(fn (Product $record): ?string => $record->isCatalog() ? null : (string) $record->name)
                 ->placeholder('—')
                 ->searchable()
-                ->sortable(),
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
 
             DoubleClickCellEdit::enable(
                 Tables\Columns\TextColumn::make('product_code')
                     ->label('Product code')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 'product_code',
             ),
 
@@ -562,6 +600,8 @@ class Stock extends Page implements HasTable
         $incoming = IncomingStock::load();
 
         $headers = [
+            'CODE',
+            'DESCRIPTION',
             'Type',
             'Collection',
             'Color/Name',
@@ -592,6 +632,8 @@ class Stock extends Page implements HasTable
             $stockMeters = $product->sizeMeters() === null ? null : $product->stockMeters();
 
             $row = [
+                $product->stockReportCode(),
+                $product->stockReportDescription(),
                 $productType instanceof ProductType ? (string) $productType->name : '',
                 $collection instanceof Collection ? (string) $collection->name : '',
                 $color instanceof Color ? (string) $color->color_name : '',

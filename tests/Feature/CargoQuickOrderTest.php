@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Cargos\Pages\CreateCargo;
+use App\Filament\Admin\Resources\Cargos\Pages\EditCargo;
 use App\Filament\Admin\Resources\Cargos\Pages\ListCargos;
 use App\Models\Cargo;
 use App\Models\CargoItem;
@@ -32,6 +33,23 @@ class CargoQuickOrderTest extends TestCase
             ->assertActionExists('quickOrder')
             ->assertActionExists('autoOrder')
             ->assertActionExists('expandOrderCart');
+    }
+
+    public function test_edit_cargo_does_not_show_quick_or_auto_order_actions(): void
+    {
+        $this->actingAsAdmin();
+
+        $cargo = Cargo::factory()->create([
+            'status' => CargoStatus::Draft,
+        ]);
+
+        $html = Livewire::test(EditCargo::class, ['record' => $cargo->getKey()])
+            ->assertOk()
+            ->assertActionExists('expandOrderCart')
+            ->html();
+
+        $this->assertStringNotContainsString('Quick order', $html);
+        $this->assertStringNotContainsString('Auto order', $html);
     }
 
     public function test_list_cargos_header_has_new_quick_and_auto_order_actions(): void
