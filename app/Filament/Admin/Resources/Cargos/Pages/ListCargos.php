@@ -29,16 +29,6 @@ class ListCargos extends ListRecords
 
     public ?int $quickViewAddProductId = null;
 
-    public function mount(): void
-    {
-        parent::mount();
-
-        $url = CargoResource::autoOrderUrlWhenNeeded();
-        if ($url !== null) {
-            $this->redirect($url);
-        }
-    }
-
     public function startQuickView(Cargo $cargo): void
     {
         $cargo->loadMissing('cargoItems');

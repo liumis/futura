@@ -108,10 +108,7 @@ class CargoDraftCancelTest extends TestCase
             ->assertOk()
             ->callTableAction('cancelDraft', $draft)
             ->assertHasNoTableActionErrors()
-            ->assertRedirect(CargoResource::getUrl('create').'?'.http_build_query([
-                'auto_order' => 1,
-                'supplier_id' => $supplier->id,
-            ]));
+            ->assertNoRedirect();
 
         $this->assertNull(Cargo::query()->find($draft->id));
         $this->assertArrayHasKey(
@@ -167,10 +164,7 @@ class CargoDraftCancelTest extends TestCase
             ])
             ->callMountedTableAction()
             ->assertHasNoTableActionErrors()
-            ->assertRedirect(CargoResource::getUrl('create').'?'.http_build_query([
-                'auto_order' => 1,
-                'supplier_id' => $supplier->id,
-            ]));
+            ->assertNoRedirect();
 
         $this->assertNull(Cargo::query()->find($draft->id));
         $this->assertArrayHasKey(

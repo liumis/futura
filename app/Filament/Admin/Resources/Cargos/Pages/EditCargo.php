@@ -347,7 +347,7 @@ class EditCargo extends EditRecord
                         ->success()
                         ->send();
 
-                    $this->redirect(CargoResource::autoOrderUrlWhenNeeded() ?? CargoResource::getUrl('index'));
+                    $this->redirect(CargoResource::getUrl('index'));
                 }),
             DeleteAction::make()
                 ->visible(fn (): bool => $this->cargoRecord()?->status !== CargoStatus::Draft),

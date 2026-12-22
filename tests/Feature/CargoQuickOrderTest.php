@@ -353,7 +353,7 @@ class CargoQuickOrderTest extends TestCase
         );
     }
 
-    public function test_factory_orders_list_opens_auto_order_when_suggested_qty_is_not_zero(): void
+    public function test_factory_orders_list_stays_open_when_auto_order_qty_is_not_zero(): void
     {
         $this->actingAsAdmin();
 
@@ -377,10 +377,9 @@ class CargoQuickOrderTest extends TestCase
         ]);
 
         Livewire::test(ListCargos::class)
-            ->assertRedirect(CargoResource::getUrl('create').'?'.http_build_query([
-                'auto_order' => 1,
-                'supplier_id' => $supplier->id,
-            ]));
+            ->assertOk()
+            ->assertNoRedirect()
+            ->assertActionExists('autoOrder');
     }
 
     public function test_factory_orders_list_stays_when_auto_order_qty_is_zero(): void

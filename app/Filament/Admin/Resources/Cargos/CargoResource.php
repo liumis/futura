@@ -909,11 +909,6 @@ class CargoResource extends Resource
                     ->title('Draft factory order cancelled')
                     ->success()
                     ->send();
-
-                $url = self::autoOrderUrlWhenNeeded();
-                if ($url !== null) {
-                    return redirect()->to($url);
-                }
             });
     }
 
@@ -1214,11 +1209,6 @@ class CargoResource extends Resource
                                         ->title('Draft factory order cancelled')
                                         ->success()
                                         ->send();
-
-                                    $url = self::autoOrderUrlWhenNeeded();
-                                    if ($url !== null) {
-                                        return redirect()->to($url);
-                                    }
 
                                     return;
                                 }
