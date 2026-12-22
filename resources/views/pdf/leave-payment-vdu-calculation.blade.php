@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
     <meta charset="utf-8">
-    <title>VDU skaičiavimas / Average wage calculation</title>
+    <title>Vidutinio darbo užmokesčio skaičiavimas / Average wage calculation</title>
     <style>
         @page { margin: 42px 48px; }
         body {
@@ -96,7 +96,7 @@
 
     <div class="title">
         {{ $docTitle }}
-        <span class="title-en">Leave pay / average wage (VDU) calculation</span>
+        <span class="title-en">Leave pay / average wage calculation</span>
     </div>
 
     <table class="meta">
@@ -111,10 +111,6 @@
         <tr>
             <th>Atostogų laikotarpis / Leave period</th>
             <td>{{ $leaveFrom }} – {{ $leaveTo }} ({{ $leaveWorkingDays }} {{ $t['working_days'] }})</td>
-        </tr>
-        <tr>
-            <th>VDU skaičiavimo laikotarpis / VDU calculation period</th>
-            <td>{{ $periodFrom }} – {{ $periodTo }}</td>
         </tr>
         <tr>
             <th>Šaltinis / Source</th>
@@ -160,36 +156,8 @@
         </tbody>
     </table>
 
-    <div class="section">{{ $sectionExcluded }}</div>
-    <table class="data">
-        <thead>
-            <tr>
-                <th class="left">Tipas / Type</th>
-                <th class="left">Laikotarpis / Period</th>
-                <th>Dienos / Days</th>
-                <th>Suma / Amount €</th>
-                <th class="left">Priežastis / Reason</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($exclusions as $row)
-                <tr>
-                    <td class="left">{{ $row['type'] }}</td>
-                    <td class="left">{{ $row['date_from'] }} – {{ $row['date_to'] }}</td>
-                    <td>{{ number_format((float) $row['days'], 2, '.', '') }}</td>
-                    <td>{{ number_format((float) $row['amount'], 2, '.', '') }}</td>
-                    <td class="left">{{ $row['reason'] }}</td>
-                </tr>
-            @empty
-                <tr>
-                    <td class="left" colspan="5">{{ $t['no_exclusions'] }}</td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
-
     <div class="result">
-        <strong>VDU</strong> =
+        <strong>{{ $t['average_wage'] }}</strong> =
         {{ number_format((float) $periodEarnings, 2, '.', '') }} €
         ÷ {{ number_format((float) $periodWorkedDays, 2, '.', '') }} {{ $t['working_days'] }}
         = <strong>{{ number_format((float) $dailyVdu, 4, '.', '') }} €/{{ $t['day'] }}</strong>

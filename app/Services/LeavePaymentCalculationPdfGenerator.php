@@ -27,7 +27,7 @@ final class LeavePaymentCalculationPdfGenerator
 
         $source = (string) ($calculation['source'] ?? 'none');
         $sourceLabel = match ($source) {
-            'vdu_payments' => PdfBilingual::pair('VDU iš darbo užmokesčio', 'VDU from payroll'),
+            'vdu_payments' => PdfBilingual::pair('Iš darbo užmokesčio', 'From payroll'),
             'contract_fallback' => PdfBilingual::pair('Sutarties bazė (atsarginis)', 'Contract base (fallback)'),
             'mixed_fallback_contract' => PdfBilingual::pair('Mišrus / sutarties atsarginis', 'Mixed / contract fallback'),
             'insufficient_data' => PdfBilingual::pair('Nepakanka duomenų', 'Insufficient data'),
@@ -58,32 +58,28 @@ final class LeavePaymentCalculationPdfGenerator
             'sourceLabel' => $sourceLabel,
             'generatedAt' => now()->format('Y-m-d H:i'),
             'docTitle' => PdfBilingual::pair(
-                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'title_lt', [], 'Atostoginių / VDU skaičiavimas'),
-                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'title_en', [], 'Leave pay / average wage (VDU) calculation'),
+                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'title_lt', [], 'Atostoginių / vidutinio darbo užmokesčio skaičiavimas'),
+                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'title_en', [], 'Leave pay / average wage calculation'),
             ),
             'sectionMonthly' => PdfBilingual::pair(
-                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'section_monthly_lt', [], '1. Mėnesių suvestinė'),
-                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'section_monthly_en', [], '1. Monthly summary'),
-            ),
-            'sectionExcluded' => PdfBilingual::pair(
-                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'section_excluded_lt', [], '2. Išskirti laikotarpiai'),
-                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'section_excluded_en', [], '2. Excluded periods'),
+                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'section_monthly_lt', [], 'Mėnesių suvestinė'),
+                DocumentTemplate::text(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, 'section_monthly_en', [], 'Monthly summary'),
             ),
             't' => DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_LEAVE_PAYMENT_VDU, [
                 'company_code' => 'Įmonės kodas',
                 'working_days' => 'd. d.',
                 'day' => 'd.',
                 'payment' => 'Išmoka (bruto)',
+                'average_wage' => 'Vidutinis darbo užmokestis',
                 'no_months' => 'Nėra mėnesių duomenų.',
-                'no_exclusions' => 'Šiame periode nėra išskirtų atostogų / nedarbingumo / mamadienio sumų.',
-                'rule_note' => 'Į VDU neįtraukiamas užmokestis už nedirbtą laiką (atostogos, mamadienis/tėvadienis, nedarbingumas ir pan.), o skaičiuojamos tik faktiškai dirbtos dienos.',
+                'rule_note' => 'Į vidutinį darbo užmokestį neįtraukiamas užmokestis už nedirbtą laiką (atostogos, mamadienis/tėvadienis, nedarbingumas ir pan.), o skaičiuojamos tik faktiškai dirbtos dienos.',
             ], [
                 'company_code' => 'Company code',
                 'working_days' => 'working days',
                 'day' => 'day',
                 'payment' => 'Payment (gross)',
+                'average_wage' => 'Average wage',
                 'no_months' => 'No monthly data.',
-                'no_exclusions' => 'No excluded leave / sick / parental-day amounts in this period.',
                 'rule_note' => 'Pay for non-worked time (annual leave, parental extra days, sick leave, etc.) is excluded from the average-wage base, and only days actually worked are counted.',
             ]),
         ])

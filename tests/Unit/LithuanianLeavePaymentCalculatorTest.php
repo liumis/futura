@@ -139,26 +139,29 @@ class LithuanianLeavePaymentCalculatorTest extends TestCase
                 'amount' => 400,
                 'reason' => 'Leave pay / non-worked time (excluded from VDU)',
             ]],
-            'sourceLabel' => 'VDU from payroll',
+            'sourceLabel' => 'From payroll',
             'generatedAt' => '2026-12-18 09:00',
-            'docTitle' => 'Atostoginių / VDU skaičiavimas',
-            'sectionMonthly' => '1. Mėnesių suvestinė / 1. Monthly summary',
-            'sectionExcluded' => '2. Išskirti laikotarpiai / 2. Excluded periods',
+            'docTitle' => 'Atostoginių / vidutinio darbo užmokesčio skaičiavimas',
+            'sectionMonthly' => 'Mėnesių suvestinė / Monthly summary',
             't' => [
                 'company_code' => 'Company code',
                 'working_days' => 'working days',
                 'day' => 'day',
                 'payment' => 'Payment (gross)',
+                'average_wage' => 'Average wage',
                 'no_months' => 'No monthly data.',
-                'no_exclusions' => 'None',
                 'rule_note' => 'Rule note',
                 'footer' => 'Generated',
             ],
         ])->render();
 
-        $this->assertStringContainsString('Atostoginių / VDU skaičiavimas', $html);
+        $this->assertStringContainsString('Atostoginių / vidutinio darbo užmokesčio skaičiavimas', $html);
+        $this->assertStringContainsString('Average wage', $html);
         $this->assertStringContainsString('14182.72', $html);
         $this->assertStringContainsString('Excluded', $html);
-        $this->assertStringContainsString('Kasmetinės atostogos', $html);
+        $this->assertStringNotContainsString('VDU', $html);
+        $this->assertStringNotContainsString('calculation period', $html);
+        $this->assertStringNotContainsString('Išskirti laikotarpiai', $html);
+        $this->assertStringNotContainsString('2026-10-06', $html);
     }
 }

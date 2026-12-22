@@ -122,7 +122,7 @@ final class LeavePaymentCalculationDocumentGenerator
 
         $employee = $leave->employee instanceof Employee ? $leave->employee : null;
         $employeeName = $employee?->fullName() ?: ('#'.$leave->employee_id);
-        $documentName = sprintf('VDU skaičiavimas — %s', $employeeName);
+        $documentName = sprintf('Vidutinio darbo užmokesčio skaičiavimas — %s', $employeeName);
         $binary = LeavePaymentCalculationPdfGenerator::generate($leave, $calculation);
         $fileName = sprintf('vdu-skaiciavimas-%s.pdf', $leave->getKey());
 

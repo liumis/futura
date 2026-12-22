@@ -430,7 +430,7 @@ class LeaveRequestResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Placeholder::make('vdu_calculation_document_link')
-                    ->label('VDU calculation')
+                    ->label('Average wage calculation')
                     ->content(function (?LeaveRequest $record): HtmlString|string {
                         if ($record === null) {
                             return '—';
@@ -445,7 +445,7 @@ class LeaveRequestResource extends Resource
                             return '—';
                         }
 
-                        return self::documentTableLink($document, 'Open VDU calculation');
+                        return self::documentTableLink($document, 'Open average wage calculation');
                     })
                     ->visible(fn (?LeaveRequest $record): bool => $record !== null
                         && LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts())
@@ -494,7 +494,7 @@ class LeaveRequestResource extends Resource
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canViewLeavePaymentAmounts()),
 
                 Tables\Columns\TextColumn::make('payment_calculation_document_id')
-                    ->label('VDU calc.')
+                    ->label('Average wage')
                     ->getStateUsing(fn (LeaveRequest $record): HtmlString => self::documentTableLink(
                         $record->paymentCalculationDocument,
                         'Open',
@@ -696,7 +696,7 @@ class LeaveRequestResource extends Resource
                     ->tooltip('Recalculate payment and regenerate PDFs')
                     ->requiresConfirmation()
                     ->modalHeading('Regenerate leave documents')
-                    ->modalDescription('Recalculate leave pay (VDU) from current payroll data and rebuild Prašymas / Įsakymas PDFs?')
+                    ->modalDescription('Recalculate leave pay from the average wage and rebuild Prašymas / Įsakymas PDFs?')
                     ->visible(fn (): bool => LeaveRequestEmployeeSelection::canRegenerateLeaveDocuments())
                     ->action(function (LeaveRequest $record, mixed $livewire): void {
                         $record = $record->fresh([
@@ -750,10 +750,10 @@ class LeaveRequestResource extends Resource
                                             auth()->user(),
                                         );
                                         $vduReportUpdated = true;
-                                        $notes[] = 'VDU calculation report updated.';
+                                        $notes[] = 'Average wage calculation report updated.';
                                     } catch (\Throwable $exception) {
                                         report($exception);
-                                        $notes[] = 'VDU report failed: '.$exception->getMessage();
+                                        $notes[] = 'Average wage report failed: '.$exception->getMessage();
                                     }
                                 } else {
                                     $notes[] = 'Payment not recalculated: '.$result['message'];
@@ -957,10 +957,10 @@ class LeaveRequestResource extends Resource
                                 ?: (filled($document->sharepoint_web_url) ? (string) $document->sharepoint_web_url : null)
                                 ?: DocumentResource::getUrl('edit', ['record' => $document]);
                             $reportNote = filled($url)
-                                ? 'VDU report: '.$url
-                                : 'VDU report saved as document #'.$document->getKey().'.';
+                                ? 'Average wage report: '.$url
+                                : 'Average wage report saved as document #'.$document->getKey().'.';
                         } catch (\Throwable $exception) {
-                            $reportNote = 'Amount saved, but VDU report PDF failed: '.$exception->getMessage();
+                            $reportNote = 'Amount saved, but average wage report PDF failed: '.$exception->getMessage();
                         }
 
                         if (is_object($livewire) && method_exists($livewire, 'resetTable')) {
