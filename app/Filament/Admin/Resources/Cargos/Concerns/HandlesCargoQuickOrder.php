@@ -40,6 +40,18 @@ trait HandlesCargoQuickOrder
 
     public bool $orderCartOpen = false;
 
+    /**
+     * Must-order lines that Auto checked order left unchecked, keyed by product id.
+     *
+     * @var array<string, int>
+     */
+    public array $autoOrderOptionalAmounts = [];
+
+    /**
+     * @var array<string, string>
+     */
+    public array $autoOrderOptionalNotes = [];
+
     public function quickOrderAction(): Action
     {
         return Action::make('quickOrder')
@@ -662,6 +674,7 @@ trait HandlesCargoQuickOrder
 
         $suggestion = CargoResource::lowStockDefaultOrderAmounts($supplierId, $excludeCargoId);
         $notesPrefill = CargoResource::lowStockDefaultOrderNotes($supplierId, $excludeCargoId);
+        $this->rememberAutoOrderOptionalLines($supplierId, $excludeCargoId);
 
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
@@ -685,20 +698,25 @@ trait HandlesCargoQuickOrder
             ];
         }
 
+        foreach ($this->autoOrderOptionalNotes as $productId => $note) {
+            if (($notes[$productId] ?? '') === '') {
+                $notes[$productId] = $note;
+            }
+        }
+
         $this->data['cargo_amounts'] = $amounts;
         $this->data['cargo_notes'] = $notes;
 
         $count = count($updated);
+        $optionalCount = count($this->autoOrderOptionalAmounts);
 
         Notification::make()
-            ->title($count > 0 ? 'Auto order applied' : 'Nothing to auto-order')
-            ->body($count > 0
-                ? "Prefill {$count} must-order item(s) (stock + on order below limit)."
-                : 'No must-order products for this supplier (stock + on order covers the limit).')
-            ->{$count > 0 ? 'success' : 'warning'}()
+            ->title($count > 0 || $optionalCount > 0 ? 'Auto order applied' : 'Nothing to auto-order')
+            ->body($this->autoOrderAppliedBody($count, $optionalCount))
+            ->{$count > 0 || $optionalCount > 0 ? 'success' : 'warning'}()
             ->send();
 
-        if ($count > 0) {
+        if ($count > 0 || $optionalCount > 0) {
             $this->orderCartOpen = true;
         }
 
@@ -716,7 +734,7 @@ trait HandlesCargoQuickOrder
         $amounts[(string) $productId] = $qty;
         $this->data['cargo_amounts'] = $amounts;
 
-        if ($qty === 0 && $this->orderCartCount() === 0) {
+        if ($qty === 0 && $this->orderCartCount() === 0 && $this->autoOrderOptionalAmounts === []) {
             $this->orderCartOpen = false;
         }
 
@@ -741,6 +759,17 @@ trait HandlesCargoQuickOrder
             ? (int) round($meterQty / $size)
             : (int) round($meterQty);
 
+        $amounts = is_array($this->data['cargo_amounts'] ?? null)
+            ? $this->data['cargo_amounts']
+            : [];
+        $current = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
+
+        if ($current <= 0 && array_key_exists((string) $productId, $this->autoOrderOptionalAmounts)) {
+            $this->autoOrderOptionalAmounts[(string) $productId] = max(0, $rolls);
+
+            return;
+        }
+
         $this->updateExpandedCartAmount($productId, $rolls);
     }
 
@@ -751,14 +780,21 @@ trait HandlesCargoQuickOrder
             : [];
         $current = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
 
-        $this->updateExpandedCartAmount($productId, $current > 0 ? 0 : 1);
+        if ($current > 0) {
+            $this->updateExpandedCartAmount($productId, 0);
+
+            return;
+        }
+
+        $restore = (int) ($this->autoOrderOptionalAmounts[(string) $productId] ?? 0);
+        $this->updateExpandedCartAmount($productId, $restore > 0 ? $restore : 1);
     }
 
     public function updateExpandedCartAmount(int $productId, mixed $amount = null): void
     {
         $this->updateOrderCartAmount($productId, $amount);
 
-        if ($this->orderCartCount() === 0) {
+        if ($this->orderCartCount() === 0 && $this->autoOrderOptionalAmounts === []) {
             $this->unmountAction();
         }
     }
@@ -796,6 +832,8 @@ trait HandlesCargoQuickOrder
         }
 
         $this->data['cargo_amounts'] = $amounts;
+        $this->autoOrderOptionalAmounts = [];
+        $this->autoOrderOptionalNotes = [];
         $this->orderCartOpen = false;
 
         if ($cleared !== []) {
@@ -829,7 +867,50 @@ trait HandlesCargoQuickOrder
      */
     public function getOrderCartExpandedItemsProperty(): array
     {
-        return $this->buildOrderCartItems();
+        return $this->buildOrderCartItems(includeOptional: true);
+    }
+
+    public function rememberAutoOrderOptionalLines(int $supplierId, ?int $excludeCargoId = null): void
+    {
+        $this->autoOrderOptionalAmounts = [];
+        $this->autoOrderOptionalNotes = [];
+
+        if ($supplierId <= 0) {
+            return;
+        }
+
+        $result = WarehouseOrderSuggester::mustOrderForSupplier($supplierId, $excludeCargoId);
+
+        foreach ($result['suggestions'] as $row) {
+            if ((bool) ($row['auto_checked'] ?? true)) {
+                continue;
+            }
+
+            $productId = (string) ((int) ($row['product_id'] ?? 0));
+            if ($productId === '0') {
+                continue;
+            }
+
+            $this->autoOrderOptionalAmounts[$productId] = max(0, (int) ($row['amount_rolls'] ?? 0));
+            $this->autoOrderOptionalNotes[$productId] = (string) ($row['note'] ?? WarehouseOrderSuggester::DEFAULT_NOTE);
+        }
+    }
+
+    public function autoOrderAppliedBody(int $checkedCount, int $optionalCount): string
+    {
+        if ($checkedCount > 0 && $optionalCount > 0) {
+            return "Prefill {$checkedCount} must-order item(s). {$optionalCount} line(s) stay unchecked until you include them.";
+        }
+
+        if ($checkedCount > 0) {
+            return "Prefill {$checkedCount} must-order item(s) (stock + on order below limit).";
+        }
+
+        if ($optionalCount > 0) {
+            return "{$optionalCount} must-order line(s) are unchecked because Auto checked order is off. Check the ones to include.";
+        }
+
+        return 'No must-order products for this supplier (stock + on order covers the limit).';
     }
 
     /**
@@ -850,10 +931,11 @@ trait HandlesCargoQuickOrder
      *     tooltip: string,
      *     is_low_stock: bool,
      *     on_order_rolls: int,
-     *     on_order_meters: float
+     *     on_order_meters: float,
+     *     included: bool
      * }>
      */
-    protected function buildOrderCartItems(): array
+    protected function buildOrderCartItems(bool $includeOptional = false): array
     {
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
@@ -869,6 +951,15 @@ trait HandlesCargoQuickOrder
             ->filter()
             ->values()
             ->all();
+
+        if ($includeOptional) {
+            foreach ($this->autoOrderOptionalAmounts as $productId => $suggested) {
+                $id = (int) $productId;
+                if ($id > 0 && (int) $suggested > 0 && ! in_array($id, $ids, true)) {
+                    $ids[] = $id;
+                }
+            }
+        }
 
         if ($ids === []) {
             return [];
@@ -932,6 +1023,16 @@ trait HandlesCargoQuickOrder
                 $classes,
             );
 
+            $cartAmount = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
+            $included = $cartAmount > 0;
+            $displayAmount = $included
+                ? $cartAmount
+                : (int) ($this->autoOrderOptionalAmounts[(string) $productId] ?? 0);
+            $note = (string) ($notes[(string) $productId] ?? $notes[$productId] ?? '');
+            if ($note === '' && ! $included) {
+                $note = (string) ($this->autoOrderOptionalNotes[(string) $productId] ?? '');
+            }
+
             $items[] = [
                 'product_id' => $productId,
                 'code' => $product->oldSystemOrderCode(),
@@ -941,8 +1042,9 @@ trait HandlesCargoQuickOrder
                     $size ? $size.' m' : null,
                 ]))),
                 'description' => $product->oldSystemDescription(),
-                'amount' => (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
-                'note' => (string) ($notes[(string) $productId] ?? $notes[$productId] ?? ''),
+                'amount' => $displayAmount,
+                'note' => $note,
+                'included' => $included,
                 'size_meters' => $size,
                 'stock' => (int) $product->current_amount,
                 'stock_meters' => $stockMeters,

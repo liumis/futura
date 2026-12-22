@@ -53,6 +53,7 @@
                             $qtyMeters = $sizeMeters > 0 ? $amountRolls * $sizeMeters : $amountRolls;
                             $note = (string) ($item['note'] ?? '');
                             $productId = (int) $item['product_id'];
+                            $included = (bool) ($item['included'] ?? true);
                             $monthsLabel = filled($item['months_label'] ?? null) ? ' · '.$item['months_label'] : '';
                             $forecastTooltip = trim((string) ($item['tooltip'] ?? ''));
                         @endphp
@@ -60,7 +61,7 @@
                             <td class="fi-cargo-cart-expanded__check">
                                 <input
                                     type="checkbox"
-                                    checked
+                                    @checked($included)
                                     wire:click.prevent="toggleExpandedCartItem({{ $productId }})"
                                     title="Include in this factory order"
                                 >

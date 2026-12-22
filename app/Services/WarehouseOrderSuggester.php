@@ -41,6 +41,10 @@ class WarehouseOrderSuggester
         $notes = [];
 
         foreach ($must as $row) {
+            if (! (bool) ($row['auto_checked'] ?? true)) {
+                continue;
+            }
+
             $productId = (string) $row['product_id'];
             $amounts[$productId] = (int) $row['amount_rolls'];
             $notes[$productId] = (string) $row['note'];
@@ -66,6 +70,7 @@ class WarehouseOrderSuggester
      *     months: float|null,
      *     must: bool,
      *     can_add: bool,
+     *     auto_checked: bool,
      *     amount_rolls: int,
      *     amount_meters: float,
      *     note: string,
@@ -103,17 +108,11 @@ class WarehouseOrderSuggester
         $out = [];
 
         foreach ($colors as $color) {
-            if (! $color->auto_checked_order) {
-                continue;
-            }
-
-            if ($color->collection instanceof CollectionModel && ! $color->collection->auto_checked_order) {
-                continue;
-            }
-
             if (ColorReorderPolicy::isNoMark($color)) {
                 continue;
             }
+
+            $autoChecked = self::colorIsAutoChecked($color);
 
             $targets = self::targetsForColor($color, $avgs);
             $limit = (float) $targets['limit'];
@@ -189,6 +188,7 @@ class WarehouseOrderSuggester
                 'months' => $months,
                 'must' => $must,
                 'can_add' => $canAdd,
+                'auto_checked' => $autoChecked,
                 'amount_rolls' => $amountRolls,
                 'amount_meters' => $amountRolls * $roll,
                 'note' => self::DEFAULT_NOTE,
@@ -278,6 +278,17 @@ class WarehouseOrderSuggester
             'roll' => $roll,
             'avg' => 0.0,
         ];
+    }
+
+    public static function colorIsAutoChecked(Color $color): bool
+    {
+        if (! $color->auto_checked_order) {
+            return false;
+        }
+
+        $collection = $color->collection;
+
+        return ! ($collection instanceof CollectionModel) || (bool) $collection->auto_checked_order;
     }
 
     public static function orderMeters(float $position, float $orderUpTo, float $moq, float $roll): float

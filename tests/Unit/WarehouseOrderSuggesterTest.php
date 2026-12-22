@@ -128,6 +128,10 @@ class WarehouseOrderSuggesterTest extends TestCase
         $result = WarehouseOrderSuggester::mustOrderForSupplier((int) $supplier->id);
 
         $this->assertArrayNotHasKey((string) $product->id, $result['amounts']);
+        $suggestion = collect($result['suggestions'])->firstWhere('product_id', (int) $product->id);
+        $this->assertIsArray($suggestion);
+        $this->assertFalse((bool) $suggestion['auto_checked']);
+        $this->assertTrue((bool) $suggestion['must']);
     }
 
     public function test_must_order_skips_collections_that_are_not_auto_checked(): void
@@ -156,5 +160,9 @@ class WarehouseOrderSuggesterTest extends TestCase
         $result = WarehouseOrderSuggester::mustOrderForSupplier((int) $supplier->id);
 
         $this->assertArrayNotHasKey((string) $product->id, $result['amounts']);
+        $suggestion = collect($result['suggestions'])->firstWhere('product_id', (int) $product->id);
+        $this->assertIsArray($suggestion);
+        $this->assertFalse((bool) $suggestion['auto_checked']);
+        $this->assertTrue((bool) $suggestion['must']);
     }
 }

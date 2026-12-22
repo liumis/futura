@@ -936,8 +936,16 @@ class CargoResource extends Resource
 
     protected static function supplierHasAutoOrderAmounts(int $supplierId): bool
     {
-        foreach (self::lowStockDefaultOrderAmounts($supplierId) as $amount) {
+        $result = WarehouseOrderSuggester::mustOrderForSupplier($supplierId);
+
+        foreach ($result['amounts'] as $amount) {
             if ((int) $amount > 0) {
+                return true;
+            }
+        }
+
+        foreach ($result['suggestions'] as $row) {
+            if ((bool) ($row['must'] ?? false) && ! (bool) ($row['auto_checked'] ?? true)) {
                 return true;
             }
         }

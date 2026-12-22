@@ -77,7 +77,7 @@ class ColorResource extends Resource
                 Forms\Components\Toggle::make('auto_checked_order')
                     ->label('Auto checked order')
                     ->default(true)
-                    ->helperText('Auto order includes this color only when this is on.'),
+                    ->helperText('Auto order checks this color by default only when this is on. If this is off, the color still appears unchecked in the order cart.'),
 
                 Forms\Components\ColorPicker::make('hex')
                     ->label('Real color')
@@ -162,7 +162,7 @@ class ColorResource extends Resource
                 Tables\Columns\ToggleColumn::make('auto_checked_order')
                     ->label('Auto checked order')
                     ->sortable()
-                    ->tooltip('Auto order includes this color only when this is on.'),
+                    ->tooltip('Auto order checks this color by default only when this is on.'),
 
                 Tables\Columns\TextColumn::make('products_count')
                     ->counts('products')

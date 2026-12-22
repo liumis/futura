@@ -256,6 +256,103 @@ class CargoQuickOrderTest extends TestCase
         );
     }
 
+    public function test_auto_order_shows_unchecked_must_order_lines_that_are_not_auto_checked(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'Optional Auto Order Supplier']);
+        $checkedCollection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+            'auto_checked_order' => true,
+        ]);
+        $uncheckedCollection = Collection::factory()->create([
+            'name' => 'Paloma',
+            'supplier_id' => $supplier->id,
+            'auto_checked_order' => false,
+        ]);
+
+        $checkedColor = Color::factory()->create([
+            'collection_id' => $checkedCollection->id,
+            'color_code' => '102',
+            'color_name' => 'Arctic',
+            'recommended_stock' => 200,
+            'default_order' => 10,
+            'auto_checked_order' => true,
+        ]);
+        $uncheckedColor = Color::factory()->create([
+            'collection_id' => $uncheckedCollection->id,
+            'color_code' => '161',
+            'color_name' => 'Orange',
+            'recommended_stock' => 200,
+            'default_order' => 10,
+            'auto_checked_order' => true,
+        ]);
+        $colorFlagOff = Color::factory()->create([
+            'collection_id' => $checkedCollection->id,
+            'color_code' => '103',
+            'color_name' => 'Beige',
+            'recommended_stock' => 200,
+            'default_order' => 10,
+            'auto_checked_order' => false,
+        ]);
+
+        $checkedProduct = Product::factory()->create([
+            'color_id' => $checkedColor->id,
+            'name' => '30',
+            'product_code' => 'AGNONA102ARCTIC',
+            'current_amount' => 2,
+        ]);
+        $uncheckedProduct = Product::factory()->create([
+            'color_id' => $uncheckedColor->id,
+            'name' => '30',
+            'product_code' => 'PALOMA161ORANGE',
+            'current_amount' => 2,
+        ]);
+        $flagOffProduct = Product::factory()->create([
+            'color_id' => $colorFlagOff->id,
+            'name' => '30',
+            'product_code' => 'AGNONA103BEIGE',
+            'current_amount' => 2,
+        ]);
+
+        $component = Livewire::test(CreateCargo::class)
+            ->fillForm([
+                'supplier_id' => $supplier->id,
+            ])
+            ->call('applyAutoOrder')
+            ->assertSet('orderCartOpen', true);
+
+        $amounts = $component->get('data.cargo_amounts');
+        $this->assertGreaterThan(0, (int) ($amounts[(string) $checkedProduct->id] ?? 0));
+        $this->assertSame(0, (int) ($amounts[(string) $uncheckedProduct->id] ?? 0));
+        $this->assertSame(0, (int) ($amounts[(string) $flagOffProduct->id] ?? 0));
+
+        $items = collect($component->instance()->orderCartExpandedItems)->keyBy('product_id');
+        $this->assertTrue((bool) $items[(int) $checkedProduct->id]['included']);
+        $this->assertFalse((bool) $items[(int) $uncheckedProduct->id]['included']);
+        $this->assertFalse((bool) $items[(int) $flagOffProduct->id]['included']);
+        $this->assertGreaterThan(0, (int) $items[(int) $uncheckedProduct->id]['amount']);
+        $this->assertGreaterThan(0, (int) $items[(int) $flagOffProduct->id]['amount']);
+
+        $html = view('filament.admin.components.cargo-order-cart-expanded', [
+            'items' => $component->instance()->orderCartExpandedItems,
+        ])->render();
+        $this->assertStringContainsString((string) $items[(int) $uncheckedProduct->id]['code'], $html);
+        $this->assertStringContainsString((string) $items[(int) $flagOffProduct->id]['code'], $html);
+        $this->assertGreaterThanOrEqual(2, substr_count($html, 'type="checkbox"'));
+
+        $uncheckedRolls = (int) $items[(int) $uncheckedProduct->id]['amount'];
+        $component
+            ->call('toggleExpandedCartItem', (int) $uncheckedProduct->id)
+            ->assertSet('data.cargo_amounts.'.((string) $uncheckedProduct->id), $uncheckedRolls);
+
+        $this->assertTrue(
+            (bool) collect($component->instance()->orderCartExpandedItems)
+                ->firstWhere('product_id', (int) $uncheckedProduct->id)['included'],
+        );
+    }
+
     public function test_factory_orders_list_opens_auto_order_when_suggested_qty_is_not_zero(): void
     {
         $this->actingAsAdmin();

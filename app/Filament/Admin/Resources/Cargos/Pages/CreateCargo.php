@@ -54,13 +54,15 @@ class CreateCargo extends CreateRecord
         if ($autoOrder && $supplierId > 0) {
             $amounts = CargoResource::lowStockDefaultOrderAmounts($supplierId);
             $notes = CargoResource::lowStockDefaultOrderNotes($supplierId);
+            $this->rememberAutoOrderOptionalLines($supplierId);
             $data['cargo_amounts'] = $amounts;
             $data['cargo_notes'] = array_replace(
                 is_array($data['cargo_notes'] ?? null) ? $data['cargo_notes'] : [],
                 $notes,
+                $this->autoOrderOptionalNotes,
             );
 
-            if ($amounts !== []) {
+            if ($amounts !== [] || $this->autoOrderOptionalAmounts !== []) {
                 $this->orderCartOpen = true;
                 $openedExpandedCart = true;
             }
@@ -72,13 +74,12 @@ class CreateCargo extends CreateRecord
 
         if ($autoOrder) {
             $count = count($data['cargo_amounts'] ?? []);
+            $optionalCount = count($this->autoOrderOptionalAmounts);
 
             Notification::make()
-                ->title($count > 0 ? 'Low stock order prefilled' : 'Nothing to auto-order')
-                ->body($count > 0
-                    ? "Prefill {$count} must-order item(s) (stock + on order below limit)."
-                    : 'No must-order products for this supplier (stock + on order covers the limit).')
-                ->{$count > 0 ? 'success' : 'warning'}()
+                ->title($count > 0 || $optionalCount > 0 ? 'Low stock order prefilled' : 'Nothing to auto-order')
+                ->body($this->autoOrderAppliedBody($count, $optionalCount))
+                ->{$count > 0 || $optionalCount > 0 ? 'success' : 'warning'}()
                 ->send();
         }
 

@@ -99,7 +99,7 @@ class CollectionResource extends Resource
                 Forms\Components\Toggle::make('auto_checked_order')
                     ->label('Auto checked order')
                     ->default(true)
-                    ->helperText('Auto order includes colors from this collection only when this is on.'),
+                    ->helperText('Auto order checks colors from this collection by default only when this is on. Other must-order colors still appear unchecked in the order cart.'),
 
                 Section::make('Product documents')
                     ->description('Files about this collection. Stored on SharePoint in collections/{id}-{name}.')
@@ -216,7 +216,7 @@ class CollectionResource extends Resource
                 Tables\Columns\ToggleColumn::make('auto_checked_order')
                     ->label('Auto checked order')
                     ->sortable()
-                    ->tooltip('Auto order includes colors from this collection only when this is on.'),
+                    ->tooltip('Auto order checks this collection by default only when this is on.'),
 
                 Tables\Columns\TextColumn::make('sharepoint_files')
                     ->label('Documents')
