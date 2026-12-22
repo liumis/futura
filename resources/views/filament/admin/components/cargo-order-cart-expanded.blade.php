@@ -48,13 +48,13 @@
                         @php
                             $stockDisplay = (float) ($item['color_stock_meters'] ?? $item['stock_meters']);
                             $recommended = (int) ($item['recommended_meters'] ?? 0);
-                            $months = $item['months'] ?? null;
                             $amountRolls = (int) ($item['amount'] ?? 0);
                             $sizeMeters = (float) ($item['size_meters'] ?? 0);
                             $qtyMeters = $sizeMeters > 0 ? $amountRolls * $sizeMeters : $amountRolls;
                             $note = (string) ($item['note'] ?? '');
                             $productId = (int) $item['product_id'];
-                            $monthsLabel = $months !== null ? ' · '.$months.' MEN.' : '';
+                            $monthsLabel = filled($item['months_label'] ?? null) ? ' · '.$item['months_label'] : '';
+                            $forecastTooltip = trim((string) ($item['tooltip'] ?? ''));
                         @endphp
                         <tr wire:key="expanded-cart-{{ $productId }}-{{ $amountRolls }}">
                             <td class="fi-cargo-cart-expanded__check">
@@ -65,12 +65,15 @@
                                     title="Include in this factory order"
                                 >
                             </td>
-                            <td class="fi-cargo-cart-expanded__code">{{ $item['code'] }}</td>
+                            <td class="fi-cargo-cart-expanded__code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $item['code'] }}</td>
                             <td class="fi-cargo-cart-expanded__description">{{ $item['description'] ?: $item['label'] }}</td>
-                            <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}">
+                            <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>
                                 <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters($stockDisplay) }}</span>
                                 @if ($recommended > 0)
-                                    <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}{{ $monthsLabel }}</span>
+                                    <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}</span>
+                                @endif
+                                @if ($monthsLabel !== '')
+                                    <span class="fi-cargo-cart-expanded__limit">{{ $monthsLabel }}</span>
                                 @endif
                             </td>
                             <td class="is-num fi-cargo-cart-expanded__on-order">

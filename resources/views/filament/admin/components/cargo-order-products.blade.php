@@ -3,7 +3,7 @@
     use App\Filament\Admin\Support\ProductLineItemCard;
     use App\Support\Money;
 
-    /** @var list<array{key: string, heading: string, products: list<\App\Models\Product>, color_stock: array<int, float>}> $collections */
+    /** @var list<array{key: string, heading: string, products: list<\App\Models\Product>, color_stock: array<int, float>, forecast?: array<int, array{months: float|null, months_label: string|null, tooltip: string}>}> $collections */
     $collections = $collections ?? [];
     $amounts = is_array($amounts ?? null) ? $amounts : [];
     $costs = is_array($costs ?? null) ? $costs : [];
@@ -33,6 +33,12 @@
             min-width: 0;
             gap: 0.25rem;
         }
+        .fi-cargo-order-meta-months {
+            white-space: nowrap;
+            font-size: 12px;
+            font-weight: 500;
+            color: #6b7280;
+        }
         .fi-cargo-order-row:not(.fi-sc) .fi-cargo-order-order-line {
             display: grid !important;
             grid-template-columns: minmax(4.5rem, 1fr) auto;
@@ -53,6 +59,7 @@
         $heading = $collection['heading'];
         $products = $collection['products'];
         $colorStockMetersById = $collection['color_stock'];
+        $forecastByColorId = is_array($collection['forecast'] ?? null) ? $collection['forecast'] : [];
         $productIds = array_map(
             static fn ($product): int => (int) $product->id,
             $products,
@@ -87,6 +94,11 @@
                     ? (float) ($colorStockMetersById[$colorId] ?? $stockMeters)
                     : $stockMeters;
                 $isLowStock = $colorId > 0 && $recommended > 0 && $colorStockMeters < $recommended;
+                $forecast = $colorId > 0 && is_array($forecastByColorId[$colorId] ?? null)
+                    ? $forecastByColorId[$colorId]
+                    : null;
+                $monthsLabel = is_array($forecast) ? ($forecast['months_label'] ?? null) : null;
+                $forecastTooltip = is_array($forecast) ? trim((string) ($forecast['tooltip'] ?? '')) : '';
 
                 $amount = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
                 $unitCost = $costs[(string) $productId] ?? $costs[$productId] ?? $product->collectionUnitCost();
@@ -126,10 +138,13 @@
             >
                 <div>{!! ProductLineItemCard::thumbHtml($product) !!}</div>
                 <div class="fi-cargo-order-name">{{ $product->color?->color_name ?? '—' }}</div>
-                <div class="fi-cargo-order-code">{{ $product->oldSystemCode() }}</div>
-                <div class="fi-cargo-order-meta" title="{{ $formatMeters($stockMeters) }} in stock">
+                <div class="fi-cargo-order-code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $product->oldSystemCode() }}</div>
+                <div class="fi-cargo-order-meta" title="{{ $forecastTooltip !== '' ? $forecastTooltip : $formatMeters($stockMeters).' in stock' }}">
                     <span class="fi-cargo-order-meta-formula">{!! $formulaHtml !!}</span>
                     <span class="fi-cargo-order-meta-rec">({!! $recommendedControl !!})</span>
+                    @if (filled($monthsLabel))
+                        <span class="fi-cargo-order-meta-months">{{ $monthsLabel }}</span>
+                    @endif
                 </div>
                 <div class="fi-cargo-order-order-line">
                     <div class="fi-cargo-order-amount">

@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\CargoStatus;
+use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Cargos\CargoResource;
+use App\Filament\Admin\Resources\Cargos\Pages\CreateCargo;
 use App\Filament\Admin\Resources\Cargos\Pages\ListCargos;
 use App\Models\Cargo;
 use App\Models\CargoItem;
 use App\Models\Collection;
 use App\Models\Color;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
@@ -88,6 +92,87 @@ class CargoQuickViewTest extends TestCase
         $this->assertStringContainsString('QTY (M)', $html);
         $this->assertStringContainsString('NOTES', $html);
         $this->assertStringNotContainsString('wire:change="updateQuickViewMeters', $html);
+    }
+
+    public function test_factory_order_screens_show_month_forecast_like_the_old_layout(): void
+    {
+        Role::findOrCreate('admin');
+        $admin = User::factory()->create(['email' => 'admin-cargo-forecast@example.com']);
+        $admin->assignRole('admin');
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        $supplier = Supplier::query()->create(['name' => 'Forecast Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Eraser',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '2115',
+            'color_name' => 'Beige',
+            'recommended_stock' => 240,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'product_code' => 'ERASER2115BE25',
+            'name' => '25',
+            'current_amount' => 0,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => OrderStatus::Completed,
+            'order_date' => now()->toDateString(),
+            'user_id' => $admin->id,
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'amount' => 48, // 1200 m / 12 months = 100 m per month
+        ]);
+
+        $cargo = Cargo::query()->create([
+            'supplier_id' => $supplier->id,
+            'status' => CargoStatus::Draft,
+            'date_shipped' => now()->toDateString(),
+            'estimated_arrival' => now()->addWeeks(2)->toDateString(),
+        ]);
+        CargoItem::query()->create([
+            'cargo_id' => $cargo->id,
+            'product_id' => $product->id,
+            'amount' => 4,
+            'self_cost' => 5,
+            'notes' => 'mark fault visible outside',
+        ]);
+
+        $html = view('filament.admin.components.cargo-items-quick-view', [
+            'cargo' => $cargo->fresh([
+                'supplier',
+                'cargoItems.product.color.collection',
+            ]),
+        ])->render();
+
+        $this->assertStringContainsString('0 MEN.', $html);
+        $this->assertStringContainsString('užteks ~0 mėn.', $html);
+        $this->assertStringContainsString('vid. 100 m/mėn.', $html);
+        $this->assertStringContainsString('ritinys 25 m', $html);
+
+        $collections = CargoResource::cargoOrderCollectionsForSupplier((int) $supplier->id);
+        $listHtml = view('filament.admin.components.cargo-order-products', [
+            'collections' => $collections,
+            'amounts' => [],
+            'costs' => [],
+            'notes' => [],
+        ])->render();
+
+        // The draft factory order is still incoming, so cover is 100 m / 100 m per month.
+        $this->assertStringContainsString('1 MEN.', $listHtml);
+        $this->assertStringContainsString('užteks ~1 mėn.', $listHtml);
+
+        Livewire::test(CreateCargo::class)
+            ->fillForm(['supplier_id' => $supplier->id])
+            ->assertSee('1 MEN.');
     }
 
     public function test_draft_quick_view_can_edit_quantities_and_notes(): void

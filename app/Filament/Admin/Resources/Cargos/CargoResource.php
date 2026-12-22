@@ -17,6 +17,8 @@ use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\CargoCostCalculator;
 use App\Services\CargoReceiver;
+use App\Services\ColorReorderPolicy;
+use App\Services\FactoryOrderWindow;
 use App\Services\SharepointCustomsInvoiceUploader;
 use App\Services\WarehouseOrderMailer;
 use App\Services\WarehouseOrderSuggester;
@@ -433,7 +435,7 @@ class CargoResource extends Resource
     /**
      * Lightweight catalog rows for one supplier (plain HTML — not Filament fields).
      *
-     * @return list<array{key: string, heading: string, products: list<Product>, color_stock: array<int, float>}>
+     * @return list<array{key: string, heading: string, products: list<Product>, color_stock: array<int, float>, forecast: array<int, array{months: float|null, months_label: string|null, tooltip: string}>}>
      */
     public static function cargoOrderCollectionsForSupplier(int $supplierId): array
     {
@@ -441,7 +443,7 @@ class CargoResource extends Resource
             return [];
         }
 
-        /** @var list<array{key: string, heading: string, products: list<Product>, color_stock: array<int, float>}> $out */
+        /** @var list<array{key: string, heading: string, products: list<Product>, color_stock: array<int, float>, forecast: array<int, array{months: float|null, months_label: string|null, tooltip: string}>}> $out */
         $out = [];
 
         $collections = CollectionModel::query()
@@ -452,6 +454,12 @@ class CargoResource extends Resource
                 ->with(['productType', 'color.collection'])
                 ->orderBy('color_id')])
             ->get();
+
+        $avgs = ColorReorderPolicy::monthlyAvgByColor(ColorReorderPolicy::TRAILING_MONTHS);
+        $classes = ColorReorderPolicy::classifyAbc($avgs);
+        $excludeCargoId = self::$costContextCargo?->id !== null
+            ? (int) self::$costContextCargo->id
+            : null;
 
         foreach ($collections as $collection) {
             /** @var list<Product> $products */
@@ -475,11 +483,35 @@ class CargoResource extends Resource
                 }
             }
 
+            $colorStock = Color::stockMetersByIds($colorIds);
+            $uniqueColorIds = array_values(array_unique($colorIds));
+            $onOrderByColor = WarehouseOrderSuggester::onOrderMetersByColorIds($uniqueColorIds, $excludeCargoId);
+            $forecast = [];
+
+            foreach ($products as $product) {
+                $colorId = (int) ($product->color_id ?? 0);
+                if ($colorId <= 0 || isset($forecast[$colorId])) {
+                    continue;
+                }
+
+                $color = $product->color instanceof Color ? $product->color : null;
+                $forecast[$colorId] = FactoryOrderWindow::lineForecast(
+                    $color,
+                    $product,
+                    (float) ($colorStock[$colorId] ?? 0),
+                    (float) ($onOrderByColor[$colorId] ?? 0),
+                    (int) ($color?->recommended_stock ?? 0),
+                    $avgs,
+                    $classes,
+                );
+            }
+
             $out[] = [
                 'key' => 'collection-'.$collection->id,
                 'heading' => (string) $collection->name,
                 'products' => $products,
-                'color_stock' => Color::stockMetersByIds($colorIds),
+                'color_stock' => $colorStock,
+                'forecast' => $forecast,
             ];
         }
 

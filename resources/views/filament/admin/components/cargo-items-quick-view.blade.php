@@ -114,8 +114,8 @@
                         @php
                             $productId = (int) $item['product_id'];
                             $recommended = (int) ($item['recommended_meters'] ?? 0);
-                            $months = $item['months'] ?? null;
-                            $monthsLabel = $months !== null ? ' · '.$months.' MEN.' : '';
+                            $monthsLabel = filled($item['months_label'] ?? null) ? ' · '.$item['months_label'] : '';
+                            $forecastTooltip = trim((string) ($item['tooltip'] ?? ''));
                             $note = (string) ($item['note'] ?? '');
                         @endphp
                         <tr wire:key="factory-order-window-{{ $cargo->id }}-{{ $productId }}">
@@ -129,12 +129,15 @@
                                     >
                                 </td>
                             @endif
-                            <td class="fi-cargo-cart-expanded__code">{{ $item['code'] }}</td>
+                            <td class="fi-cargo-cart-expanded__code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $item['code'] }}</td>
                             <td class="fi-cargo-cart-expanded__description">{{ $item['description'] }}</td>
-                            <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}">
+                            <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>
                                 <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters((float) $item['color_stock_meters']) }}</span>
                                 @if ($recommended > 0)
-                                    <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}{{ $monthsLabel }}</span>
+                                    <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}</span>
+                                @endif
+                                @if ($monthsLabel !== '')
+                                    <span class="fi-cargo-cart-expanded__limit">{{ $monthsLabel }}</span>
                                 @endif
                             </td>
                             <td class="is-num fi-cargo-cart-expanded__on-order">

@@ -12,6 +12,7 @@ use App\Models\Color;
 use App\Models\Product;
 use App\Services\CargoQuickOrderParser;
 use App\Services\ColorReorderPolicy;
+use App\Services\FactoryOrderWindow;
 use App\Services\WarehouseOrderSuggester;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -845,6 +846,8 @@ trait HandlesCargoQuickOrder
      *     color_stock_meters: float,
      *     recommended_meters: int,
      *     months: float|null,
+     *     months_label: string|null,
+     *     tooltip: string,
      *     is_low_stock: bool,
      *     on_order_rolls: int,
      *     on_order_meters: float
@@ -887,6 +890,7 @@ trait HandlesCargoQuickOrder
         $excludeCargoId = $this->currentCargoId();
         $onOrderByColor = WarehouseOrderSuggester::onOrderMetersByColorIds($colorIds, $excludeCargoId);
         $avgs = ColorReorderPolicy::monthlyAvgByColor(ColorReorderPolicy::TRAILING_MONTHS);
+        $classes = ColorReorderPolicy::classifyAbc($avgs);
 
         $items = [];
 
@@ -917,9 +921,16 @@ trait HandlesCargoQuickOrder
             $onOrderMeters = $colorId > 0
                 ? (float) ($onOrderByColor[$colorId] ?? 0.0)
                 : ($size !== null && $size > 0 ? $rollsOnOrder * $size : (float) $rollsOnOrder);
-            $avg = $colorId > 0 ? (float) ($avgs[$colorId] ?? 0.0) : 0.0;
             $position = $colorStockMeters + $onOrderMeters;
-            $months = $avg > 0 ? round($position / $avg, 1) : null;
+            $forecast = FactoryOrderWindow::lineForecast(
+                $colorModel,
+                $product,
+                $colorStockMeters,
+                $onOrderMeters,
+                $recommended,
+                $avgs,
+                $classes,
+            );
 
             $items[] = [
                 'product_id' => $productId,
@@ -937,7 +948,9 @@ trait HandlesCargoQuickOrder
                 'stock_meters' => $stockMeters,
                 'color_stock_meters' => $colorStockMeters,
                 'recommended_meters' => $recommended,
-                'months' => $months,
+                'months' => $forecast['months'],
+                'months_label' => $forecast['months_label'],
+                'tooltip' => $forecast['tooltip'],
                 'is_low_stock' => $recommended > 0 && $position < $recommended,
                 'on_order_rolls' => $rollsOnOrder,
                 'on_order_meters' => $onOrderMeters,

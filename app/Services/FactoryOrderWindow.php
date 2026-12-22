@@ -25,6 +25,8 @@ class FactoryOrderWindow
      *     color_stock_meters: float,
      *     recommended_meters: int,
      *     months: float|null,
+     *     months_label: string|null,
+     *     tooltip: string,
      *     is_low_stock: bool,
      *     on_order_meters: float
      * }>
@@ -70,6 +72,7 @@ class FactoryOrderWindow
 
         $onOrderByColor = WarehouseOrderSuggester::onOrderMetersByColorIds($colorIds, (int) $cargo->id);
         $avgs = ColorReorderPolicy::monthlyAvgByColor(ColorReorderPolicy::TRAILING_MONTHS);
+        $classes = ColorReorderPolicy::classifyAbc($avgs);
 
         $items = [];
 
@@ -92,9 +95,16 @@ class FactoryOrderWindow
             $onOrderMeters = $colorId > 0
                 ? (float) ($onOrderByColor[$colorId] ?? 0.0)
                 : 0.0;
-            $avg = $colorId > 0 ? (float) ($avgs[$colorId] ?? 0.0) : 0.0;
             $position = $colorStockMeters + $onOrderMeters;
-            $months = $avg > 0 ? round($position / $avg, 1) : null;
+            $forecast = self::lineForecast(
+                $colorModel,
+                $product,
+                $colorStockMeters,
+                $onOrderMeters,
+                $recommended,
+                $avgs,
+                $classes,
+            );
             $qtyMeters = $size !== null && $size > 0 ? $amount * $size : (float) $amount;
 
             $items[] = [
@@ -107,7 +117,9 @@ class FactoryOrderWindow
                 'note' => trim((string) ($notes[(string) $productId] ?? $notes[$productId] ?? '')),
                 'color_stock_meters' => $colorStockMeters,
                 'recommended_meters' => $recommended,
-                'months' => $months,
+                'months' => $forecast['months'],
+                'months_label' => $forecast['months_label'],
+                'tooltip' => $forecast['tooltip'],
                 'is_low_stock' => $recommended > 0 && $position < $recommended,
                 'on_order_meters' => $onOrderMeters,
             ];
@@ -163,6 +175,98 @@ class FactoryOrderWindow
             });
 
         return $options;
+    }
+
+    /**
+     * Cover forecast used on the factory order screens.
+     *
+     * Months are (stock + incoming) / trailing monthly average.
+     *
+     * @param  array<int, float>  $avgs
+     * @param  array<int, string>  $classes
+     * @return array{months: float|null, avg: float, class: string, months_label: string|null, tooltip: string}
+     */
+    public static function lineForecast(
+        ?Color $color,
+        ?Product $product,
+        float $stockMeters,
+        float $onOrderMeters,
+        int $limit,
+        array $avgs,
+        array $classes,
+    ): array {
+        $colorId = $color instanceof Color ? (int) $color->id : 0;
+        $avg = $colorId > 0 ? (float) ($avgs[$colorId] ?? 0.0) : 0.0;
+        $position = $stockMeters + $onOrderMeters;
+        $months = $avg > 0 ? round($position / $avg, 1) : null;
+
+        $rule = $color instanceof Color ? ColorReorderPolicy::findStockRule($color) : null;
+        $class = is_array($rule) ? strtoupper(trim((string) ($rule['cls'] ?? ''))) : '';
+        if (! in_array($class, ['A', 'B', 'C'], true)) {
+            $class = $colorId > 0 ? (string) ($classes[$colorId] ?? 'C') : 'C';
+        }
+
+        $roll = $product instanceof Product ? $product->sizeMeters() : null;
+        if (($roll === null || $roll <= 0) && is_array($rule) && isset($rule['roll']) && (float) $rule['roll'] > 0) {
+            $roll = (float) $rule['roll'];
+        }
+
+        $description = $product instanceof Product
+            ? $product->oldSystemDescription()
+            : ($color instanceof Color ? trim((string) $color->color_name) : '');
+
+        return [
+            'months' => $months,
+            'avg' => $avg,
+            'class' => $class,
+            'months_label' => self::formatMonths($months),
+            'tooltip' => self::forecastTooltip($description, $class, $avg, $limit, $roll, $months),
+        ];
+    }
+
+    public static function formatMonths(?float $months): ?string
+    {
+        if ($months === null) {
+            return null;
+        }
+
+        return self::formatNumber($months).' MEN.';
+    }
+
+    public static function forecastTooltip(
+        string $description,
+        string $class,
+        float $avg,
+        int $limit,
+        ?float $roll,
+        ?float $months,
+    ): string {
+        $parts = [];
+        $description = trim($description);
+        if ($description !== '') {
+            $parts[] = $description;
+        }
+
+        $parts[] = 'grupė '.$class.', vid. '.self::formatNumber($avg).' m/mėn.';
+
+        if ($limit > 0) {
+            $parts[] = 'limitas '.$limit.' m';
+        }
+
+        if ($roll !== null && $roll > 0) {
+            $parts[] = 'ritinys '.self::formatNumber($roll).' m';
+        }
+
+        if ($months !== null) {
+            $parts[] = 'užteks ~'.self::formatNumber($months).' mėn.';
+        }
+
+        return implode(' | ', $parts);
+    }
+
+    private static function formatNumber(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.') ?: '0';
     }
 
     public static function rollsFromMeters(Product $product, mixed $meters): int
