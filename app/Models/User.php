@@ -59,6 +59,18 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
     protected static function booted(): void
     {
         static::saving(function (User $user): void {
+            if ($user->name === '') {
+                $user->name = null;
+            }
+
+            if ($user->surname === '') {
+                $user->surname = null;
+            }
+
+            if (is_string($user->email)) {
+                $user->email = strtolower(trim($user->email));
+            }
+
             if ($user->isDirty('password') && filled($user->getAttributes()['password'] ?? null)) {
                 $user->password_changed_at = now();
             }
@@ -378,7 +390,15 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
     {
         $fullName = $this->fullName();
 
-        return $fullName !== '' ? $fullName : (string) ($this->email ?? '');
+        if ($fullName !== '') {
+            return $fullName;
+        }
+
+        if (filled($this->company_name)) {
+            return (string) $this->company_name;
+        }
+
+        return (string) ($this->email ?? '');
     }
 
     /**
@@ -626,6 +646,32 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
     public static function formStateIncludesCustomerRole(?array $rolesState): bool
     {
         return self::formStateIncludesRole($rolesState, self::ROLE_CUSTOMER);
+    }
+
+    /**
+     * @param  array<int|string>|null  $rolesState  Role ids from Filament, or legacy name strings
+     */
+    public static function formStateIsCustomerOnly(?array $rolesState): bool
+    {
+        if (! self::formStateIncludesCustomerRole($rolesState)) {
+            return false;
+        }
+
+        foreach ([...self::staffRoleNames(), self::ROLE_EMPLOYEE, self::ROLE_PROJECT_MANAGER] as $roleName) {
+            if (self::formStateIncludesRole($rolesState, $roleName)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function isCustomerOnly(): bool
+    {
+        return $this->hasRole(self::ROLE_CUSTOMER)
+            && ! $this->isStaff()
+            && ! $this->isProjectManager()
+            && ! $this->hasRole(self::ROLE_EMPLOYEE);
     }
 
     /**

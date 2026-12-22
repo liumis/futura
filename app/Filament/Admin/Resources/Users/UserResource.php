@@ -13,6 +13,7 @@ use App\Models\Invoice;
 use App\Models\OriginCountry;
 use App\Models\User;
 use App\Models\VatRate;
+use App\Rules\UniqueUserEmail;
 use App\Services\AdminHomepage;
 use App\Services\Impersonation;
 use App\Services\VatRateResolver;
@@ -61,18 +62,25 @@ class UserResource extends Resource
             ->components([
                 Forms\Components\TextInput::make('name')
                     ->label('First name')
-                    ->required()
+                    ->required(fn (callable $get, ?User $record): bool => self::personNameRequired($customersOnly, $get, $record))
+                    ->helperText(fn (callable $get, ?User $record): ?string => self::personNameRequired($customersOnly, $get, $record)
+                        ? null
+                        : 'Optional. Leave blank when the customer has no contact person.')
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('surname')
                     ->label('Surname')
-                    ->required()
+                    ->required(fn (callable $get, ?User $record): bool => self::personNameRequired($customersOnly, $get, $record))
+                    ->helperText(fn (callable $get, ?User $record): ?string => self::personNameRequired($customersOnly, $get, $record)
+                        ? null
+                        : 'Optional. Leave blank when the customer has no contact person.')
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('email')
                     ->email()
                     ->required()
-                    ->unique(ignoreRecord: true)
+                    ->live(onBlur: true)
+                    ->rule(fn (?User $record): UniqueUserEmail => new UniqueUserEmail($record?->getKey()))
                     ->maxLength(255),
 
                 Forms\Components\Toggle::make('is_active')
@@ -254,12 +262,13 @@ class UserResource extends Resource
                     ->dehydrated($isCustomerContext),
 
                 Section::make('Company')
-                    ->description('Optional company details')
+                    ->description('Company name identifies the customer. Other company details are optional.')
                     ->visible($isCustomerContext)
                     ->schema([
                         Forms\Components\TextInput::make('company_name')
                             ->maxLength(255)
                             ->label('Company name')
+                            ->required(fn (callable $get, ?User $record): bool => self::customerOnlyAccount($customersOnly, $get, $record))
                             ->columnSpanFull(),
 
                         Forms\Components\Select::make('company_country')
@@ -755,5 +764,24 @@ class UserResource extends Resource
             'create' => Pages\CreateUser::route('/create'),
             'edit' => Pages\EditUser::route('/{record}/edit'),
         ];
+    }
+
+    private static function personNameRequired(bool $customersOnly, callable $get, ?User $record): bool
+    {
+        return ! self::customerOnlyAccount($customersOnly, $get, $record);
+    }
+
+    private static function customerOnlyAccount(bool $customersOnly, callable $get, ?User $record): bool
+    {
+        if ($customersOnly) {
+            return true;
+        }
+
+        $roles = $get('roles');
+        if (is_array($roles) && $roles !== []) {
+            return User::formStateIsCustomerOnly($roles);
+        }
+
+        return $record?->isCustomerOnly() ?? false;
     }
 }

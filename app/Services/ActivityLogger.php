@@ -206,6 +206,7 @@ class ActivityLogger
     public static function logLogin(Model $user, ?Request $request = null): void
     {
         $request ??= request();
+        $panel = self::failedLoginPanel($request);
 
         ActivityLog::query()->create([
             'user_id' => $user->getKey(),
@@ -213,7 +214,9 @@ class ActivityLogger
             'subject_type' => $user->getMorphClass(),
             'subject_id' => $user->getKey(),
             'description' => 'User logged in: '.$user->email,
-            'properties' => null,
+            'properties' => [
+                'panel' => $panel,
+            ],
             'ip_address' => $request?->ip(),
             'user_agent' => filled($request?->userAgent())
                 ? substr((string) $request->userAgent(), 0, 1000)

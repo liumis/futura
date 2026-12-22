@@ -73,7 +73,15 @@ class ActivityLogResource extends Resource
                             return (string) $name;
                         }
 
-                        return filled($email) ? (string) $email : null;
+                        if (filled($email)) {
+                            return (string) $email;
+                        }
+
+                        return match ($properties['panel'] ?? null) {
+                            'customer' => 'Customer',
+                            'internal' => 'Internal',
+                            default => null,
+                        };
                     })
                     ->placeholder('—')
                     ->toggleable(),

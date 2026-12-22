@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ActivityLogEvent;
 use App\Filament\Admin\Auth\Login;
+use App\Filament\Admin\Resources\ActivityLogs\Pages\ListActivityLogs;
 use App\Filament\Customer\Auth\Login as CustomerLogin;
 use App\Models\ActivityLog;
 use App\Models\User;
@@ -49,6 +50,17 @@ class FailedLoginLogTest extends TestCase
         $this->assertStringNotContainsString('typed-wrong-secret', (string) $wrongPassword->description);
         $this->assertStringNotContainsString('typed-wrong-secret', json_encode($wrongPassword->properties) ?: '');
 
+        $admin = User::factory()->create(['email' => 'debug-logs-admin@example.com']);
+        $admin->assignRole(User::ROLE_ADMIN);
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(ListActivityLogs::class)
+            ->assertOk()
+            ->assertSee('Customer')
+            ->assertSee('Failed customer login: debug-customer@example.com (wrong password)');
+
+        auth()->logout();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Livewire::test(Login::class)
             ->fillForm([
@@ -67,6 +79,7 @@ class FailedLoginLogTest extends TestCase
             'Failed internal login: debug-customer@example.com (customer account cannot open internal)',
             $wrongPanel->description,
         );
+        $this->assertSame('internal', $wrongPanel->properties['panel'] ?? null);
         $this->assertStringNotContainsString('correct-customer-secret', (string) $wrongPanel->description);
         $this->assertStringNotContainsString('correct-customer-secret', json_encode($wrongPanel->properties) ?: '');
     }

@@ -5,9 +5,9 @@ namespace App\Filament\Admin\Resources\Users\Concerns;
 use App\Filament\Admin\Concerns\HasDoubleClickCellEdit;
 use App\Models\Invoice;
 use App\Models\User;
+use App\Rules\UniqueUserEmail;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\Rule;
 
 trait HandlesUserListDoubleClickCellEdit
 {
@@ -78,7 +78,7 @@ trait HandlesUserListDoubleClickCellEdit
                         'required',
                         'email',
                         'max:255',
-                        Rule::unique('users', 'email')->ignore($record->getKey()),
+                        new UniqueUserEmail($record->getKey()),
                     ]);
                     $record->update(['email' => strtolower(trim($email))]);
                 },

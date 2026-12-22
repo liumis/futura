@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Customers\Pages;
 use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Customers\CustomerResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
+use App\Filament\Admin\Support\ExportUserLoginSnapshotAction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Permission\Models\Role;
@@ -19,6 +20,14 @@ class EditCustomer extends EditRecord
      * @var list<int>|null
      */
     protected ?array $pendingRoleIds = null;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            ExportUserLoginSnapshotAction::make(fn (): mixed => $this->getRecord()),
+            ...parent::getHeaderActions(),
+        ];
+    }
 
     /**
      * @param  array<string, mixed>  $data

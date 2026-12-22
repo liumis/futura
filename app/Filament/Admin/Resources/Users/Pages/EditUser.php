@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Users\Pages;
 use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Resources\Users\UserResource;
+use App\Filament\Admin\Support\ExportUserLoginSnapshotAction;
 use App\Models\User;
 use App\Services\AdminHomepage;
 use App\Services\InAppNotificationPreferences;
@@ -20,6 +21,14 @@ class EditUser extends EditRecord
      * @var list<int>|null
      */
     protected ?array $pendingRoleIds = null;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            ExportUserLoginSnapshotAction::make(fn (): mixed => $this->getRecord()),
+            ...parent::getHeaderActions(),
+        ];
+    }
 
     /**
      * @param  array<string, mixed>  $data

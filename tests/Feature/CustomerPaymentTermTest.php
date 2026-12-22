@@ -44,6 +44,7 @@ class CustomerPaymentTermTest extends TestCase
                 'email' => 'ada-term@example.com',
                 'password' => 'password',
                 'roles' => [$customerRole->getKey()],
+                'company_name' => 'Ada Buyer UAB',
                 'payment_term' => 14,
             ])
             ->call('create')
