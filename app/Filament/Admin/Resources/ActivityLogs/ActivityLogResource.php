@@ -4,9 +4,13 @@ namespace App\Filament\Admin\Resources\ActivityLogs;
 
 use App\Filament\Admin\Resources\ActivityLogs\Pages\ListActivityLogs;
 use App\Models\ActivityLog;
+use App\Models\LoginIpBan;
 use App\Models\User;
+use App\Services\LoginIpBanService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
@@ -158,8 +162,68 @@ class ActivityLogResource extends Resource
                     ->getOptionLabelFromRecordUsing(fn (User $record): string => (string) ($record->email ?? $record->name ?? '')),
             ])
             ->defaultSort('created_at', 'desc')
-            ->recordActions([])
+            ->recordActions([
+                Action::make('unblockIp')
+                    ->label('Unblock')
+                    ->icon('heroicon-o-lock-open')
+                    ->iconButton()
+                    ->color('success')
+                    ->tooltip('Unblock IP')
+                    ->requiresConfirmation()
+                    ->modalHeading('Unblock IP')
+                    ->modalDescription(fn (ActivityLog $record): string => 'Allow sign-in again from '.self::blockedIpFor($record).'?')
+                    ->modalSubmitActionLabel('Unblock')
+                    ->visible(fn (ActivityLog $record): bool => self::blockedBanFor($record) !== null
+                        && (auth()->user()?->canUnblockLoginIps() ?? false))
+                    ->action(function (ActivityLog $record): void {
+                        $actor = auth()->user();
+                        $ban = self::blockedBanFor($record);
+
+                        if (! $actor instanceof User || ! $ban instanceof LoginIpBan) {
+                            return;
+                        }
+
+                        app(LoginIpBanService::class)->unblock($ban, $actor);
+
+                        Notification::make()
+                            ->title('IP unblocked')
+                            ->success()
+                            ->send();
+                    }),
+            ])
             ->toolbarActions([]);
+    }
+
+    public static function blockedBanFor(ActivityLog $record): ?LoginIpBan
+    {
+        $ip = filled($record->ip_address) ? (string) $record->ip_address : null;
+
+        if ($ip === null) {
+            $properties = is_array($record->properties) ? $record->properties : [];
+            $ip = filled($properties['ip_address'] ?? null) ? (string) $properties['ip_address'] : null;
+        }
+
+        if ($ip === null) {
+            return null;
+        }
+
+        $ban = LoginIpBan::query()
+            ->where('ip_address', $ip)
+            ->blocked()
+            ->first();
+
+        return $ban instanceof LoginIpBan ? $ban : null;
+    }
+
+    public static function blockedIpFor(ActivityLog $record): string
+    {
+        $ban = self::blockedBanFor($record);
+
+        if ($ban instanceof LoginIpBan) {
+            return (string) $ban->ip_address;
+        }
+
+        return (string) ($record->ip_address ?? '');
     }
 
     public static function getPages(): array

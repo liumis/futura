@@ -7,12 +7,15 @@ use App\Filament\Admin\Auth\Login as AdminLogin;
 use App\Filament\Customer\Auth\Login as CustomerLogin;
 use App\Models\LoginIpBan;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
 class LoginIpBanService
 {
     public const MAX_FAILED_ATTEMPTS = 5;
+
+    public const ATTEMPT_WINDOW_MINUTES = 5;
 
     public function isBanned(?string $ip): bool
     {
@@ -62,9 +65,19 @@ class LoginIpBanService
 
             if ($ban->unblocked_at !== null) {
                 $ban->failed_attempts = 0;
+                $ban->attempt_window_started_at = null;
                 $ban->banned_at = null;
                 $ban->unblocked_at = null;
                 $ban->unblocked_by = null;
+            }
+
+            if ($this->attemptWindowExpired($ban)) {
+                $ban->failed_attempts = 0;
+                $ban->attempt_window_started_at = now();
+            }
+
+            if ($ban->attempt_window_started_at === null) {
+                $ban->attempt_window_started_at = now();
             }
 
             $ban->failed_attempts++;
@@ -84,7 +97,7 @@ class LoginIpBanService
             if ($shouldBan) {
                 ActivityLogger::log(
                     ActivityLogEvent::AuthLoginIpBanned,
-                    'IP blocked after '.self::MAX_FAILED_ATTEMPTS.' failed sign-in attempts: '.$ip,
+                    'IP blocked after '.self::MAX_FAILED_ATTEMPTS.' failed sign-in attempts within '.self::ATTEMPT_WINDOW_MINUTES.' minutes: '.$ip,
                     $ban,
                     [
                         'ip_address' => $ip,
@@ -116,6 +129,7 @@ class LoginIpBanService
             }
 
             $ban->failed_attempts = 0;
+            $ban->attempt_window_started_at = null;
             $ban->save();
         });
     }
@@ -134,6 +148,7 @@ class LoginIpBanService
             'unblocked_at' => now(),
             'unblocked_by' => $actor->getKey(),
             'failed_attempts' => 0,
+            'attempt_window_started_at' => null,
         ])->save();
 
         $this->clearLoginRateLimiters($ban->ip_address);
@@ -154,6 +169,17 @@ class LoginIpBanService
         foreach ([AdminLogin::class, CustomerLogin::class] as $component) {
             RateLimiter::clear('livewire-rate-limiter:'.sha1($component.'|authenticate|'.$ip));
         }
+    }
+
+    private function attemptWindowExpired(LoginIpBan $ban): bool
+    {
+        $startedAt = $ban->attempt_window_started_at ?? $ban->last_failed_at;
+
+        if ($startedAt === null) {
+            return false;
+        }
+
+        return Carbon::parse($startedAt)->lt(now()->subMinutes(self::ATTEMPT_WINDOW_MINUTES));
     }
 
     private function normalizeIp(?string $ip): ?string

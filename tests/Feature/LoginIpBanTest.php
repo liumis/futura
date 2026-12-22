@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ActivityLogEvent;
 use App\Filament\Admin\Auth\Login;
 use App\Filament\Admin\Pages\Dashboard;
+use App\Filament\Admin\Resources\ActivityLogs\Pages\ListActivityLogs;
 use App\Filament\Admin\Resources\LoginIpBans\LoginIpBanResource;
 use App\Filament\Customer\Auth\Login as CustomerLogin;
 use App\Filament\Admin\Resources\LoginIpBans\Pages\ListLoginIpBans;
@@ -49,7 +50,13 @@ class LoginIpBanTest extends TestCase
         $this->assertFalse(app(LoginIpBanService::class)->isBanned(self::IP));
         $this->assertSame(4, LoginIpBan::query()->where('ip_address', self::IP)->value('failed_attempts'));
 
-        $this->failLogin($user->email, 1);
+        Livewire::test(Login::class)
+            ->fillForm([
+                'email' => $user->email,
+                'password' => 'wrong-password',
+            ])
+            ->call('authenticate')
+            ->assertNotified('This IP address is blocked');
 
         $ban = LoginIpBan::query()->where('ip_address', self::IP)->first();
         $this->assertNotNull($ban);
@@ -176,6 +183,45 @@ class LoginIpBanTest extends TestCase
             ])
             ->call('authenticate')
             ->assertNotified('This IP address is blocked');
+    }
+
+    public function test_failed_attempts_reset_after_five_minutes(): void
+    {
+        $user = $this->makeUserWithRole(User::ROLE_ADMIN, 'window-admin@example.com');
+
+        $this->failLogin($user->email, 4);
+        $this->assertSame(4, LoginIpBan::query()->where('ip_address', self::IP)->value('failed_attempts'));
+
+        $this->travel(6)->minutes();
+
+        $this->failLogin($user->email, 1);
+
+        $ban = LoginIpBan::query()->where('ip_address', self::IP)->first();
+        $this->assertNotNull($ban);
+        $this->assertSame(1, $ban->failed_attempts);
+        $this->assertFalse($ban->isBlocked());
+    }
+
+    public function test_logs_can_unblock_a_blocked_ip(): void
+    {
+        $admin = $this->makeUserWithRole(User::ROLE_ADMIN, 'logs-unblock-admin@example.com');
+        $this->failLogin($admin->email, 5);
+
+        $log = ActivityLog::query()
+            ->where('event_key', ActivityLogEvent::AuthLoginIpBanned->value)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($log);
+        $this->actingAs($admin);
+
+        Livewire::test(ListActivityLogs::class)
+            ->assertOk()
+            ->assertTableActionVisible('unblockIp', $log)
+            ->callTableAction('unblockIp', $log)
+            ->assertNotified('IP unblocked');
+
+        $this->assertFalse(app(LoginIpBanService::class)->isBanned(self::IP));
     }
 
     public function test_another_ip_can_still_sign_in_after_a_block(): void

@@ -11,7 +11,7 @@ class ListLoginIpBans extends ListRecords
 
     public function getSubheading(): ?string
     {
-        return 'An IP is blocked after 5 failed sign-in attempts. Administrators, managers, and accountants can unblock it.';
+        return 'An IP is blocked after 5 failed sign-in attempts within 5 minutes. Administrators, managers, and accountants can unblock it.';
     }
 
     protected function getHeaderActions(): array

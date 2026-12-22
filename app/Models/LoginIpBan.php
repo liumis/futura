@@ -14,6 +14,7 @@ class LoginIpBan extends Model
     protected $fillable = [
         'ip_address',
         'failed_attempts',
+        'attempt_window_started_at',
         'last_identifier',
         'last_failed_at',
         'banned_at',
@@ -28,6 +29,7 @@ class LoginIpBan extends Model
     {
         return [
             'failed_attempts' => 'integer',
+            'attempt_window_started_at' => 'datetime',
             'last_failed_at' => 'datetime',
             'banned_at' => 'datetime',
             'unblocked_at' => 'datetime',
