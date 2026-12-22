@@ -67,12 +67,10 @@ final class AnnualLeaveBalance
             'year_requirement_met' => false,
         ];
 
-        $start = $employee->contract_start_date;
-        if ($start === null) {
+        $startDate = AnnualLeaveCalculator::contractStartDate($employee);
+        if (! $startDate instanceof Carbon) {
             return $empty;
         }
-
-        $startDate = Carbon::parse($start)->startOfDay();
         $limit = $asOfDate->copy();
         if ($employee->contract_end_date !== null) {
             $end = Carbon::parse($employee->contract_end_date)->startOfDay();
@@ -198,10 +196,11 @@ final class AnnualLeaveBalance
     /**
      * Unused annual leave to compensate on the termination date.
      *
-     * Each finished leave year earns 20 working days. The unfinished year earns
-     * 20 × calendar days worked ÷ calendar days in that leave year. Confirmed
-     * annual leave on working days up to the termination date is subtracted.
-     * Public holidays inside a leave are not used days.
+     * Uses the same start date, accrual, and used days as the employee balance.
+     * Each finished leave year earns the annual norm. The unfinished year earns
+     * that norm times calendar days worked, divided by the calendar days in the
+     * leave year. Annual leave on working days up to the termination date is
+     * subtracted. Public holidays inside a leave are not used days.
      *
      * @return array{
      *     ok: bool,
@@ -222,47 +221,17 @@ final class AnnualLeaveBalance
             'unused_days' => 0.0,
         ];
 
-        $startDate = self::employmentStart($employee);
-        if (! $startDate instanceof Carbon || $asOfDate->lt($startDate)) {
+        $balance = AnnualLeaveCalculator::calculate($employee, $asOfDate);
+        if (! $balance['ok']) {
             return $empty;
-        }
-
-        $accrued = 0.0;
-        $cursor = $startDate->copy();
-        while ($cursor->lte($asOfDate)) {
-            $yearEnd = $cursor->copy()->addYear()->subDay();
-            if ($asOfDate->gte($yearEnd)) {
-                $accrued += self::DAYS_PER_LEAVE_YEAR;
-                $cursor = $yearEnd->copy()->addDay();
-
-                continue;
-            }
-
-            $yearLength = self::inclusiveDays($cursor, $yearEnd);
-            $worked = self::inclusiveDays($cursor, $asOfDate);
-            if ($yearLength > 0) {
-                $accrued += ($worked / $yearLength) * self::DAYS_PER_LEAVE_YEAR;
-            }
-            break;
-        }
-
-        $accrued = round($accrued, 2);
-        $used = 0.0;
-        foreach (self::annualLeaves($employee) as $leave) {
-            $from = Carbon::parse($leave->date_from)->startOfDay();
-            $to = Carbon::parse($leave->date_to)->startOfDay();
-            if ($to->gt($asOfDate)) {
-                $to = $asOfDate->copy();
-            }
-            $used += self::workingDays($from, $to);
         }
 
         return [
             'ok' => true,
             'as_of' => $asOfDate->toDateString(),
-            'accrued_days' => $accrued,
-            'used_days' => $used,
-            'unused_days' => round($accrued - $used, 2),
+            'accrued_days' => (float) $balance['accrued_days'],
+            'used_days' => (float) $balance['used_days'],
+            'unused_days' => (float) $balance['available_days'],
         ];
     }
 
@@ -271,30 +240,6 @@ final class AnnualLeaveBalance
         return number_format($unused, 2, '.', '').' working days ('
             .number_format($accrued, 2, '.', '').' accrued, '
             .number_format($used, 2, '.', '').' used).';
-    }
-
-    private static function employmentStart(Employee $employee): ?Carbon
-    {
-        if ($employee->contract_start_date !== null) {
-            return Carbon::parse($employee->contract_start_date)->startOfDay();
-        }
-
-        $date = $employee->employeeContracts()
-            ->where('status', '!=', 'draft')
-            ->whereNotNull('effective_date_from')
-            ->orderBy('effective_date_from')
-            ->value('effective_date_from');
-
-        return filled($date) ? Carbon::parse((string) $date)->startOfDay() : null;
-    }
-
-    private static function inclusiveDays(Carbon $from, Carbon $to): int
-    {
-        if ($to->lt($from)) {
-            return 0;
-        }
-
-        return (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1;
     }
 
     /**

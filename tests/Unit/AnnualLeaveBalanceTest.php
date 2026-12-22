@@ -2,12 +2,15 @@
 
 namespace Tests\Unit;
 
+use App\Enums\EmployeeContractStatus;
 use App\Enums\EmployeeStatus;
 use App\Enums\LeaveRequestStatus;
 use App\Models\Employee;
+use App\Models\EmployeeContract;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestType;
 use App\Services\AnnualLeaveBalance;
+use App\Services\AnnualLeaveCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -127,6 +130,43 @@ class AnnualLeaveBalanceTest extends TestCase
         $leapStart = $this->employee('Kristina', 'Arman', '2023-03-01');
         $oneDay = AnnualLeaveBalance::unusedAtTermination($leapStart, '2023-03-01');
         $this->assertEqualsWithDelta(round(20 / 366, 2), $oneDay['accrued_days'], 0.001);
+
+        $listed = AnnualLeaveCalculator::calculate($zaneta, '2026-12-15');
+        $this->assertSame($snapshot['accrued_days'], $listed['accrued_days']);
+        $this->assertSame($snapshot['used_days'], $listed['used_days']);
+        $this->assertSame($snapshot['unused_days'], $listed['available_days']);
+    }
+
+    public function test_work_start_date_wins_over_an_earlier_contract_date(): void
+    {
+        $annual = LeaveRequestType::query()->create([
+            'name' => 'Kasmetinės atostogos',
+            'timesheet_code' => 'A',
+        ]);
+        $kristina = $this->employee('Kristina', 'Arman', '2026-05-20');
+        EmployeeContract::query()->create([
+            'employee_id' => $kristina->getKey(),
+            'status' => EmployeeContractStatus::Signed,
+            'sign_date' => '2026-05-09',
+            'effective_date_from' => '2026-05-09',
+            'base_salary' => 2000,
+        ]);
+        $this->leave($kristina, $annual, '2026-08-07', '2026-08-14');
+        $this->leave($kristina, $annual, '2026-11-16', '2026-11-18');
+        $this->leave($kristina, $annual, '2026-12-21', '2026-12-31');
+
+        $listed = AnnualLeaveCalculator::calculate($kristina, '2026-12-22');
+        $termination = AnnualLeaveBalance::unusedAtTermination($kristina, '2026-12-22');
+
+        $this->assertTrue($listed['ok']);
+        $this->assertSame('2026-05-20', $listed['contract_start']);
+        $this->assertSame(217, $listed['employment_days']);
+        $this->assertEqualsWithDelta(11.89, $listed['accrued_days'], 0.001);
+        $this->assertEqualsWithDelta(11.0, $listed['used_days'], 0.001);
+        $this->assertEqualsWithDelta(0.89, $listed['available_days'], 0.001);
+        $this->assertSame($listed['accrued_days'], $termination['accrued_days']);
+        $this->assertSame($listed['used_days'], $termination['used_days']);
+        $this->assertSame($listed['available_days'], $termination['unused_days']);
     }
 
     public function test_archived_employees_keep_the_balance_without_the_yearly_reminder(): void

@@ -70,7 +70,7 @@ final class AnnualLeaveCalculator
             );
         }
 
-        $employmentDays = $contractStart->diffInDays($asOfDate) + 1;
+        $employmentDays = (int) $contractStart->diffInDays($asOfDate) + 1;
         $completedYears = self::completedYears($contractStart, $asOfDate);
         $seniorityExtra = self::seniorityExtraDays($completedYears);
         $daysPerYear = self::DAYS_PER_YEAR + $seniorityExtra;
@@ -118,6 +118,10 @@ final class AnnualLeaveCalculator
 
     public static function contractStartDate(Employee $employee): ?Carbon
     {
+        if ($employee->contract_start_date !== null) {
+            return Carbon::parse($employee->contract_start_date)->startOfDay();
+        }
+
         $date = EmployeeContract::query()
             ->where('employee_id', $employee->getKey())
             ->where('status', '!=', EmployeeContractStatus::Draft->value)
@@ -125,15 +129,7 @@ final class AnnualLeaveCalculator
             ->orderBy('effective_date_from')
             ->value('effective_date_from');
 
-        if (filled($date)) {
-            return Carbon::parse((string) $date)->startOfDay();
-        }
-
-        if ($employee->contract_start_date !== null) {
-            return Carbon::parse($employee->contract_start_date)->startOfDay();
-        }
-
-        return null;
+        return filled($date) ? Carbon::parse((string) $date)->startOfDay() : null;
     }
 
     public static function usedAnnualLeaveWorkingDays(Employee $employee, Carbon $from, Carbon $to): float
@@ -176,28 +172,36 @@ final class AnnualLeaveCalculator
     }
 
     /**
-     * Accrue day-by-day rate changes on hire anniversaries when seniority steps up.
+     * Each finished leave year earns the full annual norm for that year.
+     * The unfinished year earns the norm times calendar days worked, divided
+     * by the calendar days in that leave year. Start and as-of dates both count.
+     * Seniority can raise the norm from the anniversary that starts a leave year.
      */
-    protected static function accruedDays(Carbon $contractStart, Carbon $asOf): float
+    public static function accruedDays(Carbon $contractStart, Carbon $asOf): float
     {
         $total = 0.0;
-        $segmentStart = $contractStart->copy()->startOfDay();
+        $cursor = $contractStart->copy()->startOfDay();
+        $asOfDate = $asOf->copy()->startOfDay();
 
-        while ($segmentStart->lte($asOf)) {
-            $years = self::completedYears($contractStart, $segmentStart);
+        while ($cursor->lte($asOfDate)) {
+            $years = self::completedYears($contractStart, $cursor);
             $rate = self::DAYS_PER_YEAR + self::seniorityExtraDays($years);
-            $nextAnniversary = $contractStart->copy()->addYears($years + 1)->startOfDay();
-            $segmentEnd = $asOf->lt($nextAnniversary)
-                ? $asOf->copy()
-                : $nextAnniversary->copy()->subDay();
+            $yearEnd = $cursor->copy()->addYear()->subDay();
 
-            if ($segmentEnd->lt($segmentStart)) {
-                break;
+            if ($asOfDate->gte($yearEnd)) {
+                $total += $rate;
+                $cursor = $yearEnd->copy()->addDay();
+
+                continue;
             }
 
-            $days = $segmentStart->diffInDays($segmentEnd) + 1;
-            $total += ($days / 365) * $rate;
-            $segmentStart = $segmentEnd->copy()->addDay();
+            $yearLength = (int) $cursor->diffInDays($yearEnd) + 1;
+            $worked = (int) $cursor->diffInDays($asOfDate) + 1;
+            if ($yearLength > 0) {
+                $total += ($worked / $yearLength) * $rate;
+            }
+
+            break;
         }
 
         return round($total, 2);
