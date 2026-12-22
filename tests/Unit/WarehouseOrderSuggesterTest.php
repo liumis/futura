@@ -129,4 +129,32 @@ class WarehouseOrderSuggesterTest extends TestCase
 
         $this->assertArrayNotHasKey((string) $product->id, $result['amounts']);
     }
+
+    public function test_must_order_skips_collections_that_are_not_auto_checked(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Suggest Unchecked Collection Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'UniqueUncheckedCollection',
+            'supplier_id' => $supplier->id,
+            'auto_checked_order' => false,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '9004',
+            'color_name' => 'SkipCollection',
+            'recommended_stock' => 200,
+            'default_order' => 10,
+            'auto_checked_order' => true,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'SKIPCOLL9004-30',
+            'current_amount' => 1,
+        ]);
+
+        $result = WarehouseOrderSuggester::mustOrderForSupplier((int) $supplier->id);
+
+        $this->assertArrayNotHasKey((string) $product->id, $result['amounts']);
+    }
 }

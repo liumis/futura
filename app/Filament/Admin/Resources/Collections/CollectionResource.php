@@ -17,7 +17,9 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
@@ -93,6 +95,11 @@ class CollectionResource extends Resource
                     ->rows(3)
                     ->columnSpanFull()
                     ->helperText('Included in warehouse / fulfillment emails when this collection is ordered.'),
+
+                Forms\Components\Toggle::make('auto_checked_order')
+                    ->label('Auto checked order')
+                    ->default(true)
+                    ->helperText('Auto order includes colors from this collection only when this is on.'),
 
                 Section::make('Product documents')
                     ->description('Files about this collection. Stored on SharePoint in collections/{id}-{name}.')
@@ -206,6 +213,11 @@ class CollectionResource extends Resource
                     'warehouse_note',
                 ),
 
+                Tables\Columns\ToggleColumn::make('auto_checked_order')
+                    ->label('Auto checked order')
+                    ->sortable()
+                    ->tooltip('Auto order includes colors from this collection only when this is on.'),
+
                 Tables\Columns\TextColumn::make('sharepoint_files')
                     ->label('Documents')
                     ->getStateUsing(fn (Collection $record): string => $record->hasSharepointFiles()
@@ -230,7 +242,15 @@ class CollectionResource extends Resource
                     ->relationship('warehouse', 'name')
                     ->searchable()
                     ->preload(),
+
+                TernaryFilter::make('auto_checked_order')
+                    ->label('Auto checked order')
+                    ->placeholder('All')
+                    ->trueLabel('Checked')
+                    ->falseLabel('Unchecked'),
             ])
+            ->filtersLayout(FiltersLayout::AboveContent)
+            ->deferFilters(false)
             ->recordActions([
                 EditAction::make(),
             ])

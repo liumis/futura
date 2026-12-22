@@ -35,6 +35,8 @@ class CollectionListDoubleClickCellEditTest extends TestCase
         $this->assertStringContainsString('data-ss-cell-field="cost"', $html);
         $this->assertStringContainsString('data-ss-cell-field="country_of_origin"', $html);
         $this->assertStringContainsString('data-ss-cell-field="warehouse_note"', $html);
+        $this->assertStringContainsString('Auto checked order', $html);
+        $this->assertTrue((bool) $collection->fresh()?->auto_checked_order);
         $this->assertStringContainsString('data-ss-record-key="'.$collection->id.'"', $html);
         $this->assertStringNotContainsString('fi-ta-text-input', $html);
     }
@@ -81,6 +83,11 @@ class CollectionListDoubleClickCellEditTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('Keep rolls upright', $collection->fresh()?->warehouse_note);
+
+        Livewire::test(ListCollections::class)
+            ->call('updateTableColumnState', 'auto_checked_order', (string) $collection->id, false)
+            ->assertHasNoErrors();
+        $this->assertFalse((bool) $collection->fresh()?->auto_checked_order);
     }
 
     private function actingAsAdmin(): User

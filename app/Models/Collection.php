@@ -32,6 +32,7 @@ class Collection extends Model
         'markup_percent',
         'country_of_origin',
         'warehouse_note',
+        'auto_checked_order',
         'sharepoint_files',
     ];
 
@@ -47,6 +48,7 @@ class Collection extends Model
             'agent_fee' => 'decimal:4',
             'other_cost' => 'decimal:4',
             'markup_percent' => 'decimal:2',
+            'auto_checked_order' => 'boolean',
             'sharepoint_files' => 'array',
         ];
     }

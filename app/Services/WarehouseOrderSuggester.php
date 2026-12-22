@@ -107,6 +107,10 @@ class WarehouseOrderSuggester
                 continue;
             }
 
+            if ($color->collection instanceof CollectionModel && ! $color->collection->auto_checked_order) {
+                continue;
+            }
+
             if (ColorReorderPolicy::isNoMark($color)) {
                 continue;
             }
