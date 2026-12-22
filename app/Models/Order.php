@@ -71,6 +71,11 @@ class Order extends Model
         return (bool) $this->customer_courier;
     }
 
+    public function hasCourierLabel(): bool
+    {
+        return trim((string) ($this->attachment ?? '')) !== '';
+    }
+
     public function courierLabelDisk(): string
     {
         return (string) config('filesystems.default', 'local');

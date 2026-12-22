@@ -135,7 +135,7 @@ class OrderResource extends Resource
 
                 Forms\Components\Checkbox::make('customer_courier')
                     ->label('I will collect with my own courier and send the label')
-                    ->helperText('The shipping label is attached to the fulfillment email sent to DSV.')
+                    ->helperText('The shipping label can be uploaded now or later. DSV is emailed only after the label is on the order.')
                     ->live()
                     ->default(false)
                     ->visible(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record))
@@ -155,10 +155,9 @@ class OrderResource extends Resource
                     ->downloadable()
                     ->openable()
                     ->storeFileNamesIn('attachment_name')
-                    ->required(fn (Get $get): bool => (bool) $get('customer_courier'))
                     ->visible(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record) && (bool) $get('customer_courier'))
                     ->dehydrated(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record) && (bool) $get('customer_courier'))
-                    ->helperText(UploadLimits::withExistingNote('Upload the courier shipping label (PDF, JPG, or PNG).'))
+                    ->helperText(UploadLimits::withExistingNote('Optional now. Upload the courier shipping label (PDF, JPG, or PNG) when you have it. Draft and pending orders can still be edited to add the label.'))
                     ->columnSpanFull(),
 
                 Forms\Components\Hidden::make('attachment_name'),

@@ -52,7 +52,9 @@ class FulfillmentOrderMailer
             return $body;
         }
 
-        $note = 'Customer courier: the customer will collect with their own courier. The shipping label is attached.';
+        $note = $order->hasCourierLabel()
+            ? 'Customer courier: the customer will collect with their own courier. The shipping label is attached.'
+            : 'Customer courier: the customer will collect with their own courier. The shipping label is not uploaded yet.';
 
         if (str_contains($body, $note)) {
             return $body;

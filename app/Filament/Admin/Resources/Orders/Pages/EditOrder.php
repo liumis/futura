@@ -695,6 +695,13 @@ class EditOrder extends EditRecord
 
         $previewOrder = $order->replicate();
         $previewOrder->customer_courier = (bool) ($data['customer_courier'] ?? $order->customer_courier);
+        if (array_key_exists('attachment', $data)) {
+            $attachmentPath = Order::normalizeAttachmentPath($data['attachment']);
+            if ($attachmentPath === null && is_array($data['attachment']) && $data['attachment'] !== []) {
+                $attachmentPath = 'pending-upload';
+            }
+            $previewOrder->attachment = $attachmentPath;
+        }
 
         return FulfillmentOrderMailer::withCustomerCourierNote($body, $previewOrder);
     }

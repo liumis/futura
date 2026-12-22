@@ -6,6 +6,7 @@ use App\Enums\SystemEmailType;
 use App\Filament\Admin\Resources\Orders\Pages\CreateOrder as AdminCreateOrder;
 use App\Filament\Admin\Resources\Orders\Pages\EditOrder as AdminEditOrder;
 use App\Filament\Customer\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Customer\Resources\Orders\Pages\EditOrder as CustomerEditOrder;
 use App\Models\Order;
 use App\Models\ShippingSetting;
 use App\Models\SystemSetting;
@@ -74,8 +75,68 @@ class CustomerCourierOrderTest extends TestCase
         $this->assertNotNull($order->warehouse_email_sent_at);
     }
 
-    public function test_customer_courier_requires_the_label_attachment(): void
+    public function test_customer_can_submit_own_courier_order_before_the_label_arrives(): void
     {
+        Storage::fake((string) config('filesystems.default', 'local'));
+
+        $customer = $this->customer();
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->fillForm([
+                'customer_courier' => true,
+            ])
+            ->assertFormFieldIsVisible('attachment')
+            ->assertSee('Optional now. Upload the courier shipping label')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $order = Order::query()->first();
+        $this->assertNotNull($order);
+        $this->assertTrue($order->customer_courier);
+        $this->assertNull($order->attachment);
+        $this->assertStringContainsString('shipping label is not uploaded yet', FulfillmentOrderMailer::preview($order));
+    }
+
+    public function test_customer_can_upload_the_courier_label_after_submitting_the_order(): void
+    {
+        Storage::fake((string) config('filesystems.default', 'local'));
+
+        $customer = $this->customer();
+        $label = UploadedFile::fake()->create('later-label.pdf', 80, 'application/pdf');
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->fillForm([
+                'customer_courier' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $order = Order::query()->first();
+        $this->assertNotNull($order);
+        $this->assertNull($order->attachment);
+
+        Livewire::actingAs($customer)
+            ->test(CustomerEditOrder::class, ['record' => $order->getKey()])
+            ->fillForm([
+                'customer_courier' => true,
+                'attachment' => $label,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $order->refresh();
+        $this->assertNotNull($order->attachment);
+        $this->assertSame('later-label.pdf', $order->attachment_name);
+        Storage::disk($order->courierLabelDisk())->assertExists((string) $order->attachment);
+    }
+
+    public function test_dsv_email_is_blocked_until_the_courier_label_is_uploaded(): void
+    {
+        Storage::fake((string) config('filesystems.default', 'local'));
+        Mail::fake();
+
         $customer = $this->customer();
 
         Livewire::actingAs($customer)
@@ -84,9 +145,27 @@ class CustomerCourierOrderTest extends TestCase
                 'customer_courier' => true,
             ])
             ->call('create')
-            ->assertHasFormErrors(['attachment']);
+            ->assertHasNoFormErrors();
 
-        $this->assertSame(0, Order::query()->count());
+        $order = Order::query()->first();
+        $this->assertNotNull($order);
+
+        $this->prepareWarehouseMail();
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(AdminEditOrder::class, ['record' => $order->getKey()])
+            ->callAction('emailToWarehouse', data: [
+                'to_emails' => 'warehouse@example.com',
+                'cc_emails' => '',
+                'email_subject' => 'Order '.$order->id,
+                'email_body' => 'Please prepare order '.$order->id,
+            ])
+            ->assertSet('warehouseEmailResult.ok', false);
+
+        $order->refresh();
+        $this->assertNull($order->warehouse_email_sent_at);
+        Mail::assertNothingSent();
     }
 
     public function test_no_shipping_customer_does_not_see_own_courier_option(): void

@@ -300,11 +300,19 @@ class CreateOrder extends CreateRecord
             $notes,
         );
 
-        if ((bool) ($data['customer_courier'] ?? false)) {
-            $body = trim($body)."\n\nCustomer courier: the customer will collect with their own courier. The shipping label is attached.";
+        $attachment = $data['attachment'] ?? null;
+        $attachmentPath = Order::normalizeAttachmentPath($attachment);
+        if ($attachmentPath === null && is_array($attachment) && $attachment !== []) {
+            $attachmentPath = 'pending-upload';
         }
 
-        return $body;
+        $previewOrder = new Order([
+            'customer_courier' => (bool) ($data['customer_courier'] ?? false),
+            'attachment' => $attachmentPath,
+            'attachment_name' => is_string($data['attachment_name'] ?? null) ? $data['attachment_name'] : null,
+        ]);
+
+        return FulfillmentOrderMailer::withCustomerCourierNote($body, $previewOrder);
     }
 
     protected function isApprovedStatus(): bool
