@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Enums\ActivityLogEvent;
 use App\Models\ActivityLog;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class ActivityLogger
@@ -229,21 +231,90 @@ class ActivityLogger
         $request ??= request();
 
         $identifier = (string) ($credentials['email'] ?? $credentials['name'] ?? $credentials['login'] ?? 'unknown');
+        $panel = self::failedLoginPanel($request);
+        $account = $user instanceof User
+            ? $user
+            : User::withTrashed()->where('email', $identifier)->first();
+        $reason = self::failedLoginReason($account, $credentials, $panel);
 
         ActivityLog::query()->create([
-            'user_id' => $user?->getKey(),
+            'user_id' => $account?->getKey() ?? $user?->getKey(),
             'event_key' => ActivityLogEvent::AuthLoginFailed->value,
-            'subject_type' => $user?->getMorphClass(),
-            'subject_id' => $user?->getKey(),
-            'description' => 'Failed login attempt: '.$identifier,
+            'subject_type' => ($account ?? $user)?->getMorphClass(),
+            'subject_id' => ($account ?? $user)?->getKey(),
+            'description' => 'Failed '.$panel.' login: '.$identifier.' ('.$reason.')',
             'properties' => [
                 'identifier' => $identifier,
+                'panel' => $panel,
+                'reason' => $reason,
             ],
             'ip_address' => $request?->ip(),
             'user_agent' => filled($request?->userAgent())
                 ? substr((string) $request->userAgent(), 0, 1000)
                 : null,
         ]);
+    }
+
+    private static function failedLoginPanel(?Request $request): string
+    {
+        $panelId = Filament::getCurrentPanel()?->getId();
+        if ($panelId === 'customer') {
+            return 'customer';
+        }
+        if ($panelId === 'admin') {
+            return 'internal';
+        }
+
+        $host = strtolower((string) $request?->getHost());
+        if (str_starts_with($host, 'customers.')) {
+            return 'customer';
+        }
+
+        $path = trim((string) $request?->path(), '/');
+        if ($path === 'customer' || str_starts_with($path, 'customer/')) {
+            return 'customer';
+        }
+
+        return 'internal';
+    }
+
+    /**
+     * @param  array<string, mixed>  $credentials
+     */
+    private static function failedLoginReason(?User $user, array $credentials, string $panel): string
+    {
+        if (! $user instanceof User) {
+            return 'email not found';
+        }
+
+        if ($user->trashed()) {
+            return 'account deleted';
+        }
+
+        $password = (string) ($credentials['password'] ?? '');
+        if ($password === '' || ! Hash::check($password, (string) $user->getAuthPassword())) {
+            return 'wrong password';
+        }
+
+        if (! $user->isActive()) {
+            return 'account inactive';
+        }
+
+        $panelId = $panel === 'customer' ? 'customer' : 'admin';
+        $filamentPanel = Filament::getPanel($panelId);
+        if (! $user->canAccessPanel($filamentPanel)) {
+            if ($panel === 'internal' && $user->hasRole(User::ROLE_CUSTOMER)) {
+                return 'customer account cannot open internal';
+            }
+
+            if ($panel === 'customer') {
+                return 'account cannot open customer login';
+            }
+
+            return 'account cannot open internal';
+        }
+
+        return 'login rejected';
     }
 
     /**
