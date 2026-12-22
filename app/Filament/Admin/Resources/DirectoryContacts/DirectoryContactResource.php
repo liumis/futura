@@ -178,6 +178,7 @@ class DirectoryContactResource extends Resource
                                 Forms\Components\DateTimePicker::make('commented_at')
                                     ->label('Date')
                                     ->required()
+                                    ->timezone((string) config('app.timezone'))
                                     ->default(fn (): string => now()->format('Y-m-d H:i:s'))
                                     ->seconds(false)
                                     ->native(false),

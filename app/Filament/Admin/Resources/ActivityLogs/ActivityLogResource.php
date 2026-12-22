@@ -14,6 +14,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use UnitEnum;
 
 class ActivityLogResource extends Resource
@@ -137,13 +138,14 @@ class ActivityLogResource extends Resource
                         }
 
                         $column = $query->getModel()->qualifyColumn('created_at');
+                        $timezone = (string) config('app.display_timezone');
 
                         if (filled($from)) {
-                            $query->whereDate($column, '>=', $from);
+                            $query->where($column, '>=', Carbon::parse((string) $from, $timezone)->startOfDay()->utc());
                         }
 
                         if (filled($until)) {
-                            $query->whereDate($column, '<=', $until);
+                            $query->where($column, '<=', Carbon::parse((string) $until, $timezone)->endOfDay()->utc());
                         }
                     }),
 

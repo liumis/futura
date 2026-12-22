@@ -259,9 +259,11 @@ class TaskResource extends Resource
                     ->disabled(fn (callable $get): bool => ! ((bool) $get('can_edit'))),
                 Forms\Components\DateTimePicker::make('start_date')
                     ->label('Start date')
+                    ->timezone((string) config('app.timezone'))
                     ->disabled(fn (callable $get): bool => ! ((bool) $get('can_edit'))),
                 Forms\Components\DateTimePicker::make('deadline')
                     ->label('Deadline')
+                    ->timezone((string) config('app.timezone'))
                     ->disabled(fn (callable $get): bool => ! ((bool) $get('can_edit'))),
                 Textarea::make('description')
                     ->label('Description')
@@ -370,6 +372,7 @@ class TaskResource extends Resource
 
                 Forms\Components\DateTimePicker::make('deadline')
                     ->required()
+                    ->timezone((string) config('app.timezone'))
                     ->default(fn (): string => now()->addDay()->setTime(18, 0)->format('Y-m-d H:i:s'))
                     ->live()
                     ->afterStateUpdated(function ($state, Set $set): void {
@@ -382,6 +385,7 @@ class TaskResource extends Resource
 
                 Forms\Components\DateTimePicker::make('start_date')
                     ->label('Start date')
+                    ->timezone((string) config('app.timezone'))
                     ->default(fn (): string => now()->addDay()->setTime(17, 0)->format('Y-m-d H:i:s')),
 
                 Toggle::make('all_day')
@@ -765,6 +769,7 @@ class TaskResource extends Resource
                 Tables\Columns\TextColumn::make('deadline')
                     ->label('Deadline')
                     ->dateTime()
+                    ->timezone((string) config('app.timezone'))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('user.name')

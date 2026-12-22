@@ -141,7 +141,7 @@ class DocumentRegistryStatusTest extends TestCase
         $this->assertTrue($document->isLocked());
         $this->assertSame([$approver->getKey()], $document->approvingPersonIds());
         $this->assertSame('Rasa Kazlauskienė', $document->approving_persons);
-        $this->assertSame('2026-12-18 09:30', $document->status_changed_at?->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-18 07:30', $document->status_changed_at?->timezone('UTC')->format('Y-m-d H:i'));
     }
 
     public function test_edit_form_opens_approving_persons_popup_after_paper_signed(): void

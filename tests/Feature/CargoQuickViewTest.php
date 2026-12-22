@@ -102,6 +102,7 @@ class CargoQuickViewTest extends TestCase
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($admin);
+        CargoResource::setCostContext(null);
 
         $supplier = Supplier::query()->create(['name' => 'Forecast Supplier']);
         $collection = Collection::factory()->create([

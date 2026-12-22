@@ -79,6 +79,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Display Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Timestamps stay stored in UTC. Filament screens show them in Lithuanian
+    | time, including daylight saving.
+    |
+    */
+
+    'display_timezone' => 'Europe/Vilnius',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

@@ -88,6 +88,7 @@ use App\Observers\UserObserver;
 use App\Services\ActivityLogger;
 use App\Services\Calendar\CalendarSyncService;
 use App\Services\Calendar\MicrosoftCalendarProvider;
+use App\Services\Impersonation;
 use App\Services\LoginIpBanService;
 use App\Services\SystemMail;
 use App\Support\DateFormats;
@@ -99,6 +100,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Pages\BasePage;
 use Filament\Schemas\Schema;
+use Filament\Support\Facades\FilamentTimezone;
 use Filament\Tables\Table as FilamentTable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -131,6 +133,8 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        FilamentTimezone::set((string) config('app.display_timezone'));
 
         // Keep Save / Cancel visible while scrolling long edit forms.
         BasePage::stickyFormActions();
@@ -259,6 +263,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, function (Login $event): void {
             ActivityLogger::logLogin($event->user);
             app(LoginIpBanService::class)->recordSuccessfulLogin(request()->ip());
+
+            if ($event->user instanceof User && ! Impersonation::isAccountSwitch()) {
+                $event->user->recordLogin();
+            }
         });
 
         Event::listen(Failed::class, function (Failed $event): void {

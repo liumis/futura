@@ -27,7 +27,7 @@ class ConfirmationTooltipTest extends TestCase
         ]);
 
         $this->assertSame(
-            'Confirmed 2026-12-15 09:30 by Deividas Arman',
+            'Confirmed 2026-12-15 11:30 by Deividas Arman',
             ConfirmationTooltip::text($user, '2026-12-15 09:30:00'),
         );
         $this->assertNull(ConfirmationTooltip::text(null, null));
@@ -66,6 +66,6 @@ class ConfirmationTooltipTest extends TestCase
 
         Livewire::test(ListLeaveRequests::class)
             ->assertOk()
-            ->assertSee('Confirmed 2026-08-01 11:05 by Liudas');
+            ->assertSee('Confirmed 2026-08-01 14:05 by Liudas');
     }
 }

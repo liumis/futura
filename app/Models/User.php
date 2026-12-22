@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 use UnitEnum;
@@ -53,6 +54,35 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             self::ROLE_MANAGER,
             self::ROLE_ACCOUNTANT,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if ($user->isDirty('password') && filled($user->getAttributes()['password'] ?? null)) {
+                $user->password_changed_at = now();
+            }
+        });
+    }
+
+    public function recordLogin(): void
+    {
+        $this->forceFill(['last_login_at' => now()])->saveQuietly();
+    }
+
+    public function displayDateTime(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+
+        if (! $value instanceof \DateTimeInterface && ! is_string($value)) {
+            return '—';
+        }
+
+        return Carbon::parse($value)
+            ->timezone((string) config('app.display_timezone', 'Europe/Vilnius'))
+            ->format('Y-m-d H:i');
     }
 
     public function canAccessPanel(Panel $panel): bool
@@ -419,6 +449,8 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'password_changed_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'is_active' => 'boolean',
             'export' => 'boolean',
             'no_shipping' => 'boolean',

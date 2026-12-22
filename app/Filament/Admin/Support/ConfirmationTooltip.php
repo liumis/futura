@@ -14,7 +14,7 @@ final class ConfirmationTooltip
 
         $at = null;
         if ($confirmedAt !== null && $confirmedAt !== '') {
-            $at = Carbon::parse($confirmedAt)->timezone((string) config('app.timezone'))->format('Y-m-d H:i');
+            $at = Carbon::parse($confirmedAt)->timezone((string) config('app.display_timezone'))->format('Y-m-d H:i');
         }
 
         if ($at !== null && $name !== null) {

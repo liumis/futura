@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\ActivityLogEvent;
 use App\Filament\Admin\Auth\Login;
+use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Resources\LoginIpBans\LoginIpBanResource;
+use App\Filament\Customer\Auth\Login as CustomerLogin;
 use App\Filament\Admin\Resources\LoginIpBans\Pages\ListLoginIpBans;
 use App\Models\ActivityLog;
 use App\Models\LoginIpBan;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Services\LoginIpBanService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -32,6 +35,7 @@ class LoginIpBanTest extends TestCase
 
         Role::findOrCreate(User::ROLE_EMPLOYEE, 'web');
         Role::findOrCreate(User::ROLE_PROJECT_MANAGER, 'web');
+        Role::findOrCreate(User::ROLE_CUSTOMER, 'web');
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
     }
@@ -95,6 +99,7 @@ class LoginIpBanTest extends TestCase
             $this->actingAs($staff);
 
             $this->assertTrue(LoginIpBanResource::canViewAny());
+            $this->assertSame('Banned IPs', LoginIpBanResource::getNavigationLabel());
 
             Livewire::test(ListLoginIpBans::class)
                 ->assertOk()
@@ -140,6 +145,39 @@ class LoginIpBanTest extends TestCase
         }
     }
 
+    public function test_customer_and_internal_failed_logins_share_one_ip_counter(): void
+    {
+        $customer = $this->makeUserWithRole(User::ROLE_CUSTOMER, 'customer-ban@example.com');
+        $admin = $this->makeUserWithRole(User::ROLE_ADMIN, 'admin-ban@example.com');
+
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+        for ($i = 0; $i < 3; $i++) {
+            Livewire::test(CustomerLogin::class)
+                ->fillForm([
+                    'email' => $customer->email,
+                    'password' => 'wrong-password',
+                ])
+                ->call('authenticate');
+        }
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->failLogin($admin->email, 2);
+
+        $ban = LoginIpBan::query()->where('ip_address', self::IP)->first();
+        $this->assertNotNull($ban);
+        $this->assertSame(5, $ban->failed_attempts);
+        $this->assertTrue($ban->isBlocked());
+
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+        Livewire::test(CustomerLogin::class)
+            ->fillForm([
+                'email' => $customer->email,
+                'password' => 'password',
+            ])
+            ->call('authenticate')
+            ->assertNotified('This IP address is blocked');
+    }
+
     public function test_another_ip_can_still_sign_in_after_a_block(): void
     {
         $user = $this->makeUserWithRole(User::ROLE_ADMIN, 'other-ip@example.com');
@@ -175,6 +213,69 @@ class LoginIpBanTest extends TestCase
         }
 
         $this->assertGuest();
+    }
+
+    public function test_banned_ips_appears_in_the_system_side_menu(): void
+    {
+        $admin = $this->makeUserWithRole(User::ROLE_ADMIN, 'menu-admin@example.com');
+        $this->actingAs($admin);
+
+        $this->get(Dashboard::getUrl())
+            ->assertOk()
+            ->assertSee('Banned IPs')
+            ->assertSee('/blocked-ips', false);
+    }
+
+    public function test_custom_menu_keeps_banned_ips_visible_under_system(): void
+    {
+        $admin = $this->makeUserWithRole(User::ROLE_ADMIN, 'custom-menu-admin@example.com');
+
+        $groupId = DB::table('navigation_groups')->insertGetId([
+            'name' => 'Office',
+            'sort' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('navigation_items')->insert([
+            [
+                'item_key' => 'resource:App\\Filament\\Admin\\Resources\\Users\\UserResource',
+                'visible' => true,
+                'sort' => 1,
+                'custom_label' => null,
+                'group_id' => $groupId,
+                'is_landing' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'item_key' => 'resource:App\\Filament\\Admin\\Resources\\LoginIpBans\\LoginIpBanResource',
+                'visible' => false,
+                'sort' => 2,
+                'custom_label' => null,
+                'group_id' => $groupId,
+                'is_landing' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $migration = require database_path('migrations/2026_12_22_112000_pin_banned_ips_in_system_navigation.php');
+        $migration->up();
+
+        $this->actingAs($admin);
+
+        $this->get(Dashboard::getUrl())
+            ->assertOk()
+            ->assertSee('Banned IPs')
+            ->assertSee('/blocked-ips', false);
+
+        $this->assertDatabaseHas('navigation_items', [
+            'item_key' => 'resource:App\\Filament\\Admin\\Resources\\LoginIpBans\\LoginIpBanResource',
+            'visible' => true,
+            'group_id' => $groupId,
+            'custom_label' => 'Banned IPs',
+        ]);
     }
 
     private function makeUserWithRole(string $role, string $email): User

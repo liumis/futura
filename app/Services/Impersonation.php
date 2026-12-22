@@ -14,9 +14,16 @@ class Impersonation
 {
     public const SESSION_KEY = 'impersonator_id';
 
+    private static bool $accountSwitch = false;
+
     public static function isImpersonating(): bool
     {
         return self::impersonator() instanceof User;
+    }
+
+    public static function isAccountSwitch(): bool
+    {
+        return self::$accountSwitch;
     }
 
     public static function impersonatorId(): ?int
@@ -97,7 +104,7 @@ class Impersonation
         $adminId = (int) $actor->getKey();
 
         session()->put(self::SESSION_KEY, $adminId);
-        Auth::login($target);
+        self::loginForAccountSwitch($target);
         session()->regenerate();
         self::syncSessionPasswordHash();
 
@@ -146,7 +153,7 @@ class Impersonation
         );
 
         session()->forget(self::SESSION_KEY);
-        Auth::login($admin);
+        self::loginForAccountSwitch($admin);
         session()->regenerate();
         self::syncSessionPasswordHash();
 
@@ -227,6 +234,17 @@ class Impersonation
      * Livewire impersonation does not run Filament AuthenticateSession, so the
      * next panel request would see the previous user's password hash and log out.
      */
+    private static function loginForAccountSwitch(User $user): void
+    {
+        self::$accountSwitch = true;
+
+        try {
+            Auth::login($user);
+        } finally {
+            self::$accountSwitch = false;
+        }
+    }
+
     private static function syncSessionPasswordHash(): void
     {
         $user = Auth::user();

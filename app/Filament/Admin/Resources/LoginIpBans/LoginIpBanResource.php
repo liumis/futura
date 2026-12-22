@@ -24,7 +24,7 @@ class LoginIpBanResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-no-symbol';
 
-    protected static ?string $navigationLabel = 'Blocked IPs';
+    protected static ?string $navigationLabel = 'Banned IPs';
 
     protected static ?string $modelLabel = 'Blocked IP';
 

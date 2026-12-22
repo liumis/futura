@@ -100,6 +100,20 @@ class UserResource extends Resource
                         ? 'Leave blank to keep the current password.'
                         : null),
 
+                Forms\Components\Placeholder::make('password_changed_at_display')
+                    ->label('Password set')
+                    ->content(fn (?User $record): string => $record instanceof User
+                        ? $record->displayDateTime($record->password_changed_at)
+                        : '—')
+                    ->visible(fn (string $operation): bool => $operation === 'edit'),
+
+                Forms\Components\Placeholder::make('last_login_at_display')
+                    ->label('Last login')
+                    ->content(fn (?User $record): string => $record instanceof User
+                        ? $record->displayDateTime($record->last_login_at)
+                        : '—')
+                    ->visible(fn (string $operation): bool => $operation === 'edit'),
+
                 Forms\Components\Select::make('roles')
                     ->relationship(
                         'roles',
@@ -522,6 +536,20 @@ class UserResource extends Resource
                     ->sortable()
                     ->toggleable(),
             ] : []),
+
+            Tables\Columns\TextColumn::make('password_changed_at')
+                ->label('Password set')
+                ->dateTime()
+                ->placeholder('—')
+                ->sortable()
+                ->toggleable(),
+
+            Tables\Columns\TextColumn::make('last_login_at')
+                ->label('Last login')
+                ->dateTime()
+                ->placeholder('—')
+                ->sortable()
+                ->toggleable(),
 
             Tables\Columns\TextColumn::make('created_at')
                 ->dateTime()

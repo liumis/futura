@@ -427,6 +427,20 @@ final class AdminNavigation
                 ? $groups->first(fn (NavigationGroupModel $group): bool => $group->name === $defaultGroupName)
                 : null;
 
+            if ($matchedGroup === null && is_string($defaultGroupName) && $defaultGroupName !== '') {
+                foreach ($prefs as $siblingPref) {
+                    $sibling = $catalog[$siblingPref->item_key] ?? null;
+                    if (($sibling['group'] ?? null) !== $defaultGroupName || $siblingPref->group_id === null) {
+                        continue;
+                    }
+
+                    $matchedGroup = $groups->get($siblingPref->group_id);
+                    if ($matchedGroup !== null) {
+                        break;
+                    }
+                }
+            }
+
             if ($matchedGroup !== null) {
                 $bucketed['g:'.$matchedGroup->getKey()][] = self::makeItem($entry, null, $sort++);
                 $primaryKeys[] = $key;

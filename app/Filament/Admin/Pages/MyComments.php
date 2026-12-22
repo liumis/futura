@@ -94,9 +94,11 @@ class MyComments extends Page implements HasTable
                 ),
                 DateTimePicker::make('start_date')
                     ->label('Start date')
+                    ->timezone((string) config('app.timezone'))
                     ->disabled(fn (callable $get): bool => ! ((bool) $get('can_edit'))),
                 DateTimePicker::make('deadline')
                     ->label('Deadline')
+                    ->timezone((string) config('app.timezone'))
                     ->disabled(fn (callable $get): bool => ! ((bool) $get('can_edit'))),
                 Textarea::make('description')
                     ->label('Description')
