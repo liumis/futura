@@ -77,7 +77,7 @@ class LeaveRequestPaymentTimingTest extends TestCase
 
         $this->assertStringContainsString('Jonas Jonaitis', $html);
         $this->assertStringContainsString('Specialistas / Specialist', $html);
-        $this->assertStringContainsString('PRAŠYMAS', $html);
+        $this->assertStringContainsString('PRAŠYMAS / REQUEST', $html);
         $this->assertStringContainsString('DĖL KASMETINIŲ ATOSTOGŲ', $html);
         $this->assertStringContainsString('FOR ANNUAL LEAVE', $html);
         $this->assertStringContainsString('Atostoginius, prašau išmokėti kartu su gruodžio mėn. atlyginimu.', $html);
@@ -86,11 +86,17 @@ class LeaveRequestPaymentTimingTest extends TestCase
         $this->assertStringNotContainsString('Sugeneruota sistemoje', $html);
         $this->assertStringNotContainsString('Generated in system', $html);
 
-        $ltPayPos = strpos($html, 'Atostoginius, prašau išmokėti');
+        $ltBodyPos = strpos($html, 'Prašau suteikti man kasmetines atostogas');
         $enBodyPos = strpos($html, 'Please grant me annual leave');
-        $this->assertNotFalse($ltPayPos);
+        $ltPayPos = strpos($html, 'Atostoginius, prašau išmokėti');
+        $enPayPos = strpos($html, 'together with the December salary');
+        $this->assertNotFalse($ltBodyPos);
         $this->assertNotFalse($enBodyPos);
-        $this->assertLessThan($enBodyPos, $ltPayPos);
+        $this->assertNotFalse($ltPayPos);
+        $this->assertNotFalse($enPayPos);
+        $this->assertLessThan($enBodyPos, $ltBodyPos);
+        $this->assertLessThan($ltPayPos, $enBodyPos);
+        $this->assertLessThan($enPayPos, $ltPayPos);
     }
 
     public function test_leave_pay_timing_does_not_apply_to_sick_leave(): void
