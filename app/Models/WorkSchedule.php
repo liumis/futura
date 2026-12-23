@@ -42,7 +42,7 @@ class WorkSchedule extends Model
 
     public function monthLabel(): string
     {
-        return Carbon::create($this->year, $this->month, 1)->format('F Y');
+        return Carbon::create($this->year, $this->month, 1)->format('Y-m');
     }
 
     public function totalHours(): float

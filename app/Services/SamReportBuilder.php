@@ -72,7 +72,7 @@ class SamReportBuilder
     {
         $company = CompanySetting::instance();
         $payments = self::payments($year, $month);
-        $monthName = WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month] ?? (string) $month;
+        $monthName = sprintf('%04d-%02d', $year, $month);
 
         $rows = [];
         foreach ($payments as $payment) {
@@ -105,7 +105,7 @@ class SamReportBuilder
             'year' => $year,
             'month' => $month,
             'period_key' => sprintf('%04d-%02d', $year, $month),
-            'period_label' => $year.' '.$monthName,
+            'period_label' => $monthName,
             'month_name' => $monthName,
             'company_name' => trim((string) ($company->company_name ?: 'Įmonė')),
             'company_id' => trim((string) ($company->company_id ?? '')),

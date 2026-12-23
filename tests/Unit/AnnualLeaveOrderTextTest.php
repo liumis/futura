@@ -76,18 +76,18 @@ class AnnualLeaveOrderTextTest extends TestCase
         $zanetaDays = AnnualLeaveBalance::countWorkingDays(Carbon::parse('2026-12-28'), Carbon::parse('2026-12-29'));
 
         $this->assertSame('13', $text['orderNumber']);
-        $this->assertSame('2026 m. gruodžio mėn. 18 d. Nr. 13', $text['dateLineLt']);
+        $this->assertSame('2026-12-18', $text['dateLineLt']);
         $this->assertSame('Šiauliai', $text['place']);
         $this->assertSame('DĖL KASMETINIŲ ATOSTOGŲ', $text['subjectLt']);
         $this->assertCount(2, $text['paragraphsLt']);
         $this->assertStringContainsString('vadybininkei Kristinai Arman', $text['paragraphsLt'][0]);
         $this->assertStringContainsString(LeaveRequestPrasymasText::workingDaysPhraseLt($kristinaDays), $text['paragraphsLt'][0]);
-        $this->assertStringContainsString('2026 m. gruodžio mėn. 21 d.', $text['paragraphsLt'][0]);
-        $this->assertStringContainsString('Kristinos Arman 2026 m. gruodžio mėn. 18 d. prašymą', $text['paragraphsLt'][0]);
+        $this->assertStringContainsString('2026-12-21', $text['paragraphsLt'][0]);
+        $this->assertStringContainsString('Kristinos Arman 2026-12-18 prašymą', $text['paragraphsLt'][0]);
         $this->assertStringContainsString('vyr. buhalterei Žanetai Jocienei', $text['paragraphsLt'][1]);
         $this->assertStringContainsString(LeaveRequestPrasymasText::workingDaysPhraseLt($zanetaDays), $text['paragraphsLt'][1]);
-        $this->assertSame('Atostoginius išmokėti kartu su atlyginimu už gruodžio mėn.', $text['paymentLt']);
-        $this->assertStringContainsString('December salary', $text['paymentEn']);
+        $this->assertSame('Atostoginius išmokėti kartu su atlyginimu už 2026-12.', $text['paymentLt']);
+        $this->assertStringContainsString('2026-12 salary', $text['paymentEn']);
 
         $pdf = LeaveRequestOrderPdfGenerator::generate($kristinaLeave->fresh(['employee', 'document', 'orderDocument', 'leaveRequestType', 'confirmedBy']));
         $parsed = (new Parser)->parseContent($pdf)->getText();
@@ -97,8 +97,8 @@ class AnnualLeaveOrderTextTest extends TestCase
         $this->assertStringContainsString('DĖL KASMETINIŲ ATOSTOGŲ', $parsed);
         $this->assertStringNotContainsString('Company code', $parsed);
         $this->assertStringNotContainsString('Įmonės kodas', $parsed);
-        $this->assertStringContainsString('Atostoginius išmokėti kartu su atlyginimu už gruodžio mėn.', $parsed);
-        $this->assertStringContainsString("Kristina Arman's request", $parsed);
+        $this->assertStringContainsString('Atostoginius išmokėti kartu su atlyginimu už 2026-12.', $parsed);
+        $this->assertStringContainsString("Arman's request of 2026-12-18", $parsed);
         $this->assertStringContainsString('Direktorius', $parsed);
         $this->assertStringNotContainsString('Vadovaudamasis', $parsed);
         $this->assertStringNotContainsString('AT-', $parsed);

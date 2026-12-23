@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <title>Įsakymas dėl priedo / Bonus order</title>
     <style>
-        @page { margin: 48px 52px; }
+        @page { margin: 48px 52px;  margin-bottom: 22mm; }
         body {
             margin: 0;
             color: #1a1f2e;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 12px;
             line-height: 1.55;
         }
@@ -41,9 +41,11 @@
         .sig-line { border-top: 1px solid #94a3b8; padding-top: 6px; color: #334155; min-height: 24px; }
         .footer { margin-top: 48px; font-size: 10px; color: #94a3b8; }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <div class="place-date">{{ $generatedAt }}</div>
 
     <div class="title">{{ $headingLt }} / {{ $headingEn }}</div>
@@ -79,5 +81,6 @@
         </tr>
     </table>
 
+    @include('pdf.partials.branding')
 </body>
 </html>

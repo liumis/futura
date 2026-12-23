@@ -204,14 +204,14 @@ class Fr0564ReportBuilder
 
         $goodsTotal = (int) array_sum(array_column($lines, 'goods_int'));
         $servicesTotal = (int) array_sum(array_column($lines, 'services_int'));
-        $monthName = WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month] ?? (string) $month;
+        $monthName = sprintf('%04d-%02d', $year, $month);
         $extraPages = max(0, (int) ceil(count($lines) / 12) - 1);
 
         return [
             'year' => $year,
             'month' => $month,
             'period_key' => sprintf('%04d-%02d', $year, $month),
-            'period_label' => $year.' '.$monthName,
+            'period_label' => $monthName,
             'month_name' => $monthName,
             'company_name' => trim((string) ($company->company_name ?: 'Įmonė')),
             'company_id' => trim((string) ($company->company_id ?? '')),

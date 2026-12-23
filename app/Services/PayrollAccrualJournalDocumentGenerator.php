@@ -62,9 +62,8 @@ final class PayrollAccrualJournalDocumentGenerator
             $employeeSuffix = filled($employeeName) ? ' — '.$employeeName : ' — employee #'.$employeeId;
         }
         $documentName = sprintf(
-            'Darbo užmokesčio priskaitymo žiniaraštis — %s %d%s',
-            PayrollAccrualJournalPdfGenerator::MONTH_NAMES_GENITIVE_LT[$month] ?? $period->format('F'),
-            $year,
+            'Darbo užmokesčio priskaitymo žiniaraštis — %s%s',
+            $period->format('Y-m'),
             $employeeSuffix,
         );
         $fileName = sprintf(

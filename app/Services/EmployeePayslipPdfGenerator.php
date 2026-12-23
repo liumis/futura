@@ -127,17 +127,18 @@ class EmployeePayslipPdfGenerator
         $company = CompanySetting::instance();
         $employerRatePct = rtrim(rtrim(number_format($tax['employer_sodra_rate'] * 100, 2, '.', ''), '0'), '.');
 
+        $period = $paymentDate->format('Y-m');
         $periodLt = DocumentTemplate::text(
             DocumentTemplate::KEY_EMPLOYEE_PAYSLIP,
             'period_lt',
-            ['year' => $year, 'month_genitive' => $monthGenitive],
-            'Už {{year}} m. {{month_genitive}} mėn.',
+            ['period' => $period, 'year' => $year, 'month_genitive' => $monthGenitive],
+            'Už {{period}}',
         );
         $periodEn = DocumentTemplate::text(
             DocumentTemplate::KEY_EMPLOYEE_PAYSLIP,
             'period_en',
-            ['month_year_en' => $paymentDate->format('F Y')],
-            'For {{month_year_en}}',
+            ['period' => $period, 'month_year_en' => $period],
+            'For {{period}}',
         );
 
         return [

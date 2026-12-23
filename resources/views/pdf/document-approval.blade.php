@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <title>{{ $stampTitle }}</title>
     <style>
-        @page { margin: 12mm; }
+        @page { margin: 12mm;  margin-bottom: 22mm; }
         body {
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             color: #2d2d2d;
             margin: 0;
         }
@@ -34,14 +34,16 @@
             margin-top: 1px;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    
     <div class="signature-stamp">
         <div class="label">{{ $stampTitle }}</div>
         <div class="name">{{ $approverName }}</div>
         <div class="meta">{{ $timestampLabel }}</div>
         <div class="meta">{{ $purposeLabel }}</div>
     </div>
+    @include('pdf.partials.branding')
 </body>
 </html>

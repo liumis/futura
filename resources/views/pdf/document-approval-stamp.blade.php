@@ -6,7 +6,7 @@
         @page { margin: 0; }
         body {
             margin: 0;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             color: #2d2d2d;
         }
         .signature-stamp {
@@ -32,6 +32,7 @@
             margin-top: 1px;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
     <div class="signature-stamp">

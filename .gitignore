@@ -33,3 +33,5 @@ Thumbs.db
 /database/database.sqlite.*
 
 /storage/backups
+/storage/fonts/*
+!/storage/fonts/.gitignore

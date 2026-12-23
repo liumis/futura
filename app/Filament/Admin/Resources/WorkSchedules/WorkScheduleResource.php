@@ -215,7 +215,7 @@ class WorkScheduleResource extends Resource
                                                 }
 
                                                 $carbon = Carbon::parse($date);
-                                                $label = $carbon->format('l, Y-m-d');
+                                                $label = $carbon->format('Y-m-d');
                                                 $holidayName = LtHoliday::nameForDate($carbon);
 
                                                 if ($holidayName !== null) {
@@ -501,7 +501,7 @@ class WorkScheduleResource extends Resource
                     (int) $schedule->year,
                     (int) $schedule->month,
                     1,
-                )->format('F Y'),
+                )->format('Y-m'),
             ])
             ->all();
     }
@@ -513,7 +513,7 @@ class WorkScheduleResource extends Resource
     {
         return collect(range(1, 12))
             ->mapWithKeys(fn (int $month): array => [
-                $month => Carbon::create(null, $month, 1)->format('F'),
+                $month => sprintf('%02d', $month),
             ])
             ->all();
     }

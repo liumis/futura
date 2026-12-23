@@ -91,14 +91,14 @@ class ParentalLeaveOrderTextTest extends TestCase
         $text = ParentalLeaveOrderText::for($leave->fresh(['employee', 'document', 'orderDocument', 'leaveRequestType']));
 
         $this->assertSame('14', $text['orderNumber']);
-        $this->assertSame('2026 m. gruodžio mėn. 18 d. Nr. 14', $text['dateLineLt']);
+        $this->assertSame('2026-12-18', $text['dateLineLt']);
         $this->assertSame('Šiauliai', $text['place']);
         $this->assertStringContainsString('vyr. buhalterei Žanetai Jocienei', $text['bodyLt']);
         $this->assertStringContainsString('Darbo kodekso 138 straipsnį', $text['bodyLt']);
-        $this->assertStringContainsString('2026 m. gruodžio mėn. 31 d.', $text['bodyLt']);
-        $this->assertStringContainsString('Žanetos Jocienės 2026 m. gruodžio mėn. 18 d. prašymą', $text['bodyLt']);
+        $this->assertStringContainsString('2026-12-31', $text['bodyLt']);
+        $this->assertStringContainsString('Žanetos Jocienės 2026-12-18 prašymą', $text['bodyLt']);
         $this->assertStringContainsString('Article 138 of the Labour Code', $text['bodyEn']);
-        $this->assertStringContainsString('31 December 2026', $text['bodyEn']);
+        $this->assertStringContainsString('2026-12-31', $text['bodyEn']);
 
         $pdf = LeaveRequestOrderPdfGenerator::generate($leave->fresh(['employee', 'document', 'orderDocument', 'leaveRequestType', 'confirmedBy']));
         $parsed = (new Parser)->parseContent($pdf)->getText();

@@ -234,11 +234,7 @@ class PayrollAccrualJournalPdfGenerator
             'logoDataUri' => self::logoDataUri(),
             'year' => $year,
             'month' => $month,
-            'monthNameGenitive' => self::MONTH_NAMES_GENITIVE_LT[$month] ?? '',
-            'periodLabel' => PdfBilingual::pair(
-                sprintf('%d m. %s mėn.', $year, self::MONTH_NAMES_GENITIVE_LT[$month] ?? ''),
-                Carbon::create($year, $month, 1)->format('F Y')
-            ),
+            'periodLabel' => sprintf('%04d-%02d', $year, $month),
             'documentNumber' => $month.' / '.$year,
             'rows' => $rows,
             'totals' => $totalsFormatted,

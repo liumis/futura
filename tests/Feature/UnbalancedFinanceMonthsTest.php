@@ -154,7 +154,7 @@ class UnbalancedFinanceMonthsTest extends TestCase
         Livewire::test(Dashboard::class)
             ->assertOk()
             ->assertSee('Unbalanced months')
-            ->assertSee('August 2026');
+            ->assertSee('2026-08');
     }
 
     private function actingAsAdmin(): User

@@ -66,12 +66,12 @@ class LeaveRequestPaymentTimingTest extends TestCase
             'addresseeEn' => 'To the Director',
             'titleLt' => 'DĖL KASMETINIŲ ATOSTOGŲ',
             'titleEn' => 'FOR ANNUAL LEAVE',
-            'documentDate' => '2026.12.17',
-            'bodyLt' => 'Prašau suteikti man kasmetines atostogas 2 (dvi) darbo dienas, nuo 2026 m. gruodžio 28 d. iki 2026 m. gruodžio 29 d. imtinai.',
-            'bodyEn' => 'Please grant me annual leave for 2 (two) working days, from 28 December 2026 to 29 December 2026 inclusive.',
+            'documentDate' => '2026-12-17',
+            'bodyLt' => 'Prašau suteikti man kasmetines atostogas 2 (dvi) darbo dienas, nuo 2026-12-28 iki 2026-12-29 imtinai.',
+            'bodyEn' => 'Please grant me annual leave for 2 (two) working days, from 2026-12-28 to 2026-12-29 inclusive.',
             'showPayment' => true,
-            'paymentLt' => Timing::WithSalary->requestSentenceLt('gruodžio'),
-            'paymentEn' => Timing::WithSalary->requestSentenceEn('December'),
+            'paymentLt' => Timing::WithSalary->requestSentenceLt('2026-12'),
+            'paymentEn' => Timing::WithSalary->requestSentenceEn('2026-12'),
             'comment' => '',
         ])->render();
 
@@ -80,8 +80,8 @@ class LeaveRequestPaymentTimingTest extends TestCase
         $this->assertStringContainsString('PRAŠYMAS / REQUEST', $html);
         $this->assertStringContainsString('DĖL KASMETINIŲ ATOSTOGŲ', $html);
         $this->assertStringContainsString('FOR ANNUAL LEAVE', $html);
-        $this->assertStringContainsString('Atostoginius, prašau išmokėti kartu su gruodžio mėn. atlyginimu.', $html);
-        $this->assertStringContainsString('together with the December salary', $html);
+        $this->assertStringContainsString('Atostoginius, prašau išmokėti kartu su 2026-12 atlyginimu.', $html);
+        $this->assertStringContainsString('together with the 2026-12 salary', $html);
         $this->assertStringContainsString('(parašas / signature)', $html);
         $this->assertStringNotContainsString('Sugeneruota sistemoje', $html);
         $this->assertStringNotContainsString('Generated in system', $html);
@@ -89,7 +89,7 @@ class LeaveRequestPaymentTimingTest extends TestCase
         $ltBodyPos = strpos($html, 'Prašau suteikti man kasmetines atostogas');
         $enBodyPos = strpos($html, 'Please grant me annual leave');
         $ltPayPos = strpos($html, 'Atostoginius, prašau išmokėti');
-        $enPayPos = strpos($html, 'together with the December salary');
+        $enPayPos = strpos($html, 'together with the 2026-12 salary');
         $this->assertNotFalse($ltBodyPos);
         $this->assertNotFalse($enBodyPos);
         $this->assertNotFalse($ltPayPos);

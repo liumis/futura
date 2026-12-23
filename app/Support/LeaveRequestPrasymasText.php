@@ -62,10 +62,10 @@ final class LeaveRequestPrasymasText
         $dayPhraseLt = self::workingDaysPhraseLt($workingDays);
         $dayPhraseEn = self::workingDaysPhraseEn($workingDays);
 
-        $fromLt = $from !== null ? self::longDateLt($from) : '—';
-        $toLt = $to !== null ? self::longDateLt($to) : '—';
-        $fromEn = $from !== null ? self::longDateEn($from) : '—';
-        $toEn = $to !== null ? self::longDateEn($to) : '—';
+        $fromLt = $from !== null ? $from->toDateString() : '—';
+        $toLt = $to !== null ? $to->toDateString() : '—';
+        $fromEn = $fromLt;
+        $toEn = $toLt;
 
         $template = DocumentTemplate::findByKey(DocumentTemplate::KEY_LEAVE_REQUEST_PRASYMAS);
         $varsLt = [
@@ -73,14 +73,14 @@ final class LeaveRequestPrasymasText
             'from' => $fromLt,
             'to' => $toLt,
             'leave_type' => $isAnnual ? $leaveTypeLt : mb_strtoupper($leaveTypeLt),
-            'salary_month' => self::monthGenitiveLt($from ?? now()),
+            'salary_month' => ($from ?? now())->format('Y-m'),
         ];
         $varsEn = [
             'days_phrase' => $dayPhraseEn,
             'from' => $fromEn,
             'to' => $toEn,
             'leave_type' => $leaveTypeLt,
-            'salary_month' => self::monthNameEn($from ?? now()),
+            'salary_month' => ($from ?? now())->format('Y-m'),
         ];
 
         if ($isAnnual) {
@@ -131,7 +131,7 @@ final class LeaveRequestPrasymasText
         }
 
         $documentDate = ($leave->created_at instanceof Carbon ? $leave->created_at : now())
-            ->format('Y.m.d');
+            ->toDateString();
 
         return [
             'directorTitle' => $directorTitle,
@@ -173,13 +173,13 @@ final class LeaveRequestPrasymasText
                 DocumentTemplateRenderer::field(
                     $template,
                     'payment_with_salary_lt',
-                    ['salary_month' => self::monthGenitiveLt($salaryMonth)],
-                    'Atostoginius, prašau išmokėti kartu su {{salary_month}} mėn. atlyginimu.',
+                    ['salary_month' => $salaryMonth->format('Y-m')],
+                    'Atostoginius, prašau išmokėti kartu su {{salary_month}} atlyginimu.',
                 ),
                 DocumentTemplateRenderer::field(
                     $template,
                     'payment_with_salary_en',
-                    ['salary_month' => self::monthNameEn($salaryMonth)],
+                    ['salary_month' => $salaryMonth->format('Y-m')],
                     'Please pay the holiday pay together with the {{salary_month}} salary.',
                 ),
             ],
@@ -220,12 +220,12 @@ final class LeaveRequestPrasymasText
 
     public static function longDateLt(Carbon $date): string
     {
-        return $date->format('Y').' m. '.self::monthGenitiveLt($date).' '.$date->format('j').' d.';
+        return $date->toDateString();
     }
 
     public static function longDateEn(Carbon $date): string
     {
-        return $date->format('j').' '.self::monthNameEn($date).' '.$date->format('Y');
+        return $date->toDateString();
     }
 
     public static function monthGenitiveLt(Carbon $date): string

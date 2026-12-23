@@ -4,14 +4,15 @@
     <meta charset="utf-8">
     <title>Įsakymas / Order</title>
     <style>
-        @page { margin: 32mm 22mm 22mm 22mm; }
+        @page { margin: 32mm 22mm 22mm 22mm;  margin-bottom: 22mm; }
         body {
             margin: 0;
             color: #111111;
-            font-family: DejaVu Serif, DejaVu Sans, serif;
+            font-family: Jost, sans-serif;
             font-size: 12px;
             line-height: 1.45;
         }
+        .company-identity,
         .company {
             text-align: center;
             margin: 0 0 14px;
@@ -42,7 +43,6 @@
         }
         .title {
             font-weight: 700;
-            font-style: italic;
             font-size: 16px;
             letter-spacing: 0.08em;
             margin: 10px 0 0;
@@ -96,16 +96,18 @@
         body.compact .body-text-en { margin-top: 4px; }
         body.compact .signatures { margin-top: 16px; }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body class="{{ ! empty($compact) ? 'compact' : '' }}">
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
 
     <div class="heading">{{ $headingLt }} / {{ $headingEn }}</div>
     <div class="title">{{ $titleLt }} / {{ $titleEn }}</div>
     <div class="subject">{{ $subjectLt }}</div>
     <div class="subject subject-en">{{ $subjectEn }}</div>
 
-    <div class="date-line">{{ $dateLineLt }} / {{ $dateLineEn }}</div>
+    <div class="date-line">{{ $dateLineLt }} Nr. / No. {{ $orderNumber }}</div>
     <div class="place">{{ $place }}</div>
 
     @php
@@ -133,5 +135,6 @@
             <td class="name">{{ $directorName }}</td>
         </tr>
     </table>
+    @include('pdf.partials.branding')
 </body>
 </html>

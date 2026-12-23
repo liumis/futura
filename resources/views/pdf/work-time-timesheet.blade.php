@@ -13,12 +13,12 @@
     <meta charset="utf-8">
     <title>Mėnesinio darbo laiko apskaitos žiniaraštis</title>
     <style>
-        @page { margin: 6mm 6mm 6mm; size: A4 landscape; }
+        @page { margin: 6mm 6mm 6mm; size: A4 landscape;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #000000;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 8px;
             line-height: 1.2;
         }
@@ -182,39 +182,13 @@
             padding: 0 2px;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    {{-- Branded header: logo left, company info centre, period right --}}
-    <table class="branding">
-        <tr>
-            <td class="logo-cell">
-                @if (!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="logo">
-                @endif
-            </td>
-            <td class="info-cell">
-                <div class="company">{{ $companyName }}</div>
-                @if (filled($companyId))
-                    <div class="company-meta">{{ $companyId }}</div>
-                @endif
-                @if (filled($companyAddress))
-                    <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-            </td>
-            <td style="width: 40mm; text-align: right; vertical-align: bottom;">
-                <span class="period-mark">{{ $year }} m. {{ $monthName }}</span>
-            </td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-identity')
 
     <div class="title">{{ $t['title'] }}</div>
-
-    <table class="period" style="display:none">
-        <tr>
-            <td style="width: 50%;">{{ $year }} m.</td>
-            <td style="width: 50%; text-align: right;">{{ $monthName }}</td>
-        </tr>
-    </table>
+    <div class="period-mark">{{ $monthName }}</div>
 
     <table class="sheet">
         <colgroup>
@@ -334,5 +308,6 @@
             </div>
         @endif
     </div>
+    @include('pdf.partials.branding')
 </body>
 </html>

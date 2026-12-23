@@ -96,7 +96,7 @@ class Gpm313ReportTest extends TestCase
         $this->assertSame('306740042', $july['company_id']);
         $this->assertSame(2026, $july['year']);
         $this->assertSame(7, $july['month']);
-        $this->assertSame('2026 liepa', $july['period_label']);
+        $this->assertSame('2026-07', $july['period_label']);
         // July 10 advance (5000/800) + June 30 accrual paid 07-05 (4000/700)
         $this->assertSame(9000.0, $july['field5']);
         $this->assertSame(1500.0, $july['field6']);
@@ -155,8 +155,8 @@ class Gpm313ReportTest extends TestCase
             Gpm313ReportDocumentGenerator::ensureDocumentTypeExists()->getKey(),
         );
         $this->assertSame(
-            'GPM313 deklaracija — 2026 liepa',
-            Gpm313ReportDocumentGenerator::documentName(['period_label' => '2026 liepa']),
+            'GPM313 deklaracija — 2026-07',
+            Gpm313ReportDocumentGenerator::documentName(['period_label' => '2026-07']),
         );
         $this->assertSame('gpm313-2026-07.pdf', Gpm313ReportDocumentGenerator::fileName(2026, 7));
     }

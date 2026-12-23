@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>{{ $t['title'] }}</title>
     <style>
-        @page { margin: 5mm 5mm 5mm; size: A4 landscape; }
+        @page { margin: 5mm 5mm 5mm; size: A4 landscape;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #111;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 6px;
             line-height: 1.15;
         }
@@ -81,29 +81,10 @@
             width: 50%;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    <table class="branding">
-        <tr>
-            <td class="logo-cell">
-                @if (!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="logo">
-                @endif
-            </td>
-            <td class="info-cell">
-                <div class="company">{{ $companyName }}</div>
-                @if (filled($companyId))
-                    <div class="company-meta">{{ $companyId }}</div>
-                @endif
-                @if (filled($companyAddress))
-                    <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-            </td>
-            <td style="width: 24mm; text-align: right; font-size: 6px; vertical-align: bottom;">
-                {{ $periodLabel }}
-            </td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-identity')
 
     <div class="title">{{ $t['title'] }}</div>
     <div class="doc-no">{{ $t['no_short'] }} {{ $documentNumber }}</div>
@@ -217,5 +198,6 @@
             <td style="text-align: right;">{{ $t['chief_accountant'] }}<br><br>_________________________</td>
         </tr>
     </table>
+    @include('pdf.partials.branding')
 </body>
 </html>

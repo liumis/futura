@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>SAM — {{ $period_label }}</title>
     <style>
-        @page { margin: 14mm 16mm 16mm; size: A4 portrait; }
+        @page { margin: 14mm 16mm 16mm; size: A4 portrait;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #111;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 10px;
             line-height: 1.35;
         }
@@ -84,26 +84,10 @@
             padding-top: 8px;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    <table class="branding">
-        <tr>
-            <td class="logo-cell">
-                @if (!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="logo">
-                @endif
-            </td>
-            <td class="info-cell">
-                <div class="company">{{ $companyName }}</div>
-                @if (filled($companyId))
-                    <div class="company-meta">{{ $companyId }}</div>
-                @endif
-                @if (filled($companyAddress))
-                    <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-            </td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-identity')
 
     <div class="title">{{ $title }}</div>
     <div class="subtitle">{{ $subtitle }}</div>
@@ -171,5 +155,6 @@
             </td>
         </tr>
     </table>
+    @include('pdf.partials.branding')
 </body>
 </html>

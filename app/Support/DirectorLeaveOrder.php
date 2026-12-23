@@ -57,7 +57,7 @@ final class DirectorLeaveOrder
 
     public static function dateLt(Carbon $date): string
     {
-        return $date->format('Y').' m. '.LeaveRequestPrasymasText::monthGenitiveLt($date).' mėn. '.$date->format('j').' d.';
+        return $date->toDateString();
     }
 
     /**

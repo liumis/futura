@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <title>{{ $t['title'] }} {{ $orderNumber }}</title>
     <style>
-        @page { margin: 36px 40px; }
+        @page { margin: 36px 40px;  margin-bottom: 22mm; }
         body {
             margin: 0;
             color: #1a1f2e;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 11px;
             line-height: 1.45;
         }
@@ -50,9 +50,11 @@
         .section { font-weight: 700; margin: 12px 0 4px; }
         table.sign td { width: 50%; vertical-align: top; padding-top: 28px; }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <div class="right muted">{{ $t['date'] }}: {{ $orderDate }}</div>
 
     <div class="title">{{ mb_strtoupper($t['title']) }}</div>
@@ -123,5 +125,6 @@
             <td>{{ $t['date'] }}: ______________</td>
         </tr>
     </table>
+    @include('pdf.partials.branding')
 </body>
 </html>

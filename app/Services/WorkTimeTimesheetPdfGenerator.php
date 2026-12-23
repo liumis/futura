@@ -171,7 +171,7 @@ class WorkTimeTimesheetPdfGenerator
             'companyPhone' => filled($company->company_phone) ? (string) $company->company_phone : '',
             'logoDataUri' => self::logoDataUri(),
             'year' => $year,
-            'monthName' => PdfBilingual::pair(self::MONTH_NAMES_LT[$month] ?? $start->translatedFormat('F'), $start->format('F')),
+            'monthName' => $start->format('Y-m'),
             't' => self::labels(),
             'daysInMonth' => $daysInMonth,
             'days' => $days,
@@ -498,8 +498,7 @@ class WorkTimeTimesheetPdfGenerator
 
         for ($i = 0; $i < 24; $i++) {
             $key = $cursor->format('Y-m');
-            $lt = self::MONTH_NAMES_LT[(int) $cursor->month] ?? $cursor->format('F');
-            $options[$key] = $cursor->format('Y').' '.$lt;
+            $options[$key] = $key;
             $cursor->subMonth();
         }
 

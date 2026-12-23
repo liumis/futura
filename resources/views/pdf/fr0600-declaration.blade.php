@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>FR0600 — {{ $period_label }}</title>
     <style>
-        @page { margin: 10mm 12mm 12mm; size: A4 portrait; }
+        @page { margin: 10mm 12mm 12mm; size: A4 portrait;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #111;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 8.5px;
             line-height: 1.3;
         }
@@ -67,27 +67,10 @@
         .block tr.total td { font-weight: 700; background: #f8fafc; font-size: 8.5px; }
         .footer { margin-top: 10px; font-size: 7px; color: #64748b; text-align: center; }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    <table class="branding">
-        <tr>
-            <td class="logo-cell">
-                @if (!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="logo">
-                @endif
-            </td>
-            <td class="info-cell">
-                <div class="company">{{ $companyName }}</div>
-                @if (filled($companyId))
-                    <div class="company-meta">{{ $companyId }}</div>
-                @endif
-                @if (filled($companyAddress))
-                    <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-            </td>
-            <td style="width: 26mm;"></td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-identity')
 
     <table class="top">
         <tr>
@@ -174,5 +157,6 @@
         </table>
     @endforeach
 
+    @include('pdf.partials.branding')
 </body>
 </html>

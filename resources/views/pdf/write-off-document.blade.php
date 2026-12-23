@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>{{ $t['title'] }} {{ $document->document_number }}</title>
     <style>
-        @page { margin: 28px 32px 36px; }
+        @page { margin: 28px 32px 36px;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #1a1f2e;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 11px;
             line-height: 1.45;
         }
@@ -64,9 +64,11 @@
             color: #64748b;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <div class="header">
         <h1 class="title">{{ $t['title'] }}</h1>
         <div class="meta">
@@ -109,5 +111,6 @@
         </tfoot>
     </table>
 
+    @include('pdf.partials.branding')
 </body>
 </html>

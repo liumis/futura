@@ -96,8 +96,8 @@ final class AnnualLeaveOrderText
             'titleEn' => DocumentTemplateRenderer::field($template, 'annual_title_en', [], 'ORDER'),
             'subjectLt' => DocumentTemplateRenderer::field($template, 'annual_subject_lt', [], 'DĖL KASMETINIŲ ATOSTOGŲ'),
             'subjectEn' => DocumentTemplateRenderer::field($template, 'annual_subject_en', [], 'ON ANNUAL LEAVE'),
-            'dateLineLt' => DirectorLeaveOrder::dateLt($orderDate).' Nr. '.$orderNumber,
-            'dateLineEn' => LeaveRequestPrasymasText::longDateEn($orderDate).' No. '.$orderNumber,
+            'dateLineLt' => DirectorLeaveOrder::dateLt($orderDate),
+            'dateLineEn' => LeaveRequestPrasymasText::longDateEn($orderDate),
             'place' => $header['place'],
             'bodyLt' => $paragraphsLt[0] ?? '',
             'bodyEn' => $paragraphsEn[0] ?? '',
@@ -206,8 +206,7 @@ final class AnnualLeaveOrderText
                 ? $leave->payment_timing
                 : LeavePaymentTiming::WithSalary;
             $from = filled($leave->date_from) ? Carbon::parse($leave->date_from)->startOfDay() : Carbon::today();
-            $monthLt = LeaveRequestPrasymasText::monthGenitiveLt($from);
-            $monthEn = LeaveRequestPrasymasText::monthNameEn($from);
+            $month = $from->format('Y-m');
 
             if ($timing === LeavePaymentTiming::BeforeLeave) {
                 $linesLt[] = DocumentTemplateRenderer::field(
@@ -229,13 +228,13 @@ final class AnnualLeaveOrderText
             $linesLt[] = DocumentTemplateRenderer::field(
                 $template,
                 'annual_payment_with_salary_lt',
-                ['salary_month' => $monthLt],
-                'Atostoginius išmokėti kartu su atlyginimu už {{salary_month}} mėn.',
+                ['salary_month' => $month],
+                'Atostoginius išmokėti kartu su atlyginimu už {{salary_month}}.',
             );
             $linesEn[] = DocumentTemplateRenderer::field(
                 $template,
                 'annual_payment_with_salary_en',
-                ['salary_month' => $monthEn],
+                ['salary_month' => $month],
                 'Pay the holiday pay together with the {{salary_month}} salary.',
             );
         }

@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <title>{{ $t['title'] }}</title>
     <style>
-        @page { margin: 36px 40px; }
+        @page { margin: 36px 40px;  margin-bottom: 22mm; }
         body {
             margin: 0;
             color: #1a1f2e;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 11px;
             line-height: 1.5;
         }
@@ -51,9 +51,11 @@
             font-size: 10px;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <p class="title">{{ $t['title'] }}</p>
     <p class="meta">
         {{ $t['contract'] }} #{{ $contract->getKey() }}
@@ -137,5 +139,6 @@
     <p class="footer">
         {{ $t['footer'] }}
     </p>
+    @include('pdf.partials.branding')
 </body>
 </html>

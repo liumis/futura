@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <title>{{ $t['title'] }}</title>
     <style>
-        @page { margin: 48px 52px; }
+        @page { margin: 48px 52px;  margin-bottom: 22mm; }
         body {
             margin: 0;
             color: #1a1f2e;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 12px;
             line-height: 1.55;
         }
@@ -86,9 +86,11 @@
             color: #334155;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <div class="place-date">{{ $t['place'] }}, {{ $documentDate }}</div>
 
     <div class="recipient">
@@ -150,5 +152,6 @@
             </td>
         </tr>
     </table>
+    @include('pdf.partials.branding')
 </body>
 </html>

@@ -436,11 +436,7 @@ class AbsenceCalendar extends Page
 
         $this->timesheetPreviewRelativePath = $relativePath;
         $this->timesheetPreviewFilename = $filename;
-        $this->timesheetPreviewPeriodLabel = sprintf(
-            '%d m. %s',
-            $year,
-            WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month],
-        );
+        $this->timesheetPreviewPeriodLabel = sprintf('%04d-%02d', $year, $month);
         $this->timesheetPreviewEmployeeCount = count($employeeIds);
         $this->timesheetPreviewParams = ['year' => $year, 'month' => $month, 'employee_ids' => $employeeIds];
 
@@ -726,7 +722,7 @@ class AbsenceCalendar extends Page
                 $date = (string) ($arguments['date'] ?? '');
 
                 return filled($date)
-                    ? 'Edit hours — '.Carbon::parse($date)->format('l, Y-m-d')
+                    ? 'Edit hours — '.Carbon::parse($date)->format('Y-m-d')
                     : 'Edit hours';
             })
             ->modalDescription('Update planned and actual hours for this day.')
@@ -871,7 +867,7 @@ class AbsenceCalendar extends Page
                 $date = (string) ($arguments['date'] ?? '');
 
                 return filled($date)
-                    ? 'Add request — '.Carbon::parse($date)->format('l, Y-m-d')
+                    ? 'Add request — '.Carbon::parse($date)->format('Y-m-d')
                     : 'Add request';
             })
             ->modalDescription('Create a leave, business trip, or overtime request for this day.')

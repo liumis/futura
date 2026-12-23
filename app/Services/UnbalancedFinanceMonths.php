@@ -158,7 +158,7 @@ final class UnbalancedFinanceMonths
     public static function monthTitle(string $monthKey): string
     {
         try {
-            return Carbon::createFromFormat('Y-m', $monthKey)->format('F Y');
+            return Carbon::createFromFormat('Y-m', $monthKey)->format('Y-m');
         } catch (\Throwable) {
             return $monthKey;
         }

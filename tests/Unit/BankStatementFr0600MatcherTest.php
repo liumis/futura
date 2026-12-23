@@ -50,7 +50,7 @@ class BankStatementFr0600MatcherTest extends TestCase
         $type = Fr0600ReportDocumentGenerator::ensureDocumentTypeExists();
         $document = Document::query()->create([
             'document_date' => '2026-07-31',
-            'name' => 'FR0600 deklaracija — 2026 liepa',
+            'name' => 'FR0600 deklaracija — 2026-07',
             'document_type_id' => $type->getKey(),
             'file_path' => 'docs/fr0600-2026-07.pdf',
             'flag_approved' => true,

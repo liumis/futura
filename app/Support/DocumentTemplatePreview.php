@@ -19,7 +19,7 @@ final class DocumentTemplatePreview
             'from' => '2026-12-21',
             'to' => '2026-12-31',
             'leave_type' => 'Kasmetinės atostogos',
-            'salary_month' => 'gruodžio',
+            'salary_month' => '2026-12',
             'employee' => 'Žaneta Jocienė',
             'position' => 'vyr. buhalterė',
             'position_suffix' => ' (vyr. buhalterė)',
@@ -27,8 +27,8 @@ final class DocumentTemplatePreview
             'company_name' => 'Futura Textiles Europe, UAB',
             'invoice_reference' => 'SF-2026-001',
             'payment_code' => '298',
-            'period_label' => '2026 m. gruodžio mėn.',
-            'period_en' => 'December 2026',
+            'period_label' => '2026-12',
+            'period_en' => '2026-12',
             'payment_date' => '2026-12-18',
         ];
     }

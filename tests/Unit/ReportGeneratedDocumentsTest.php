@@ -22,7 +22,7 @@ class ReportGeneratedDocumentsTest extends TestCase
 
         $july = Document::query()->create([
             'document_date' => '2026-07-31',
-            'name' => 'FR0600 deklaracija — 2026 liepa',
+            'name' => 'FR0600 deklaracija — 2026-07',
             'document_type_id' => $type->getKey(),
             'user_uploaded_id' => $user->getKey(),
             'flag_approved' => true,
@@ -30,7 +30,7 @@ class ReportGeneratedDocumentsTest extends TestCase
 
         $august = Document::query()->create([
             'document_date' => '2026-08-31',
-            'name' => 'FR0600 deklaracija — 2026 rugpjūtis',
+            'name' => 'FR0600 deklaracija — 2026-08',
             'document_type_id' => $type->getKey(),
             'user_uploaded_id' => $user->getKey(),
             'flag_approved' => true,

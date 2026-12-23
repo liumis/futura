@@ -192,7 +192,7 @@ class WorkScheduleAutoFiller
             $months->push([
                 'year' => (int) $cursor->year,
                 'month' => (int) $cursor->month,
-                'label' => $cursor->format('F Y'),
+                'label' => $cursor->format('Y-m'),
             ]);
         }
 

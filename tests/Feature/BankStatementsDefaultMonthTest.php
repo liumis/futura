@@ -50,7 +50,7 @@ class BankStatementsDefaultMonthTest extends TestCase
         $page = Livewire::test(BankStatements::class)
             ->assertOk()
             ->assertSet('filters.month', 'last')
-            ->assertSee('September 2026')
+            ->assertSee('2026-09')
             ->assertSee('12.34');
 
         $this->assertSame('2026-09', $page->instance()->defaultMonthKey());
@@ -188,7 +188,7 @@ class BankStatementsDefaultMonthTest extends TestCase
         $page = Livewire::test(BankStatements::class)
             ->set('filters.month', 'this')
             ->assertOk()
-            ->assertSee('December 2026')
+            ->assertSee('2026-12')
             ->assertSee('seb-december.xml')
             ->assertSee('swedbank-december.xml')
             ->assertSee('https://contoso.sharepoint.com/sites/docs/seb-december.xml', false)

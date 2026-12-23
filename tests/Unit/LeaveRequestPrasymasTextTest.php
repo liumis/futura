@@ -50,19 +50,19 @@ class LeaveRequestPrasymasTextTest extends TestCase
         $this->assertSame('Deividas Arman', $text['directorName']);
         $this->assertSame('DĖL KASMETINIŲ ATOSTOGŲ', $text['titleLt']);
         $this->assertSame('FOR ANNUAL LEAVE', $text['titleEn']);
-        $this->assertSame('2026.11.13', $text['documentDate']);
+        $this->assertSame('2026-11-13', $text['documentDate']);
         $this->assertSame(3, $text['workingDays']);
         $this->assertStringContainsString('3 (tris) darbo dienas', $text['bodyLt']);
-        $this->assertStringContainsString('2026 m. lapkričio 16 d.', $text['bodyLt']);
-        $this->assertStringContainsString('2026 m. lapkričio 18 d. imtinai', $text['bodyLt']);
+        $this->assertStringContainsString('2026-11-16', $text['bodyLt']);
+        $this->assertStringContainsString('2026-11-18', $text['bodyLt']);
         $this->assertStringContainsString('3 (three) working days', $text['bodyEn']);
-        $this->assertStringContainsString('16 November 2026', $text['bodyEn']);
+        $this->assertStringContainsString('2026-11-16', $text['bodyEn']);
         $this->assertSame(
-            'Atostoginius, prašau išmokėti kartu su lapkričio mėn. atlyginimu.',
+            'Atostoginius, prašau išmokėti kartu su 2026-11 atlyginimu.',
             $text['paymentLt'],
         );
         $this->assertSame(
-            'Please pay the holiday pay together with the November salary.',
+            'Please pay the holiday pay together with the 2026-11 salary.',
             $text['paymentEn'],
         );
     }

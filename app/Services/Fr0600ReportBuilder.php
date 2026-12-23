@@ -73,7 +73,7 @@ class Fr0600ReportBuilder
             2,
         );
 
-        $monthName = WorkTimeTimesheetPdfGenerator::MONTH_NAMES_LT[$month] ?? (string) $month;
+        $monthName = sprintf('%04d-%02d', $year, $month);
         $labels = [];
         foreach ($fields as $key => $amount) {
             $labels[$key] = Gpm313ReportBuilder::formatLt($amount);
@@ -83,7 +83,7 @@ class Fr0600ReportBuilder
             'year' => $year,
             'month' => $month,
             'period_key' => sprintf('%04d-%02d', $year, $month),
-            'period_label' => $year.' '.$monthName,
+            'period_label' => $monthName,
             'month_name' => $monthName,
             'company_name' => trim((string) ($company->company_name ?: 'Įmonė')),
             'company_id' => trim((string) ($company->company_id ?? '')),

@@ -63,7 +63,7 @@ class Fr0564ReportTest extends TestCase
         $this->assertSame('UAB FUTURA TEXTILES EUROPE', $report['company_name']);
         $this->assertSame('306740042', $report['company_id']);
         $this->assertSame('LT100017651210', $report['company_vat']);
-        $this->assertSame('2026 liepa', $report['period_label']);
+        $this->assertSame('2026-07', $report['period_label']);
         $this->assertSame(3, $report['invoice_count']);
         $this->assertSame(2, $report['line_count']);
         $this->assertSame(2275 + 10738, $report['field15']);
@@ -132,8 +132,8 @@ class Fr0564ReportTest extends TestCase
         $this->assertSame('FR0564 deklaracija', $type->name);
         $this->assertTrue((bool) $type->group_by_year);
         $this->assertSame(
-            'FR0564 deklaracija — 2026 liepa',
-            Fr0564ReportDocumentGenerator::documentName(['period_label' => '2026 liepa']),
+            'FR0564 deklaracija — 2026-07',
+            Fr0564ReportDocumentGenerator::documentName(['period_label' => '2026-07']),
         );
         $this->assertSame('fr0564-2026-07.pdf', Fr0564ReportDocumentGenerator::fileName(2026, 7));
     }

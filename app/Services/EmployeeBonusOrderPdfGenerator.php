@@ -29,14 +29,12 @@ class EmployeeBonusOrderPdfGenerator
         $employee = $payment->employee instanceof Employee ? $payment->employee : null;
         $company = CompanySetting::instance();
         $paymentDate = Carbon::parse((string) $payment->payment_date)->startOfDay();
-        $monthGenitive = PayrollAccrualJournalPdfGenerator::MONTH_NAMES_GENITIVE_LT[(int) $paymentDate->month]
-            ?? $paymentDate->format('F');
 
         $bonus = round((float) ($payment->bonus_payment ?? 0), 2);
         $employeeName = $employee?->fullName() ?: '—';
         $employeePosition = $employee?->positionLabel();
-        $periodLt = sprintf('%d m. %s mėn.', $paymentDate->year, $monthGenitive);
-        $periodEn = $paymentDate->format('F Y');
+        $periodLt = $paymentDate->format('Y-m');
+        $periodEn = $periodLt;
         $bonusAmount = Money::format($bonus);
         $paymentDateStr = $paymentDate->toDateString();
 

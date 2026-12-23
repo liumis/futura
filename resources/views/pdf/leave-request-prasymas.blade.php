@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <title>Prašymas / Request</title>
     <style>
-        @page { margin: 56px 64px; }
+        @page { margin: 56px 64px;  margin-bottom: 22mm; }
         body {
             margin: 0;
             color: #111111;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 12px;
             line-height: 1.55;
         }
@@ -126,9 +126,11 @@
             color: #444444;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <div class="header">
         @if (filled($employeePosition))
             <div class="applicant-title">{{ $employeePosition }}</div>
@@ -181,5 +183,6 @@
             </td>
         </tr>
     </table>
+    @include('pdf.partials.branding')
 </body>
 </html>

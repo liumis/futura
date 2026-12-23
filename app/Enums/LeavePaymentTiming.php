@@ -27,7 +27,7 @@ enum LeavePaymentTiming: string
     {
         return match ($this) {
             self::WithSalary => $monthGenitive !== null && $monthGenitive !== ''
-                ? 'Atostoginius, prašau išmokėti kartu su '.$monthGenitive.' mėn. atlyginimu.'
+                ? 'Atostoginius, prašau išmokėti kartu su '.$monthGenitive.' atlyginimu.'
                 : 'Atostoginius, prašau išmokėti kartu su atlyginimu.',
             self::BeforeLeave => 'Atostoginius, prašau išmokėti prieš atostogas.',
         };

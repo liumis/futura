@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>GPM313 — {{ $period_label }}</title>
     <style>
-        @page { margin: 12mm 14mm 14mm; size: A4 portrait; }
+        @page { margin: 12mm 14mm 14mm; size: A4 portrait;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #111;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 9px;
             line-height: 1.35;
         }
@@ -100,27 +100,10 @@
             text-align: center;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    <table class="branding">
-        <tr>
-            <td class="logo-cell">
-                @if (!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="logo">
-                @endif
-            </td>
-            <td class="info-cell">
-                <div class="company">{{ $companyName }}</div>
-                @if (filled($companyId))
-                    <div class="company-meta">{{ $companyId }}</div>
-                @endif
-                @if (filled($companyAddress))
-                    <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-            </td>
-            <td style="width: 28mm;"></td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-identity')
 
     <table class="top">
         <tr>
@@ -227,5 +210,6 @@
         <p>PSDĮ – privalomojo sveikatos draudimo įmokos</p>
     </div>
 
+    @include('pdf.partials.branding')
 </body>
 </html>

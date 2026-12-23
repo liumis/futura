@@ -71,7 +71,7 @@ class ReportsFr0600GenerateTest extends TestCase
         $type = Fr0600ReportDocumentGenerator::ensureDocumentTypeExists();
         Document::query()->create([
             'document_date' => '2026-07-31',
-            'name' => 'FR0600 deklaracija — 2026 liepa',
+            'name' => 'FR0600 deklaracija — 2026-07',
             'document_type_id' => $type->getKey(),
             'user_uploaded_id' => $this->admin->getKey(),
             'flag_approved' => true,
@@ -80,7 +80,7 @@ class ReportsFr0600GenerateTest extends TestCase
         Livewire::test(ReportsFr0600::class)
             ->set('data.month', '2026-07')
             ->assertOk()
-            ->assertSee('FR0600 deklaracija — 2026 liepa')
+            ->assertSee('FR0600 deklaracija — 2026-07')
             ->assertSee('Selected period')
             ->assertSee('Open in Documents');
     }

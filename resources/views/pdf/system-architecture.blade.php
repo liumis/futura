@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <title>FuturaTextiles SS — System Architecture</title>
     <style>
-        @page { margin: 28px 32px; }
+        @page { margin: 28px 32px;  margin-bottom: 22mm; }
         body {
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 10px;
             color: #1f2937;
             line-height: 1.35;
@@ -47,7 +47,7 @@
             margin: 0 0 8px;
         }
         .diagram {
-            font-family: DejaVu Sans Mono, monospace;
+            font-family: Jost, sans-serif;
             font-size: 8px;
             line-height: 1.25;
             white-space: pre;
@@ -64,6 +64,7 @@
         .two col { float: left; width: 49%; }
         .clear { clear: both; }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
     <h1>FuturaTextiles SS — System Architecture</h1>
@@ -209,5 +210,6 @@
         FuturaTextiles SS architecture overview · regenerate with
         <code>php artisan docs:architecture-pdf</code>
     </p>
+    @include('pdf.partials.branding')
 </body>
 </html>

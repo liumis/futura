@@ -265,11 +265,7 @@ class ReportsDu extends Page implements HasForms, HasTable
         $employeeId = filled($this->data['employee_id'] ?? null) ? (int) $this->data['employee_id'] : null;
         $payments = PayrollAccrualJournalDocumentGenerator::paymentsForMonth($year, $month, $employeeId);
 
-        $periodLabel = sprintf(
-            '%d m. %s mėn.',
-            $year,
-            PayrollAccrualJournalPdfGenerator::MONTH_NAMES_GENITIVE_LT[$month] ?? Carbon::create($year, $month, 1)->format('F'),
-        );
+        $periodLabel = sprintf('%04d-%02d', $year, $month);
 
         $gross = round((float) $payments->sum(fn (EmployeeMonthlyPayment $p): float => (float) ($p->gross_amount ?? 0)), 2);
         $net = round((float) $payments->sum(fn (EmployeeMonthlyPayment $p): float => (float) ($p->net_amount ?? 0)), 2);

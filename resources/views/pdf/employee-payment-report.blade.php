@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>{{ $report->name }}</title>
     <style>
-        @page { margin: 28px 32px 36px; }
+        @page { margin: 28px 32px 36px;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #1a1f2e;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 10px;
             line-height: 1.45;
         }
@@ -56,9 +56,11 @@
         }
         .approvers li { margin-bottom: 4px; }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    @include('pdf.partials.branding')
+    @include('pdf.partials.company-identity')
+    
     <div class="header">
         <p class="meta"><strong>{{ $t['doc_title'] }}</strong></p>
         <p class="title">{{ $report->name }}</p>
@@ -147,5 +149,6 @@
         </div>
     @endif
 
+    @include('pdf.partials.branding')
 </body>
 </html>

@@ -14,7 +14,7 @@
 
             margin: 28px 32px 36px;
 
-        }
+         margin-bottom: 22mm; }
 
 
 
@@ -34,7 +34,7 @@
 
             color: #1a1f2e;
 
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
 
             font-size: 11px;
 
@@ -470,6 +470,7 @@
 
     </style>
 
+    @include('pdf.partials.fonts')
 </head>
 
 <body>
@@ -482,15 +483,7 @@
 
                 <td style="width: 55%;">
 
-                    @if ($logoDataUri)
-
-                        <img src="{{ $logoDataUri }}" alt="Futura Textiles" class="logo">
-
-                    @else
-
-                        <div style="font-size: 18px; font-weight: 700; color: {{ $brandColor }};">Futura Textiles</div>
-
-                    @endif
+                    <div style="font-size: 16px; font-weight: 700; color: {{ $brandColor }};">{{ $issuer['name'] ?? 'Futura Textiles' }}</div>
 
                 </td>
 
@@ -826,12 +819,7 @@
 
 
 
-    <div class="footer">
-
-        {{ $issuer['name'] ?? 'Futura Textiles' }} · {{ $t['invoice_title'] ?? 'Invoice' }} {{ $invoiceNumber }}
-
-    </div>
-
+    @include('pdf.partials.branding')
 </body>
 
 </html>

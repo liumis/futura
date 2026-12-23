@@ -1,36 +1,45 @@
 @php
     $brand = \App\Services\PdfBranding::data();
     $logoDataUri = $logoDataUri ?? $brand['logoDataUri'];
-    $brandCompanyName = $brandCompanyName ?? $brand['brandCompanyName'];
-    $brandCompanyId = $brandCompanyId ?? $brand['brandCompanyId'];
-    $brandCompanyAddress = $brandCompanyAddress ?? $brand['brandCompanyAddress'];
     $brandCompanyEmail = $brandCompanyEmail ?? $brand['brandCompanyEmail'];
-    $brandCompanyPhone = $brandCompanyPhone ?? $brand['brandCompanyPhone'];
+    $brandCompanyWebsite = $brandCompanyWebsite ?? $brand['brandCompanyWebsite'];
 @endphp
 <style>
-    .pdf-brand { width: 100%; border-collapse: collapse; margin: 0 0 12px; border-bottom: 2px solid #111111; }
-    .pdf-brand td { border: none; vertical-align: middle; padding: 0 0 8px; }
-    .pdf-brand .logo-cell { width: 34mm; }
-    .pdf-brand .logo-cell img { max-height: 14mm; max-width: 32mm; }
-    .pdf-brand .info-cell { text-align: left; }
-    .pdf-brand .company { font-size: 12px; font-weight: 700; margin: 0; color: #111111; }
-    .pdf-brand .meta { font-size: 8px; color: #475569; margin: 1px 0 0; }
+    @page { margin-bottom: 22mm; }
+    .pdf-footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: -14mm;
+        height: 14mm;
+        font-family: Jost, sans-serif;
+    }
+    .pdf-footer-line {
+        border-top: 1px solid #111111;
+        margin: 0 0 4px;
+    }
+    .pdf-footer-table { width: 100%; border-collapse: collapse; }
+    .pdf-footer-table td { border: none; vertical-align: middle; padding: 0; }
+    .pdf-footer-logo img { max-height: 8mm; max-width: 28mm; }
+    .pdf-footer-contact { text-align: right; font-size: 8px; color: #222222; line-height: 1.3; }
 </style>
-<table class="pdf-brand">
-    <tr>
-        <td class="logo-cell">
-            @if (! empty($logoDataUri))
-                <img src="{{ $logoDataUri }}" alt="Futura Textiles">
-            @endif
-        </td>
-        <td class="info-cell">
-            <div class="company">{{ $brandCompanyName }}</div>
-            @if ($brandCompanyId !== '')
-                <div class="meta">{{ $brandCompanyId }}</div>
-            @endif
-            @if ($brandCompanyAddress !== '')
-                <div class="meta">{{ $brandCompanyAddress }}</div>
-            @endif
-        </td>
-    </tr>
-</table>
+<div class="pdf-footer">
+    <div class="pdf-footer-line"></div>
+    <table class="pdf-footer-table">
+        <tr>
+            <td class="pdf-footer-logo">
+                @if (! empty($logoDataUri))
+                    <img src="{{ $logoDataUri }}" alt="Futura Textiles">
+                @endif
+            </td>
+            <td class="pdf-footer-contact">
+                @if ($brandCompanyWebsite !== '')
+                    <div>{{ $brandCompanyWebsite }}</div>
+                @endif
+                @if ($brandCompanyEmail !== '')
+                    <div>{{ $brandCompanyEmail }}</div>
+                @endif
+            </td>
+        </tr>
+    </table>
+</div>

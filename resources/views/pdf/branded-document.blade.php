@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>{{ $documentName }}</title>
     <style>
-        @page { margin: 14mm 16mm 16mm; size: A4 portrait; }
+        @page { margin: 14mm 16mm 16mm; size: A4 portrait;  margin-bottom: 22mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             color: #111;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: Jost, sans-serif;
             font-size: 11px;
             line-height: 1.5;
         }
@@ -72,31 +72,15 @@
             text-align: center;
         }
     </style>
+    @include('pdf.partials.fonts')
 </head>
 <body>
-    <table class="branding">
-        <tr>
-            <td class="logo-cell">
-                @if (!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="logo">
-                @endif
-            </td>
-            <td class="info-cell">
-                <div class="company">{{ $companyName }}</div>
-                @if (filled($companyId))
-                    <div class="company-meta">{{ $companyId }}</div>
-                @endif
-                @if (filled($companyAddress))
-                    <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-            </td>
-            <td style="width: 28mm;"></td>
-        </tr>
-    </table>
+    @include('pdf.partials.company-identity')
 
     <div class="title">{{ $documentName }}</div>
     <div class="doc-date">{{ $documentDate }}</div>
 
     <div class="body-html">{!! $bodyHtml !!}</div>
+    @include('pdf.partials.branding')
 </body>
 </html>
