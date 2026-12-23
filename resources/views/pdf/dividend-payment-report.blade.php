@@ -56,6 +56,7 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="header">
         <p class="meta"><strong>{{ $t['doc_title'] }}</strong></p>
         <p class="title">{{ $report->name }}</p>
@@ -68,12 +69,9 @@
         </p>
     </div>
 
-    <div class="company">
-        <div class="company-name">{{ $company->company_name ?: $t['company_fallback'] }}</div>
-        @if (filled($company->company_iban))
-            <div>IBAN: {{ $company->company_iban }}</div>
-        @endif
-    </div>
+    @if (filled($company->company_iban))
+        <div class="company">IBAN: {{ $company->company_iban }}</div>
+    @endif
 
     <table>
         <thead>

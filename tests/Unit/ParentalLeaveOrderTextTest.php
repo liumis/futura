@@ -103,9 +103,12 @@ class ParentalLeaveOrderTextTest extends TestCase
         $pdf = LeaveRequestOrderPdfGenerator::generate($leave->fresh(['employee', 'document', 'orderDocument', 'leaveRequestType', 'confirmedBy']));
         $parsed = (new Parser)->parseContent($pdf)->getText();
 
-        $this->assertStringContainsString('DIREKTORIAUS', $parsed);
-        $this->assertStringContainsString('ORDER', $parsed);
+        $this->assertStringContainsString('DIREKTORIAUS / DIRECTOR\'S', $parsed);
+        $this->assertStringContainsString('ĮSAKYMAS / ORDER', $parsed);
         $this->assertStringContainsString('DĖL PAPILDOMOS POILSIO DIENOS SUTEIKIMO', $parsed);
+        $this->assertStringContainsString('306740042', $parsed);
+        $this->assertStringNotContainsString('Company code', $parsed);
+        $this->assertStringNotContainsString('Įmonės kodas', $parsed);
         $this->assertStringContainsString('Žanetos Jocienės', $parsed);
         $this->assertStringContainsString('Direktorius', $parsed);
         $this->assertStringNotContainsString('Vadovaudamasis', $parsed);

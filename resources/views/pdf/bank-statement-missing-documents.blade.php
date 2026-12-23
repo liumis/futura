@@ -64,14 +64,11 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="header">
         <p class="title">{{ $title }}</p>
         <p class="subtitle">{{ $subtitle }}</p>
         <p class="meta">{{ $count }} {{ $t['lines_unit'] }}</p>
-    </div>
-
-    <div class="company">
-        <div class="company-name">{{ $company_name }}</div>
     </div>
 
     @if ($count === 0)

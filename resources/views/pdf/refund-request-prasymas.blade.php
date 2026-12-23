@@ -88,24 +88,8 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="place-date">{{ $t['place'] }}, {{ $documentDate }}</div>
-
-    <div class="company">
-        <div class="company-name">{{ $companyName }}</div>
-        @if (filled($companyAddress))
-            <div>{{ $companyAddress }}</div>
-        @endif
-        @if (filled($companyId) || filled($companyVat))
-            <div>
-                @if (filled($companyId)){{ $t['company_id_label'] }} {{ $companyId }}@endif
-                @if (filled($companyId) && filled($companyVat)) · @endif
-                @if (filled($companyVat)){{ $t['vat_label'] }} {{ $companyVat }}@endif
-            </div>
-        @endif
-        @if (filled($companyEmail))
-            <div>{{ $companyEmail }}</div>
-        @endif
-    </div>
 
     <div class="recipient">
         <div class="recipient-label">{{ $t['recipient_label'] }}</div>
@@ -115,7 +99,7 @@
         @endif
     </div>
 
-    <div class="title">{{ $titleLt }}<br><span style="font-size:14px;letter-spacing:0.04em;">{{ $titleEn }}</span></div>
+    <div class="title">{{ $titleLt }} / {{ $titleEn }}</div>
 
     <p class="body-text">{!! nl2br(e($bodyLt)) !!}</p>
     <p class="body-text">{!! nl2br(e($bodyEn)) !!}</p>

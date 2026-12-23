@@ -97,7 +97,7 @@ final class EmployeeBonusDocumentGenerator
             ['group_by_year' => true],
         );
 
-        if ($existing !== null) {
+        if ($existing instanceof Document) {
             if (! $forceRegenerate && $existing->content_hash === $hash) {
                 if (! $existing->isApproved()) {
                     self::ensureGeneralManagerApprovers($existing, $payment->employee, $actor, $messages);
@@ -107,13 +107,21 @@ final class EmployeeBonusDocumentGenerator
             }
 
             $storeBinary = self::prepareStoredBinary($existing, $binary, $fileName);
-            $existing->forceFill([
+            $bonusUpdate = [
                 'document_date' => $payment->payment_date ?? $existing->document_date ?? now(),
                 'name' => $documentName,
                 'document_type_id' => $type->getKey(),
                 'content_hash' => $hash,
                 'pdf_hash' => hash('sha256', $storeBinary),
-            ])->save();
+            ];
+            if ($actor instanceof User) {
+                $bonusUpdate['user_uploaded_id'] = $actor->getKey();
+                if ($existing->isApproved()) {
+                    $bonusUpdate['user_approved_id'] = $actor->getKey();
+                    $bonusUpdate['approval_date'] = now();
+                }
+            }
+            $existing->forceFill($bonusUpdate)->save();
 
             self::upload($existing->fresh(['documentType']), $storeBinary, $fileName, $payment->getKey(), 'Bonus order');
 
@@ -186,13 +194,17 @@ final class EmployeeBonusDocumentGenerator
                 return $existing;
             }
 
-            $existing->forceFill([
+            $decisionUpdate = [
                 'document_date' => $payment->payment_date ?? $existing->document_date ?? now(),
                 'name' => $documentName,
                 'document_type_id' => $type->getKey(),
                 'content_hash' => $hash,
                 'pdf_hash' => $hash,
-            ])->save();
+            ];
+            if ($actor instanceof User) {
+                $decisionUpdate['user_uploaded_id'] = $actor->getKey();
+            }
+            $existing->forceFill($decisionUpdate)->save();
 
             self::upload($existing->fresh(['documentType']), $binary, $fileName, $payment->getKey(), 'Shareholder decision');
 
@@ -235,7 +247,8 @@ final class EmployeeBonusDocumentGenerator
             return $binary;
         }
 
-        $approver = $existing->approvedBy;
+        $actor = auth()->user();
+        $approver = $actor instanceof User ? $actor : $existing->approvedBy;
         if (! $approver instanceof User) {
             return $binary;
         }

@@ -63,19 +63,10 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="header">
         <p class="title">{{ $title }}</p>
         <p class="meta">{{ $periodLabel }} · {{ $supplierLabel }}</p>
-    </div>
-
-    <div class="company">
-        <div class="company-name">{{ $company->company_name ?: $t['company'] }}</div>
-        @if (filled($company->company_id))
-            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
-        @endif
-        @if (filled($company->company_address))
-            <div>{{ $company->company_address }}</div>
-        @endif
     </div>
 
     <table>

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\User;
+use App\Services\Impersonation;
 use Barryvdh\DomPDF\Facade\Pdf;
 use setasign\Fpdi\Fpdi;
 
@@ -47,7 +48,7 @@ class DocumentApprover
             DocumentBinaryStore::storeWorkflowPdf($document->fresh(['documentType']), $approvedBinary, $approvedFileName);
         });
 
-        $document->update([
+        $approval = [
             'flag_approved' => true,
             'user_approved_id' => $approver->id,
             'approval_date' => now(),
@@ -57,7 +58,15 @@ class DocumentApprover
             'pdf_hash' => $pdfHash,
             'approved_file_path' => null,
             'file_path' => null,
-        ]);
+        ];
+
+        $ownerId = (int) ($document->user_uploaded_id ?? 0);
+        $impersonatorId = Impersonation::impersonatorId();
+        if ($ownerId <= 0 || ($impersonatorId !== null && $ownerId === $impersonatorId)) {
+            $approval['user_uploaded_id'] = $approver->id;
+        }
+
+        $document->update($approval);
 
         DocumentStatusService::syncApproved($document->fresh(['approvedBy']) ?? $document);
 

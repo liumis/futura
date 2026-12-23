@@ -53,6 +53,7 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <p class="title">{{ $t['title'] }}</p>
     <p class="meta">
         {{ $t['contract'] }} #{{ $contract->getKey() }}
@@ -62,13 +63,10 @@
         <div class="section-title">{{ $t['employer'] }}</div>
         <div>{{ $company->company_name ?: $t['company_fallback'] }}</div>
         @if (filled($company->company_id))
-            <div>{{ $t['company_id'] }}: {{ $company->company_id }}</div>
+            <div>{{ $company->company_id }}</div>
         @endif
         @if (filled($company->company_address))
             <div>{{ $company->company_address }}</div>
-        @endif
-        @if (filled($company->company_email))
-            <div>{{ $company->company_email }}</div>
         @endif
     </div>
 

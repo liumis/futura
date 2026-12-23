@@ -109,6 +109,7 @@ use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -135,6 +136,12 @@ class AppServiceProvider extends ServiceProvider
         }
 
         FilamentTimezone::set((string) config('app.display_timezone'));
+
+        View::composer('pdf.*', function ($view): void {
+            if (! $view->offsetExists('logoDataUri')) {
+                $view->with(\App\Services\PdfBranding::data());
+            }
+        });
 
         // Keep Save / Cancel visible while scrolling long edit forms.
         BasePage::stickyFormActions();

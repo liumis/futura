@@ -14,8 +14,9 @@
         }
         .company {
             text-align: center;
-            margin: 0 0 22px;
+            margin: 0 0 14px;
         }
+        .pdf-brand { margin-bottom: 8px; }
         .company-name {
             font-weight: 700;
             font-size: 13px;
@@ -51,8 +52,9 @@
             font-size: 12px;
             margin: 8px 0 0;
         }
-        .en {
-            margin-top: 14px;
+        .subject-en {
+            margin-top: 2px;
+            font-weight: 700;
         }
         .date-line {
             margin-top: 16px;
@@ -86,50 +88,39 @@
             font-weight: 400;
             font-size: 11px;
         }
-        body.compact .company { margin-bottom: 12px; }
-        body.compact .en { margin-top: 8px; }
-        body.compact .date-line { margin-top: 10px; }
-        body.compact .body-text { margin-top: 12px; }
-        body.compact .body-text + .body-text { margin-top: 8px; }
-        body.compact .body-text-en { margin-top: 8px; }
-        body.compact .signatures { margin-top: 28px; }
+        body.compact .pdf-brand { margin-bottom: 4px; }
+        body.compact .company { margin-bottom: 6px; }
+        body.compact .title { margin-top: 4px; }
+        body.compact .date-line { margin-top: 8px; }
+        body.compact .body-text { margin-top: 8px; }
+        body.compact .body-text-en { margin-top: 4px; }
+        body.compact .signatures { margin-top: 16px; }
     </style>
 </head>
 <body class="{{ ! empty($compact) ? 'compact' : '' }}">
-    <div class="company">
-        <div class="company-name">{{ $companyName }}</div>
-        @if (filled($companyLineLt))
-            <div class="company-line">{{ $companyLineLt }}</div>
-        @endif
-        @if (filled($companyLineEn))
-            <div class="company-line">{{ $companyLineEn }}</div>
-        @endif
-    </div>
+    @include('pdf.partials.branding')
 
-    <div class="heading">{{ $headingLt }}</div>
-    <div class="title">{{ $titleLt }}</div>
+    <div class="heading">{{ $headingLt }} / {{ $headingEn }}</div>
+    <div class="title">{{ $titleLt }} / {{ $titleEn }}</div>
     <div class="subject">{{ $subjectLt }}</div>
+    <div class="subject subject-en">{{ $subjectEn }}</div>
 
-    <div class="en">
-        <div class="heading">{{ $headingEn }}</div>
-        <div class="title">{{ $titleEn }}</div>
-        <div class="subject">{{ $subjectEn }}</div>
-    </div>
-
-    <div class="date-line">{{ $dateLineLt }}</div>
-    <div class="date-line">{{ $dateLineEn }}</div>
+    <div class="date-line">{{ $dateLineLt }} / {{ $dateLineEn }}</div>
     <div class="place">{{ $place }}</div>
 
-    @foreach (($paragraphsLt ?? (filled($bodyLt ?? null) ? [$bodyLt] : [])) as $paragraph)
+    @php
+        $orderParagraphsLt = $paragraphsLt ?? (filled($bodyLt ?? null) ? [$bodyLt] : []);
+        $orderParagraphsEn = $paragraphsEn ?? (filled($bodyEn ?? null) ? [$bodyEn] : []);
+    @endphp
+    @foreach ($orderParagraphsLt as $index => $paragraph)
         <p class="body-text">{{ $paragraph }}</p>
+        @if (filled($orderParagraphsEn[$index] ?? null))
+            <p class="body-text-en">{{ $orderParagraphsEn[$index] }}</p>
+        @endif
     @endforeach
     @if (filled($paymentLt ?? null))
         <p class="body-text">{{ $paymentLt }}</p>
     @endif
-
-    @foreach (($paragraphsEn ?? (filled($bodyEn ?? null) ? [$bodyEn] : [])) as $paragraph)
-        <p class="body-text-en">{{ $paragraph }}</p>
-    @endforeach
     @if (filled($paymentEn ?? null))
         <p class="body-text-en">{{ $paymentEn }}</p>
     @endif
@@ -137,8 +128,7 @@
     <table class="signatures">
         <tr>
             <td>
-                {{ $directorTitleLt }}
-                <div class="sig-en">{{ $directorTitleEn }}</div>
+                {{ $directorTitleLt }} / {{ $directorTitleEn }}
             </td>
             <td class="name">{{ $directorName }}</td>
         </tr>

@@ -51,23 +51,17 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="place-date">{{ $generatedAt }}</div>
 
-    <div class="company">
-        <div class="company-name">{{ $companyName }}</div>
-        @if (filled($companyAddress))<div>{{ $companyAddress }}</div>@endif
-        @if (filled($companyId))<div>{{ $t['company_code'] }}: {{ $companyId }}</div>@endif
-    </div>
-
-    <div class="title">{{ $headingLt }}<br><span style="font-size:14px;letter-spacing:0.04em;">{{ $headingEn }}</span></div>
+    <div class="title">{{ $headingLt }} / {{ $headingEn }}</div>
     <div class="doc-no">Nr. / No. {{ $decisionNumber }}</div>
 
     <p class="body-text">{{ $introLt }}</p>
-    <p class="body-text">{{ $point1Lt }}</p>
-    <p class="body-text">{{ $point2Lt }}</p>
-
     <p class="body-text">{{ $introEn }}</p>
+    <p class="body-text">{{ $point1Lt }}</p>
     <p class="body-text">{{ $point1En }}</p>
+    <p class="body-text">{{ $point2Lt }}</p>
     <p class="body-text">{{ $point2En }}</p>
 
     <table class="meta-table">

@@ -544,7 +544,7 @@
 
                     @if (filled($issuer['companyId']))
 
-                        <p class="party-line">{{ $t['company_id'] ?? 'Company ID:' }} {{ $issuer['companyId'] }}</p>
+                        <p class="party-line">{{ $issuer['companyId'] }}</p>
 
                     @endif
 
@@ -604,7 +604,7 @@
 
                     @if (filled($customer['companyId']))
 
-                        <p class="party-line">{{ $t['company_id'] ?? 'Company ID:' }} {{ $customer['companyId'] }}</p>
+                        <p class="party-line">{{ $customer['companyId'] }}</p>
 
                     @endif
 

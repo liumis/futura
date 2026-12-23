@@ -66,6 +66,7 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="header">
         <h1 class="title">{{ $t['title'] }}</h1>
         <div class="meta">
@@ -77,16 +78,6 @@
                 {{ $t['prepared_by'] }} {{ $document->user->displayName() }}
             @endif
         </div>
-    </div>
-
-    <div class="company">
-        <div class="company-name">{{ $company->company_name ?: config('app.name') }}</div>
-        @if (filled($company->company_id))
-            <div>{{ $t['company_id'] }} {{ $company->company_id }}</div>
-        @endif
-        @if (filled($company->company_address))
-            <div>{{ $company->company_address }}</div>
-        @endif
     </div>
 
     <table>

@@ -82,16 +82,12 @@
                 @endif
             </td>
             <td class="info-cell">
-                <div class="company">{{ $companyName }}@if (filled($companyId)),<br>{{ $companyCodeSuffix }} {{ $companyId }}@endif</div>
+                <div class="company">{{ $companyName }}</div>
+                @if (filled($companyId))
+                    <div class="company-meta">{{ $companyId }}</div>
+                @endif
                 @if (filled($companyAddress))
                     <div class="company-meta">{{ $companyAddress }}</div>
-                @endif
-                @if (filled($companyEmail) || filled($companyPhone))
-                    <div class="company-meta">
-                        @if (filled($companyEmail)){{ $companyEmail }}@endif
-                        @if (filled($companyEmail) && filled($companyPhone)) · @endif
-                        @if (filled($companyPhone)){{ $companyPhone }}@endif
-                    </div>
                 @endif
             </td>
             <td style="width: 28mm;"></td>

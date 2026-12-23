@@ -128,38 +128,30 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="header">
-        <div class="company-name">{{ $companyName }}</div>
         @if (filled($employeePosition))
             <div class="applicant-title">{{ $employeePosition }}</div>
         @endif
         <div class="applicant-name">{{ $employeeName }}</div>
     </div>
 
-    <div class="addressee">{{ $addresseeLt }}</div>
-    <div class="addressee-en">{{ $addresseeEn }}</div>
+    <div class="addressee">{{ $addresseeLt }} / {{ $addresseeEn }}</div>
 
-    <div class="title">PRAŠYMAS</div>
+    <div class="title">PRAŠYMAS / REQUEST</div>
     <div class="title">{{ $titleLt }}</div>
-
-    <div class="title-block-en">
-        <span class="title-en">REQUEST</span>
-        <span class="title-en">{{ $titleEn }}</span>
-    </div>
+    <div class="title">{{ $titleEn }}</div>
 
     <div class="doc-date">
         <div class="doc-date-value">{{ $documentDate }}</div>
         <div class="doc-date-label">(data / date)</div>
     </div>
 
-    {{-- Full Lithuanian text first --}}
     <p class="body-text">{{ $bodyLt }}</p>
+    <p class="body-text-en">{{ $bodyEn }}</p>
     @if (! empty($showPayment) && filled($paymentLt))
         <p class="body-text">{{ $paymentLt }}</p>
     @endif
-
-    {{-- Then full English text --}}
-    <p class="body-text-en lang-gap">{{ $bodyEn }}</p>
     @if (! empty($showPayment) && filled($paymentEn))
         <p class="body-text-en">{{ $paymentEn }}</p>
     @endif

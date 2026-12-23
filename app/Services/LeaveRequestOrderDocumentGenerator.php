@@ -33,7 +33,11 @@ final class LeaveRequestOrderDocumentGenerator
             return $leave->orderDocument;
         }
 
-        $approver ??= $leave->confirmedBy ?? auth()->user();
+        $actor = auth()->user();
+        if (! $approver instanceof User && $actor instanceof User) {
+            $approver = $actor;
+        }
+        $approver ??= $leave->confirmedBy;
 
         if (! $approver instanceof User) {
             throw new RuntimeException('Leave request confirmer is required to create Įsakymas.');
@@ -116,7 +120,10 @@ final class LeaveRequestOrderDocumentGenerator
         $type = self::ensureDocumentTypeExists();
         $contentHash = hash('sha256', $binary);
         $storeBinary = $binary;
-        $approver = $document->approvedBy ?? $leave->confirmedBy;
+        $actor = auth()->user();
+        $approver = $actor instanceof User
+            ? $actor
+            : ($document->approvedBy ?? $leave->confirmedBy);
 
         if ($document->isApproved() && $approver instanceof User) {
             try {
@@ -132,13 +139,23 @@ final class LeaveRequestOrderDocumentGenerator
             }
         }
 
-        $document->forceFill([
+        $update = [
             'document_date' => $document->document_date ?? now(),
             'name' => $documentName,
             'document_type_id' => $type->getKey(),
             'content_hash' => $contentHash,
             'pdf_hash' => hash('sha256', $storeBinary),
-        ])->save();
+        ];
+
+        if ($actor instanceof User) {
+            $update['user_uploaded_id'] = $actor->getKey();
+            if ($document->isApproved()) {
+                $update['user_approved_id'] = $actor->getKey();
+                $update['approval_date'] = now();
+            }
+        }
+
+        $document->forceFill($update)->save();
 
         try {
             DocumentTypeRequiredPeopleApplier::withoutApplying(function () use ($document, $storeBinary, $fileName): void {

@@ -92,9 +92,11 @@ class AnnualLeaveOrderTextTest extends TestCase
         $pdf = LeaveRequestOrderPdfGenerator::generate($kristinaLeave->fresh(['employee', 'document', 'orderDocument', 'leaveRequestType', 'confirmedBy']));
         $parsed = (new Parser)->parseContent($pdf)->getText();
 
-        $this->assertStringContainsString('DIREKTORIAUS', $parsed);
-        $this->assertStringContainsString('ORDER', $parsed);
+        $this->assertStringContainsString('DIREKTORIAUS / DIRECTOR\'S', $parsed);
+        $this->assertStringContainsString('ĮSAKYMAS / ORDER', $parsed);
         $this->assertStringContainsString('DĖL KASMETINIŲ ATOSTOGŲ', $parsed);
+        $this->assertStringNotContainsString('Company code', $parsed);
+        $this->assertStringNotContainsString('Įmonės kodas', $parsed);
         $this->assertStringContainsString('Atostoginius išmokėti kartu su atlyginimu už gruodžio mėn.', $parsed);
         $this->assertStringContainsString("Kristina Arman's request", $parsed);
         $this->assertStringContainsString('Direktorius', $parsed);

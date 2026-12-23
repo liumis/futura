@@ -87,16 +87,9 @@
     </style>
 </head>
 <body>
-    <div class="header">
-        <div class="company-name">{{ $companyName }}</div>
-        @if (filled($companyId))
-            <div>{{ $t['company_code'] }}: {{ $companyId }}</div>
-        @endif
-    </div>
-
+    @include('pdf.partials.branding')
     <div class="title">
         {{ $docTitle }}
-        <span class="title-en">Leave pay / average wage calculation</span>
     </div>
 
     <table class="meta">

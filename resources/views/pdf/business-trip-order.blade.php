@@ -52,13 +52,7 @@
     </style>
 </head>
 <body>
-    <div class="company">{{ $companyName }}</div>
-    <div class="muted">
-        {{ $t['company_code'] }}: {{ $companyId !== '' ? $companyId : '—' }}
-        @if ($companyVat !== '')
-            | {{ $t['vat'] }}: {{ $companyVat }}
-        @endif
-    </div>
+    @include('pdf.partials.branding')
     <div class="right muted">{{ $t['date'] }}: {{ $orderDate }}</div>
 
     <div class="title">{{ mb_strtoupper($t['title']) }}</div>

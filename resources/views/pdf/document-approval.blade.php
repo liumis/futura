@@ -36,6 +36,7 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.branding')
     <div class="signature-stamp">
         <div class="label">{{ $stampTitle }}</div>
         <div class="name">{{ $approverName }}</div>
