@@ -7,6 +7,8 @@ use App\Models\CompanySetting;
 use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Support\AnnualLeaveOrderText;
+use App\Support\ParentalLeaveOrderText;
 use App\Support\PdfBilingual;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -14,7 +16,20 @@ class LeaveRequestOrderPdfGenerator
 {
     public static function generate(LeaveRequest $leave): string
     {
-        $leave->loadMissing(['employee', 'leaveRequestType', 'confirmedBy', 'document']);
+        $leave->loadMissing(['employee', 'leaveRequestType', 'confirmedBy', 'document', 'orderDocument']);
+
+        if (ParentalLeaveOrderText::isParental($leave)) {
+            return Pdf::loadView('pdf.leave-request-parental-isakymas', ParentalLeaveOrderText::for($leave))
+                ->setPaper('a4', 'portrait')
+                ->output();
+        }
+
+        if (AnnualLeaveOrderText::isAnnual($leave)) {
+            return Pdf::loadView('pdf.leave-request-parental-isakymas', AnnualLeaveOrderText::for($leave))
+                ->setPaper('a4', 'portrait')
+                ->output();
+        }
+
         $company = CompanySetting::instance();
         $employee = $leave->employee instanceof Employee ? $leave->employee : null;
         $approver = $leave->confirmedBy;

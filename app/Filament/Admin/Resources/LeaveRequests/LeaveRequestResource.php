@@ -469,11 +469,6 @@ class LeaveRequestResource extends Resource
                     ->searchable(['employee.name', 'employee.surname'])
                     ->sortable(['employee.surname', 'employee.name']),
 
-                Tables\Columns\TextColumn::make('leaveRequestType.name')
-                    ->label('Type')
-                    ->searchable()
-                    ->sortable(),
-
                 Tables\Columns\TextColumn::make('date_from')
                     ->label('From')
                     ->date()
@@ -534,6 +529,12 @@ class LeaveRequestResource extends Resource
                     })
                     ->placeholder('—')
                     ->toggleable(),
+
+                Tables\Columns\TextColumn::make('leaveRequestType.name')
+                    ->label('Type')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
 
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')

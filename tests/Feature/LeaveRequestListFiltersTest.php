@@ -55,4 +55,38 @@ class LeaveRequestListFiltersTest extends TestCase
             ->assertCanSeeTableRecords([$inside])
             ->assertCanNotSeeTableRecords([$outside]);
     }
+
+    public function test_leave_request_list_shows_the_absence_type(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create(['email' => 'admin-leave-type@example.com']);
+        $admin->assignRole('admin');
+
+        $employee = Employee::query()->create([
+            'name' => 'Zaneta',
+            'surname' => 'Jociene',
+        ]);
+        $annual = LeaveRequestType::query()->create(['name' => 'Kasmetinės atostogos']);
+        $parental = LeaveRequestType::query()->create(['name' => 'Tėvadienis / Mamadienis']);
+        $sick = LeaveRequestType::query()->create(['name' => 'Nedarbingumas']);
+
+        foreach ([$annual, $parental, $sick] as $index => $type) {
+            LeaveRequest::query()->create([
+                'employee_id' => $employee->getKey(),
+                'leave_request_type_id' => $type->getKey(),
+                'date_from' => '2026-12-0'.($index + 1),
+                'date_to' => '2026-12-0'.($index + 1),
+                'status' => LeaveRequestStatus::Confirmed,
+            ]);
+        }
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        Livewire::test(ListLeaveRequests::class)
+            ->assertSee('Type')
+            ->assertSee('Kasmetinės atostogos')
+            ->assertSee('Tėvadienis / Mamadienis')
+            ->assertSee('Nedarbingumas');
+    }
 }

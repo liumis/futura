@@ -6,6 +6,8 @@ use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\LeaveRequest;
 use App\Models\User;
+use App\Support\AnnualLeaveOrderText;
+use App\Support\ParentalLeaveOrderText;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -164,13 +166,20 @@ final class LeaveRequestOrderDocumentGenerator
     {
         $employeeName = $leave->employee?->fullName() ?: ('#'.$leave->employee_id);
         $leaveTypeName = $leave->leaveRequestType?->name ?: 'Atostogos';
-        $documentName = sprintf('Įsakymas — %s — %s', $leaveTypeName, $employeeName);
+        $documentName = ParentalLeaveOrderText::isParental($leave)
+            ? ParentalLeaveOrderText::documentName($leave)
+            : (AnnualLeaveOrderText::isAnnual($leave)
+                ? AnnualLeaveOrderText::documentName($leave)
+                : sprintf('Įsakymas — %s — %s', $leaveTypeName, $employeeName));
         $binary = LeaveRequestOrderPdfGenerator::generate($leave);
         $safeType = Str::slug($leaveTypeName, '-');
+        $fileKey = AnnualLeaveOrderText::isAnnual($leave) && filled($leave->order_document_id)
+            ? 'order-'.$leave->order_document_id
+            : (string) $leave->getKey();
         $fileName = sprintf(
             'isakymas-%s-%s.pdf',
             $safeType !== '' ? $safeType : 'leave',
-            $leave->getKey(),
+            $fileKey,
         );
 
         return [$documentName, $binary, $fileName];

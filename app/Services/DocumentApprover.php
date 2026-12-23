@@ -113,7 +113,7 @@ class DocumentApprover
                 $pdf->useTemplate($template);
 
                 if ($page === 1) {
-                    self::drawSignatureStamp($pdf, $approver);
+                    self::drawSignatureStamp($pdf, $approver, $sourcePath);
                 }
             }
 
@@ -131,51 +131,48 @@ class DocumentApprover
         }
     }
 
-    private static function drawSignatureStamp(Fpdi $pdf, User $approver): void
+    private static function drawSignatureStamp(Fpdi $pdf, User $approver, string $sourcePath): void
     {
-        $x = 7;
-        $y = 7;
-        $w = 52;
-        $h = 18;
-        $pad = 2;
+        $stampPath = tempnam(sys_get_temp_dir(), 'doc_stamp_');
+        if ($stampPath === false) {
+            throw new \RuntimeException('Could not create a temporary approval stamp.');
+        }
 
-        $pdf->SetDrawColor(170, 170, 170);
-        $pdf->SetFillColor(255, 255, 255);
-        $pdf->SetLineWidth(0.25);
-        $pdf->Rect($x, $y, $w, $h, 'DF');
+        $stampPdf = $stampPath.'.pdf';
+        @unlink($stampPath);
+        file_put_contents($stampPdf, self::approvalStampBinary($approver));
 
-        $pdf->SetTextColor(45, 45, 45);
+        try {
+            $pdf->setSourceFile($stampPdf);
+            $stamp = $pdf->importPage(1);
+            $size = $pdf->getTemplateSize($stamp);
+            $pdf->useTemplate($stamp, 7, 7, $size['width'], $size['height']);
+            $pdf->setSourceFile($sourcePath);
+        } finally {
+            @unlink($stampPdf);
+        }
+    }
 
-        // Helvetica/ISO stamp: prefer EN wording (LT glyphs do not survive transliteration).
-        $stampTitle = DocumentTemplate::text(
-            DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE,
-            'stamp_title_en',
-            [],
-            'Document approval',
-        );
-        $purpose = DocumentTemplate::text(
-            DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE,
-            'purpose_en',
-            [],
-            'Purpose: Approval',
-        );
+    private static function approvalStampBinary(User $approver): string
+    {
+        $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE, [
+            'stamp_title' => 'Patvirtinta',
+            'purpose' => 'Paskirtis: Patvirtinimas',
+        ], [
+            'stamp_title' => 'Approved',
+            'purpose' => 'Purpose: Approval',
+        ]);
 
-        $pdf->SetXY($x + $pad, $y + $pad);
-        $pdf->SetFont('Helvetica', 'B', 4.5);
-        $pdf->Cell($w - (2 * $pad), 2.6, self::pdfText($stampTitle), 0, 1, 'L');
+        $html = view('pdf.document-approval-stamp', [
+            'stampTitle' => $labels['stamp_title'],
+            'approverName' => mb_strtoupper(self::personName($approver), 'UTF-8'),
+            'timestampLabel' => self::approvalTimestamp(),
+            'purposeLabel' => $labels['purpose'],
+        ])->render();
 
-        $pdf->SetX($x + $pad);
-        $pdf->SetFont('Helvetica', 'B', 7);
-        $name = mb_strtoupper(self::personName($approver), 'UTF-8');
-        $pdf->Cell($w - (2 * $pad), 3.8, self::pdfText($name), 0, 1, 'L');
-
-        $pdf->SetX($x + $pad);
-        $pdf->SetFont('Helvetica', '', 5);
-        $pdf->Cell($w - (2 * $pad), 2.8, self::pdfText(self::approvalTimestamp()), 0, 1, 'L');
-
-        $pdf->SetX($x + $pad);
-        $pdf->SetFont('Helvetica', '', 4.5);
-        $pdf->Cell($w - (2 * $pad), 2.6, self::pdfText($purpose), 0, 1, 'L');
+        return Pdf::loadHTML($html)
+            ->setPaper([0, 0, 230, 68], 'portrait')
+            ->output();
     }
 
     private static function approvalTimestamp(): string
@@ -194,10 +191,10 @@ class DocumentApprover
         string $contentHash,
     ): string {
         $labels = DocumentTemplate::bilingualLabels(DocumentTemplate::KEY_DOCUMENT_APPROVAL_CERTIFICATE, [
-            'stamp_title' => 'Dokumento patvirtinimas',
+            'stamp_title' => 'Patvirtinta',
             'purpose' => 'Paskirtis: Patvirtinimas',
         ], [
-            'stamp_title' => 'Document approval',
+            'stamp_title' => 'Approved',
             'purpose' => 'Purpose: Approval',
         ]);
 
@@ -222,10 +219,5 @@ class DocumentApprover
         $fullName = $user->fullName();
 
         return $fullName !== '' ? $fullName : '—';
-    }
-
-    private static function pdfText(string $text): string
-    {
-        return iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $text) ?: $text;
     }
 }
