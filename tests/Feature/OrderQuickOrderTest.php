@@ -26,7 +26,15 @@ class OrderQuickOrderTest extends TestCase
             ->assertActionExists('quickOrder')
             ->assertActionExists('expandOrderCart')
             ->assertActionDoesNotExist('autoOrder')
-            ->assertDontSee('Auto order');
+            ->assertDontSee('Auto order')
+            ->mountAction('quickOrder')
+            ->assertMountedActionModalDontSee('Paste plain text from an email.')
+            ->assertMountedActionModalDontSee('Orders are items/rolls (not meters).')
+            ->assertMountedActionModalDontSee('Arctic - 50')
+            ->assertMountedActionModalDontSee('101 - 2 rit')
+            ->assertMountedActionModalSee('Comment')
+            ->assertMountedActionModalDontSee('Confirm order')
+            ->assertMountedActionModalDontSee('Reserve');
     }
 
     public function test_create_order_product_picker_defaults_to_grid_view(): void
@@ -39,6 +47,12 @@ class OrderQuickOrderTest extends TestCase
             ->assertSee('fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid', false)
             ->assertSee('data-cargo-order-head aria-hidden="true" hidden', false)
             ->assertSee('data-cargo-order-collections', false)
+            ->assertDontSee('Search collections, colors, codes...')
+            ->assertDontSee('data-cargo-order-search', false)
+            ->assertSee('data-cargo-order-ordered', false)
+            ->assertDontSee('data-cargo-order-filter="all"', false)
+            ->assertDontSee('data-cargo-order-filter="unordered"', false)
+            ->assertDontSee('Unordered')
             ->assertDontSee('Expand all')
             ->assertDontSee('Collapse all')
             ->assertDontSee('data-order-note-input', false);
@@ -47,6 +61,8 @@ class OrderQuickOrderTest extends TestCase
         $this->assertStringContainsString("view: 'grid'", $script);
         $this->assertStringNotContainsString("view: 'list'", $script);
         $this->assertStringContainsString('data-cargo-order-collection', $script);
+        $this->assertStringContainsString('data-order-amount-step', $script);
+        $this->assertStringContainsString("mountAction('expandOrderCart')", $script);
         $this->assertStringNotContainsString('fi-cargo-order-collapsed', $script);
 
         $theme = (string) file_get_contents(public_path('css/filament-admin-theme.css'));

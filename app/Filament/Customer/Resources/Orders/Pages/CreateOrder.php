@@ -7,9 +7,12 @@ use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\Concerns\HandlesOrderQuickOrder;
 use App\Filament\Admin\Resources\Orders\OrderResource as AdminOrderResource;
 use App\Filament\Customer\Resources\Orders\OrderResource;
+use App\Models\Order;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\OrderNotifier;
 use App\Services\OrderStockAllocator;
+use App\Services\ReservationService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -30,6 +33,14 @@ class CreateOrder extends CreateRecord
     protected ?array $pendingOrderAmounts = null;
 
     protected bool $saveAsDraft = false;
+
+    protected bool $makeReservation = false;
+
+    protected ?int $createdReservationId = null;
+
+    protected bool $createdOrderKept = true;
+
+    protected bool $createdDraftFromReservation = false;
 
     public function mount(): void
     {
@@ -81,6 +92,21 @@ class CreateOrder extends CreateRecord
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->saveAsDraft = false;
+                    $this->create();
+                }),
+            Action::make('makeReservation')
+                ->label('Reserve')
+                ->color('gray')
+                ->modalHeading('Reserve')
+                ->modalDescription('Review the upcoming items, add a comment if needed, then confirm.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerMakeReservationModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->disabled(fn (): bool => ! $this->cartHasReservableUpcoming())
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
+                    $this->makeReservation = true;
+                    $this->saveAsDraft = true;
                     $this->create();
                 }),
             Action::make('saveAsDraft')
@@ -139,35 +165,143 @@ class CreateOrder extends CreateRecord
 
     protected function afterCreate(): void
     {
-        AdminOrderResource::syncOrderItemsFromAmounts(
-            $this->record,
-            is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
-        );
-        OrderStockAllocator::applyCreated($this->record->fresh(['orderItems']));
-        AdminOrderResource::recalculateOrderAmount($this->record->fresh());
+        $amounts = is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [];
 
-        $order = $this->record->fresh();
-        $order->loadCount('orderItems');
-        ActivityLogger::log(
-            ActivityLogEvent::OrderLineItemsSynced,
-            'Order #'.$order->id.' line items set ('.$order->order_items_count.' lines)',
-            $order,
-        );
+        if ($this->makeReservation) {
+            $this->finishCustomerReservation($amounts);
+            $this->makeReservation = false;
+            $this->saveAsDraft = false;
+            $this->clearOrderCreateDraft(notify: false);
 
-        OrderNotifier::created($order);
+            return;
+        }
+
+        if ($this->saveAsDraft) {
+            AdminOrderResource::syncOrderItemsFromAmounts($this->record, $amounts);
+            OrderStockAllocator::applyCreated($this->record->fresh(['orderItems']));
+            AdminOrderResource::recalculateOrderAmount($this->record->fresh());
+
+            $order = $this->record->fresh();
+            $order->loadCount('orderItems');
+            ActivityLogger::log(
+                ActivityLogEvent::OrderLineItemsSynced,
+                'Order #'.$order->id.' line items set ('.$order->order_items_count.' lines)',
+                $order,
+            );
+
+            $this->saveAsDraft = false;
+            $this->clearOrderCreateDraft(notify: false);
+
+            return;
+        }
+
+        $order = $this->record;
+        if (! $order instanceof Order) {
+            return;
+        }
+
+        $result = app(ReservationService::class)->finalizeCustomerSubmission($order, $amounts);
+        $this->createdReservationId = $result['reservation']?->id;
+        $this->createdOrderKept = $result['order'] !== null;
+
+        if ($result['order'] !== null) {
+            $order = $result['order'];
+            $order->loadCount('orderItems');
+            ActivityLogger::log(
+                ActivityLogEvent::OrderLineItemsSynced,
+                'Order #'.$order->id.' line items set ('.$order->order_items_count.' lines)',
+                $order,
+            );
+            OrderNotifier::created($order);
+        }
+
         $this->saveAsDraft = false;
         $this->clearOrderCreateDraft(notify: false);
     }
 
+    /**
+     * @param  array<string|int, mixed>  $amounts
+     */
+    protected function finishCustomerReservation(array $amounts): void
+    {
+        $order = $this->record;
+        if (! $order instanceof Order) {
+            return;
+        }
+
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $split = app(ReservationService::class)->splitAmounts($amounts, $order);
+        if ($split['reservation'] === []) {
+            AdminOrderResource::syncOrderItemsFromAmounts($order, $amounts);
+            AdminOrderResource::recalculateOrderAmount($order->fresh());
+            $this->createdOrderKept = true;
+            $this->createdDraftFromReservation = true;
+
+            Notification::make()
+                ->title('Nothing to reserve')
+                ->body('Add upcoming items to the cart, then make a reservation.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $comment = $order->warehouse_comment;
+        $reservation = app(ReservationService::class)->createForUser(
+            $user,
+            $split['reservation'],
+            is_string($comment) ? $comment : null,
+        );
+        $this->createdReservationId = $reservation->id;
+
+        if ($split['order'] !== []) {
+            AdminOrderResource::syncOrderItemsFromAmounts($order, $split['order']);
+            AdminOrderResource::recalculateOrderAmount($order->fresh());
+            $this->createdOrderKept = true;
+            $this->createdDraftFromReservation = true;
+
+            return;
+        }
+
+        $order->delete();
+        $this->createdOrderKept = false;
+    }
+
     protected function getRedirectUrl(): string
     {
+        if ($this->createdReservationId !== null) {
+            return \App\Filament\Customer\Resources\Reservations\ReservationResource::getUrl('index');
+        }
+
         return $this->getResource()::getUrl('index');
     }
 
     protected function getCreatedNotificationTitle(): ?string
     {
-        return $this->record?->status === OrderStatus::Draft
-            ? 'Order saved as draft'
-            : 'Order submitted. You can edit it for 2 hours.';
+        if ($this->createdReservationId !== null && $this->createdDraftFromReservation) {
+            return 'Reservation created. In-stock items were saved as a draft.';
+        }
+
+        if ($this->createdReservationId !== null && ! $this->createdOrderKept) {
+            return 'Reservation created. We will email you when the products are in stock.';
+        }
+
+        if ($this->record?->status === OrderStatus::Draft) {
+            return 'Order saved as draft';
+        }
+
+        if (! $this->createdOrderKept && $this->createdReservationId !== null) {
+            return 'Reservation created. We will email you when the products are in stock.';
+        }
+
+        if ($this->createdReservationId !== null) {
+            return 'Order submitted. Upcoming items were saved as a reservation.';
+        }
+
+        return 'Order submitted. You can edit it for 2 hours.';
     }
 }

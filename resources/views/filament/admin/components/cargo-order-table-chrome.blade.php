@@ -1,18 +1,8 @@
 <div class="fi-cargo-order-chrome" wire:ignore data-cargo-order-chrome="1">
     <div class="fi-cargo-order-toolbar">
-        <input
-            type="search"
-            data-cargo-order-search
-            placeholder="Search collections, colors, codes..."
-            class="fi-cargo-order-search"
-            autocomplete="off"
-        />
-
         <div class="fi-cargo-order-toolbar-end">
             <div class="fi-cargo-order-filters" role="group" aria-label="Show items">
-                <button type="button" data-cargo-order-filter="all">All</button>
-                <button type="button" data-cargo-order-filter="ordered">Ordered</button>
-                <button type="button" data-cargo-order-filter="unordered">Unordered</button>
+                <button type="button" data-cargo-order-ordered title="Open ordered items">Ordered</button>
             </div>
 
             <div class="fi-cargo-order-view-switch" role="group" aria-label="Product layout">
@@ -54,7 +44,7 @@
     </div>
 
     <div class="fi-cargo-order-empty" data-cargo-order-empty hidden role="status">
-        No products match this search or filter. Clear search, choose <strong>All</strong>, or pick another collection.
+        No products in this collection. Pick another collection.
     </div>
 
     <div

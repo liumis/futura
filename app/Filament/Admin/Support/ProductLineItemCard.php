@@ -179,7 +179,7 @@ class ProductLineItemCard
         if ($upcoming !== null) {
             $estimated = $upcoming['estimated_arrival'] ?? null;
             $date = filled($estimated)
-                ? e(Carbon::parse((string) $estimated)->format('Y-m-d'))
+                ? e(Carbon::parse((string) $estimated)->format('m-d'))
                 : '—';
 
             $html .= '<div class="fi-order-product-upcoming">Upcoming: '.(int) $upcoming['amount'].' · Est. '.$date.'</div>';

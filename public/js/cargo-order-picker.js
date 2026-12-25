@@ -1,8 +1,6 @@
 (() => {
     const STORAGE = {
         view: 'fi-cargo-order-view',
-        filter: 'fi-cargo-order-filter',
-        search: 'fi-cargo-order-search',
         collection: 'fi-cargo-order-collection',
     };
 
@@ -10,7 +8,6 @@
         if (! chrome.__fiCargoOrderState) {
             chrome.__fiCargoOrderState = {
                 filter: 'all',
-                search: '',
                 view: 'grid',
                 collection: '',
                 recEditor: { open: false, colorId: 0, value: 0, top: 0, left: 0 },
@@ -22,6 +19,45 @@
 
     const wrapFor = (chrome) => chrome.closest('.fi-cargo-order-wrap') || chrome.parentElement;
 
+    const amountValue = (input) => {
+        const max = parseInt(input.getAttribute('max') || '0', 10);
+        let value = parseInt(input.value || '0', 10);
+        if (! Number.isFinite(value) || value < 0) {
+            value = 0;
+        }
+        if (Number.isFinite(max) && max > 0 && value > max) {
+            value = max;
+        }
+
+        return { value, max: Number.isFinite(max) ? max : 0 };
+    };
+
+    const syncAmountStepper = (input) => {
+        const stepper = input.closest('.fi-cargo-order-amount-stepper');
+        if (! stepper) {
+            return;
+        }
+
+        const { value, max } = amountValue(input);
+        const minus = stepper.querySelector('[data-order-amount-step="-1"]');
+        const plus = stepper.querySelector('[data-order-amount-step="1"]');
+        if (minus) {
+            minus.disabled = value <= 0;
+        }
+        if (plus) {
+            plus.disabled = max <= 0 || value >= max;
+        }
+
+        input.disabled = max <= 0;
+        input.closest('.fi-cargo-order-row')?.classList.toggle('fi-cargo-order-row--unavailable', max <= 0);
+    };
+
+    const syncAmountSteppers = (root) => {
+        (root || document).querySelectorAll('[data-order-amount-input]').forEach((input) => {
+            syncAmountStepper(input);
+        });
+    };
+
     const readStorage = (chrome) => {
         const state = stateFor(chrome);
 
@@ -30,16 +66,11 @@
             if (view === 'grid' || view === 'list') {
                 state.view = view;
             }
-            // Prefer All on create so a leftover Ordered filter cannot empty the catalog.
-            const filter = localStorage.getItem(STORAGE.filter);
-            if (filter === 'all' || filter === 'ordered' || filter === 'unordered') {
-                state.filter = filter;
-            }
-            // Do not restore search — a leftover query makes the catalog look empty.
-            state.search = '';
             try {
-                localStorage.removeItem(STORAGE.search);
+                localStorage.removeItem('fi-cargo-order-search');
+                localStorage.removeItem('fi-cargo-order-filter');
             } catch (error) {}
+            state.filter = 'all';
 
             const collection = localStorage.getItem(STORAGE.collection);
             if (collection) {
@@ -92,24 +123,36 @@
         return parseInt((input && input.value) || '0', 10) || 0;
     };
 
-    const rowVisible = (state, el) => {
-        const q = (state.search || '').trim().toLowerCase();
-        const haystack = (el.dataset.search || el.getAttribute('data-search') || '').toLowerCase();
-        if (q && ! haystack.includes(q)) {
-            return false;
-        }
-        const v = rowAmount(el);
-        if (state.filter === 'all') {
-            return true;
-        }
-        if (state.filter === 'ordered') {
-            return v > 0;
+    const rowVisible = () => true;
+
+    const orderedRowCount = (chrome) => {
+        const wrap = wrapFor(chrome);
+        let count = 0;
+        wrap?.querySelectorAll('.fi-cargo-order-row').forEach((row) => {
+            if (rowAmount(row) > 0) {
+                count++;
+            }
+        });
+
+        return count;
+    };
+
+    const openOrderedCart = (chrome) => {
+        if (orderedRowCount(chrome) <= 0) {
+            return;
         }
 
-        return v <= 0;
+        const wire = findLivewireComponent(chrome);
+        if (wire && typeof wire.mountAction === 'function') {
+            wire.mountAction('expandOrderCart');
+        }
     };
 
     const isLowStock = (el) => {
+        if (el.closest('.fi-cargo-order-wrap--customer')) {
+            return false;
+        }
+
         const stock = parseFloat(el.dataset.stockMeters || el.getAttribute('data-stock-meters') || '0');
         const btn = el.querySelector('[data-recommended-stock]');
         const recommended = parseFloat(
@@ -121,8 +164,6 @@
 
         return recommended > 0 && stock < recommended;
     };
-
-    const isSearching = (state) => (state.search || '').trim() !== '';
 
     const syncOrderedClasses = (wrap) => {
         if (! wrap) {
@@ -160,7 +201,7 @@
                 }
             });
 
-            const selected = isSearching(state) || collection.dataset.collectionKey === state.collection;
+            const selected = collection.dataset.collectionKey === state.collection;
             const hidden = ! selected || ! anyVisible;
             collection.classList.toggle('is-filtered-out', hidden);
             collection.classList.remove('is-collapsed');
@@ -247,7 +288,7 @@
             const ordered = collection ? collectionOrderedCount(collection) : 0;
             const count = button.querySelector('[data-cargo-order-collection-count]');
 
-            button.classList.toggle('is-active', key === state.collection && ! isSearching(state));
+            button.classList.toggle('is-active', key === state.collection);
             button.classList.toggle('is-ordered', ordered > 0);
             button.setAttribute('aria-selected', key === state.collection ? 'true' : 'false');
 
@@ -264,26 +305,15 @@
     const setCollection = (chrome, key) => {
         const state = stateFor(chrome);
         state.collection = key || '';
-        if (isSearching(state)) {
-            state.search = '';
-            const search = chrome.querySelector('[data-cargo-order-search]');
-            if (search) {
-                search.value = '';
-            }
-        }
         persistCollection(state);
         applyFilters(chrome);
     };
 
     const syncToolbar = (chrome) => {
         const state = stateFor(chrome);
-        const search = chrome.querySelector('[data-cargo-order-search]');
-        if (search && search.value !== state.search) {
-            search.value = state.search;
-        }
 
-        chrome.querySelectorAll('[data-cargo-order-filter]').forEach((btn) => {
-            btn.classList.toggle('is-active', btn.dataset.cargoOrderFilter === state.filter);
+        chrome.querySelectorAll('[data-cargo-order-ordered]').forEach((btn) => {
+            btn.disabled = orderedRowCount(chrome) <= 0;
         });
 
         chrome.querySelectorAll('[data-cargo-order-view]').forEach((btn) => {
@@ -377,16 +407,6 @@
         closeRecommendedEditor(chrome);
     };
 
-    const setFilter = (chrome, filter) => {
-        const state = stateFor(chrome);
-        state.filter = filter;
-        try {
-            localStorage.setItem(STORAGE.filter, filter);
-        } catch (error) {}
-        syncToolbar(chrome);
-        applyFilters(chrome);
-    };
-
     const setView = (chrome, view) => {
         const state = stateFor(chrome);
         state.view = view;
@@ -398,25 +418,6 @@
         applyFilters(chrome);
     };
 
-    const setSearch = (chrome, value) => {
-        const state = stateFor(chrome);
-        state.search = value ?? '';
-        try {
-            localStorage.setItem(STORAGE.search, state.search);
-        } catch (error) {}
-        applyFilters(chrome);
-    };
-
-    const ensureCatalogVisible = (chrome) => {
-        const wrapAfter = wrapFor(chrome);
-        if (wrapAfter && stateFor(chrome).filter !== 'all') {
-            const visibleRows = wrapAfter.querySelectorAll('[data-collection-key]:not(.is-filtered-out) .fi-cargo-order-row:not(.is-filtered-out)');
-            if (visibleRows.length === 0 && wrapAfter.querySelector('.fi-cargo-order-row')) {
-                setFilter(chrome, 'all');
-            }
-        }
-    };
-
     const bindChrome = (chrome) => {
         if (chrome.dataset.fiCargoOrderBound === '1') {
             readStorage(chrome);
@@ -424,7 +425,6 @@
             syncToolbar(chrome);
             applyViewClass(chrome);
             applyFilters(chrome);
-            ensureCatalogVisible(chrome);
             syncOrderedClasses(wrapFor(chrome));
 
             return;
@@ -436,14 +436,10 @@
         syncToolbar(chrome);
         applyViewClass(chrome);
         applyFilters(chrome);
-        ensureCatalogVisible(chrome);
         syncOrderedClasses(wrapFor(chrome));
 
-        const search = chrome.querySelector('[data-cargo-order-search]');
-        search?.addEventListener('input', () => setSearch(chrome, search.value));
-
-        chrome.querySelectorAll('[data-cargo-order-filter]').forEach((btn) => {
-            btn.addEventListener('click', () => setFilter(chrome, btn.dataset.cargoOrderFilter));
+        chrome.querySelectorAll('[data-cargo-order-ordered]').forEach((btn) => {
+            btn.addEventListener('click', () => openOrderedCart(chrome));
         });
 
         chrome.querySelectorAll('[data-cargo-order-view]').forEach((btn) => {
@@ -526,7 +522,9 @@
                         row.classList.toggle('fi-cargo-order-row--ordered', rowAmount(row) > 0);
                     }
                     applyFilters(chrome);
+                    syncToolbar(chrome);
                     if (event.target.matches('[data-order-amount-input]')) {
+                        syncAmountStepper(event.target);
                         window.dispatchEvent(new CustomEvent('order-amounts-changed'));
                     }
                 }
@@ -535,6 +533,7 @@
             wrap.addEventListener('change', (event) => {
                 if (event.target.matches('[data-cargo-product-amount]')) {
                     applyFilters(chrome);
+                    syncToolbar(chrome);
                     const productId = parseInt(event.target.getAttribute('data-cargo-product-amount') || '0', 10);
                     let amount = parseInt(event.target.value || '0', 10);
                     if (! Number.isFinite(amount) || amount < 0) {
@@ -562,6 +561,7 @@
 
                 if (event.target.matches('[data-order-amount-input]')) {
                     applyFilters(chrome);
+                    syncToolbar(chrome);
 
                     const productId = parseInt(event.target.getAttribute('data-order-amount-input') || '0', 10);
                     let amount = parseInt(event.target.value || '0', 10);
@@ -580,15 +580,40 @@
                         wire.onOrderAmountInputUpdated(productId, amount);
                     }
 
+                    syncAmountStepper(event.target);
+
                     return;
                 }
 
                 if (event.target.matches('[data-cargo-product-amount]')) {
                     applyFilters(chrome);
+                    syncToolbar(chrome);
                 }
             });
 
             wrap.addEventListener('click', (event) => {
+                const stepBtn = event.target.closest('[data-order-amount-step]');
+                if (stepBtn && wrap.contains(stepBtn) && ! stepBtn.disabled) {
+                    event.preventDefault();
+                    const input = stepBtn.closest('.fi-cargo-order-amount-stepper')?.querySelector('[data-order-amount-input]');
+                    if (input) {
+                        const step = parseInt(stepBtn.getAttribute('data-order-amount-step') || '0', 10);
+                        const { value, max } = amountValue(input);
+                        let next = value + (Number.isFinite(step) ? step : 0);
+                        if (next < 0) {
+                            next = 0;
+                        }
+                        if (max > 0 && next > max) {
+                            next = max;
+                        }
+                        input.value = String(next);
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        input.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+
+                    return;
+                }
+
                 const recBtn = event.target.closest('[data-recommended-stock]');
                 if (recBtn && ! recBtn.classList.contains('is-disabled')) {
                     openRecommendedEditor(chrome, recBtn.dataset.colorId, {
@@ -604,7 +629,10 @@
             openRecommendedEditor: (colorId, event) => openRecommendedEditor(chrome, colorId, event),
             closeRecommendedEditor: () => closeRecommendedEditor(chrome),
             applyFilters: () => applyFilters(chrome),
+            syncAmountSteppers: () => syncAmountSteppers(wrapFor(chrome) || document),
         };
+
+        syncAmountSteppers(wrapFor(chrome) || document);
     };
 
     const boot = () => {

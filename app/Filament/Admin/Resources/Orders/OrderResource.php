@@ -2,11 +2,9 @@
 
 namespace App\Filament\Admin\Resources\Orders;
 
-use App\Enums\CargoStatus;
 use App\Enums\OrderStatus;
 use App\Filament\Admin\Support\DoubleClickCellEdit;
 use App\Filament\Admin\Support\ProductLineItemCard;
-use App\Models\CargoItem;
 use App\Models\Collection as CollectionModel;
 use App\Models\Color;
 use App\Models\Contact;
@@ -22,6 +20,8 @@ use App\Services\OrderInvoiceCreator;
 use App\Services\OrderPackageCalculator;
 use App\Services\OrderShippedMailer;
 use App\Services\OrderStockAllocator;
+use App\Services\ReservationService;
+use App\Services\UpcomingStock;
 use App\Support\CustomerVisibleStock;
 use App\Support\Money;
 use App\Support\SingleOptionField;
@@ -347,27 +347,30 @@ class OrderResource extends Resource
 
     /**
      * @param  array<string|int, mixed>  $amounts
-     * @return array{packages: int, palletes: int}
+     * @return array{packages: int, palletes: int, reserve: int}
      */
-    public static function customerPackageCountsFromAmounts(array $amounts): array
+    public static function customerPackageCountsFromAmounts(array $amounts, ?Order $order = null): array
     {
-        $normalized = self::normalizeAmounts($amounts);
-        $packages = array_sum($normalized);
+        $split = app(ReservationService::class)->splitAmounts($amounts, $order);
+        $packages = array_sum($split['order']);
+        $reserve = array_sum($split['reservation']);
 
         if ($packages <= 0) {
             return [
                 'packages' => 0,
                 'palletes' => 0,
+                'reserve' => $reserve,
             ];
         }
 
-        $packageId = self::packageIdFromAmounts($normalized);
+        $packageId = self::packageIdFromAmounts($split['order']);
         $package = filled($packageId) ? Package::query()->find($packageId) : null;
         $itemsOnPalette = OrderPackageCalculator::resolveItemsOnPalette($package);
 
         return [
             'packages' => $packages,
             'palletes' => max(1, (int) ceil($packages / max(1, $itemsOnPalette))),
+            'reserve' => $reserve,
         ];
     }
 
@@ -529,7 +532,9 @@ class OrderResource extends Resource
 
         return [
             Section::make('Products')
-                ->description('Choose one collection at the top to browse products. Search still looks across every collection. Low-stock colors are highlighted (recommended stock is read-only here).')
+                ->description(self::isCustomerUser()
+                    ? 'Choose one collection at the top to browse products.'
+                    : 'Choose one collection at the top to browse products. Low-stock colors are highlighted (recommended stock is read-only here).')
                 ->columnSpanFull()
                 ->compact()
                 ->extraAttributes([
@@ -686,7 +691,7 @@ class OrderResource extends Resource
         $upcomingHtml = '<div class="fi-cargo-order-upcoming">—</div>';
         if ($upcoming !== null) {
             $date = filled($upcoming['estimated_arrival'] ?? null)
-                ? e(Carbon::parse((string) $upcoming['estimated_arrival'])->format('Y-m-d'))
+                ? e(Carbon::parse((string) $upcoming['estimated_arrival'])->format('m-d'))
                 : '—';
             $upcomingLabel = self::isCustomerUser()
                 ? CustomerVisibleStock::itemsLabel($upcomingAmount)
@@ -702,7 +707,11 @@ class OrderResource extends Resource
         $colorStockMeters = $colorId > 0
             ? (float) ($colorStockMetersById[$colorId] ?? $product->color?->stockMeters() ?? $stockMeters)
             : $stockMeters;
-        $isLowStock = ! $product->isCatalog() && $colorId > 0 && $recommended > 0 && $colorStockMeters < $recommended;
+        $isLowStock = ! self::isCustomerUser()
+            && ! $product->isCatalog()
+            && $colorId > 0
+            && $recommended > 0
+            && $colorStockMeters < $recommended;
 
         $formatMeters = static function (float $meters): string {
             return rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.').'m';
@@ -734,18 +743,33 @@ class OrderResource extends Resource
         }
 
         $amount = (int) ($amounts[(string) $product->id] ?? $amounts[$product->id] ?? 0);
+        $reservedOnOrder = self::reservedAmountOnOrder($record, (int) $product->id);
+        $orderableStock = max(0, (int) $product->current_amount + $reservedOnOrder);
         $max = self::availableOrderAmount(
             $product,
             $upcomingAmount,
-            self::reservedAmountOnOrder($record, (int) $product->id),
+            $reservedOnOrder,
         );
+
+        $cartColorModel = $product->color;
+        $cartColorCode = trim((string) ($cartColorModel !== null ? $cartColorModel->color_code : ''));
+        $cartColorName = trim((string) ($cartColorModel !== null ? $cartColorModel->color_name : ($product->isCatalog() ? $product->name : '')));
+        $cartColor = trim(implode(' ', array_filter([$cartColorCode, $cartColorName])));
+        $cartSize = $product->sizeMeters();
+        $cartLabel = trim(implode(' · ', array_filter([
+            $collectionName,
+            $cartColor !== '' ? $cartColor : null,
+            $cartSize ? $cartSize.' m' : null,
+        ])));
 
         return [
             'product_id' => (int) $product->id,
+            'cart_label' => $cartLabel,
+            'cart_code' => (string) ($product->alternative_code ?: $product->product_code ?: $product->id),
             'search' => $search,
             // data-stock-meters drives JS low-stock class — must be color total.
             'stock_meters' => $colorStockMeters,
-            'recommended' => $recommended,
+            'recommended' => self::isCustomerUser() ? 0 : $recommended,
             'color_id' => $colorId,
             'is_low_stock' => $isLowStock,
             'thumb_html' => ProductLineItemCard::thumbHtml($product),
@@ -755,6 +779,8 @@ class OrderResource extends Resource
             'upcoming_html' => $upcomingHtml,
             'amount' => $amount,
             'max' => $max,
+            'stock' => $orderableStock,
+            'upcoming' => $upcomingAmount,
         ];
     }
 
@@ -769,20 +795,7 @@ class OrderResource extends Resource
             return [];
         }
 
-        return CargoItem::query()
-            ->selectRaw('cargo_items.product_id as product_id, SUM(cargo_items.amount) as amount, MIN(cargos.estimated_arrival) as estimated_arrival')
-            ->join('cargos', 'cargos.id', '=', 'cargo_items.cargo_id')
-            ->whereIn('cargo_items.product_id', $ids)
-            ->where('cargos.status', '!=', CargoStatus::Received->value)
-            ->groupBy('cargo_items.product_id')
-            ->get()
-            ->mapWithKeys(fn ($row): array => [
-                (int) $row->product_id => [
-                    'amount' => (int) $row->amount,
-                    'estimated_arrival' => $row->estimated_arrival,
-                ],
-            ])
-            ->all();
+        return UpcomingStock::byProductIds($ids);
     }
 
     private static function collectionSectionHeading(CollectionModel $collection): string
@@ -935,8 +948,12 @@ class OrderResource extends Resource
         return round($unitPrice * max(0, $quantity), 2);
     }
 
-    private static function unitPriceForCollection(CollectionModel $collection, ?int $customerLevelId): string
+    public static function unitPriceForCollection(?CollectionModel $collection, ?int $customerLevelId): string
     {
+        if ($collection === null) {
+            return '0';
+        }
+
         if ($customerLevelId !== null) {
             $override = CustomerLevelPrice::query()
                 ->where('customer_level_id', $customerLevelId)

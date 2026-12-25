@@ -180,6 +180,7 @@ class OrderResource extends Resource
 
                                 return AdminOrderResource::customerPackageCountsFromAmounts(
                                     $record->orderItems->pluck('amount', 'product_id')->all(),
+                                    $record,
                                 );
                             }),
                         Forms\Components\Textarea::make('warehouse_comment')
@@ -195,15 +196,24 @@ class OrderResource extends Resource
                     ->action(function (Order $record, array $data): void {
                         $comment = trim((string) ($data['warehouse_comment'] ?? ''));
                         $record->update([
-                            'status' => OrderStatus::Pending,
                             'warehouse_comment' => $comment !== '' ? $comment : null,
                         ]);
 
+                        $result = app(\App\Services\ReservationService::class)->finalizeCustomerSubmission($record->fresh());
+
                         Notification::make()
-                            ->title('Order submitted')
-                            ->body('Order #'.$record->id.' is pending. You can edit it for 2 hours.')
+                            ->title($result['order'] === null ? 'Reservation created' : 'Order submitted')
+                            ->body($result['order'] === null
+                                ? 'We will email you when the products are in stock.'
+                                : ($result['reservation'] !== null
+                                    ? 'In-stock items are pending. Upcoming items were saved as a reservation.'
+                                    : 'Order #'.$record->id.' is pending. You can edit it for 2 hours.'))
                             ->success()
                             ->send();
+
+                        if ($result['order'] === null && $result['reservation'] !== null) {
+                            redirect(\App\Filament\Customer\Resources\Reservations\ReservationResource::getUrl('index'));
+                        }
                     }),
             ])
             ->toolbarActions([]);

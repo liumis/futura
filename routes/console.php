@@ -16,6 +16,7 @@ Schedule::command('app:update-currencies')->dailyAt('07:05')->withoutOverlapping
 Schedule::command('app:notify-low-stock')->dailyAt('07:00');
 Schedule::command('app:notify-draft-orders')->weekdays()->dailyAt('08:00');
 Schedule::command('app:confirm-pending-orders')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('app:process-reservations')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('app:notify-document-expirations')->dailyAt('07:15');
 Schedule::command('app:notify-document-confirmations')->dailyAt('07:20');
 Schedule::command('app:notify-contract-expirations')->dailyAt('07:25');

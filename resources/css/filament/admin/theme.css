@@ -128,6 +128,16 @@ html.fi,
     row-gap: 0;
 }
 
+.fi-panel-customer .fi-sidebar .fi-sidebar-nav {
+    padding-inline: 0.35rem;
+}
+
+.fi-panel-customer .fi-sidebar .fi-sidebar-item-btn,
+.fi-panel-customer .fi-sidebar .fi-sidebar-group-btn {
+    padding-inline: 0.35rem;
+    gap: 0.35rem;
+}
+
 .fi-sidebar .fi-sidebar-group {
     margin-block: 0;
     border-bottom: 1px solid #C9C9C9;
@@ -976,7 +986,7 @@ html.fi,
 }
 
 .fi-cargo-order-cart__badge {
-    @apply absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white;
+    @apply absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white whitespace-nowrap;
 }
 
 .fi-cargo-order-cart__panel {
@@ -1008,7 +1018,7 @@ html.fi,
 }
 
 .fi-customer-order-package-counts__list {
-    @apply grid grid-cols-2 gap-x-4 gap-y-1 text-sm;
+    @apply grid grid-cols-3 gap-x-4 gap-y-1 text-sm;
 }
 
 .fi-customer-order-package-counts__list dt {
@@ -1099,8 +1109,72 @@ html.fi,
     color: #8E9095;
 }
 
-.fi-cargo-cart-expanded__add-hint {
-    margin: 10px 0 0;
+.fi-cargo-cart-expanded__add {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 10px;
+}
+
+.fi-cargo-cart-expanded__add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid #D5D6D2;
+    border-radius: 0.4rem;
+    background: #fff;
+    color: #111827;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.fi-cargo-cart-expanded__add-search {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 28rem;
+}
+
+.fi-cargo-cart-expanded__add-search input {
+    width: 100%;
+    border: 1px solid #D5D6D2;
+    border-radius: 0.4rem;
+    background: #fff;
+    padding: 0.4rem 0.6rem;
+    font: inherit;
+}
+
+.fi-cargo-cart-expanded__add-results {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    right: 0;
+    max-height: 14rem;
+    overflow: auto;
+    border: 1px solid #D5D6D2;
+    border-radius: 0.4rem;
+    background: #fff;
+    box-shadow: 0 8px 20px rgb(15 23 42 / 0.12);
+}
+
+.fi-cargo-cart-expanded__add-option {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    text-align: left;
+    font: inherit;
+}
+
+.fi-cargo-cart-expanded__add-option:hover {
+    background: #F3F4F6;
+}
+
+.fi-cargo-cart-expanded__add-empty {
+    margin-top: 0.35rem;
     font-size: 12px;
     color: #8E9095;
 }
@@ -1381,32 +1455,11 @@ html.fi,
 }
 
 .fi-cargo-order-toolbar {
-    @apply mb-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between;
+    @apply mb-3 flex flex-wrap items-center justify-end gap-2;
 }
 
 .fi-cargo-order-toolbar-end {
     @apply flex min-w-0 flex-wrap items-center gap-2;
-}
-
-.fi-cargo-order-search {
-    @apply w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-950 shadow-sm outline-none dark:border-gray-600 dark:bg-gray-900 dark:text-white;
-    max-width: 100%;
-    /* Match toolbar filter/view buttons (density 28–32px), not a taller text field. */
-    height: 2rem;
-    min-height: 2rem;
-    padding-block: 0.25rem;
-    line-height: 1.25;
-    box-sizing: border-box;
-}
-
-@media (min-width: 640px) {
-    .fi-cargo-order-search {
-        max-width: 24rem;
-    }
-}
-
-.fi-cargo-order-search:focus {
-    @apply border-primary-500 ring-1 ring-primary-500;
 }
 
 .fi-cargo-order-empty {
@@ -1459,6 +1512,10 @@ html.fi,
     @apply border-primary-600 bg-primary-600 text-white;
 }
 
+.fi-cargo-order-filters button:disabled {
+    @apply cursor-not-allowed opacity-50;
+}
+
 .fi-cargo-order-view-switch button {
     @apply h-8 w-8 px-0;
 }
@@ -1490,7 +1547,7 @@ html.fi,
         minmax(8rem, 1.2fr)
         minmax(10rem, 1.35fr)
         minmax(6rem, 0.8fr)
-        minmax(4.5rem, 0.6fr);
+        minmax(7.5rem, 0.8fr);
     min-width: 52rem;
 }
 
@@ -1514,6 +1571,17 @@ html.fi,
     @apply mt-0 text-xs leading-snug font-semibold text-red-600 dark:text-red-400;
 }
 
+.fi-cargo-order-wrap--customer .fi-order-product-upcoming {
+    @apply text-gray-700 dark:text-gray-200;
+}
+
+.fi-cargo-order-wrap--customer .fi-cargo-order-row--low-stock,
+.fi-cargo-order-wrap--customer .fi-cargo-order-row--low-stock .fi-cargo-order-name,
+.fi-cargo-order-wrap--customer .fi-cargo-order-row--low-stock .fi-cargo-order-code,
+.fi-cargo-order-wrap--customer .fi-cargo-order-row--low-stock .fi-cargo-order-stock-label {
+    @apply text-gray-950 dark:text-white;
+}
+
 .fi-cargo-order-upcoming {
     @apply text-sm tabular-nums text-gray-600 dark:text-gray-300;
 }
@@ -1521,7 +1589,131 @@ html.fi,
 .fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row > .fi-sc > :nth-child(6) .fi-input-wrp,
 .fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row.fi-sc > :nth-child(6) .fi-input-wrp,
 .fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row .fi-cargo-order-amount {
-    @apply max-w-[5.5rem];
+    @apply max-w-none;
+}
+
+.fi-cargo-order-amount-stepper {
+    display: inline-flex;
+    align-items: stretch;
+    width: 100%;
+    max-width: 7.25rem;
+    border: 1px solid rgb(209 213 219);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: #fff;
+}
+
+.fi-cargo-order-amount-step {
+    flex: 0 0 1.7rem;
+    border: 0;
+    background: rgb(243 244 246);
+    color: rgb(17 24 39);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.fi-cargo-order-amount-step:disabled {
+    cursor: default;
+    opacity: 0.35;
+}
+
+.fi-cargo-order-row--unavailable .fi-cargo-order-amount-stepper {
+    border-color: rgb(156 163 175);
+    background: rgb(229 231 235);
+}
+
+.fi-cargo-order-row--unavailable .fi-cargo-order-amount-step,
+.fi-cargo-order-row--unavailable .fi-cargo-order-amount-input {
+    background: rgb(229 231 235);
+    color: rgb(107 114 128);
+}
+
+.fi-cargo-order-row--unavailable .fi-cargo-order-amount-input {
+    cursor: not-allowed;
+}
+
+.fi-cargo-order-row--unavailable .fi-order-product-swatch {
+    filter: grayscale(0.85);
+    opacity: 0.55;
+    transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.fi-cargo-order-row--unavailable:hover .fi-order-product-swatch {
+    filter: none;
+    opacity: 1;
+}
+
+.fi-cargo-order-row--unavailable .fi-cargo-order-name,
+.fi-cargo-order-row--unavailable .fi-cargo-order-code {
+    color: rgb(107 114 128);
+}
+
+.fi-cargo-order-row--unavailable .fi-cargo-order-stock-label,
+.fi-cargo-order-row--unavailable .fi-cargo-order-stock,
+.fi-cargo-order-row--unavailable .fi-cargo-order-meta {
+    color: rgb(17 24 39);
+    font-weight: 700;
+}
+
+.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--unavailable,
+.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--unavailable:not(.fi-cargo-order-row--ordered) {
+    border-color: rgb(156 163 175);
+    background: rgb(229 231 235);
+    box-shadow: none;
+}
+
+.fi-cargo-order-amount-stepper .fi-cargo-order-amount-input {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding-inline: 0.15rem;
+}
+
+.fi-cargo-order-amount-input::-webkit-outer-spin-button,
+.fi-cargo-order-amount-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.fi-cargo-order-amount-input {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.dark .fi-cargo-order-amount-stepper {
+    border-color: rgb(75 85 99);
+    background: rgb(17 24 39);
+}
+
+.dark .fi-cargo-order-amount-step {
+    background: rgb(31 41 55);
+    color: rgb(243 244 246);
+}
+
+.dark .fi-cargo-order-row--unavailable .fi-cargo-order-amount-stepper,
+.dark .fi-cargo-order-row--unavailable .fi-cargo-order-amount-step,
+.dark .fi-cargo-order-row--unavailable .fi-cargo-order-amount-input {
+    border-color: rgb(75 85 99);
+    background: rgb(55 65 81);
+    color: rgb(156 163 175);
+}
+
+.dark .fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--unavailable,
+.dark .fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-cargo-order-row--unavailable:not(.fi-cargo-order-row--ordered) {
+    border-color: rgb(75 85 99);
+    background: rgb(31 41 55);
+}
+
+.dark .fi-cargo-order-row--unavailable .fi-cargo-order-stock-label,
+.dark .fi-cargo-order-row--unavailable .fi-cargo-order-stock,
+.dark .fi-cargo-order-row--unavailable .fi-cargo-order-meta {
+    color: rgb(243 244 246);
 }
 
 .fi-cargo-order-amount-input {
@@ -1977,6 +2169,7 @@ span.ss-cell-edit.ss-cell-edit--armed {
     min-height: 1.25rem;
     display: flex;
     align-items: center;
+    white-space: nowrap;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-upcoming:empty::before {
@@ -2031,9 +2224,9 @@ span.ss-cell-edit.ss-cell-edit--armed {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
         "swatch swatch"
-        "identity identity"
-        "upcoming upcoming"
-        "stock amount";
+        "name stock"
+        "code code"
+        "upcoming amount";
     align-items: end;
 }
 
@@ -2043,7 +2236,17 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-identity {
-    grid-area: identity;
+    display: contents;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-sc .fi-cargo-order-name {
+    grid-area: name;
+    min-width: 0;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-sc .fi-cargo-order-code {
+    grid-area: code;
+    min-width: 0;
 }
 
 .fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-upcoming {
@@ -2051,9 +2254,11 @@ span.ss-cell-edit.ss-cell-edit--armed {
     align-self: start;
 }
 
-.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-stock-label {
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-sc .fi-cargo-order-stock-label {
     grid-area: stock;
     align-self: center;
+    justify-self: end;
+    white-space: nowrap;
 }
 
 .fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-footer {
@@ -2063,9 +2268,17 @@ span.ss-cell-edit.ss-cell-edit--armed {
     justify-self: end;
 }
 
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-amount-stepper {
+    max-width: 6.4rem;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-amount-step {
+    flex-basis: 1.45rem;
+}
+
 .fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-amount-input {
-    width: 3.25rem;
-    max-width: 3.25rem;
+    width: 2.4rem;
+    max-width: 2.4rem;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-cost {

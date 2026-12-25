@@ -44,6 +44,7 @@ class Order extends Model
         'warehouse_email_sent_to',
         'warehouse_email_sent_cc',
         'user_id',
+        'reservation_id',
         'package_id',
         'pallet_count',
         'warehouse_comment',
@@ -188,6 +189,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function reservation(): BelongsTo
+    {
+        return $this->belongsTo(Reservation::class);
     }
 
     /**

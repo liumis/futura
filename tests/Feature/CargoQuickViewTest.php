@@ -88,7 +88,8 @@ class CargoQuickViewTest extends TestCase
         $this->assertStringContainsString('CODE', $html);
         $this->assertStringContainsString('DESCRIPTION', $html);
         $this->assertStringContainsString('LIKUTIS M', $html);
-        $this->assertStringContainsString('PLAUKIA M', $html);
+        $this->assertStringContainsString('ARRIVING M', $html);
+        $this->assertStringNotContainsString('PLAUKIA M', $html);
         $this->assertStringContainsString('QTY (M)', $html);
         $this->assertStringContainsString('Comment', $html);
         $this->assertStringContainsString('Factory note', $html);

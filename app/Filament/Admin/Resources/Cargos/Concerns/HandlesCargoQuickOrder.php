@@ -54,7 +54,6 @@ trait HandlesCargoQuickOrder
             ->icon('heroicon-o-bolt')
             ->color('gray')
             ->modalHeading('Quick order')
-            ->modalDescription('Paste plain text from an email. Map collection/color codes and amounts, edit, then add to this factory order.')
             ->modalWidth('5xl')
             ->schema([
                 Grid::make(2)
@@ -62,8 +61,6 @@ trait HandlesCargoQuickOrder
                         Group::make([
                             Forms\Components\Textarea::make('raw_text')
                                 ->label('Paste order text')
-                                ->placeholder("agnona\n101 - 2 rit\nArctic - 50\n\nagnana 102 - 1\nAGNONA102ARCTIC30 — 3")
-                                ->helperText('Orders are items/rolls (not meters). Missing qty = 1. Recognizes “full roll”, “single itm”, word numbers. Codes may have no spaces (AG135 / AGnona135). Prefer 30 m SKU when in stock, else 25 m. Collection typos are fuzzy-matched.')
                                 ->rows(14)
                                 ->required()
                                 ->columnSpanFull(),
@@ -285,10 +282,12 @@ trait HandlesCargoQuickOrder
             ])
             ->modalContent(fn (): ViewContract => view(
                 'filament.admin.components.cargo-order-cart-expanded',
-                ['items' => $this->orderCartExpandedItems],
+                [
+                    'items' => $this->orderCartExpandedItems,
+                    'canAddLine' => true,
+                ],
             ))
             ->extraModalFooterActions(fn (): array => [
-                $this->addOrderCartLineAction(),
                 $this->saveOrderFromCartAction(),
             ]);
     }
@@ -345,57 +344,24 @@ trait HandlesCargoQuickOrder
         }
     }
 
-    public function addOrderCartLineAction(): Action
+    /**
+     * @return list<array{id: int, label: string}>
+     */
+    #[Renderless]
+    public function searchExpandedCartProducts(string $search): array
     {
-        return Action::make('addOrderCartLine')
-            ->label('Add line')
-            ->icon('heroicon-o-plus')
-            ->color('gray')
-            ->modalHeading('Add line to order cart')
-            ->modalSubmitActionLabel('Add')
-            ->modalWidth('lg')
-            ->schema([
-                Forms\Components\Select::make('product_id')
-                    ->label('Product')
-                    ->placeholder('Search code, color, collection…')
-                    ->searchable()
-                    ->required()
-                    ->native(false)
-                    ->getSearchResultsUsing(fn (string $search): array => $this->searchOrderCartProducts($search))
-                    ->getOptionLabelUsing(function ($value): ?string {
-                        if (! is_numeric($value)) {
-                            return null;
-                        }
-
-                        $product = Product::query()
-                            ->with(['color.collection'])
-                            ->find((int) $value);
-
-                        return $product ? $this->orderCartProductOptionLabel($product) : null;
-                    }),
-                Forms\Components\TextInput::make('amount')
-                    ->label('Qty (rolls)')
-                    ->numeric()
-                    ->required()
-                    ->minValue(1)
-                    ->default(1)
-                    ->helperText('Rolls on this factory order.'),
+        return collect($this->searchOrderCartProducts($search))
+            ->map(fn (string $label, int|string $id): array => [
+                'id' => (int) $id,
+                'label' => $label,
             ])
-            ->action(function (array $data): void {
-                $productId = (int) ($data['product_id'] ?? 0);
-                $amount = max(1, (int) ($data['amount'] ?? 1));
+            ->values()
+            ->all();
+    }
 
-                if ($productId <= 0) {
-                    Notification::make()
-                        ->title('Select a product')
-                        ->warning()
-                        ->send();
-
-                    return;
-                }
-
-                $this->addExpandedCartProduct($productId, $amount);
-            });
+    public function addExpandedCartProductFromSearch(int $productId): void
+    {
+        $this->addExpandedCartProduct($productId, 1);
     }
 
     /**

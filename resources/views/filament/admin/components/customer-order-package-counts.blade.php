@@ -11,6 +11,7 @@
         itemsOnEuroaluse: {{ max(0, $itemsOnEuroaluse) }},
         packageCount: 0,
         paletteCount: 0,
+        reserveCount: 0,
         collectAmounts() {
             const amounts = { ...($wire.get('data.order_amounts') ?? $wire.data?.order_amounts ?? {}) };
 
@@ -72,28 +73,44 @@
 
             return Math.max(1, Number.isFinite(fromPackage) && fromPackage > 0 ? fromPackage : 1);
         },
-        update() {
+        splitCounts() {
             const amounts = this.collectAmounts();
             let packages = 0;
+            let reserve = 0;
 
-            Object.values(amounts).forEach((amount) => {
+            Object.entries(amounts).forEach(([productId, amount]) => {
                 const qty = parseInt(amount || 0, 10);
 
-                if (Number.isFinite(qty) && qty > 0) {
-                    packages += qty;
+                if (! Number.isFinite(qty) || qty <= 0) {
+                    return;
                 }
+
+                const input = document.querySelector('[data-order-amount-input=\'' + productId + '\']');
+                const row = input ? input.closest('.fi-cargo-order-row') : null;
+                const stock = Math.max(0, parseInt((row && row.dataset.orderStock) || '0', 10) || 0);
+                const upcoming = Math.max(0, parseInt((row && row.dataset.orderUpcoming) || '0', 10) || 0);
+                const orderAmount = Math.min(qty, stock);
+                const reserveAmount = Math.min(Math.max(0, qty - orderAmount), upcoming);
+
+                packages += orderAmount;
+                reserve += reserveAmount;
             });
 
-            this.packageCount = packages;
+            return { packages, reserve };
+        },
+        update() {
+            const counts = this.splitCounts();
+            this.packageCount = counts.packages;
+            this.reserveCount = counts.reserve;
 
-            if (packages <= 0) {
+            if (counts.packages <= 0) {
                 this.paletteCount = 0;
 
                 return;
             }
 
             const itemsOnPalette = this.resolveItemsOnPalette(this.selectedPackage());
-            this.paletteCount = Math.max(1, Math.ceil(packages / Math.max(1, itemsOnPalette)));
+            this.paletteCount = Math.max(1, Math.ceil(counts.packages / Math.max(1, itemsOnPalette)));
         },
     }"
     x-on:order-amounts-changed.window="update()"
@@ -110,6 +127,10 @@
         <div>
             <dt>Number of pallets</dt>
             <dd x-text="paletteCount">0</dd>
+        </div>
+        <div>
+            <dt>Reserve</dt>
+            <dd x-text="reserveCount">0</dd>
         </div>
     </dl>
 </div>

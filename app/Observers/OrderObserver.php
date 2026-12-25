@@ -38,8 +38,8 @@ class OrderObserver
         if ($order->wasChanged('status')) {
             $old = $order->getOriginal('status');
             $new = $order->status;
-            $stockAffecting = OrderStockAllocator::statusReservesStock($old)
-                !== OrderStockAllocator::statusReservesStock($new);
+            $stockAffecting = OrderStockAllocator::orderStatusHoldsStock($order, $old)
+                !== OrderStockAllocator::orderStatusHoldsStock($order, $new);
 
             OrderStockAllocator::applyStatusTransition($order, $old, $new);
 

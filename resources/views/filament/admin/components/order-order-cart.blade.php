@@ -4,18 +4,31 @@
     x-data="{ open: @entangle('orderCartOpen') }"
     x-cloak
 >
+    @php
+        $customerCart = \App\Support\CustomerVisibleStock::isCustomerViewer();
+        $customerCounts = $customerCart ? $this->customerOrderPackageCounts() : null;
+        $cartItems = $customerCart
+            ? ((int) ($customerCounts['packages'] ?? 0) + (int) ($customerCounts['reserve'] ?? 0))
+            : $this->orderCartCount();
+        $cartPallets = $customerCart ? (int) ($customerCounts['palletes'] ?? 0) : 0;
+        $cartBadge = $customerCart ? $cartItems.' · '.$cartPallets : (string) $cartItems;
+        $cartBadgeTitle = $customerCart
+            ? $cartItems.' item(s) · '.$cartPallets.' pallet(s)'
+            : 'Order cart';
+    @endphp
     <button
         type="button"
         class="fi-cargo-order-cart__fab"
         wire:click="toggleOrderCart"
-        title="Order cart"
+        title="{{ $cartBadgeTitle }}"
+        data-order-cart-fab
     >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="fi-cargo-order-cart__fab-icon" aria-hidden="true">
             <path d="M2.25 2.25a.75.75 0 0 0 0 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a2.25 2.25 0 0 0 2.183 1.68h7.962a.75.75 0 0 0 0-1.5H8.739a.75.75 0 0 1-.728-.56l-.272-1.02h9.011a2.25 2.25 0 0 0 2.183-1.68l1.348-5.056A.75.75 0 0 0 19.81 5.25H6.197l-.5-1.876A2.25 2.25 0 0 0 3.636 1.5H2.25Z" />
             <path d="M8.25 19.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM18.75 19.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z" />
         </svg>
-        @if ($this->orderCartCount() > 0)
-            <span class="fi-cargo-order-cart__badge" data-order-cart-badge>{{ $this->orderCartCount() }}</span>
+        @if ($cartItems > 0)
+            <span class="fi-cargo-order-cart__badge" data-order-cart-badge>{{ $cartBadge }}</span>
         @else
             <span class="fi-cargo-order-cart__badge" data-order-cart-badge hidden>0</span>
         @endif
@@ -41,6 +54,7 @@
                     >
                         <span>Packages: <strong data-customer-package-count>{{ $customerCounts['packages'] }}</strong></span>
                         <span>Pallets: <strong data-customer-pallet-count>{{ $customerCounts['palletes'] }}</strong></span>
+                        <span>Reserve: <strong data-customer-reserve-count>{{ $customerCounts['reserve'] }}</strong></span>
                     </div>
                 @endif
             </div>
@@ -49,7 +63,7 @@
 
         <div class="fi-cargo-order-cart__body" data-order-cart-body>
             @forelse ($this->orderCartItems as $item)
-                <div class="fi-cargo-order-cart__row" wire:key="order-cart-item-{{ $item['product_id'] }}-{{ $item['amount'] }}">
+                <div class="fi-cargo-order-cart__row" data-order-cart-product="{{ $item['product_id'] }}" wire:key="order-cart-item-{{ $item['product_id'] }}-{{ $item['amount'] }}">
                     <div class="fi-cargo-order-cart__meta">
                         <div class="fi-cargo-order-cart__label">{{ $item['label'] }}</div>
                         <div class="fi-cargo-order-cart__code">{{ $item['code'] }}</div>
@@ -60,13 +74,13 @@
                             min="0"
                             step="1"
                             class="fi-cargo-order-cart__qty"
+                            data-order-cart-qty
                             value="{{ $item['amount'] }}"
-                            wire:change="updateOrderCartAmount({{ $item['product_id'] }}, $event.target.value)"
                         >
                         <button
                             type="button"
                             class="fi-cargo-order-cart__remove"
-                            wire:click="removeOrderCartItem({{ $item['product_id'] }})"
+                            data-order-cart-remove
                             title="Remove"
                         >×</button>
                     </div>
@@ -83,6 +97,7 @@
                 <button
                     type="button"
                     class="fi-btn fi-size-sm fi-btn-color-gray fi-cargo-order-cart__expand"
+                    data-order-cart-expand
                     wire:click="mountAction('expandOrderCart')"
                     @if ($this->orderCartCount() === 0) disabled @endif
                 >
@@ -141,8 +156,8 @@
                 }
             })
 
+            const customerCart = document.querySelector('[data-customer-package-count]') !== null
             document.querySelectorAll('[data-order-cart-badge]').forEach((badge) => {
-                badge.textContent = String(count)
                 badge.hidden = count <= 0
             })
             document.querySelectorAll('[data-order-cart-count]').forEach((el) => {
@@ -150,14 +165,25 @@
             })
 
             let packages = 0
+            let reserve = 0
             document.querySelectorAll('[data-order-amount-input]').forEach((input) => {
                 const amount = parseInt(input.value || '0', 10)
-                if (Number.isFinite(amount) && amount > 0) {
-                    packages += amount
+                if (! Number.isFinite(amount) || amount <= 0) {
+                    return
                 }
+
+                const row = input.closest('.fi-cargo-order-row')
+                const stock = Math.max(0, parseInt(row?.dataset.orderStock || '0', 10) || 0)
+                const upcoming = Math.max(0, parseInt(row?.dataset.orderUpcoming || '0', 10) || 0)
+                const orderAmount = Math.min(amount, stock)
+                packages += orderAmount
+                reserve += Math.min(Math.max(0, amount - orderAmount), upcoming)
             })
             document.querySelectorAll('[data-customer-package-count]').forEach((el) => {
                 el.textContent = String(packages)
+            })
+            document.querySelectorAll('[data-customer-reserve-count]').forEach((el) => {
+                el.textContent = String(reserve)
             })
             const paletteHolder = document.querySelector('[data-customer-items-on-palette]')
             const itemsOnPalette = Math.max(1, parseInt(paletteHolder?.dataset.customerItemsOnPalette || '20', 10) || 20)
@@ -165,10 +191,177 @@
             document.querySelectorAll('[data-customer-pallet-count]').forEach((el) => {
                 el.textContent = String(pallets)
             })
+            if (customerCart) {
+                const items = packages + reserve
+                document.querySelectorAll('[data-order-cart-badge]').forEach((badge) => {
+                    badge.textContent = items + ' · ' + pallets
+                    badge.hidden = items <= 0
+                })
+                document.querySelectorAll('[data-order-cart-fab]').forEach((fab) => {
+                    fab.title = items + ' item(s) · ' + pallets + ' pallet(s)'
+                })
+            } else {
+                document.querySelectorAll('[data-order-cart-badge]').forEach((badge) => {
+                    badge.textContent = String(count)
+                })
+            }
             document.querySelectorAll('[data-order-cart-clear]').forEach((el) => {
                 el.hidden = count <= 0
             })
+            document.querySelectorAll('[data-order-cart-expand]').forEach((el) => {
+                el.disabled = count <= 0
+            })
         }
+
+        const escapeCartText = (value) => String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+
+        const cartMetaForProduct = (productId) => {
+            const input = document.querySelector(`[data-order-amount-input="${productId}"]`)
+            const row = input?.closest('.fi-cargo-order-row')
+
+            return {
+                label: row?.dataset.orderCartLabel || row?.querySelector('.fi-cargo-order-name')?.textContent?.trim() || '',
+                code: row?.dataset.orderCartCode || row?.querySelector('.fi-cargo-order-code')?.textContent?.trim() || '',
+            }
+        }
+
+        const cartRowElement = (productId, amount, label, code) => {
+            const row = document.createElement('div')
+            row.className = 'fi-cargo-order-cart__row'
+            row.dataset.orderCartProduct = String(productId)
+            row.innerHTML = `
+                <div class="fi-cargo-order-cart__meta">
+                    <div class="fi-cargo-order-cart__label">${escapeCartText(label)}</div>
+                    <div class="fi-cargo-order-cart__code">${escapeCartText(code)}</div>
+                </div>
+                <div class="fi-cargo-order-cart__controls">
+                    <input type="number" min="0" step="1" class="fi-cargo-order-cart__qty" data-order-cart-qty value="${escapeCartText(amount)}">
+                    <button type="button" class="fi-cargo-order-cart__remove" data-order-cart-remove title="Remove">×</button>
+                </div>
+            `
+
+            return row
+        }
+
+        const refreshOrderCartPreview = () => {
+            const body = document.querySelector('[data-order-cart-body]')
+            if (! body) {
+                return
+            }
+
+            const items = []
+            document.querySelectorAll('[data-order-amount-input]').forEach((input) => {
+                const productId = parseInt(input.getAttribute('data-order-amount-input') || '0', 10)
+                const amount = parseInt(input.value || '0', 10)
+                if (! productId || ! Number.isFinite(amount) || amount <= 0) {
+                    return
+                }
+
+                const meta = cartMetaForProduct(productId)
+                items.push({ productId, amount, label: meta.label, code: meta.code })
+            })
+
+            items.sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }))
+
+            const keep = new Set(items.map((item) => String(item.productId)))
+            body.querySelectorAll('[data-order-cart-product]').forEach((row) => {
+                if (! keep.has(row.dataset.orderCartProduct || '')) {
+                    row.remove()
+                }
+            })
+
+            items.forEach((item) => {
+                let row = body.querySelector(`[data-order-cart-product="${item.productId}"]`)
+                if (! row) {
+                    row = cartRowElement(item.productId, item.amount, item.label, item.code)
+                    body.appendChild(row)
+                } else {
+                    const qty = row.querySelector('[data-order-cart-qty]')
+                    if (qty && document.activeElement !== qty) {
+                        qty.value = String(item.amount)
+                    }
+                }
+            })
+
+            items.forEach((item) => {
+                const row = body.querySelector(`[data-order-cart-product="${item.productId}"]`)
+                if (row) {
+                    body.appendChild(row)
+                }
+            })
+
+            const empty = body.querySelector('[data-order-cart-empty]')
+            if (items.length === 0) {
+                if (! empty) {
+                    const placeholder = document.createElement('div')
+                    placeholder.className = 'fi-cargo-order-cart__empty'
+                    placeholder.dataset.orderCartEmpty = ''
+                    placeholder.textContent = 'Cart is empty. Use Quick order or set quantities in the product list.'
+                    body.appendChild(placeholder)
+                }
+            } else if (empty) {
+                empty.remove()
+            }
+
+            if (items.length > 0) {
+                const cart = document.querySelector('.fi-cargo-order-cart')
+                if (cart && window.Alpine?.$data) {
+                    window.Alpine.$data(cart).open = true
+                }
+            }
+        }
+
+        const bindOrderCartPreview = () => {
+            const body = document.querySelector('[data-order-cart-body]')
+            if (! body || body.dataset.orderCartPreviewBound === '1') {
+                return
+            }
+
+            body.dataset.orderCartPreviewBound = '1'
+            body.addEventListener('change', (event) => {
+                const input = event.target.closest('[data-order-cart-qty]')
+                if (! input) {
+                    return
+                }
+
+                const productId = parseInt(input.closest('[data-order-cart-product]')?.dataset.orderCartProduct || '0', 10)
+                let amount = parseInt(input.value || '0', 10)
+                if (! Number.isFinite(amount) || amount < 0) {
+                    amount = 0
+                }
+                input.value = String(amount)
+                if (productId > 0) {
+                    syncOrderAmountInputs(productId, amount, { silent: true })
+                    refreshOrderCartChrome()
+                    refreshOrderCartPreview()
+                    $wire.updateOrderCartAmount(productId, amount)
+                }
+            })
+            body.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-order-cart-remove]')
+                if (! button) {
+                    return
+                }
+
+                const productId = parseInt(button.closest('[data-order-cart-product]')?.dataset.orderCartProduct || '0', 10)
+                if (productId > 0) {
+                    syncOrderAmountInputs(productId, 0, { silent: true })
+                    refreshOrderCartChrome()
+                    refreshOrderCartPreview()
+                    $wire.removeOrderCartItem(productId)
+                }
+            })
+        }
+
+        window.addEventListener('order-amounts-changed', () => {
+            refreshOrderCartChrome()
+            refreshOrderCartPreview()
+        })
+        bindOrderCartPreview()
 
         const applyOrderAmountBatch = (items) => {
             ;(items || []).forEach((item) => {
@@ -181,8 +374,10 @@
             })
 
             refreshOrderCartChrome()
+            refreshOrderCartPreview()
             window.dispatchEvent(new CustomEvent('order-amounts-changed'))
             window.__cargoOrderPicker?.applyFilters?.()
+            window.__cargoOrderPicker?.syncAmountSteppers?.()
         }
 
         $wire.on('order-amount-synced', (payload) => {
@@ -193,8 +388,10 @@
 
             syncOrderAmountInputs(detail.productId, detail.amount, { silent: true })
             refreshOrderCartChrome()
+            refreshOrderCartPreview()
             window.dispatchEvent(new CustomEvent('order-amounts-changed'))
             window.__cargoOrderPicker?.applyFilters?.()
+            window.__cargoOrderPicker?.syncAmountSteppers?.()
         })
 
         $wire.on('order-amounts-batch-synced', (payload) => {

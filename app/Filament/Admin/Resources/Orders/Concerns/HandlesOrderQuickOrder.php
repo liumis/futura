@@ -2,20 +2,23 @@
 
 namespace App\Filament\Admin\Resources\Orders\Concerns;
 
-use App\Enums\CargoStatus;
+use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource;
-use App\Models\CargoItem;
+use App\Models\Order;
 use App\Models\Package;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\CargoQuickOrderParser;
 use App\Services\OrderCreateDraft;
 use App\Services\OrderPackageCalculator;
+use App\Services\ReservationService;
+use App\Services\UpcomingStock;
 use App\Support\CustomerVisibleStock;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -53,7 +56,6 @@ trait HandlesOrderQuickOrder
             ->icon('heroicon-o-bolt')
             ->color('gray')
             ->modalHeading('Quick order')
-            ->modalDescription('Paste plain text from an email. Map collection/color codes and amounts, edit, then add to this order. Unfinished work is kept as your personal draft.')
             ->modalWidth('5xl')
             ->schema([
                 Forms\Components\Select::make('user_id')
@@ -84,6 +86,8 @@ trait HandlesOrderQuickOrder
                             filled($state) ? (int) $state : null,
                         );
                     })
+                    ->visible(fn (): bool => ! CustomerVisibleStock::isCustomerViewer())
+                    ->dehydrated(fn (): bool => ! CustomerVisibleStock::isCustomerViewer())
                     ->columnSpanFull(),
 
                 Grid::make(2)
@@ -91,8 +95,6 @@ trait HandlesOrderQuickOrder
                         Group::make([
                             Forms\Components\Textarea::make('raw_text')
                                 ->label('Paste order text')
-                                ->placeholder("agnona\n101 - 2 rit\nArctic - 50\n\nagnana 102 - 1\nAGNONA102ARCTIC30 — 3")
-                                ->helperText('Orders are items/rolls (not meters). Missing qty = 1. Recognizes “full roll”, “single itm”, word numbers. Codes may have no spaces (AG135 / AGnona135). Prefer 30 m SKU when in stock, else 25 m. Collection typos are fuzzy-matched.')
                                 ->rows(14)
                                 ->required()
                                 ->columnSpanFull(),
@@ -279,8 +281,6 @@ trait HandlesOrderQuickOrder
                                 ->label('Comment')
                                 ->rows(3)
                                 ->maxLength(5000)
-                                ->helperText('One comment for the whole order.')
-                                ->visible(fn (): bool => ! CustomerVisibleStock::isCustomerViewer())
                                 ->columnSpanFull(),
                         ])->columnSpan(1),
                     ]),
@@ -305,43 +305,137 @@ trait HandlesOrderQuickOrder
                 ),
             ])
             ->modalSubmitActionLabel('Add to order')
+            ->extraModalFooterActions(fn (): array => $this->customerQuickOrderFooterActions())
             ->action(function (array $data): void {
-                $lines = is_array($data['lines'] ?? null) ? $data['lines'] : [];
-                $rawText = (string) ($data['raw_text'] ?? '');
-                $warehouseComment = trim((string) ($data['warehouse_comment'] ?? ''));
-                $customerId = filled($data['user_id'] ?? null) ? (int) $data['user_id'] : null;
-                $parser = app(CargoQuickOrderParser::class);
-                $summary = $parser->summary($lines);
-                $this->rememberQuickOrderDraft($rawText, $lines, $summary, $warehouseComment, $customerId);
-
-                if ($customerId === null) {
-                    Notification::make()
-                        ->title('Select a customer')
-                        ->body('Choose the customer for this order before adding items.')
-                        ->danger()
-                        ->send();
-
-                    return;
-                }
-
-                $pending = $parser->unconfirmedSoftMatches($lines);
-                if ($pending !== []) {
-                    Notification::make()
-                        ->title('Confirm soft matches first')
-                        ->body(count($pending).' line(s) need the Confirm toggle (orange/red).')
-                        ->danger()
-                        ->send();
-
-                    return;
-                }
-
-                $this->data['user_id'] = $customerId;
-                $this->applyQuickOrderLines($lines);
-                if (! CustomerVisibleStock::isCustomerViewer()) {
-                    $this->data['warehouse_comment'] = $warehouseComment !== '' ? $warehouseComment : null;
-                }
-                $this->orderCartOpen = $this->orderCartCount() > 0;
+                $this->applyQuickOrderFromModal($data);
             });
+    }
+
+    /**
+     * @return list<Action>
+     */
+    protected function customerQuickOrderFooterActions(): array
+    {
+        if (! $this->customerCanActFromExpandedCart()) {
+            return [];
+        }
+
+        return [
+            Action::make('confirmOrderFromQuickOrder')
+                ->label('Confirm order')
+                ->action(function (): void {
+                    if (! $this->applyQuickOrderFromModal($this->quickOrderModalData())) {
+                        return;
+                    }
+
+                    $this->confirmCustomerOrderFromCart();
+                }),
+            Action::make('reserveFromQuickOrder')
+                ->label('Reserve')
+                ->color('gray')
+                ->action(function (): void {
+                    if (! $this->applyQuickOrderFromModal($this->quickOrderModalData())) {
+                        return;
+                    }
+
+                    if (! $this->cartHasReservableUpcoming()) {
+                        Notification::make()
+                            ->title('Nothing to reserve')
+                            ->body('Add upcoming items to the cart, then make a reservation.')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    $this->reserveCustomerOrderFromCart();
+                }),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function quickOrderModalData(): array
+    {
+        $parentIndex = 0;
+
+        foreach ($this->getMountedActions() as $index => $action) {
+            if ($action->getName() === 'quickOrder') {
+                $parentIndex = $index;
+                break;
+            }
+        }
+
+        $state = $this->getMountedActionSchema($parentIndex)?->getRawState() ?? [];
+
+        if ($state instanceof \Illuminate\Contracts\Support\Arrayable) {
+            $state = $state->toArray();
+        }
+
+        return is_array($state) ? $state : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function applyQuickOrderFromModal(array $data): bool
+    {
+        $rawText = (string) ($data['raw_text'] ?? '');
+        $warehouseComment = trim((string) ($data['warehouse_comment'] ?? ''));
+        $customerId = CustomerVisibleStock::isCustomerViewer()
+            ? (int) auth()->id()
+            : (filled($data['user_id'] ?? null) ? (int) $data['user_id'] : null);
+        $parser = app(CargoQuickOrderParser::class);
+        $lines = is_array($data['lines'] ?? null) ? $data['lines'] : [];
+
+        if ($lines === [] && $rawText !== '') {
+            $lines = $parser->parse($rawText, null);
+            if (CustomerVisibleStock::isCustomerViewer()) {
+                $lines = CustomerVisibleStock::maskQuickOrderLines($lines);
+            }
+        }
+
+        $summary = $parser->summary($lines);
+        $this->rememberQuickOrderDraft($rawText, $lines, $summary, $warehouseComment, $customerId);
+
+        if ($customerId === null || $customerId <= 0) {
+            Notification::make()
+                ->title('Select a customer')
+                ->body('Choose the customer for this order before adding items.')
+                ->danger()
+                ->send();
+
+            return false;
+        }
+
+        $pending = $parser->unconfirmedSoftMatches($lines);
+        if ($pending !== []) {
+            Notification::make()
+                ->title('Confirm soft matches first')
+                ->body(count($pending).' line(s) need the Confirm toggle (orange/red).')
+                ->danger()
+                ->send();
+
+            return false;
+        }
+
+        $this->data['user_id'] = $customerId;
+        $this->applyQuickOrderLines($lines);
+        $this->data['warehouse_comment'] = $warehouseComment !== '' ? $warehouseComment : null;
+        $this->orderCartOpen = $this->orderCartCount() > 0;
+
+        if ($this->orderCartCount() === 0) {
+            Notification::make()
+                ->title('No items to add')
+                ->body('Process the order text first, then confirm or reserve.')
+                ->warning()
+                ->send();
+
+            return false;
+        }
+
+        return true;
     }
 
     public function expandOrderCartAction(): Action
@@ -349,7 +443,7 @@ trait HandlesOrderQuickOrder
         return Action::make('expandOrderCart')
             ->label('Expand cart')
             ->modalHeading('Order cart')
-            ->modalDescription(fn (): string => $this->orderCartCount().' item(s) on this order')
+            ->modalDescription(fn (): string => $this->orderCartModalDescription())
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Close')
@@ -363,7 +457,95 @@ trait HandlesOrderQuickOrder
                     'items' => $this->orderCartExpandedItems,
                     'customerStock' => CustomerVisibleStock::isCustomerViewer(),
                 ],
-            ));
+            ))
+            ->extraModalFooterActions(fn (): array => $this->customerExpandedCartFooterActions());
+    }
+
+    /**
+     * @return list<Action>
+     */
+    protected function customerExpandedCartFooterActions(): array
+    {
+        if (! $this->customerCanActFromExpandedCart()) {
+            return [];
+        }
+
+        return [
+            Action::make('confirmOrderFromCart')
+                ->label('Confirm order')
+                ->modalHeading('Submit order')
+                ->modalDescription('Review the package summary, add a comment if needed, then confirm.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->disabled(fn (): bool => $this->orderCartCount() === 0)
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
+                    $this->confirmCustomerOrderFromCart();
+                }),
+            Action::make('reserveFromCart')
+                ->label('Reserve')
+                ->color('gray')
+                ->modalHeading('Reserve')
+                ->modalDescription('Review the upcoming items, add a comment if needed, then confirm.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerMakeReservationModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->disabled(fn (): bool => ! $this->cartHasReservableUpcoming())
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
+                    $this->reserveCustomerOrderFromCart();
+                }),
+        ];
+    }
+
+    protected function customerCanActFromExpandedCart(): bool
+    {
+        if (! CustomerVisibleStock::isCustomerViewer()) {
+            return false;
+        }
+
+        if ($this instanceof CreateRecord) {
+            return true;
+        }
+
+        if ($this instanceof EditRecord) {
+            $record = $this->getRecord();
+
+            return $record instanceof Order && $record->status === OrderStatus::Draft;
+        }
+
+        return false;
+    }
+
+    protected function confirmCustomerOrderFromCart(): void
+    {
+        if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\CreateOrder) {
+            $this->saveAsDraft = false;
+            $this->makeReservation = false;
+            $this->create();
+
+            return;
+        }
+
+        if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\EditOrder) {
+            $this->submitDraftOrder();
+        }
+    }
+
+    protected function reserveCustomerOrderFromCart(): void
+    {
+        if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\CreateOrder) {
+            $this->makeReservation = true;
+            $this->saveAsDraft = true;
+            $this->create();
+
+            return;
+        }
+
+        if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\EditOrder) {
+            $this->makeReservationFromDraft();
+        }
     }
 
     /**
@@ -525,6 +707,12 @@ trait HandlesOrderQuickOrder
 
     protected function quickOrderCustomerId(): ?int
     {
+        if (CustomerVisibleStock::isCustomerViewer()) {
+            $customerId = (int) auth()->id();
+
+            return $customerId > 0 ? $customerId : null;
+        }
+
         $draftId = $this->quickOrderDraft['user_id'] ?? null;
         if (filled($draftId)) {
             return (int) $draftId;
@@ -673,6 +861,28 @@ trait HandlesOrderQuickOrder
         }
     }
 
+    public function updateExpandedCartMeters(int $productId, mixed $meters = null): void
+    {
+        $product = Product::query()->find($productId);
+        $size = $product?->sizeMeters();
+        $meterQty = max(0, (float) $meters);
+        $rolls = $size !== null && $size > 0
+            ? (int) round($meterQty / $size)
+            : (int) round($meterQty);
+
+        $this->updateExpandedCartAmount($productId, $rolls);
+    }
+
+    public function toggleExpandedCartItem(int $productId): void
+    {
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+        $current = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
+
+        $this->updateExpandedCartAmount($productId, $current > 0 ? 0 : 1);
+    }
+
     public function removeExpandedCartItem(int $productId): void
     {
         $this->updateExpandedCartAmount($productId, 0);
@@ -718,16 +928,53 @@ trait HandlesOrderQuickOrder
             ->count();
     }
 
+    public function orderCartPalletCount(): int
+    {
+        if (CustomerVisibleStock::isCustomerViewer()) {
+            return (int) $this->customerOrderPackageCounts()['palletes'];
+        }
+
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+        $packages = (int) collect($amounts)->sum(fn ($amount): int => max(0, (int) $amount));
+
+        if ($packages <= 0) {
+            return 0;
+        }
+
+        $packageId = OrderResource::packageIdFromAmounts($amounts);
+        $package = filled($packageId) ? Package::query()->find($packageId) : null;
+        $itemsOnPalette = OrderPackageCalculator::resolveItemsOnPalette($package);
+
+        return max(1, (int) ceil($packages / max(1, $itemsOnPalette)));
+    }
+
+    public function orderCartModalDescription(): string
+    {
+        $items = $this->orderCartCount();
+        $pallets = $this->orderCartPalletCount();
+        $palletLabel = $pallets === 1 ? 'pallet' : 'pallets';
+
+        return $items.' item(s) · '.$pallets.' '.$palletLabel.' on this order';
+    }
+
     /**
-     * @return array{packages: int, palletes: int}
+     * @return array{packages: int, palletes: int, reserve: int}
      */
     public function customerOrderPackageCounts(): array
     {
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
+        $order = null;
 
-        return OrderResource::customerPackageCountsFromAmounts($amounts);
+        if ($this instanceof EditRecord) {
+            $record = $this->getRecord();
+            $order = $record instanceof Order ? $record : null;
+        }
+
+        return OrderResource::customerPackageCountsFromAmounts($amounts, $order);
     }
 
     public function customerOrderItemsOnPalette(): int
@@ -755,6 +1002,39 @@ trait HandlesOrderQuickOrder
                 ->maxLength(5000)
                 ->helperText('One comment for the whole order. If you will collect with your own courier, write that here.'),
         ];
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    protected function customerMakeReservationModalSchema(): array
+    {
+        return [
+            View::make('filament.admin.components.customer-reservation-summary')
+                ->viewData(fn (): array => [
+                    'items' => $this->customerReservableItemCount(),
+                ]),
+            Forms\Components\Textarea::make('warehouse_comment')
+                ->label('Comment')
+                ->rows(3)
+                ->maxLength(5000)
+                ->helperText('One comment for the whole reservation. If you will collect with your own courier, write that here.'),
+        ];
+    }
+
+    protected function cartHasReservableUpcoming(): bool
+    {
+        return $this->customerReservableItemCount() > 0;
+    }
+
+    protected function customerReservableItemCount(): int
+    {
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+        $split = app(ReservationService::class)->splitAmounts($amounts);
+
+        return (int) array_sum($split['reservation']);
     }
 
     /**
@@ -867,8 +1147,8 @@ trait HandlesOrderQuickOrder
                 'stock' => (int) $product->current_amount,
                 'stock_meters' => $stockMeters,
                 'color_stock_meters' => $colorStockMeters,
-                'recommended_meters' => $recommended,
-                'is_low_stock' => $recommended > 0 && $colorStockMeters < $recommended,
+                'recommended_meters' => CustomerVisibleStock::isCustomerViewer() ? 0 : $recommended,
+                'is_low_stock' => ! CustomerVisibleStock::isCustomerViewer() && $recommended > 0 && $colorStockMeters < $recommended,
                 'on_order_rolls' => $rollsOnOrder,
                 'on_order_meters' => $onOrderMeters,
             ];
@@ -893,15 +1173,7 @@ trait HandlesOrderQuickOrder
             return [];
         }
 
-        return CargoItem::query()
-            ->selectRaw('cargo_items.product_id as product_id, SUM(cargo_items.amount) as amount')
-            ->join('cargos', 'cargos.id', '=', 'cargo_items.cargo_id')
-            ->whereIn('cargo_items.product_id', $ids)
-            ->where('cargos.status', '!=', CargoStatus::Received->value)
-            ->groupBy('cargo_items.product_id')
-            ->get()
-            ->mapWithKeys(fn ($row): array => [(int) $row->product_id => (int) $row->amount])
-            ->all();
+        return UpcomingStock::amountsByProductIds($ids);
     }
 
     protected function orderPageContent(Schema $schema): Schema

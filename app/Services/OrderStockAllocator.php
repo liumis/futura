@@ -14,6 +14,16 @@ class OrderStockAllocator
         return OrderStatus::fromMixed($status)?->reservesStock() ?? false;
     }
 
+    public static function orderStatusHoldsStock(Order $order, mixed $status): bool
+    {
+        if (self::statusReservesStock($status)) {
+            return true;
+        }
+
+        return OrderStatus::fromMixed($status) === OrderStatus::Pending
+            && $order->reservation_id !== null;
+    }
+
     public static function applyCreated(Order $order): void
     {
         self::applyStatusTransition($order, null, $order->status);
@@ -21,8 +31,8 @@ class OrderStockAllocator
 
     public static function applyStatusTransition(Order $order, mixed $fromStatus, mixed $toStatus): void
     {
-        $fromHolds = self::statusReservesStock($fromStatus);
-        $toHolds = self::statusReservesStock($toStatus);
+        $fromHolds = self::orderStatusHoldsStock($order, $fromStatus);
+        $toHolds = self::orderStatusHoldsStock($order, $toStatus);
 
         if ($toHolds === $fromHolds) {
             return;

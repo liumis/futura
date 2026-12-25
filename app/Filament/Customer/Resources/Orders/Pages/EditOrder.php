@@ -8,6 +8,8 @@ use App\Filament\Admin\Resources\Orders\OrderResource as AdminOrderResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Customer\Resources\Orders\OrderResource;
 use App\Models\Order;
+use App\Models\User;
+use App\Services\ReservationService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
@@ -117,11 +119,29 @@ class EditOrder extends EditRecord
     protected function afterSave(): void
     {
         if ($this->pendingOrderAmounts !== null) {
-            AdminOrderResource::syncOrderItemsFromAmounts(
-                $this->record,
-                $this->pendingOrderAmounts,
-            );
-            AdminOrderResource::recalculateOrderAmount($this->record->fresh());
+            $record = $this->getRecord();
+            if ($record instanceof Order && $record->status === OrderStatus::Pending) {
+                $result = app(ReservationService::class)->finalizeCustomerSubmission(
+                    $record,
+                    $this->pendingOrderAmounts,
+                );
+
+                if ($result['order'] === null && $result['reservation'] !== null) {
+                    Notification::make()
+                        ->title('Reservation created')
+                        ->body('We will email you when the products are in stock.')
+                        ->success()
+                        ->send();
+
+                    $this->redirect(\App\Filament\Customer\Resources\Reservations\ReservationResource::getUrl('index'));
+                }
+            } elseif ($record instanceof Order) {
+                AdminOrderResource::syncOrderItemsFromAmounts(
+                    $record,
+                    $this->pendingOrderAmounts,
+                );
+                AdminOrderResource::recalculateOrderAmount($record->fresh());
+            }
             $this->pendingOrderAmounts = null;
         }
     }
@@ -142,13 +162,103 @@ class EditOrder extends EditRecord
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
-                ->visible(fn (): bool => $this->record?->status === OrderStatus::Draft)
+                ->visible(function (): bool {
+                    $record = $this->getRecord();
+
+                    return $record instanceof Order && $record->status === OrderStatus::Draft;
+                })
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->submitDraftOrder();
                 }),
+            Action::make('makeReservation')
+                ->label('Reserve')
+                ->color('gray')
+                ->modalHeading('Reserve')
+                ->modalDescription('Review the upcoming items, add a comment if needed, then confirm.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerMakeReservationModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->visible(function (): bool {
+                    $record = $this->getRecord();
+
+                    return $record instanceof Order && $record->status === OrderStatus::Draft;
+                })
+                ->disabled(fn (): bool => ! $this->cartHasReservableUpcoming())
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
+                    $this->makeReservationFromDraft();
+                }),
             ...parent::buildHeaderActions(),
         ];
+    }
+
+    protected function makeReservationFromDraft(): void
+    {
+        $record = $this->record;
+        if (! $record instanceof Order || $record->status !== OrderStatus::Draft || (int) $record->user_id !== (int) auth()->id()) {
+            Notification::make()
+                ->title('This order cannot be reserved')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        try {
+            $this->save(shouldRedirect: false, shouldSendSavedNotification: false);
+        } catch (Halt) {
+            return;
+        }
+
+        $record->refresh();
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $amounts = $record->orderItems()->pluck('amount', 'product_id')->all();
+        $split = app(ReservationService::class)->splitAmounts($amounts, $record);
+        if ($split['reservation'] === []) {
+            Notification::make()
+                ->title('Nothing to reserve')
+                ->body('Add upcoming items to the cart, then make a reservation.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        app(ReservationService::class)->createForUser(
+            $user,
+            $split['reservation'],
+            $record->warehouse_comment,
+        );
+
+        if ($split['order'] !== []) {
+            AdminOrderResource::syncOrderItemsFromAmounts($record, $split['order']);
+            AdminOrderResource::recalculateOrderAmount($record->fresh());
+
+            Notification::make()
+                ->title('Reservation created')
+                ->body('In-stock items were kept on this draft.')
+                ->success()
+                ->send();
+
+            $this->redirect($this->getResource()::getUrl('edit', ['record' => $record]));
+
+            return;
+        }
+
+        $record->delete();
+
+        Notification::make()
+            ->title('Reservation created')
+            ->body('We will email you when the products are in stock.')
+            ->success()
+            ->send();
+
+        $this->redirect(\App\Filament\Customer\Resources\Reservations\ReservationResource::getUrl('index'));
     }
 
     protected function submitDraftOrder(): void
@@ -175,11 +285,25 @@ class EditOrder extends EditRecord
         }
 
         $record->refresh();
-        $record->update(['status' => OrderStatus::Pending]);
+        $result = app(ReservationService::class)->finalizeCustomerSubmission($record);
+
+        if ($result['order'] === null && $result['reservation'] !== null) {
+            Notification::make()
+                ->title('Reservation created')
+                ->body('We will email you when the products are in stock.')
+                ->success()
+                ->send();
+
+            $this->redirect(\App\Filament\Customer\Resources\Reservations\ReservationResource::getUrl('index'));
+
+            return;
+        }
 
         Notification::make()
             ->title('Order submitted')
-            ->body('Order #'.$record->id.' is pending. You can edit it for 2 hours.')
+            ->body($result['reservation'] !== null
+                ? 'In-stock items are pending. Upcoming items were saved as a reservation.'
+                : 'Order #'.$record->id.' is pending. You can edit it for 2 hours.')
             ->success()
             ->send();
 

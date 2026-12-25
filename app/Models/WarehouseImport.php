@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\WarehouseImportStatus;
 use App\Services\CargoCostCalculator;
+use App\Services\ReservationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -147,6 +148,8 @@ class WarehouseImport extends Model
                 'status' => WarehouseImportStatus::Received,
             ])->save();
         });
+
+        app(ReservationService::class)->fulfillReady();
     }
 
     /**

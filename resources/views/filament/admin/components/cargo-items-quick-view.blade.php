@@ -106,7 +106,7 @@
                         <th>CODE</th>
                         <th>DESCRIPTION</th>
                         <th class="is-num">LIKUTIS M</th>
-                        <th class="is-num">PLAUKIA M</th>
+                        <th class="is-num">ARRIVING M</th>
                         <th class="is-num">QTY (M)</th>
                     </tr>
                 </thead>
@@ -143,7 +143,7 @@
                             <td class="is-num fi-cargo-cart-expanded__on-order">
                                 @if ((float) ($item['on_order_meters'] ?? 0) > 0)
                                     <span class="fi-cargo-cart-expanded__on-order-value">{{ $formatMeters((float) $item['on_order_meters']) }}</span>
-                                    <span class="fi-cargo-cart-expanded__on-order-label">plaukia</span>
+                                    <span class="fi-cargo-cart-expanded__on-order-label">arriving</span>
                                 @else
                                     <span class="fi-cargo-cart-expanded__on-order-empty">0</span>
                                 @endif

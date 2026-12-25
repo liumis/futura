@@ -6,8 +6,11 @@ use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\Pages\CreateOrder as AdminCreateOrder;
 use App\Filament\Customer\Resources\Orders\Pages\CreateOrder;
 use App\Filament\Customer\Resources\Orders\Pages\EditOrder;
+use App\Models\Collection;
+use App\Models\Color;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\Product;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -26,10 +29,12 @@ class CustomerOrderFormFieldsTest extends TestCase
 
         Livewire::actingAs($customer)
             ->test(CreateOrder::class)
+            ->assertFormFieldIsHidden('user_id')
             ->assertFormFieldIsHidden('shipping_cost')
             ->assertFormFieldIsHidden('customer_order_number')
             ->assertFormFieldIsHidden('order_date')
             ->assertFormFieldIsHidden('warehouse_comment')
+            ->assertDontSee('Optional while drafting — required when you add lines to the order.')
             ->call('create')
             ->assertHasNoFormErrors();
 
@@ -82,6 +87,7 @@ class CustomerOrderFormFieldsTest extends TestCase
 
         $this->assertStringContainsString('Number of packages', $html);
         $this->assertStringContainsString('Number of pallets', $html);
+        $this->assertStringContainsString('Reserve', $html);
         $this->assertStringNotContainsString('Total package weight', $html);
         $this->assertStringNotContainsString('Wood (palletes)', $html);
         $this->assertStringNotContainsString('Recalculate', $html);
@@ -94,6 +100,7 @@ class CustomerOrderFormFieldsTest extends TestCase
             ->assertActionMounted($submitAction)
             ->assertMountedActionModalSee('Number of packages')
             ->assertMountedActionModalSee('Number of pallets')
+            ->assertMountedActionModalSee('Reserve')
             ->assertMountedActionModalSee('Comment')
             ->assertMountedActionModalDontSee('Total package weight')
             ->callAction($submitAction, data: [
@@ -124,6 +131,7 @@ class CustomerOrderFormFieldsTest extends TestCase
             ->assertActionMounted('submitOrder')
             ->assertMountedActionModalSee('Number of packages')
             ->assertMountedActionModalSee('Number of pallets')
+            ->assertMountedActionModalSee('Reserve')
             ->assertMountedActionModalSee('Comment')
             ->unmountAction()
             ->callAction('submitOrder', data: [
@@ -151,6 +159,62 @@ class CustomerOrderFormFieldsTest extends TestCase
         $this->assertStringContainsString('Recalculate', $html);
         $this->assertStringContainsString('Pallet count', $html);
         $this->assertStringNotContainsString('max-w-xl', $html);
+    }
+
+    public function test_customer_quick_order_hides_customer_select_and_adds_lines_for_self(): void
+    {
+        $customer = $this->customer();
+        $collection = Collection::factory()->create(['name' => 'Agnona']);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '102',
+            'color_name' => 'Arctic',
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG102ARCTIC-30',
+            'alternative_code' => 'AGNONA102ARCTIC30',
+            'current_amount' => 4,
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->mountAction('quickOrder')
+            ->assertMountedActionModalDontSee('Optional while drafting — required when you add lines to the order.')
+            ->assertMountedActionModalDontSee('Select an option')
+            ->assertMountedActionModalDontSee('Paste plain text from an email.')
+            ->assertMountedActionModalDontSee('Orders are items/rolls (not meters).')
+            ->assertMountedActionModalDontSee('Arctic - 50')
+            ->assertMountedActionModalDontSee('101 - 2 rit')
+            ->assertMountedActionModalSee('Comment')
+            ->assertMountedActionModalSee('Confirm order')
+            ->assertMountedActionModalSee('Reserve')
+            ->unmountAction()
+            ->callAction('quickOrder', data: [
+                'raw_text' => 'AGNONA102ARCTIC30 — 2',
+                'lines' => [
+                    [
+                        'product_id' => $product->id,
+                        'code' => 'AGNONA102ARCTIC30',
+                        'label' => 'Agnona · 102 Arctic',
+                        'amount' => 2,
+                        'unit' => 'rolls',
+                        'matched' => true,
+                        'stock' => 4,
+                        'size_meters' => 30.0,
+                        'detail' => '',
+                    ],
+                ],
+                'summary' => 'Užsakymas:',
+            ])
+            ->assertSet('data.order_amounts.'.$product->id, 2)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $order = Order::query()->first();
+        $this->assertNotNull($order);
+        $this->assertSame($customer->id, $order->user_id);
     }
 
     public function test_admin_create_still_shows_shipping_order_number_and_date(): void

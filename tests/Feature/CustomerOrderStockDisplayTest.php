@@ -31,11 +31,23 @@ class CustomerOrderStockDisplayTest extends TestCase
             ->test(CreateOrder::class)
             ->assertOk()
             ->assertSee('data-cargo-order-collections', false)
+            ->assertDontSee('Search collections, colors, codes...')
+            ->assertSee('data-cargo-order-ordered', false)
+            ->assertDontSee('data-cargo-order-filter="all"', false)
+            ->assertDontSee('Unordered')
             ->assertDontSee('Expand all')
             ->html();
 
         $this->assertStringContainsString('data-order-amount-input="'.$low->id.'"', $html);
         $this->assertStringContainsString('data-order-amount-input="'.$high->id.'"', $html);
+        $this->assertStringContainsString('data-order-amount-step="-1"', $html);
+        $this->assertStringContainsString('data-order-amount-step="1"', $html);
+        $this->assertStringContainsString('fi-cargo-order-amount-stepper', $html);
+        $this->assertStringContainsString('data-order-cart-label', $html);
+        $this->assertStringContainsString('data-order-cart-code', $html);
+        $this->assertStringContainsString('data-order-cart-badge', $html);
+        $this->assertStringContainsString('data-order-stock="5"', $html);
+        $this->assertStringContainsString('data-order-stock="12"', $html);
         $this->assertMatchesRegularExpression(
             '/fi-cargo-order-stock-label"[^>]*>stock 5<\/div>[\s\S]*?data-order-amount-input="'.$low->id.'"/',
             $html,
@@ -49,6 +61,20 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringNotContainsString('30m × 12', $html);
         $this->assertStringNotContainsString('360m', $html);
         $this->assertStringNotContainsString('Recommended stock / low-stock benchmark', $html);
+        $this->assertStringNotContainsString('Low-stock colors are highlighted', $html);
+        $this->assertStringNotContainsString('fi-cargo-order-row--low-stock', $html);
+
+        $empty = $this->productWithStock('ZERO0', 0);
+        $emptyHtml = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertOk()
+            ->html();
+        $this->assertStringContainsString('fi-cargo-order-row--unavailable', $emptyHtml);
+        $this->assertMatchesRegularExpression(
+            '/data-order-amount-input="'.$empty->id.'"[^>]*disabled/',
+            $emptyHtml,
+        );
+        $this->assertStringContainsString('stock 0', $emptyHtml);
         $this->assertStringContainsString('AGNONALOW530', $html);
         $this->assertStringContainsString('AGNONAHIGH1230', $html);
         $this->assertStringNotContainsString('fi-cargo-order-size', $html);
@@ -68,6 +94,8 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('30m × 12 = ', $html);
         $this->assertStringContainsString('360m', $html);
         $this->assertStringContainsString('Recommended stock / low-stock benchmark (read-only)', $html);
+        $this->assertStringContainsString('Low-stock colors are highlighted', $html);
+        $this->assertStringContainsString('fi-cargo-order-row--low-stock', $html);
         $this->assertStringNotContainsString('fi-cargo-order-meta-formula">5+</span>', $html);
         $this->assertStringContainsString('AGNONAADMIN1230', $html);
         $this->assertStringContainsString('Arctic (ADMIN12)', $html);
@@ -96,8 +124,15 @@ class CustomerOrderStockDisplayTest extends TestCase
             ->assertOk()
             ->html();
 
-        $this->assertStringContainsString('5+ · Est. 2026-10-22', $html);
-        $this->assertStringNotContainsString('12 · Est. 2026-10-22', $html);
+        $this->assertStringContainsString('5+ · Est. 10-22', $html);
+        $this->assertStringNotContainsString('12 · Est. 10-22', $html);
+        $this->assertStringNotContainsString('Est. 2026-10-22', $html);
+
+        $cartHtml = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->set('data.order_amounts.'.$product->id, 2)
+            ->html();
+        $this->assertMatchesRegularExpression('/data-order-cart-badge[^>]*>2 · 1</', $cartHtml);
     }
 
     public function test_customer_expanded_cart_shows_capped_item_stock(): void
@@ -111,6 +146,12 @@ class CustomerOrderStockDisplayTest extends TestCase
 
         $items = $component->instance()->orderCartExpandedItems;
         $this->assertSame(12, (int) $items[0]['stock']);
+        $this->assertSame('1 item(s) · 1 pallet on this order', $component->instance()->orderCartModalDescription());
+
+        $component
+            ->call('mountAction', 'expandOrderCart')
+            ->assertActionMounted('expandOrderCart')
+            ->assertMountedActionModalSee('1 item(s) · 1 pallet on this order');
 
         $html = view('filament.admin.components.cargo-order-cart-expanded', [
             'items' => $items,
@@ -118,9 +159,21 @@ class CustomerOrderStockDisplayTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('STOCK', $html);
+        $this->assertStringContainsString('ARRIVING', $html);
+        $this->assertStringNotContainsString('ARRIVING M', $html);
+        $this->assertStringContainsString('>QTY</th>', $html);
+        $this->assertStringNotContainsString('QTY (M)', $html);
+        $this->assertStringNotContainsString('PLAUKIA', $html);
         $this->assertStringContainsString('>5+</span>', $html);
+        $this->assertStringContainsString('updateExpandedCartAmount('.$product->id, $html);
+        $this->assertStringNotContainsString('updateExpandedCartMeters(', $html);
+        $this->assertMatchesRegularExpression('/fi-cargo-cart-expanded__qty-input"[^>]*value="1"/', $html);
         $this->assertStringNotContainsString('LIKUTIS M', $html);
         $this->assertStringNotContainsString('360', $html);
+        $this->assertStringNotContainsString('value="30"', $html);
+        $this->assertStringNotContainsString('is-low-stock', $html);
+        $this->assertStringNotContainsString('fi-cargo-cart-expanded__add-btn', $html);
+        $this->assertStringNotContainsString('Add line', $html);
     }
 
     private function productWithStock(string $code, int $rolls): Product

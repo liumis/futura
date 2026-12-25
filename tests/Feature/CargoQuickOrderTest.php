@@ -72,7 +72,11 @@ class CargoQuickOrderTest extends TestCase
         Livewire::withQueryParams(['quick_order' => 1])
             ->test(CreateCargo::class)
             ->assertOk()
-            ->assertActionMounted('quickOrder');
+            ->assertActionMounted('quickOrder')
+            ->assertMountedActionModalDontSee('Paste plain text from an email.')
+            ->assertMountedActionModalDontSee('Orders are items/rolls (not meters).')
+            ->assertMountedActionModalDontSee('Arctic - 50')
+            ->assertMountedActionModalDontSee('101 - 2 rit');
     }
 
     public function test_quick_order_applies_matched_amounts_to_form(): void
@@ -561,10 +565,61 @@ class CargoQuickOrderTest extends TestCase
         $this->assertStringContainsString('CODE', $html);
         $this->assertStringContainsString('DESCRIPTION', $html);
         $this->assertStringContainsString('LIKUTIS M', $html);
-        $this->assertStringContainsString('PLAUKIA M', $html);
+        $this->assertStringContainsString('ARRIVING M', $html);
+        $this->assertStringNotContainsString('PLAUKIA M', $html);
         $this->assertStringContainsString('QTY (M)', $html);
         $this->assertStringNotContainsString('NOTES', $html);
         $this->assertStringContainsString('300', $html);
+        $this->assertStringNotContainsString('Add line', $html);
+        $this->assertStringNotContainsString('fi-cargo-cart-expanded__add-btn', $html);
+    }
+
+    public function test_expanded_cart_adds_a_line_from_autocomplete_search(): void
+    {
+        $this->actingAsAdmin();
+
+        $supplier = Supplier::query()->create(['name' => 'Autocomplete Supplier']);
+        $collection = Collection::factory()->create([
+            'name' => 'Agnona',
+            'supplier_id' => $supplier->id,
+        ]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => '173',
+            'color_name' => 'Rose',
+            'recommended_stock' => 200,
+        ]);
+        $product = Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => 'AG173-30',
+            'alternative_code' => 'AGNONA173ROSE30',
+            'current_amount' => 1,
+        ]);
+
+        $component = Livewire::test(CreateCargo::class)
+            ->fillForm([
+                'supplier_id' => $supplier->id,
+            ]);
+
+        $results = $component->instance()->searchExpandedCartProducts('173ROSE');
+        $this->assertNotEmpty($results);
+        $this->assertSame($product->id, $results[0]['id']);
+        $this->assertStringContainsString('AGNONA173ROSE30', $results[0]['label']);
+
+        $component
+            ->call('addExpandedCartProductFromSearch', $product->id)
+            ->assertSet('data.cargo_amounts.'.((string) $product->id), 1);
+
+        $html = view('filament.admin.components.cargo-order-cart-expanded', [
+            'items' => $component->instance()->orderCartExpandedItems,
+            'canAddLine' => true,
+        ])->render();
+
+        $this->assertStringContainsString('fi-cargo-cart-expanded__add-btn', $html);
+        $this->assertStringContainsString('Search code, color, collection…', $html);
+        $this->assertStringNotContainsString('Add line', $html);
+        $this->assertStringNotContainsString('Use Add line below', $html);
     }
 
     private function actingAsAdmin(): User

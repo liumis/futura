@@ -8,5 +8,9 @@
             <dt>Number of pallets</dt>
             <dd>{{ (int) ($palletes ?? 0) }}</dd>
         </div>
+        <div>
+            <dt>Reserve</dt>
+            <dd>{{ (int) ($reserve ?? 0) }}</dd>
+        </div>
     </dl>
 </div>
