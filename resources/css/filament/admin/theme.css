@@ -1578,6 +1578,7 @@ html.fi,
 .fi-cargo-order-row--low-stock .fi-cargo-order-name,
 .fi-cargo-order-row--low-stock .fi-cargo-order-code,
 .fi-cargo-order-row--low-stock .fi-cargo-order-stock,
+.fi-cargo-order-row--low-stock .fi-cargo-order-stock-label,
 .fi-cargo-order-row--low-stock .fi-cargo-order-meta,
 .fi-cargo-order-row--low-stock .fi-cargo-order-meta-formula,
 .fi-cargo-order-row--low-stock .fi-cargo-order-meta-rec,
@@ -1723,6 +1724,10 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .fi-cargo-order-stock {
     @apply text-sm text-gray-950 dark:text-white;
+}
+
+.fi-cargo-order-stock-label {
+    @apply text-xs font-semibold tabular-nums text-gray-600 dark:text-gray-300;
 }
 
 .fi-cargo-order-row .fi-order-product-swatch {
@@ -2018,6 +2023,49 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-amount-input {
     @apply max-w-none;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row > .fi-sc,
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-sc {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "swatch swatch"
+        "identity identity"
+        "upcoming upcoming"
+        "stock amount";
+    align-items: end;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row > div:has(.fi-order-product-swatch),
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-row.fi-sc > :nth-child(1) {
+    grid-area: swatch;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-identity {
+    grid-area: identity;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-upcoming {
+    grid-area: upcoming;
+    align-self: start;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-stock-label {
+    grid-area: stock;
+    align-self: center;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-footer {
+    grid-area: amount;
+    margin-top: 0;
+    width: auto;
+    justify-self: end;
+}
+
+.fi-cargo-order-wrap--customer.fi-cargo-order-wrap--grid .fi-cargo-order-amount-input {
+    width: 3.25rem;
+    max-width: 3.25rem;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-cost {

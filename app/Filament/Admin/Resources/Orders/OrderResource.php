@@ -533,7 +533,7 @@ class OrderResource extends Resource
                 ->columnSpanFull()
                 ->compact()
                 ->extraAttributes([
-                    'class' => 'fi-cargo-order-wrap fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid',
+                    'class' => 'fi-cargo-order-wrap fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid'.(self::isCustomerUser() ? ' fi-cargo-order-wrap--customer' : ''),
                     'wire:ignore' => true,
                 ])
                 ->schema([
@@ -545,6 +545,23 @@ class OrderResource extends Resource
                     ...$groups,
                 ]),
         ];
+    }
+
+    private static function catalogColorLabel(Product $product): string
+    {
+        $color = $product->color;
+        $name = trim((string) ($color !== null ? $color->color_name : ''));
+        $code = trim((string) ($color !== null ? $color->color_code : ''));
+
+        if ($name === '') {
+            return $code !== '' ? $code : '—';
+        }
+
+        if ($code === '' || strcasecmp($name, $code) === 0) {
+            return $name;
+        }
+
+        return $name.' ('.$code.')';
     }
 
     private static function catalogOrderCatalogGroup(bool $initiallyVisible = false): ?View
@@ -662,7 +679,7 @@ class OrderResource extends Resource
 
         $nameHtml = $product->isCatalog()
             ? '<div class="fi-cargo-order-name">'.e($product->name ?: '—').'</div>'
-            : '<div class="fi-cargo-order-name">'.e($product->color?->color_name ?? '—').'</div>';
+            : '<div class="fi-cargo-order-name">'.e(self::catalogColorLabel($product)).'</div>';
 
         $upcomingAmount = (int) ($upcoming['amount'] ?? 0);
 
@@ -671,7 +688,10 @@ class OrderResource extends Resource
             $date = filled($upcoming['estimated_arrival'] ?? null)
                 ? e(Carbon::parse((string) $upcoming['estimated_arrival'])->format('Y-m-d'))
                 : '—';
-            $upcomingHtml = '<div class="fi-cargo-order-upcoming fi-order-product-upcoming">'.$upcomingAmount.' · Est. '.$date.'</div>';
+            $upcomingLabel = self::isCustomerUser()
+                ? CustomerVisibleStock::itemsLabel($upcomingAmount)
+                : (string) $upcomingAmount;
+            $upcomingHtml = '<div class="fi-cargo-order-upcoming fi-order-product-upcoming">'.e($upcomingLabel).' · Est. '.$date.'</div>';
         }
 
         $colorId = (int) ($product->color_id ?? 0);
@@ -692,9 +712,7 @@ class OrderResource extends Resource
         $stockHtml = e((string) $displayStockRolls);
         if (self::isCustomerUser()) {
             $customerStockLabel = CustomerVisibleStock::itemsLabel($displayStockRolls);
-            $stockHtml = '<div class="fi-cargo-order-meta" title="'.e($customerStockLabel).' in stock">'
-                .'<span class="fi-cargo-order-meta-formula">'.e($customerStockLabel).'</span>'
-                .'</div>';
+            $stockHtml = '<div class="fi-cargo-order-stock-label" title="'.e($customerStockLabel).' in stock">stock '.e($customerStockLabel).'</div>';
         } elseif (! $product->isCatalog() && $sizeMeters !== null) {
             $recommendedControl = $colorId > 0
                 ? '<span class="fi-cargo-order-rec-btn is-disabled"'

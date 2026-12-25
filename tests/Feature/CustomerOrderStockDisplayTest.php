@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Orders\Pages\CreateOrder as AdminCreateOrder;
 use App\Filament\Customer\Resources\Orders\Pages\CreateOrder;
+use App\Models\Cargo;
+use App\Models\CargoItem;
 use App\Models\Collection;
 use App\Models\Color;
 use App\Models\Product;
@@ -34,13 +37,15 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('data-order-amount-input="'.$low->id.'"', $html);
         $this->assertStringContainsString('data-order-amount-input="'.$high->id.'"', $html);
         $this->assertMatchesRegularExpression(
-            '/fi-cargo-order-meta-formula">5<\/span>[\s\S]*?data-order-amount-input="'.$low->id.'"/',
+            '/fi-cargo-order-stock-label"[^>]*>stock 5<\/div>[\s\S]*?data-order-amount-input="'.$low->id.'"/',
             $html,
         );
         $this->assertMatchesRegularExpression(
-            '/fi-cargo-order-meta-formula">5\+<\/span>[\s\S]*?data-order-amount-input="'.$high->id.'"/',
+            '/fi-cargo-order-stock-label"[^>]*>stock 5\+<\/div>[\s\S]*?data-order-amount-input="'.$high->id.'"/',
             $html,
         );
+        $this->assertStringContainsString('Arctic (LOW5)', $html);
+        $this->assertStringContainsString('Arctic (HIGH12)', $html);
         $this->assertStringNotContainsString('30m × 12', $html);
         $this->assertStringNotContainsString('360m', $html);
         $this->assertStringNotContainsString('Recommended stock / low-stock benchmark', $html);
@@ -65,8 +70,34 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('Recommended stock / low-stock benchmark (read-only)', $html);
         $this->assertStringNotContainsString('fi-cargo-order-meta-formula">5+</span>', $html);
         $this->assertStringContainsString('AGNONAADMIN1230', $html);
+        $this->assertStringContainsString('Arctic (ADMIN12)', $html);
         $this->assertStringNotContainsString('fi-cargo-order-size', $html);
         $this->assertStringNotContainsString('>30 m<', $html);
+        $this->assertStringNotContainsString('stock 5+', $html);
+    }
+
+    public function test_customer_upcoming_amount_is_capped_above_five(): void
+    {
+        $customer = $this->customer();
+        $product = $this->productWithStock('EST12', 2);
+
+        $cargo = Cargo::factory()->create([
+            'status' => CargoStatus::Shipped,
+            'estimated_arrival' => '2026-10-22',
+        ]);
+        CargoItem::factory()->create([
+            'cargo_id' => $cargo->id,
+            'product_id' => $product->id,
+            'amount' => 12,
+        ]);
+
+        $html = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertOk()
+            ->html();
+
+        $this->assertStringContainsString('5+ · Est. 2026-10-22', $html);
+        $this->assertStringNotContainsString('12 · Est. 2026-10-22', $html);
     }
 
     public function test_customer_expanded_cart_shows_capped_item_stock(): void

@@ -126,6 +126,13 @@
                 if ($amount > 0) {
                     $rowClass .= ' fi-cargo-order-row--ordered';
                 }
+
+                $colorName = trim((string) ($product->color?->color_name ?? ''));
+                $colorCode = trim((string) ($product->color?->color_code ?? ''));
+                $colorLabel = $colorName !== '' ? $colorName : ($colorCode !== '' ? $colorCode : '—');
+                if ($colorName !== '' && $colorCode !== '' && strcasecmp($colorName, $colorCode) !== 0) {
+                    $colorLabel = $colorName.' ('.$colorCode.')';
+                }
             @endphp
 
             <div
@@ -137,7 +144,7 @@
             >
                 <div>{!! ProductLineItemCard::thumbHtml($product) !!}</div>
                 <div class="fi-cargo-order-identity">
-                    <div class="fi-cargo-order-name">{{ $product->color?->color_name ?? '—' }}</div>
+                    <div class="fi-cargo-order-name">{{ $colorLabel }}</div>
                     <div class="fi-cargo-order-code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $product->oldSystemCode() }}</div>
                 </div>
                 <div class="fi-cargo-order-meta" title="{{ $forecastTooltip !== '' ? $forecastTooltip : $formatMeters($stockMeters).' in stock' }}">
