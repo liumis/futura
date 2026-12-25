@@ -42,6 +42,10 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringNotContainsString('30m × 12', $html);
         $this->assertStringNotContainsString('360m', $html);
         $this->assertStringNotContainsString('Recommended stock / low-stock benchmark', $html);
+        $this->assertStringContainsString('AGNONALOW530', $html);
+        $this->assertStringContainsString('AGNONAHIGH1230', $html);
+        $this->assertStringNotContainsString('fi-cargo-order-size', $html);
+        $this->assertStringNotContainsString('>30 m<', $html);
     }
 
     public function test_admin_catalog_still_shows_meter_stock_formula(): void
@@ -58,6 +62,9 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('360m', $html);
         $this->assertStringContainsString('Recommended stock / low-stock benchmark (read-only)', $html);
         $this->assertStringNotContainsString('fi-cargo-order-meta-formula">5+</span>', $html);
+        $this->assertStringContainsString('AGNONAADMIN1230', $html);
+        $this->assertStringNotContainsString('fi-cargo-order-size', $html);
+        $this->assertStringNotContainsString('>30 m<', $html);
     }
 
     public function test_customer_expanded_cart_shows_capped_item_stock(): void
@@ -97,6 +104,7 @@ class CustomerOrderStockDisplayTest extends TestCase
             'color_id' => $color->id,
             'name' => '30',
             'product_code' => $code,
+            'alternative_code' => 'AGNONA'.$code.'30',
             'current_amount' => $rolls,
         ]);
     }

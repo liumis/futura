@@ -23,9 +23,10 @@
             data-color-id="{{ e((string) ($row['color_id'] ?? '0')) }}"
         >
             {!! $row['thumb_html'] !!}
-            {!! $row['name_html'] !!}
-            {!! $row['code_html'] !!}
-            <div class="fi-cargo-order-size">{{ $row['size_label'] }}</div>
+            <div class="fi-cargo-order-identity">
+                {!! $row['name_html'] !!}
+                {!! $row['code_html'] !!}
+            </div>
             {!! $row['stock_html'] !!}
             {!! $row['upcoming_html'] !!}
             <div class="fi-cargo-order-footer">

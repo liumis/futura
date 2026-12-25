@@ -81,6 +81,7 @@
                     $product->color?->color_code,
                     $product->product_code,
                     $product->alternative_code,
+                    $product->oldSystemCode(),
                     $product->name,
                 ], fn ($value): bool => filled($value)))));
 
@@ -135,8 +136,10 @@
                 data-color-id="{{ $colorId }}"
             >
                 <div>{!! ProductLineItemCard::thumbHtml($product) !!}</div>
-                <div class="fi-cargo-order-name">{{ $product->color?->color_name ?? '—' }}</div>
-                <div class="fi-cargo-order-code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $product->oldSystemCode() }}</div>
+                <div class="fi-cargo-order-identity">
+                    <div class="fi-cargo-order-name">{{ $product->color?->color_name ?? '—' }}</div>
+                    <div class="fi-cargo-order-code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $product->oldSystemCode() }}</div>
+                </div>
                 <div class="fi-cargo-order-meta" title="{{ $forecastTooltip !== '' ? $forecastTooltip : $formatMeters($stockMeters).' in stock' }}">
                     <span class="fi-cargo-order-meta-formula">{!! $formulaHtml !!}</span>
                     <span class="fi-cargo-order-meta-rec">({!! $recommendedControl !!})</span>

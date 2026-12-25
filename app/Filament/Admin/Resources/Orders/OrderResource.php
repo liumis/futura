@@ -504,7 +504,7 @@ class OrderResource extends Resource
                 ->schema([
                     View::make('filament.admin.components.cargo-order-table-chrome')
                         ->viewData([
-                            'headings' => ['', 'Color / product', 'Code', 'Size (m)', 'Stock', 'Upcoming', 'Amount'],
+                            'headings' => ['', 'Color / product', 'Code', 'Stock', 'Upcoming', 'Amount'],
                         ])
                         ->columnSpanFull(),
                     ...$groups,
@@ -618,12 +618,9 @@ class OrderResource extends Resource
             $product->color?->color_code,
             $product->product_code,
             $product->alternative_code,
+            $product->oldSystemCode(),
             $product->name,
         ], fn ($value): bool => filled($value)))));
-
-        $sizeLabel = $product->sizeMeters() !== null
-            ? rtrim(rtrim(number_format((float) $product->name, 2, '.', ''), '0'), '.').' m'
-                                : '—';
 
         $nameHtml = $product->isCatalog()
             ? '<div class="fi-cargo-order-name">'.e($product->name ?: '—').'</div>'
@@ -697,8 +694,7 @@ class OrderResource extends Resource
             'is_low_stock' => $isLowStock,
             'thumb_html' => ProductLineItemCard::thumbHtml($product),
             'name_html' => $nameHtml,
-            'code_html' => '<div class="fi-cargo-order-code">'.e($product->product_code ?? '—').'</div>',
-            'size_label' => $sizeLabel,
+            'code_html' => '<div class="fi-cargo-order-code">'.e($product->oldSystemCode()).'</div>',
             'stock_html' => $stockHtml,
             'upcoming_html' => $upcomingHtml,
             'amount' => $amount,
