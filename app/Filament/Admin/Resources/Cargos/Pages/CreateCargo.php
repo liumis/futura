@@ -9,6 +9,7 @@ use App\Filament\Admin\Resources\Cargos\Concerns\HandlesCargoQuickOrder;
 use App\Models\Cargo;
 use App\Services\ActivityLogger;
 use App\Services\WarehouseOrderMailer;
+use App\Services\WarehouseOrderSuggester;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -53,14 +54,11 @@ class CreateCargo extends CreateRecord
 
         if ($autoOrder && $supplierId > 0) {
             $amounts = CargoResource::lowStockDefaultOrderAmounts($supplierId);
-            $notes = CargoResource::lowStockDefaultOrderNotes($supplierId);
             $this->rememberAutoOrderOptionalLines($supplierId);
             $data['cargo_amounts'] = $amounts;
-            $data['cargo_notes'] = array_replace(
-                is_array($data['cargo_notes'] ?? null) ? $data['cargo_notes'] : [],
-                $notes,
-                $this->autoOrderOptionalNotes,
-            );
+            if (($amounts !== [] || $this->autoOrderOptionalAmounts !== []) && blank($data['comment'] ?? null)) {
+                $data['comment'] = WarehouseOrderSuggester::DEFAULT_NOTE;
+            }
 
             if ($amounts !== [] || $this->autoOrderOptionalAmounts !== []) {
                 $this->orderCartOpen = true;
@@ -127,11 +125,6 @@ class CreateCargo extends CreateRecord
      */
     protected ?array $pendingCargoCosts = null;
 
-    /**
-     * @var array<string|int, mixed>|null
-     */
-    protected ?array $pendingCargoNotes = null;
-
     public function confirmWarehouseOrderAction(): Action
     {
         return Action::make('confirmWarehouseOrder')
@@ -196,11 +189,8 @@ class CreateCargo extends CreateRecord
         $this->pendingCargoCosts = is_array($this->data['cargo_costs'] ?? null)
             ? $this->data['cargo_costs']
             : (is_array($data['cargo_costs'] ?? null) ? $data['cargo_costs'] : []);
-        $this->pendingCargoNotes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
-            : (is_array($data['cargo_notes'] ?? null) ? $data['cargo_notes'] : []);
 
-        unset($data['cargo_amounts'], $data['cargo_costs'], $data['cargo_notes'], $data['cargo_line_filters']);
+        unset($data['cargo_amounts'], $data['cargo_costs'], $data['cargo_line_filters']);
 
         $data['related_documents'] = Cargo::normalizeRelatedDocuments($data['related_documents'] ?? null);
 
@@ -213,7 +203,6 @@ class CreateCargo extends CreateRecord
             $this->record,
             is_array($this->pendingCargoAmounts) ? $this->pendingCargoAmounts : [],
             is_array($this->pendingCargoCosts) ? $this->pendingCargoCosts : [],
-            is_array($this->pendingCargoNotes) ? $this->pendingCargoNotes : [],
         );
 
         $cargo = $this->record->fresh();
@@ -262,6 +251,7 @@ class CreateCargo extends CreateRecord
                 isset($data['supplier_id']) ? (int) $data['supplier_id'] : null,
                 is_array($data['cargo_amounts'] ?? null) ? $data['cargo_amounts'] : [],
             ),
+            filled($data['comment'] ?? null) ? trim((string) $data['comment']) : null,
         );
     }
 

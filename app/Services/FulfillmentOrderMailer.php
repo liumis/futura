@@ -6,7 +6,6 @@ use App\Enums\SystemEmailType;
 use App\Models\CustomerShippingAddress;
 use App\Models\MailTemplate;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\ShippingSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -33,7 +32,6 @@ class FulfillmentOrderMailer
                 ->all();
         }
 
-        $notes = self::notesFromOrder($order);
         $stats = OrderPackageCalculator::calculate($order);
 
         return self::withCustomerCourierNote(self::buildBody(
@@ -42,7 +40,6 @@ class FulfillmentOrderMailer
             $customer,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
-            $notes,
         ), $order);
     }
 
@@ -93,7 +90,6 @@ class FulfillmentOrderMailer
                 ->all();
         }
 
-        $notes = self::notesFromOrder($order);
         $stats = OrderPackageCalculator::calculate($order);
         $body = filled($body) ? trim($body) : self::buildBody(
             $order->id,
@@ -101,7 +97,6 @@ class FulfillmentOrderMailer
             $order->user,
             $stats['palletes'] > 0 ? $stats['palletes'] : null,
             filled($order->warehouse_comment) ? (string) $order->warehouse_comment : null,
-            $notes,
         );
         $body = self::finalizeBodyForOrder($body, $order->id);
         $body = self::withCustomerCourierNote($body, $order);
@@ -268,7 +263,6 @@ class FulfillmentOrderMailer
 
     /**
      * @param  array<string|int, int>  $amounts
-     * @param  array<string|int, string|null>  $notes
      */
     public static function buildBody(
         int $orderId,
@@ -276,12 +270,11 @@ class FulfillmentOrderMailer
         ?User $customer = null,
         ?int $palletCount = null,
         ?string $warehouseComment = null,
-        array $notes = [],
     ): string {
         $template = self::fulfillmentTemplateForCustomer($customer);
         $templateText = trim((string) ($template?->text ?? ''));
         $customerBlock = self::formatCustomerBlock($customer);
-        $itemsList = WarehouseOrderMailer::formatItemsList($amounts, $notes);
+        $itemsList = WarehouseOrderMailer::formatItemsList($amounts);
         $rollCount = 0;
         foreach ($amounts as $qty) {
             $qty = (int) $qty;
@@ -294,7 +287,7 @@ class FulfillmentOrderMailer
             : null;
         $comment = trim((string) ($warehouseComment ?? ''));
         $commentBlock = $comment !== ''
-            ? "Warehouse comment:\n".$comment
+            ? "Comment:\n".$comment
             : null;
 
         $parts = array_values(array_filter([
@@ -310,45 +303,6 @@ class FulfillmentOrderMailer
         }
 
         return implode("\n\n", $parts);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    public static function notesFromOrder(Order $order): array
-    {
-        $order->loadMissing('orderItems');
-
-        $notes = [];
-
-        foreach ($order->orderItems as $item) {
-            if (! $item instanceof OrderItem) {
-                continue;
-            }
-
-            if ((int) $item->amount <= 0) {
-                continue;
-            }
-
-            $notes[(int) $item->product_id] = trim((string) ($item->notes ?? ''));
-        }
-
-        return $notes;
-    }
-
-    /**
-     * @param  array<string|int, mixed>  $notes
-     * @return array<string|int, string>
-     */
-    public static function normalizeNotes(array $notes): array
-    {
-        $normalized = [];
-
-        foreach ($notes as $productId => $note) {
-            $normalized[$productId] = trim((string) ($note ?? ''));
-        }
-
-        return $normalized;
     }
 
     private static function orderReference(int $orderId): string

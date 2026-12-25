@@ -121,6 +121,8 @@ class HistoricalSalesOrderImportTest extends TestCase
         $newCustomer = User::query()->where('company_code', 'ATSTYLE')->first();
         $this->assertNotNull($newCustomer);
         $this->assertTrue($newCustomer->hasRole(User::ROLE_CUSTOMER));
+        $this->assertSame(30, (int) $newCustomer->payment_term);
+        $this->assertSame(30, (int) $existing->fresh()?->payment_term);
 
         $again = app(HistoricalSalesOrderImporter::class)->import(path: $path);
         $this->assertSame(0, $again['orders_created']);

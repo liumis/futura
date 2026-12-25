@@ -27,6 +27,7 @@ class Cargo extends Model
         'estimated_arrival',
         'actual_date',
         'status',
+        'comment',
         'email_sent_at',
         'import_tax_id',
         'shipping_cost',
@@ -248,7 +249,6 @@ class Cargo extends Model
     }
 
     /**
-     * @param  mixed  $documents
      * @return list<array{label: string, web_url: string}>|null
      */
     public static function normalizeRelatedDocuments(mixed $documents): ?array

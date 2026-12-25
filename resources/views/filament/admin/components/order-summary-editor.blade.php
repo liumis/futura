@@ -54,7 +54,6 @@
                     <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Amount</th>
                     <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Unit price</th>
                     <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Line total</th>
-                    <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Comment</th>
                     <th class="px-2 py-2 text-right font-medium text-gray-500 dark:text-gray-400"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>
@@ -78,15 +77,6 @@
                         </td>
                         <td class="px-3 py-2 text-right">{{ \App\Support\Money::format($line['unit_price']) }}</td>
                         <td class="px-3 py-2 text-right">{{ \App\Support\Money::format($line['line_total']) }}</td>
-                        <td class="px-3 py-2">
-                            <input
-                                type="text"
-                                class="w-full min-w-[8rem] rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 outline-none focus:border-gray-900 dark:border-gray-600 dark:bg-gray-950 dark:text-white"
-                                value="{{ $line['notes'] }}"
-                                placeholder="Line note"
-                                wire:change="updateSummaryLineNote({{ (int) $line['product_id'] }}, $event.target.value)"
-                            />
-                        </td>
                         <td class="px-2 py-2 text-right">
                             <button
                                 type="button"
@@ -99,7 +89,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="px-3 py-6 text-center text-gray-500 dark:text-gray-400">
+                        <td colspan="8" class="px-3 py-6 text-center text-gray-500 dark:text-gray-400">
                             No items in this order. Add a product below.
                         </td>
                     </tr>
@@ -109,17 +99,17 @@
                 <tr>
                     <td colspan="6" class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Subtotal</td>
                     <td class="px-3 py-2 text-right font-medium">{{ \App\Support\Money::format($subtotal) }}</td>
-                    <td colspan="2"></td>
+                    <td></td>
                 </tr>
                 <tr>
                     <td colspan="6" class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Shipping</td>
                     <td class="px-3 py-2 text-right font-medium">{{ \App\Support\Money::format($shipping) }}</td>
-                    <td colspan="2"></td>
+                    <td></td>
                 </tr>
                 <tr>
                     <td colspan="6" class="px-3 py-2 text-right font-semibold">Total</td>
                     <td class="px-3 py-2 text-right font-semibold">{{ \App\Support\Money::format($total) }}</td>
-                    <td colspan="2"></td>
+                    <td></td>
                 </tr>
             </tfoot>
         </table>

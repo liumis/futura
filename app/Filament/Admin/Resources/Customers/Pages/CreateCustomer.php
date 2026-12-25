@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Customers\Pages;
 
 use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Customers\CustomerResource;
+use App\Models\Invoice;
 use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
 use Spatie\Permission\Models\Role;
@@ -42,6 +43,10 @@ class CreateCustomer extends CreateRecord
 
         $data['modules'] = null;
         $data['homepage_module'] = null;
+
+        if (($data['payment_term'] ?? null) === null || $data['payment_term'] === '') {
+            $data['payment_term'] = Invoice::DEFAULT_PAYMENT_TERM_DAYS;
+        }
 
         return $this->pullVisibleCollectionIds($data);
     }

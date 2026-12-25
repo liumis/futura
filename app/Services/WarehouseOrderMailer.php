@@ -7,6 +7,7 @@ use App\Models\Cargo;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 
 class WarehouseOrderMailer
@@ -14,25 +15,25 @@ class WarehouseOrderMailer
     /**
      * @param  array<string|int, int>  $amounts
      */
-    public static function buildBody(Supplier $supplier, array $amounts): string
+    public static function buildBody(Supplier $supplier, array $amounts, ?string $comment = null): string
     {
         $supplier->loadMissing('mailTemplate');
 
         $templateText = trim((string) ($supplier->mailTemplate?->text ?? ''));
         $itemsList = self::formatItemsList($amounts);
+        $comment = trim((string) ($comment ?? ''));
+        $commentBlock = $comment !== '' ? "Comment:\n".$comment : '';
 
-        if ($templateText === '') {
-            return $itemsList;
-        }
+        $parts = array_values(array_filter([
+            $templateText,
+            $itemsList,
+            $commentBlock,
+        ], fn (string $part): bool => trim($part) !== ''));
 
-        if ($itemsList === '') {
-            return $templateText;
-        }
-
-        return $templateText."\n\n".$itemsList;
+        return implode("\n\n", $parts);
     }
 
-    public static function preview(?int $supplierId, array $amounts): string
+    public static function preview(?int $supplierId, array $amounts, ?string $comment = null): string
     {
         $supplier = Supplier::query()
             ->with('mailTemplate')
@@ -42,14 +43,15 @@ class WarehouseOrderMailer
             return 'No supplier selected.';
         }
 
-        return self::buildBody($supplier, $amounts);
+        return self::buildBody($supplier, $amounts, $comment);
     }
 
     public static function send(Cargo $cargo, ?string $body = null): void
     {
         $cargo->loadMissing(['supplier.mailTemplate', 'cargoItems']);
+        $supplier = $cargo->supplier;
 
-        if ($cargo->supplier === null) {
+        if (! $supplier instanceof Supplier) {
             throw new \RuntimeException('No supplier selected for this factory order.');
         }
 
@@ -61,7 +63,16 @@ class WarehouseOrderMailer
             }
         }
 
-        self::sendForSupplier($cargo->supplier, $amounts, $cargo->id, $body);
+        self::sendForSupplier(
+            $supplier,
+            $amounts,
+            $cargo->id,
+            filled($body) ? $body : self::buildBody(
+                $supplier,
+                $amounts,
+                filled($cargo->comment) ? (string) $cargo->comment : null,
+            ),
+        );
     }
 
     /**
@@ -212,7 +223,7 @@ class WarehouseOrderMailer
     /**
      * Unique collection warehouse notes for products included in the amounts list.
      *
-     * @param  \Illuminate\Support\Collection<int, Product>  $products
+     * @param  Collection<int, Product>  $products
      * @param  array<string|int, int>  $amounts
      */
     public static function formatCollectionWarehouseNotes($products, array $amounts): string

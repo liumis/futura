@@ -47,6 +47,7 @@ class CargoQuickViewTest extends TestCase
             'tracking_number' => 'TRACK-999',
             'status' => CargoStatus::Shipped,
             'shipping_cost' => 10,
+            'comment' => 'Factory note',
         ]);
 
         CargoItem::factory()->create([
@@ -83,14 +84,14 @@ class CargoQuickViewTest extends TestCase
         $this->assertStringContainsString('QV-INV-001', $html);
         $this->assertStringContainsString('TRACK-999', $html);
         $this->assertStringContainsString('QV-CODE-30', $html);
-        $this->assertStringContainsString('Factory note', $html);
         $this->assertStringContainsString('Quick View Supplier', $html);
         $this->assertStringContainsString('CODE', $html);
         $this->assertStringContainsString('DESCRIPTION', $html);
         $this->assertStringContainsString('LIKUTIS M', $html);
         $this->assertStringContainsString('PLAUKIA M', $html);
         $this->assertStringContainsString('QTY (M)', $html);
-        $this->assertStringContainsString('NOTES', $html);
+        $this->assertStringContainsString('Comment', $html);
+        $this->assertStringContainsString('Factory note', $html);
         $this->assertStringNotContainsString('wire:change="updateQuickViewMeters', $html);
     }
 
@@ -176,7 +177,7 @@ class CargoQuickViewTest extends TestCase
             ->assertSee('1 MEN.');
     }
 
-    public function test_draft_quick_view_can_edit_quantities_and_notes(): void
+    public function test_draft_quick_view_can_edit_quantities_and_comment(): void
     {
         Role::findOrCreate('admin');
         $admin = User::factory()->create(['email' => 'admin-cargo-qv-edit@example.com']);
@@ -206,26 +207,27 @@ class CargoQuickViewTest extends TestCase
             'status' => CargoStatus::Draft,
             'date_shipped' => now()->toDateString(),
             'estimated_arrival' => now()->addWeeks(2)->toDateString(),
+            'comment' => 'old note',
         ]);
         CargoItem::query()->create([
             'cargo_id' => $cargo->id,
             'product_id' => $product->id,
             'amount' => 4,
             'self_cost' => 5,
-            'notes' => 'old note',
         ]);
 
         Livewire::test(ListCargos::class)
             ->mountTableAction('quick_view', $cargo)
             ->call('updateQuickViewMeters', $product->id, 75)
-            ->call('updateQuickViewNote', $product->id, 'mark fault visible outside')
+            ->call('updateQuickViewComment', 'mark fault visible outside')
             ->callMountedTableAction()
             ->assertHasNoTableActionErrors();
 
-        $item = $cargo->fresh()->cargoItems()->where('product_id', $product->id)->first();
+        $fresh = $cargo->fresh();
+        $item = $fresh?->cargoItems()->where('product_id', $product->id)->first();
         $this->assertNotNull($item);
         $this->assertSame(3, (int) $item->amount);
-        $this->assertSame('mark fault visible outside', $item->notes);
+        $this->assertSame('mark fault visible outside', $fresh?->comment);
     }
 
     public function test_shipped_quick_view_does_not_save_line_edits(): void
@@ -248,23 +250,24 @@ class CargoQuickViewTest extends TestCase
             'status' => CargoStatus::Shipped,
             'date_shipped' => now()->toDateString(),
             'estimated_arrival' => now()->addWeeks(2)->toDateString(),
+            'comment' => 'keep note',
         ]);
         CargoItem::query()->create([
             'cargo_id' => $cargo->id,
             'product_id' => $product->id,
             'amount' => 4,
             'self_cost' => 5,
-            'notes' => 'keep note',
         ]);
 
         Livewire::test(ListCargos::class)
             ->mountTableAction('quick_view', $cargo)
             ->call('updateQuickViewMeters', $product->id, 100)
-            ->call('updateQuickViewNote', $product->id, 'changed');
+            ->call('updateQuickViewComment', 'changed');
 
-        $item = $cargo->fresh()->cargoItems()->where('product_id', $product->id)->first();
+        $fresh = $cargo->fresh();
+        $item = $fresh?->cargoItems()->where('product_id', $product->id)->first();
         $this->assertNotNull($item);
         $this->assertSame(4, (int) $item->amount);
-        $this->assertSame('keep note', $item->notes);
+        $this->assertSame('keep note', $fresh?->comment);
     }
 }

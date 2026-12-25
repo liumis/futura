@@ -47,11 +47,6 @@ trait HandlesCargoQuickOrder
      */
     public array $autoOrderOptionalAmounts = [];
 
-    /**
-     * @var array<string, string>
-     */
-    public array $autoOrderOptionalNotes = [];
-
     public function quickOrderAction(): Action
     {
         return Action::make('quickOrder')
@@ -385,15 +380,10 @@ trait HandlesCargoQuickOrder
                     ->minValue(1)
                     ->default(1)
                     ->helperText('Rolls on this factory order.'),
-                Forms\Components\TextInput::make('note')
-                    ->label('Notes')
-                    ->default(WarehouseOrderSuggester::DEFAULT_NOTE)
-                    ->maxLength(500),
             ])
             ->action(function (array $data): void {
                 $productId = (int) ($data['product_id'] ?? 0);
                 $amount = max(1, (int) ($data['amount'] ?? 1));
-                $note = trim((string) ($data['note'] ?? ''));
 
                 if ($productId <= 0) {
                     Notification::make()
@@ -404,7 +394,7 @@ trait HandlesCargoQuickOrder
                     return;
                 }
 
-                $this->addExpandedCartProduct($productId, $amount, $note !== '' ? $note : null);
+                $this->addExpandedCartProduct($productId, $amount);
             });
     }
 
@@ -489,26 +479,16 @@ trait HandlesCargoQuickOrder
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
             : [];
-        $notes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
-            : [];
 
         $key = (string) $productId;
         $amounts[$key] = $amount;
-        if ($note !== null) {
-            $notes[$key] = $note;
-        } elseif (! array_key_exists($key, $notes)) {
-            $notes[$key] = WarehouseOrderSuggester::DEFAULT_NOTE;
-        }
-
         $this->data['cargo_amounts'] = $amounts;
-        $this->data['cargo_notes'] = $notes;
+        $this->ensureCargoDefaultComment($note);
         $this->orderCartOpen = true;
 
         $this->dispatch('cargo-amounts-batch-synced', items: [[
             'productId' => $productId,
             'amount' => $amount,
-            'note' => $notes[$key] ?? '',
         ]]);
         $this->dispatch('cargo-cost-recalculate');
 
@@ -615,16 +595,6 @@ trait HandlesCargoQuickOrder
     }
 
     #[Renderless]
-    public function onCargoNoteInputUpdated(int $productId, string $note): void
-    {
-        $notes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
-            : [];
-        $notes[(string) $productId] = $note;
-        $this->data['cargo_notes'] = $notes;
-    }
-
-    #[Renderless]
     public function onCargoCostInputUpdated(int $productId, mixed $cost): void
     {
         $costs = is_array($this->data['cargo_costs'] ?? null)
@@ -673,14 +643,10 @@ trait HandlesCargoQuickOrder
         $excludeCargoId = $this->currentCargoId();
 
         $suggestion = CargoResource::lowStockDefaultOrderAmounts($supplierId, $excludeCargoId);
-        $notesPrefill = CargoResource::lowStockDefaultOrderNotes($supplierId, $excludeCargoId);
         $this->rememberAutoOrderOptionalLines($supplierId, $excludeCargoId);
 
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
-            : [];
-        $notes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
             : [];
 
         $updated = [];
@@ -688,24 +654,16 @@ trait HandlesCargoQuickOrder
         foreach ($suggestion as $productId => $defaultOrder) {
             $key = (string) $productId;
             $amounts[$key] = $defaultOrder;
-            if (($notes[$key] ?? '') === '' && isset($notesPrefill[$key])) {
-                $notes[$key] = $notesPrefill[$key];
-            }
             $updated[] = [
                 'productId' => (int) $productId,
                 'amount' => $defaultOrder,
-                'note' => $notes[$key] ?? '',
             ];
         }
 
-        foreach ($this->autoOrderOptionalNotes as $productId => $note) {
-            if (($notes[$productId] ?? '') === '') {
-                $notes[$productId] = $note;
-            }
-        }
-
         $this->data['cargo_amounts'] = $amounts;
-        $this->data['cargo_notes'] = $notes;
+        if ($updated !== [] || $this->autoOrderOptionalAmounts !== []) {
+            $this->ensureCargoDefaultComment();
+        }
 
         $count = count($updated);
         $optionalCount = count($this->autoOrderOptionalAmounts);
@@ -804,15 +762,6 @@ trait HandlesCargoQuickOrder
         $this->updateExpandedCartAmount($productId, 0);
     }
 
-    public function updateExpandedCartNote(int $productId, mixed $note = null): void
-    {
-        $notes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
-            : [];
-        $notes[(string) $productId] = trim((string) $note);
-        $this->data['cargo_notes'] = $notes;
-    }
-
     #[Renderless]
     public function clearOrderCart(): void
     {
@@ -833,7 +782,6 @@ trait HandlesCargoQuickOrder
 
         $this->data['cargo_amounts'] = $amounts;
         $this->autoOrderOptionalAmounts = [];
-        $this->autoOrderOptionalNotes = [];
         $this->orderCartOpen = false;
 
         if ($cleared !== []) {
@@ -873,7 +821,6 @@ trait HandlesCargoQuickOrder
     public function rememberAutoOrderOptionalLines(int $supplierId, ?int $excludeCargoId = null): void
     {
         $this->autoOrderOptionalAmounts = [];
-        $this->autoOrderOptionalNotes = [];
 
         if ($supplierId <= 0) {
             return;
@@ -892,7 +839,6 @@ trait HandlesCargoQuickOrder
             }
 
             $this->autoOrderOptionalAmounts[$productId] = max(0, (int) ($row['amount_rolls'] ?? 0));
-            $this->autoOrderOptionalNotes[$productId] = (string) ($row['note'] ?? WarehouseOrderSuggester::DEFAULT_NOTE);
         }
     }
 
@@ -920,7 +866,6 @@ trait HandlesCargoQuickOrder
      *     label: string,
      *     description: string,
      *     amount: int,
-     *     note: string,
      *     size_meters: float|null,
      *     stock: int,
      *     stock_meters: float,
@@ -939,9 +884,6 @@ trait HandlesCargoQuickOrder
     {
         $amounts = is_array($this->data['cargo_amounts'] ?? null)
             ? $this->data['cargo_amounts']
-            : [];
-        $notes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
             : [];
 
         $ids = collect($amounts)
@@ -1028,10 +970,6 @@ trait HandlesCargoQuickOrder
             $displayAmount = $included
                 ? $cartAmount
                 : (int) ($this->autoOrderOptionalAmounts[(string) $productId] ?? 0);
-            $note = (string) ($notes[(string) $productId] ?? $notes[$productId] ?? '');
-            if ($note === '' && ! $included) {
-                $note = (string) ($this->autoOrderOptionalNotes[(string) $productId] ?? '');
-            }
 
             $items[] = [
                 'product_id' => $productId,
@@ -1043,7 +981,6 @@ trait HandlesCargoQuickOrder
                 ]))),
                 'description' => $product->oldSystemDescription(),
                 'amount' => $displayAmount,
-                'note' => $note,
                 'included' => $included,
                 'size_meters' => $size,
                 'stock' => (int) $product->current_amount,
@@ -1097,6 +1034,18 @@ trait HandlesCargoQuickOrder
             ->get()
             ->mapWithKeys(fn ($row): array => [(int) $row->product_id => (int) $row->amount])
             ->all();
+    }
+
+    protected function ensureCargoDefaultComment(?string $preferred = null): void
+    {
+        if (trim((string) ($this->data['comment'] ?? '')) !== '') {
+            return;
+        }
+
+        $preferred = trim((string) ($preferred ?? ''));
+        $this->data['comment'] = $preferred !== ''
+            ? $preferred
+            : WarehouseOrderSuggester::DEFAULT_NOTE;
     }
 
     protected function currentCargoId(): ?int

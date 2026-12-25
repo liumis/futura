@@ -87,9 +87,9 @@ class EditOrder extends EditRecord
                         })
                         ->columnSpanFull(),
                     Forms\Components\Textarea::make('warehouse_comment')
-                        ->label('Warehouse comment')
+                        ->label('Comment')
                         ->rows(2)
-                        ->helperText('General comment for the warehouse email / order.')
+                        ->helperText('One comment for the whole order.')
                         ->live(onBlur: true)
                         ->afterStateUpdated(function ($state): void {
                             $this->data['warehouse_comment'] = filled($state) ? trim((string) $state) : null;
@@ -234,14 +234,11 @@ class EditOrder extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $amounts = [];
-        $notes = [];
         $this->record->loadMissing('orderItems');
         foreach ($this->record->orderItems as $item) {
             $amounts[(string) $item->product_id] = $item->amount;
-            $notes[(string) $item->product_id] = (string) ($item->notes ?? '');
         }
         $data['order_amounts'] = $amounts;
-        $data['order_notes'] = $notes;
 
         return $data;
     }
@@ -332,10 +329,6 @@ class EditOrder extends EditRecord
                 ? $this->data['order_amounts']
                 : (is_array($data['order_amounts'] ?? null) ? $data['order_amounts'] : []),
         );
-        $notes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []);
-
         if ($amounts !== []) {
             $products = Product::query()
                 ->with(['productType', 'color.collection'])
@@ -343,14 +336,11 @@ class EditOrder extends EditRecord
                 ->get()
                 ->keyBy('id');
 
-            $items = collect($amounts)->map(function (int $amount, int|string $productId) use ($products, $notes) {
+            $items = collect($amounts)->map(function (int $amount, int|string $productId) use ($products) {
                 $productId = (int) $productId;
                 $item = new OrderItem([
                     'product_id' => $productId,
                     'amount' => $amount,
-                    'notes' => filled($notes[(string) $productId] ?? null)
-                        ? trim((string) $notes[(string) $productId])
-                        : (filled($notes[$productId] ?? null) ? trim((string) $notes[$productId]) : null),
                 ]);
                 $item->setRelation('product', $products->get($productId));
 
@@ -404,15 +394,6 @@ class EditOrder extends EditRecord
     public function removeSummaryLine(int $productId): void
     {
         $this->updateOrderCartAmount($productId, 0);
-
-        $notes = is_array($this->data['order_notes'] ?? null) ? $this->data['order_notes'] : [];
-        unset($notes[(string) $productId], $notes[$productId]);
-        $this->data['order_notes'] = $notes;
-    }
-
-    public function updateSummaryLineNote(int $productId, mixed $notes = null): void
-    {
-        $this->onOrderNoteInputUpdated($productId, trim((string) ($notes ?? '')));
     }
 
     public function addSummaryProduct(int $productId): void
@@ -678,11 +659,6 @@ class EditOrder extends EditRecord
         $warehouseComment = filled($data['warehouse_comment'] ?? null)
             ? trim((string) $data['warehouse_comment'])
             : (filled($order->warehouse_comment) ? trim((string) $order->warehouse_comment) : null);
-        $notes = FulfillmentOrderMailer::normalizeNotes(
-            is_array($this->data['order_notes'] ?? null)
-                ? $this->data['order_notes']
-                : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []),
-        );
 
         $body = FulfillmentOrderMailer::buildBody(
             (int) $order->getKey(),
@@ -690,7 +666,6 @@ class EditOrder extends EditRecord
             $this->resolveFormCustomer(),
             $palletCount > 0 ? $palletCount : null,
             $warehouseComment,
-            $notes,
         );
 
         $previewOrder = $order->replicate();
@@ -719,13 +694,9 @@ class EditOrder extends EditRecord
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : ($this->form->getRawState()['order_amounts'] ?? []);
-        $notes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : ($this->form->getRawState()['order_notes'] ?? []);
         OrderResource::syncOrderItemsFromAmounts(
             $this->record,
             is_array($amounts) ? $amounts : [],
-            is_array($notes) ? $notes : [],
         );
         $freshOrder = $this->record->fresh();
         if (! $freshOrder instanceof Order) {

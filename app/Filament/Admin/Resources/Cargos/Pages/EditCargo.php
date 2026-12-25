@@ -246,12 +246,10 @@ class EditCargo extends EditRecord
 
         $amounts = [];
         $costs = [];
-        $notes = [];
         $this->record->loadMissing('cargoItems.product');
         foreach ($this->record->cargoItems as $item) {
             $amounts[(string) $item->product_id] = $item->amount;
             $costs[(string) $item->product_id] = (float) $item->self_cost;
-            $notes[(string) $item->product_id] = (string) ($item->notes ?? '');
         }
 
         Product::query()
@@ -267,7 +265,6 @@ class EditCargo extends EditRecord
 
         $data['cargo_amounts'] = $amounts;
         $data['cargo_costs'] = $costs;
-        $data['cargo_notes'] = $notes;
         $data['customs_document_uploads'] = [];
         $data['customs_document_upload_names'] = [];
 
@@ -396,9 +393,11 @@ class EditCargo extends EditRecord
     {
         $data = $this->form->getState();
 
+        $record = $this->cargoRecord();
         $supplierId = isset($data['supplier_id'])
             ? (int) $data['supplier_id']
-            : ($this->record->supplier_id ? (int) $this->record->supplier_id : null);
+            : ($record?->supplier_id ? (int) $record->supplier_id : null);
+        $comment = $data['comment'] ?? $record?->comment;
 
         return WarehouseOrderMailer::preview(
             $supplierId,
@@ -406,6 +405,7 @@ class EditCargo extends EditRecord
                 $supplierId,
                 is_array($data['cargo_amounts'] ?? null) ? $data['cargo_amounts'] : [],
             ),
+            filled($comment) ? trim((string) $comment) : null,
         );
     }
 
@@ -459,16 +459,12 @@ class EditCargo extends EditRecord
         $costs = is_array($this->data['cargo_costs'] ?? null)
             ? $this->data['cargo_costs']
             : ($state['cargo_costs'] ?? []);
-        $notes = is_array($this->data['cargo_notes'] ?? null)
-            ? $this->data['cargo_notes']
-            : ($state['cargo_notes'] ?? []);
 
         if ($this->syncLinesOnSave) {
             CargoResource::syncCargoItemsFromAmounts(
                 $this->record,
                 is_array($amounts) ? $amounts : [],
                 is_array($costs) ? $costs : [],
-                is_array($notes) ? $notes : [],
             );
         }
         CargoResource::setCostContext($this->record->fresh(['cargoItems']));

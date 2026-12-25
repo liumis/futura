@@ -7,7 +7,6 @@
     $collections = $collections ?? [];
     $amounts = is_array($amounts ?? null) ? $amounts : [];
     $costs = is_array($costs ?? null) ? $costs : [];
-    $notes = is_array($notes ?? null) ? $notes : [];
     $isEdit = (bool) ($isEdit ?? false);
     $linesEditable = (bool) ($linesEditable ?? true);
 
@@ -21,10 +20,10 @@
     <style>
         .fi-cargo-order-row:not(.fi-sc) {
             display: grid !important;
-            grid-template-columns: 2.25rem minmax(7rem, 1.4fr) minmax(5.5rem, 1fr) minmax(12rem, 1.6fr) minmax(9rem, 1fr) minmax(7rem, 0.9fr);
+            grid-template-columns: 2.25rem minmax(7rem, 1.4fr) minmax(5.5rem, 1fr) minmax(12rem, 1.6fr) minmax(9rem, 1fr);
             align-items: center;
             gap: 0.35rem 0.65rem;
-            min-width: 52rem;
+            min-width: 44rem;
         }
         .fi-cargo-order-wrap--grid .fi-cargo-order-row:not(.fi-sc) {
             display: flex !important;
@@ -50,7 +49,7 @@
 @endonce
 
 @include('filament.admin.components.cargo-order-table-chrome', [
-    'headings' => ['', 'Color / product', 'Code', 'Stock', 'Amount / cost', 'Notes'],
+    'headings' => ['', 'Color / product', 'Code', 'Stock', 'Amount / cost'],
 ])
 
 @forelse ($collections as $collection)
@@ -102,7 +101,6 @@
 
                 $amount = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
                 $unitCost = $costs[(string) $productId] ?? $costs[$productId] ?? $product->collectionUnitCost();
-                $note = (string) ($notes[(string) $productId] ?? $notes[$productId] ?? '');
 
                 $formulaHtml = $sizeMeters !== null
                     ? e($formatMeters($sizeMeters)).' × '.e((string) $rolls).' = '
@@ -174,17 +172,6 @@
                             <span>{{ Money::format($product->collectionUnitCost()) }}</span>
                         @endif
                     </div>
-                </div>
-                <div class="fi-cargo-order-notes">
-                    <input
-                        type="text"
-                        maxlength="2000"
-                        placeholder="Notes"
-                        value="{{ $note }}"
-                        data-cargo-product-note="{{ $productId }}"
-                        class="fi-input block w-full"
-                        @disabled(! $linesEditable)
-                    />
                 </div>
             </div>
         @endforeach

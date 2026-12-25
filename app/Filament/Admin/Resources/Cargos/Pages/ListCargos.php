@@ -8,7 +8,7 @@ use App\Filament\Admin\Resources\Pages\ListRecords;
 use App\Models\Cargo;
 use App\Models\Product;
 use App\Services\FactoryOrderWindow;
-use App\Services\WarehouseOrderSuggester;
+use App\Support\OrderComment;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
@@ -24,8 +24,7 @@ class ListCargos extends ListRecords
     /** @var array<string, int> */
     public array $quickViewAmounts = [];
 
-    /** @var array<string, string> */
-    public array $quickViewNotes = [];
+    public ?string $quickViewComment = null;
 
     public ?int $quickViewAddProductId = null;
 
@@ -35,7 +34,7 @@ class ListCargos extends ListRecords
 
         $this->quickViewCargoId = (int) $cargo->id;
         $this->quickViewAmounts = [];
-        $this->quickViewNotes = [];
+        $this->quickViewComment = OrderComment::normalize($cargo->comment);
         $this->quickViewAddProductId = null;
 
         foreach ($cargo->cargoItems as $item) {
@@ -44,7 +43,6 @@ class ListCargos extends ListRecords
             }
 
             $this->quickViewAmounts[(string) $item->product_id] = (int) $item->amount;
-            $this->quickViewNotes[(string) $item->product_id] = (string) ($item->notes ?? '');
         }
     }
 
@@ -57,7 +55,7 @@ class ListCargos extends ListRecords
             $this->startQuickView($cargo);
         }
 
-        return FactoryOrderWindow::items($cargo, $this->quickViewAmounts, $this->quickViewNotes);
+        return FactoryOrderWindow::items($cargo, $this->quickViewAmounts);
     }
 
     /**
@@ -98,14 +96,14 @@ class ListCargos extends ListRecords
         $this->quickViewAmounts[(string) $productId] = $rolls;
     }
 
-    public function updateQuickViewNote(int $productId, mixed $note = null): void
+    public function updateQuickViewComment(mixed $comment = null): void
     {
         $cargo = $this->quickViewCargo();
         if (! $cargo instanceof Cargo || ! $cargo->allowsLineEdit()) {
             return;
         }
 
-        $this->quickViewNotes[(string) $productId] = trim((string) $note);
+        $this->quickViewComment = OrderComment::normalize($comment);
     }
 
     public function removeQuickViewLine(int $productId): void
@@ -117,9 +115,6 @@ class ListCargos extends ListRecords
 
         $this->quickViewAmounts = collect($this->quickViewAmounts)
             ->reject(fn (mixed $amount, int|string $id): bool => (int) $id === $productId)
-            ->all();
-        $this->quickViewNotes = collect($this->quickViewNotes)
-            ->reject(fn (mixed $note, int|string $id): bool => (int) $id === $productId)
             ->all();
     }
 
@@ -143,10 +138,6 @@ class ListCargos extends ListRecords
         }
 
         $this->quickViewAmounts[(string) $productId] = max(1, (int) ($this->quickViewAmounts[(string) $productId] ?? 1));
-        if (! array_key_exists((string) $productId, $this->quickViewNotes) || trim($this->quickViewNotes[(string) $productId]) === '') {
-            $this->quickViewNotes[(string) $productId] = WarehouseOrderSuggester::DEFAULT_NOTE;
-        }
-
         $this->quickViewAddProductId = null;
     }
 
@@ -186,11 +177,14 @@ class ListCargos extends ListRecords
             $costs[(string) $item->product_id] = $item->self_cost;
         }
 
+        $cargo->update([
+            'comment' => OrderComment::normalize($this->quickViewComment),
+        ]);
+
         CargoResource::syncCargoItemsFromAmounts(
             $cargo,
             $amounts,
             $costs,
-            $this->quickViewNotes,
         );
 
         Notification::make()

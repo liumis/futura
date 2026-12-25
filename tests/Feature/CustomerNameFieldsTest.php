@@ -94,6 +94,7 @@ class CustomerNameFieldsTest extends TestCase
         $this->assertNull($customer->surname);
         $this->assertSame('Company Only UAB', $customer->displayName());
         $this->assertTrue($customer->hasRole(User::ROLE_CUSTOMER));
+        $this->assertSame(30, (int) $customer->payment_term);
     }
 
     public function test_staff_user_still_requires_first_name_and_surname(): void

@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Users\Pages;
 
 use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Users\UserResource;
+use App\Models\Invoice;
 use App\Models\User;
 use App\Services\AdminHomepage;
 use App\Services\InAppNotificationPreferences;
@@ -89,6 +90,10 @@ class CreateUser extends CreateRecord
             $data['notification_overrides'] = null;
             foreach (array_keys(InAppNotificationPreferences::formStateFromOverrides(null)) as $key) {
                 unset($data[$key]);
+            }
+
+            if (($data['payment_term'] ?? null) === null || $data['payment_term'] === '') {
+                $data['payment_term'] = Invoice::DEFAULT_PAYMENT_TERM_DAYS;
             }
         }
 

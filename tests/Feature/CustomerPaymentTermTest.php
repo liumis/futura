@@ -56,6 +56,30 @@ class CustomerPaymentTermTest extends TestCase
         ]);
     }
 
+    public function test_creating_a_customer_without_a_payment_term_stores_thirty_days(): void
+    {
+        $this->actingAsAdmin();
+        $customerRole = Role::findOrCreate('customer');
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'name' => 'Noel',
+                'surname' => 'Buyer',
+                'email' => 'noel-term@example.com',
+                'password' => 'password',
+                'roles' => [$customerRole->getKey()],
+                'company_name' => 'Noel Buyer UAB',
+                'payment_term' => null,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'noel-term@example.com',
+            'payment_term' => 30,
+        ]);
+    }
+
     private function actingAsAdmin(): User
     {
         Role::findOrCreate('admin');

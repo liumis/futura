@@ -1,4 +1,7 @@
 @php
+    use App\Support\CustomerVisibleStock;
+
+    $customerStock = (bool) ($customerStock ?? false);
     $formatMeters = static function (float $meters): string {
         return rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.');
     };
@@ -22,7 +25,11 @@
 
 <div class="fi-cargo-cart-expanded">
     <div class="fi-cargo-cart-expanded__hint">
-        CODE · DESCRIPTION · LIKUTIS M · PLAUKIA M · QTY (M) · NOTES. Double-click Notes to edit.
+        @if ($customerStock)
+            CODE · DESCRIPTION · STOCK · PLAUKIA M · QTY (M)
+        @else
+            CODE · DESCRIPTION · LIKUTIS M · PLAUKIA M · QTY (M)
+        @endif
     </div>
 
     @if ($items === [])
@@ -37,21 +44,20 @@
                         <th class="fi-cargo-cart-expanded__check"><span class="sr-only">Include</span></th>
                         <th>CODE</th>
                         <th>DESCRIPTION</th>
-                        <th class="is-num">LIKUTIS M</th>
+                        <th class="is-num">{{ $customerStock ? 'STOCK' : 'LIKUTIS M' }}</th>
                         <th class="is-num">PLAUKIA M</th>
                         <th class="is-num">QTY (M)</th>
-                        <th>NOTES</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($items as $item)
                         @php
                             $stockDisplay = (float) ($item['color_stock_meters'] ?? $item['stock_meters']);
-                            $recommended = (int) ($item['recommended_meters'] ?? 0);
+                            $stockItemsLabel = CustomerVisibleStock::itemsLabel((int) ($item['stock'] ?? 0));
+                            $recommended = $customerStock ? 0 : (int) ($item['recommended_meters'] ?? 0);
                             $amountRolls = (int) ($item['amount'] ?? 0);
                             $sizeMeters = (float) ($item['size_meters'] ?? 0);
                             $qtyMeters = $sizeMeters > 0 ? $amountRolls * $sizeMeters : $amountRolls;
-                            $note = (string) ($item['note'] ?? '');
                             $productId = (int) $item['product_id'];
                             $included = (bool) ($item['included'] ?? true);
                             $monthsLabel = filled($item['months_label'] ?? null) ? ' · '.$item['months_label'] : '';
@@ -69,7 +75,7 @@
                             <td class="fi-cargo-cart-expanded__code" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>{{ $item['code'] }}</td>
                             <td class="fi-cargo-cart-expanded__description">{{ $item['description'] ?: $item['label'] }}</td>
                             <td class="is-num fi-cargo-cart-expanded__likutis {{ ! empty($item['is_low_stock']) ? 'is-low-stock' : '' }}" @if ($forecastTooltip !== '') title="{{ $forecastTooltip }}" @endif>
-                                <span class="fi-cargo-cart-expanded__stock-value">{{ $formatMeters($stockDisplay) }}</span>
+                                <span class="fi-cargo-cart-expanded__stock-value">{{ $customerStock ? $stockItemsLabel : $formatMeters($stockDisplay) }}</span>
                                 @if ($recommended > 0)
                                     <span class="fi-cargo-cart-expanded__limit"> / {{ $recommended }}</span>
                                 @endif
@@ -95,54 +101,6 @@
                                     class="fi-cargo-cart-expanded__qty-input"
                                     value="{{ $formatMeters($qtyMeters) }}"
                                     wire:change="updateExpandedCartMeters({{ $productId }}, $event.target.value)"
-                                >
-                            </td>
-                            <td
-                                class="ss-cell-edit fi-cargo-cart-expanded__editable"
-                                title="Double-click to edit"
-                                x-data="{
-                                    editing: false,
-                                    value: {{ \Illuminate\Support\Js::from($note) }},
-                                    start() {
-                                        this.editing = true;
-                                        this.$nextTick(() => {
-                                            this.$refs.input?.focus();
-                                            this.$refs.input?.select();
-                                        });
-                                    },
-                                    commit() {
-                                        if (! this.editing) {
-                                            return;
-                                        }
-                                        this.editing = false;
-                                        const next = String(this.value ?? '').trim();
-                                        this.value = next;
-                                        $wire.updateExpandedCartNote({{ $productId }}, next);
-                                    },
-                                    cancel() {
-                                        this.editing = false;
-                                        this.value = {{ \Illuminate\Support\Js::from($note) }};
-                                    }
-                                }"
-                                @dblclick="if (! editing) start()"
-                            >
-                                <span
-                                    class="fi-cargo-cart-expanded__value"
-                                    x-show="! editing"
-                                    x-text="value || '—'"
-                                    :class="{ 'fi-cargo-cart-expanded__placeholder': ! value }"
-                                ></span>
-                                <input
-                                    type="text"
-                                    class="fi-cargo-cart-expanded__note"
-                                    placeholder="Notes"
-                                    x-show="editing"
-                                    x-cloak
-                                    x-ref="input"
-                                    x-model="value"
-                                    @keydown.enter.prevent="commit()"
-                                    @keydown.escape.prevent="cancel()"
-                                    @blur="commit()"
                                 >
                             </td>
                         </tr>

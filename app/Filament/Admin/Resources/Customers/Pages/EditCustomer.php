@@ -6,6 +6,7 @@ use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Customers\CustomerResource;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Support\ExportUserLoginSnapshotAction;
+use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Permission\Models\Role;
@@ -82,6 +83,12 @@ class EditCustomer extends EditRecord
 
         $data['modules'] = null;
         $data['homepage_module'] = null;
+
+        if (array_key_exists('payment_term', $data)
+            && ($data['payment_term'] === null || $data['payment_term'] === '')
+        ) {
+            $data['payment_term'] = Invoice::DEFAULT_PAYMENT_TERM_DAYS;
+        }
 
         return $this->pullVisibleCollectionIds($data);
     }

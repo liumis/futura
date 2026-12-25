@@ -45,7 +45,7 @@
         </div>
     </div>
 
-    <div class="fi-cargo-order-head" data-cargo-order-head aria-hidden="true">
+    <div class="fi-cargo-order-head" data-cargo-order-head aria-hidden="true" hidden>
         @foreach (($headings ?? ['', 'Color / product', 'Code', 'Stock', 'Amount / cost']) as $heading)
             <div>{{ $heading }}</div>
         @endforeach

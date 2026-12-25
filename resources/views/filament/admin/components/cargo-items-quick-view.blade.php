@@ -8,6 +8,7 @@
     $editable = (bool) ($editable ?? false);
     $items = is_array($items ?? null) ? $items : FactoryOrderWindow::items($cargo);
     $addableProducts = is_array($addableProducts ?? null) ? $addableProducts : [];
+    $comment = (string) ($comment ?? $cargo->comment ?? '');
     $totalMeters = collect($items)->sum(fn (array $item): float => (float) ($item['qty_meters'] ?? 0));
     $supplierName = trim((string) ($cargo->supplier?->name ?? ''));
 @endphp
@@ -33,7 +34,8 @@
             color: #8E9095;
         }
         .fi-cargo-order-window__qty,
-        .fi-cargo-order-window__note {
+        .fi-cargo-order-window__note,
+        .fi-cargo-order-window__comment {
             width: 100%;
             border: 1px solid #D5D6D2;
             background: #fff;
@@ -106,7 +108,6 @@
                         <th class="is-num">LIKUTIS M</th>
                         <th class="is-num">PLAUKIA M</th>
                         <th class="is-num">QTY (M)</th>
-                        <th>NOTES</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -116,7 +117,6 @@
                             $recommended = (int) ($item['recommended_meters'] ?? 0);
                             $monthsLabel = filled($item['months_label'] ?? null) ? ' · '.$item['months_label'] : '';
                             $forecastTooltip = trim((string) ($item['tooltip'] ?? ''));
-                            $note = (string) ($item['note'] ?? '');
                         @endphp
                         <tr wire:key="factory-order-window-{{ $cargo->id }}-{{ $productId }}">
                             @if ($editable)
@@ -162,18 +162,6 @@
                                     {{ $formatMeters((float) $item['qty_meters']) }}
                                 @endif
                             </td>
-                            <td>
-                                @if ($editable)
-                                    <input
-                                        type="text"
-                                        class="fi-cargo-order-window__note"
-                                        value="{{ $note }}"
-                                        wire:change="updateQuickViewNote({{ $productId }}, $event.target.value)"
-                                    >
-                                @else
-                                    {{ $note !== '' ? $note : '—' }}
-                                @endif
-                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -183,6 +171,19 @@
             VISO {{ count($items) }} POZ. · {{ $formatMeters((float) $totalMeters) }} m
         </p>
     @endif
+
+    <div class="mt-3">
+        <p class="mb-1 font-medium text-gray-500 dark:text-gray-400">Comment</p>
+        @if ($editable)
+            <textarea
+                class="fi-cargo-order-window__comment"
+                rows="2"
+                wire:change="updateQuickViewComment($event.target.value)"
+            >{{ $comment }}</textarea>
+        @else
+            <p>{{ $comment !== '' ? $comment : '—' }}</p>
+        @endif
+    </div>
 
     @if ($editable)
         <div class="fi-cargo-order-window__add">

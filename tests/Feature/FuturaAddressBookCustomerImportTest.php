@@ -35,10 +35,14 @@ class FuturaAddressBookCustomerImportTest extends TestCase
         $this->assertSame('Lithuania', $vinilas->company_country);
         $this->assertFalse((bool) $vinilas->export);
         $this->assertStringEndsWith('@import.futura.local', $vinilas->email);
+        $this->assertSame(30, (int) $vinilas->payment_term);
+
+        $vinilas->update(['payment_term' => 14]);
 
         $again = app(FuturaAddressBookCustomerImporter::class)->import();
         $this->assertSame(0, $again['created']);
         $this->assertSame(9, $again['updated']);
         $this->assertSame(9, User::role(User::ROLE_CUSTOMER)->count());
+        $this->assertSame(14, (int) $vinilas->fresh()?->payment_term);
     }
 }

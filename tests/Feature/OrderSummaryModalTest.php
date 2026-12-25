@@ -65,18 +65,15 @@ class OrderSummaryModalTest extends TestCase
 
         $this->assertStringContainsString('Summary Customer Co', $editorHtml);
         $this->assertStringContainsString('Product code', $editorHtml);
-        $this->assertStringContainsString('Comment', $editorHtml);
         $this->assertStringContainsString('TRACK-99', $editorHtml);
         $this->assertStringContainsString('updateSummaryLineAmount', $editorHtml);
         $this->assertStringContainsString('removeSummaryLine', $editorHtml);
+        $this->assertStringNotContainsString('updateSummaryLineNote', $editorHtml);
 
         $component
             ->call('updateSummaryLineAmount', $product->id, 5)
-            ->assertSet('data.order_amounts.'.$product->id, 5);
-
-        $component
-            ->call('updateSummaryLineNote', $product->id, 'Rush line')
-            ->assertSet('data.order_notes.'.$product->id, 'Rush line');
+            ->assertSet('data.order_amounts.'.$product->id, 5)
+            ->assertSee('Comment');
 
         $extra = Product::factory()->create();
         $component

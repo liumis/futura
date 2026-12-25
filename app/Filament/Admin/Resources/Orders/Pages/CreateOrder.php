@@ -31,11 +31,6 @@ class CreateOrder extends CreateRecord
      */
     protected ?array $pendingOrderAmounts = null;
 
-    /**
-     * @var array<string|int, mixed>|null
-     */
-    protected ?array $pendingOrderNotes = null;
-
     protected bool $sendEmailAfterCreate = false;
 
     protected bool $saveAsDraft = false;
@@ -164,10 +159,7 @@ class CreateOrder extends CreateRecord
         $this->pendingOrderAmounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : ($data['order_amounts'] ?? []);
-        $this->pendingOrderNotes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : ($data['order_notes'] ?? []);
-        unset($data['order_amounts'], $data['order_notes']);
+        unset($data['order_amounts']);
         $data['amount'] = '0.00';
 
         if (! filled($data['pallet_count'] ?? null)) {
@@ -203,7 +195,6 @@ class CreateOrder extends CreateRecord
         OrderResource::syncOrderItemsFromAmounts(
             $this->record,
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
-            is_array($this->pendingOrderNotes) ? $this->pendingOrderNotes : [],
         );
         OrderStockAllocator::applyCreated($this->record->fresh(['orderItems']));
         OrderResource::recalculateOrderAmount($this->record->fresh());
@@ -285,11 +276,6 @@ class CreateOrder extends CreateRecord
         $warehouseComment = filled($data['warehouse_comment'] ?? null)
             ? trim((string) $data['warehouse_comment'])
             : null;
-        $notes = FulfillmentOrderMailer::normalizeNotes(
-            is_array($this->data['order_notes'] ?? null)
-                ? $this->data['order_notes']
-                : (is_array($data['order_notes'] ?? null) ? $data['order_notes'] : []),
-        );
 
         $body = FulfillmentOrderMailer::buildBody(
             0,
@@ -297,7 +283,6 @@ class CreateOrder extends CreateRecord
             $this->resolveFormCustomer(),
             $palletCount > 0 ? $palletCount : null,
             $warehouseComment,
-            $notes,
         );
 
         $attachment = $data['attachment'] ?? null;

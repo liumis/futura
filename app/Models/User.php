@@ -674,6 +674,17 @@ class User extends Authenticatable implements CanResetPasswordContract, Filament
             && ! $this->hasRole(self::ROLE_EMPLOYEE);
     }
 
+    public function ensureDefaultPaymentTerm(): void
+    {
+        if ($this->payment_term !== null) {
+            return;
+        }
+
+        $this->forceFill([
+            'payment_term' => Invoice::DEFAULT_PAYMENT_TERM_DAYS,
+        ])->save();
+    }
+
     /**
      * @param  array<int|string>|null  $rolesState  Role ids from Filament, or legacy name strings
      */

@@ -22,6 +22,7 @@ use App\Services\OrderInvoiceCreator;
 use App\Services\OrderPackageCalculator;
 use App\Services\OrderShippedMailer;
 use App\Services\OrderStockAllocator;
+use App\Support\CustomerVisibleStock;
 use App\Support\Money;
 use App\Support\SingleOptionField;
 use App\Support\UploadLimits;
@@ -188,14 +189,17 @@ class OrderResource extends Resource
                             ->helperText('Prefer editing in the Package box below (asks for confirmation). Empty = auto from rolls ÷ items on palette. Changing quantities clears a manual value. Max '.OrderPackageCalculator::MAX_ROLLS_PER_PALLET.' rolls/pallet.')
                             ->live(onBlur: true)
                             ->dehydrated(),
-                        Forms\Components\Textarea::make('warehouse_comment')
-                            ->label('Warehouse comment')
-                            ->rows(3)
-                            ->maxLength(5000)
-                            ->helperText('Saved on the order and included in the fulfillment warehouse email.')
-                            ->columnSpanFull(),
                     ]
                     : []),
+
+                Forms\Components\Textarea::make('warehouse_comment')
+                    ->label('Comment')
+                    ->rows(3)
+                    ->maxLength(5000)
+                    ->helperText(fn (): string => self::isCustomerUser()
+                        ? 'One comment for the whole order.'
+                        : 'One comment for the whole order. Included in the warehouse email.')
+                    ->columnSpanFull(),
 
                 View::make('filament.admin.components.order-package-summary')
                     ->viewData([
@@ -494,13 +498,13 @@ class OrderResource extends Resource
                 ->columnSpanFull()
                 ->compact()
                 ->extraAttributes([
-                    'class' => 'fi-cargo-order-wrap fi-cargo-order-wrap--sales',
+                    'class' => 'fi-cargo-order-wrap fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid',
                     'wire:ignore' => true,
                 ])
                 ->schema([
                     View::make('filament.admin.components.cargo-order-table-chrome')
                         ->viewData([
-                            'headings' => ['', 'Color / product', 'Code', 'Size (m)', 'Stock', 'Upcoming', 'Amount', 'Notes'],
+                            'headings' => ['', 'Color / product', 'Code', 'Size (m)', 'Stock', 'Upcoming', 'Amount'],
                         ])
                         ->columnSpanFull(),
                     ...$groups,
@@ -551,7 +555,6 @@ class OrderResource extends Resource
             ->columnSpanFull()
             ->viewData(function (?Order $record, Get $get) use ($sectionKey, $heading, $products, $upcomingByProductId, $productIds, $colorStockMetersById): array {
                 $amounts = is_array($get('order_amounts')) ? $get('order_amounts') : [];
-                $notes = is_array($get('order_notes')) ? $get('order_notes') : [];
 
                 return [
                     'sectionKey' => $sectionKey,
@@ -565,7 +568,6 @@ class OrderResource extends Resource
                             $record,
                             $amounts,
                             $colorStockMetersById,
-                            $notes,
                         ),
                         $products,
                     ),
@@ -600,7 +602,6 @@ class OrderResource extends Resource
      * @param  array{amount: int, estimated_arrival: string|null}|null  $upcoming
      * @param  array<string|int, mixed>  $amounts
      * @param  array<int, float>  $colorStockMetersById
-     * @param  array<string|int, mixed>  $notes
      * @return array<string, mixed>
      */
     private static function orderCatalogRowData(
@@ -610,7 +611,6 @@ class OrderResource extends Resource
         ?Order $record,
         array $amounts,
         array $colorStockMetersById = [],
-        array $notes = [],
     ): array {
         $search = strtolower(trim(implode(' ', array_filter([
             $collectionName,
@@ -655,7 +655,12 @@ class OrderResource extends Resource
 
         $displayStockRolls = (int) $product->current_amount;
         $stockHtml = e((string) $displayStockRolls);
-        if (! $product->isCatalog() && $sizeMeters !== null) {
+        if (self::isCustomerUser()) {
+            $customerStockLabel = CustomerVisibleStock::itemsLabel($displayStockRolls);
+            $stockHtml = '<div class="fi-cargo-order-meta" title="'.e($customerStockLabel).' in stock">'
+                .'<span class="fi-cargo-order-meta-formula">'.e($customerStockLabel).'</span>'
+                .'</div>';
+        } elseif (! $product->isCatalog() && $sizeMeters !== null) {
             $recommendedControl = $colorId > 0
                 ? '<span class="fi-cargo-order-rec-btn is-disabled"'
                     .' data-recommended-stock="1"'
@@ -676,7 +681,6 @@ class OrderResource extends Resource
         }
 
         $amount = (int) ($amounts[(string) $product->id] ?? $amounts[$product->id] ?? 0);
-        $note = (string) ($notes[(string) $product->id] ?? $notes[$product->id] ?? '');
         $max = self::availableOrderAmount(
             $product,
             $upcomingAmount,
@@ -698,7 +702,6 @@ class OrderResource extends Resource
             'stock_html' => $stockHtml,
             'upcoming_html' => $upcomingHtml,
             'amount' => $amount,
-            'notes' => $note,
             'max' => $max,
         ];
     }
@@ -807,9 +810,8 @@ class OrderResource extends Resource
 
     /**
      * @param  array<string|int, mixed>  $amounts
-     * @param  array<string|int, mixed>  $notes
      */
-    public static function syncOrderItemsFromAmounts(Order $order, array $amounts, array $notes = []): void
+    public static function syncOrderItemsFromAmounts(Order $order, array $amounts): void
     {
         $wasReserved = (bool) $order->stock_reserved;
 
@@ -820,12 +822,9 @@ class OrderResource extends Resource
         $order->orderItems()->delete();
 
         foreach (self::clampAmountsToAvailability($amounts) as $productId => $amount) {
-            $note = trim((string) ($notes[$productId] ?? $notes[(string) $productId] ?? ''));
-
             $order->orderItems()->create([
                 'product_id' => $productId,
                 'amount' => $amount,
-                'notes' => $note !== '' ? $note : null,
             ]);
         }
 

@@ -106,7 +106,7 @@ class ShippingSetting extends Model
         return static::query()->create([
             'name' => 'Default',
             'is_default' => true,
-            'items_on_euroaluse' => 1,
+            'items_on_euroaluse' => 20,
             'euroaluse_price' => 0,
             'default_buffer' => 0,
         ])->load($with);

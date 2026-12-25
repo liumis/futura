@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\CargoQuickOrderParser;
 use App\Services\OrderCreateDraft;
+use App\Support\CustomerVisibleStock;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -102,6 +103,9 @@ trait HandlesOrderQuickOrder
                                         $rawText = (string) ($get('raw_text') ?? '');
                                         $parser = app(CargoQuickOrderParser::class);
                                         $lines = $parser->parse($rawText, null);
+                                        if (CustomerVisibleStock::isCustomerViewer()) {
+                                            $lines = CustomerVisibleStock::maskQuickOrderLines($lines);
+                                        }
                                         $summary = $parser->summary($lines);
                                         $set('lines', $lines);
                                         $set('summary', $summary);
@@ -177,6 +181,12 @@ trait HandlesOrderQuickOrder
                                                 return;
                                             }
 
+                                            $stockLabel = $stock === null
+                                                ? '—'
+                                                : (CustomerVisibleStock::isCustomerViewer()
+                                                    ? CustomerVisibleStock::itemsLabel((int) $stock)
+                                                    : $stock);
+
                                             if ($size) {
                                                 $meters = $amount * (float) $size;
                                                 $detail = sprintf(
@@ -184,13 +194,13 @@ trait HandlesOrderQuickOrder
                                                     $amount,
                                                     rtrim(rtrim(number_format((float) $size, 2, '.', ''), '0'), '.'),
                                                     rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.'),
-                                                    $stock === null ? '—' : $stock,
+                                                    $stockLabel,
                                                 );
                                             } else {
                                                 $detail = sprintf(
                                                     '%d rit · stock %s',
                                                     $amount,
-                                                    $stock === null ? '—' : $stock,
+                                                    $stockLabel,
                                                 );
                                             }
 
@@ -264,10 +274,10 @@ trait HandlesOrderQuickOrder
                                 ->columnSpanFull(),
 
                             Forms\Components\Textarea::make('warehouse_comment')
-                                ->label('Warehouse comment')
+                                ->label('Comment')
                                 ->rows(3)
                                 ->maxLength(5000)
-                                ->helperText('Saved on the order and included when emailing the warehouse.')
+                                ->helperText('One comment for the whole order.')
                                 ->columnSpanFull(),
                         ])->columnSpan(1),
                     ]),
@@ -275,9 +285,15 @@ trait HandlesOrderQuickOrder
             ->fillForm(fn (): array => [
                 'user_id' => $this->quickOrderCustomerId(),
                 'raw_text' => (string) ($this->quickOrderDraft['raw_text'] ?? ''),
-                'lines' => is_array($this->quickOrderDraft['lines'] ?? null)
-                    ? $this->quickOrderDraft['lines']
-                    : [],
+                'lines' => CustomerVisibleStock::isCustomerViewer()
+                    ? CustomerVisibleStock::maskQuickOrderLines(
+                        is_array($this->quickOrderDraft['lines'] ?? null)
+                            ? $this->quickOrderDraft['lines']
+                            : [],
+                    )
+                    : (is_array($this->quickOrderDraft['lines'] ?? null)
+                        ? $this->quickOrderDraft['lines']
+                        : []),
                 'summary' => (string) ($this->quickOrderDraft['summary'] ?? ''),
                 'warehouse_comment' => (string) (
                     $this->quickOrderDraft['warehouse_comment']
@@ -338,7 +354,10 @@ trait HandlesOrderQuickOrder
             ])
             ->modalContent(fn (): ViewContract => view(
                 'filament.admin.components.cargo-order-cart-expanded',
-                ['items' => $this->orderCartExpandedItems],
+                [
+                    'items' => $this->orderCartExpandedItems,
+                    'customerStock' => CustomerVisibleStock::isCustomerViewer(),
+                ],
             ));
     }
 
@@ -399,9 +418,6 @@ trait HandlesOrderQuickOrder
                 'warehouse_comment' => $this->data['warehouse_comment'] ?? null,
                 'order_amounts' => is_array($this->data['order_amounts'] ?? null)
                     ? $this->data['order_amounts']
-                    : [],
-                'order_notes' => is_array($this->data['order_notes'] ?? null)
-                    ? $this->data['order_notes']
                     : [],
             ],
             'quick_order' => $this->quickOrderDraft,
@@ -496,7 +512,6 @@ trait HandlesOrderQuickOrder
                 ))
             ->action(function (): void {
                 $this->clearOrderCart();
-                $this->data['order_notes'] = [];
                 $this->data['warehouse_comment'] = null;
                 $this->clearOrderCreateDraft();
                 $this->form->fill($this->data);
@@ -621,17 +636,6 @@ trait HandlesOrderQuickOrder
     }
 
     #[Renderless]
-    public function onOrderNoteInputUpdated(int $productId, string $notes): void
-    {
-        $allNotes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : [];
-        $allNotes[(string) $productId] = $notes;
-        $this->data['order_notes'] = $allNotes;
-        $this->persistOrderCreateDraft();
-    }
-
-    #[Renderless]
     public function updateOrderCartAmount(int $productId, mixed $amount = null): void
     {
         $qty = max(0, (int) $amount);
@@ -667,16 +671,6 @@ trait HandlesOrderQuickOrder
     public function removeExpandedCartItem(int $productId): void
     {
         $this->updateExpandedCartAmount($productId, 0);
-    }
-
-    public function updateExpandedCartNote(int $productId, mixed $note = null): void
-    {
-        $notes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : [];
-        $notes[(string) $productId] = trim((string) $note);
-        $this->data['order_notes'] = $notes;
-        $this->persistOrderCreateDraft();
     }
 
     #[Renderless]
@@ -743,9 +737,6 @@ trait HandlesOrderQuickOrder
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
-        $notes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : [];
 
         $ids = collect($amounts)
             ->filter(fn ($amount): bool => (int) $amount > 0)
@@ -809,7 +800,6 @@ trait HandlesOrderQuickOrder
                     $colorCode !== '' && $colorName !== '' ? $colorCode.'-'.$colorName : ($color !== '' ? $color : null),
                 ]))),
                 'amount' => (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
-                'note' => (string) ($notes[(string) $productId] ?? $notes[$productId] ?? ''),
                 'size_meters' => $size,
                 'stock' => (int) $product->current_amount,
                 'stock_meters' => $stockMeters,

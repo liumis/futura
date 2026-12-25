@@ -100,25 +100,7 @@ class FuturaSalesInvoicePdfImporter
                             .$parsed['invoice_date'].'|'
                             .$parsed['invoice_number'];
 
-                        $order = Order::query()->where('name', $historyName)->first();
-                        if ($order !== null) {
-                            $stats['orders_reused']++;
-                        }
-
-                        if ($order === null) {
-                            $order = Order::query()->create([
-                                'name' => $historyName,
-                                'status' => OrderStatus::Completed,
-                                'stock_reserved' => false,
-                                'amount' => $parsed['sum_without_vat'] > 0
-                                    ? $parsed['sum_without_vat']
-                                    : $parsed['sum_inc_vat'],
-                                'shipping_cost' => 0,
-                                'order_date' => Carbon::parse($parsed['invoice_date'])->setTime(12, 0),
-                                'user_id' => $customer->id,
-                            ]);
-                            $stats['orders_created']++;
-                        }
+                        $order = $this->historyOrderForInvoice($parsed, $customer, $historyName, $stats);
 
                         if (! OrderItem::query()->where('order_id', $order->id)->exists()) {
                             foreach ($parsed['lines'] as $line) {
@@ -465,23 +447,7 @@ class FuturaSalesInvoicePdfImporter
                             .$parsed['invoice_date'].'|'
                             .$parsed['invoice_number'];
 
-                        $order = Order::query()->where('name', $historyName)->first();
-                        if ($order !== null) {
-                            $stats['orders_reused']++;
-                        } else {
-                            $order = Order::query()->create([
-                                'name' => $historyName,
-                                'status' => OrderStatus::Completed,
-                                'stock_reserved' => false,
-                                'amount' => $parsed['sum_without_vat'] > 0
-                                    ? $parsed['sum_without_vat']
-                                    : $parsed['sum_inc_vat'],
-                                'shipping_cost' => 0,
-                                'order_date' => Carbon::parse($parsed['invoice_date'])->setTime(12, 0),
-                                'user_id' => $customer->id,
-                            ]);
-                            $stats['orders_created']++;
-                        }
+                        $order = $this->historyOrderForInvoice($parsed, $customer, $historyName, $stats);
 
                         if (! OrderItem::query()->where('order_id', $order->id)->exists()) {
                             foreach ($parsed['lines'] as $line) {
@@ -551,6 +517,64 @@ class FuturaSalesInvoicePdfImporter
      * }  $parsed
      * @return array{0: User, 1: bool}
      */
+    /**
+     * @param  array<string, mixed>  $parsed
+     * @param  array<string, mixed>  $stats
+     */
+    private function historyOrderForInvoice(array $parsed, User $customer, string $historyName, array &$stats): Order
+    {
+        $order = Order::query()->where('name', $historyName)->first();
+        if ($order !== null) {
+            $stats['orders_reused']++;
+
+            return $order;
+        }
+
+        $leatherProductIds = [];
+        foreach (($parsed['lines'] ?? []) as $line) {
+            $product = $line['product'] ?? null;
+            if ($product instanceof Product && ! $product->isCatalog()) {
+                $leatherProductIds[] = (int) $product->id;
+            }
+        }
+
+        $reusable = app(HistoricalOrderInvoiceReconciler::class)->reusableOrderForInvoice(
+            $customer,
+            (string) $parsed['invoice_date'],
+            (float) ($parsed['sum_without_vat'] ?? 0),
+            $leatherProductIds,
+        );
+
+        if ($reusable instanceof Order) {
+            $stats['orders_reused']++;
+            app(HistoricalOrderInvoiceReconciler::class)->attachInvoiceName(
+                $reusable,
+                (string) $parsed['invoice_number'],
+            );
+
+            $invoiceNet = (float) ($parsed['sum_without_vat'] ?? 0);
+            if ($invoiceNet > 0) {
+                $reusable->forceFill(['amount' => $invoiceNet])->save();
+            }
+
+            return $reusable->fresh() ?? $reusable;
+        }
+
+        $stats['orders_created']++;
+
+        return Order::query()->create([
+            'name' => $historyName,
+            'status' => OrderStatus::Completed,
+            'stock_reserved' => false,
+            'amount' => ($parsed['sum_without_vat'] ?? 0) > 0
+                ? $parsed['sum_without_vat']
+                : $parsed['sum_inc_vat'],
+            'shipping_cost' => 0,
+            'order_date' => Carbon::parse((string) $parsed['invoice_date'])->setTime(12, 0),
+            'user_id' => $customer->id,
+        ]);
+    }
+
     private function resolveCustomer(array $parsed, Role $role): array
     {
         $result = $this->orders->resolveCustomer($parsed['customer_code'], $parsed['customer_name'], $role);

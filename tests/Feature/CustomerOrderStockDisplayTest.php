@@ -1,0 +1,124 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Admin\Resources\Orders\Pages\CreateOrder as AdminCreateOrder;
+use App\Filament\Customer\Resources\Orders\Pages\CreateOrder;
+use App\Models\Collection;
+use App\Models\Color;
+use App\Models\Product;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class CustomerOrderStockDisplayTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_customer_catalog_shows_item_counts_and_caps_above_five(): void
+    {
+        $customer = $this->customer();
+        $low = $this->productWithStock('LOW5', 5);
+        $high = $this->productWithStock('HIGH12', 12);
+
+        $html = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertOk()
+            ->html();
+
+        $this->assertStringContainsString('data-order-amount-input="'.$low->id.'"', $html);
+        $this->assertStringContainsString('data-order-amount-input="'.$high->id.'"', $html);
+        $this->assertMatchesRegularExpression(
+            '/fi-cargo-order-meta-formula">5<\/span>[\s\S]*?data-order-amount-input="'.$low->id.'"/',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '/fi-cargo-order-meta-formula">5\+<\/span>[\s\S]*?data-order-amount-input="'.$high->id.'"/',
+            $html,
+        );
+        $this->assertStringNotContainsString('30m × 12', $html);
+        $this->assertStringNotContainsString('360m', $html);
+        $this->assertStringNotContainsString('Recommended stock / low-stock benchmark', $html);
+    }
+
+    public function test_admin_catalog_still_shows_meter_stock_formula(): void
+    {
+        $this->admin();
+        $product = $this->productWithStock('ADMIN12', 12);
+
+        $html = Livewire::test(AdminCreateOrder::class)
+            ->assertOk()
+            ->html();
+
+        $this->assertStringContainsString('data-order-amount-input="'.$product->id.'"', $html);
+        $this->assertStringContainsString('30m × 12 = ', $html);
+        $this->assertStringContainsString('360m', $html);
+        $this->assertStringContainsString('Recommended stock / low-stock benchmark (read-only)', $html);
+        $this->assertStringNotContainsString('fi-cargo-order-meta-formula">5+</span>', $html);
+    }
+
+    public function test_customer_expanded_cart_shows_capped_item_stock(): void
+    {
+        $customer = $this->customer();
+        $product = $this->productWithStock('CART12', 12);
+
+        $component = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->set('data.order_amounts.'.$product->id, 1);
+
+        $items = $component->instance()->orderCartExpandedItems;
+        $this->assertSame(12, (int) $items[0]['stock']);
+
+        $html = view('filament.admin.components.cargo-order-cart-expanded', [
+            'items' => $items,
+            'customerStock' => true,
+        ])->render();
+
+        $this->assertStringContainsString('STOCK', $html);
+        $this->assertStringContainsString('>5+</span>', $html);
+        $this->assertStringNotContainsString('LIKUTIS M', $html);
+        $this->assertStringNotContainsString('360', $html);
+    }
+
+    private function productWithStock(string $code, int $rolls): Product
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona '.$code]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => $code,
+            'color_name' => 'Arctic',
+            'recommended_stock' => 1000,
+        ]);
+
+        return Product::factory()->create([
+            'color_id' => $color->id,
+            'name' => '30',
+            'product_code' => $code,
+            'current_amount' => $rolls,
+        ]);
+    }
+
+    private function customer(): User
+    {
+        Role::findOrCreate(User::ROLE_CUSTOMER, 'web');
+        $customer = User::factory()->create();
+        $customer->assignRole(User::ROLE_CUSTOMER);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+
+        return $customer;
+    }
+
+    private function admin(): User
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create(['email' => 'admin-stock-display@example.com']);
+        $admin->assignRole('admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        return $admin;
+    }
+}

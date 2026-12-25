@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\CargoStatus;
-use App\Filament\Admin\Resources\Cargos\CargoResource;
 use App\Filament\Admin\Resources\Cargos\Pages\CreateCargo;
 use App\Filament\Admin\Resources\Cargos\Pages\EditCargo;
 use App\Filament\Admin\Resources\Cargos\Pages\ListCargos;
@@ -14,6 +13,7 @@ use App\Models\Color;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\WarehouseOrderSuggester;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -30,9 +30,11 @@ class CargoQuickOrderTest extends TestCase
 
         Livewire::test(CreateCargo::class)
             ->assertOk()
+            ->assertSee('Comment')
             ->assertActionExists('quickOrder')
             ->assertActionExists('autoOrder')
-            ->assertActionExists('expandOrderCart');
+            ->assertActionExists('expandOrderCart')
+            ->assertDontSee('data-cargo-product-note', false);
     }
 
     public function test_edit_cargo_does_not_show_quick_or_auto_order_actions(): void
@@ -265,12 +267,11 @@ class CargoQuickOrderTest extends TestCase
             ->assertSet('orderCartOpen', true);
 
         $amounts = $component->get('data.cargo_amounts');
-        $notes = $component->get('data.cargo_notes');
         $this->assertGreaterThan(0, (int) ($amounts[(string) $lowProduct->id] ?? 0));
         $this->assertSame(0, (int) ($amounts[(string) $okProduct->id] ?? 0));
         $this->assertSame(
-            \App\Services\WarehouseOrderSuggester::DEFAULT_NOTE,
-            (string) ($notes[(string) $lowProduct->id] ?? ''),
+            WarehouseOrderSuggester::DEFAULT_NOTE,
+            (string) $component->get('data.comment'),
         );
     }
 
@@ -493,7 +494,7 @@ class CargoQuickOrderTest extends TestCase
             ->call('addExpandedCartProduct', $product->id, 7, 'mark fault visible outside')
             ->assertSet('orderCartOpen', true)
             ->assertSet('data.cargo_amounts.'.((string) $product->id), 7)
-            ->assertSet('data.cargo_notes.'.((string) $product->id), 'mark fault visible outside')
+            ->assertSet('data.comment', 'mark fault visible outside')
             ->assertDispatched('cargo-amounts-batch-synced');
     }
 
@@ -562,7 +563,7 @@ class CargoQuickOrderTest extends TestCase
         $this->assertStringContainsString('LIKUTIS M', $html);
         $this->assertStringContainsString('PLAUKIA M', $html);
         $this->assertStringContainsString('QTY (M)', $html);
-        $this->assertStringContainsString('NOTES', $html);
+        $this->assertStringNotContainsString('NOTES', $html);
         $this->assertStringContainsString('300', $html);
     }
 

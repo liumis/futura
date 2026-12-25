@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\InvoiceLanguage;
 use App\Enums\OrderStatus;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -270,6 +271,8 @@ class HistoricalSalesOrderImporter
                 $existing->assignRole($role);
             }
 
+            $existing->ensureDefaultPaymentTerm();
+
             return [$existing, false];
         }
 
@@ -286,6 +289,7 @@ class HistoricalSalesOrderImporter
             'company_country' => null,
             'export' => true,
             'invoice_language' => InvoiceLanguage::English->value,
+            'payment_term' => Invoice::DEFAULT_PAYMENT_TERM_DAYS,
         ]);
         $user->forceFill(['email_verified_at' => now()])->save();
         $user->assignRole($role);

@@ -73,10 +73,11 @@ class PackageResource extends Resource
 
                 Forms\Components\TextInput::make('items_on_palette')
                     ->label('Items on palette')
-                    ->helperText('Used for auto pallet count on orders (ceil(rolls ÷ this)). Keep in sync with Shipping “Items on euroaluse” (usually 20).')
+                    ->helperText('Used for auto pallet count on orders (ceil(rolls ÷ this)). Default is 20 rolls per pallet.')
                     ->numeric()
                     ->integer()
                     ->required()
+                    ->default(20)
                     ->minValue(0)
                     ->step(1),
 

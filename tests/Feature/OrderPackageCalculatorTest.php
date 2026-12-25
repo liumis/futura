@@ -29,6 +29,13 @@ class OrderPackageCalculatorTest extends TestCase
             'cardboard_ii_weight' => 0.3,
             'palette_weight' => 20,
         ]);
+        ShippingSetting::query()->create([
+            'name' => 'Default',
+            'is_default' => true,
+            'items_on_euroaluse' => 1,
+            'euroaluse_price' => 0,
+            'default_buffer' => 0,
+        ]);
 
         $order = Order::factory()->create([
             'package_id' => $package->id,
@@ -202,7 +209,7 @@ class OrderPackageCalculatorTest extends TestCase
         );
     }
 
-    public function test_fulfillment_body_includes_warehouse_comment(): void
+    public function test_fulfillment_body_includes_order_comment(): void
     {
         $body = FulfillmentOrderMailer::buildBody(
             1,
@@ -212,7 +219,7 @@ class OrderPackageCalculatorTest extends TestCase
             'Please stack on 2 pallets and mark fragile.',
         );
 
-        $this->assertStringContainsString('Warehouse comment:', $body);
+        $this->assertStringContainsString('Comment:', $body);
         $this->assertStringContainsString('Please stack on 2 pallets and mark fragile.', $body);
     }
 

@@ -29,6 +29,26 @@ class OrderQuickOrderTest extends TestCase
             ->assertDontSee('Auto order');
     }
 
+    public function test_create_order_product_picker_defaults_to_grid_view(): void
+    {
+        $this->actingAsAdmin();
+
+        Livewire::test(CreateOrder::class)
+            ->assertOk()
+            ->assertSee('Comment')
+            ->assertSee('fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid', false)
+            ->assertSee('data-cargo-order-head aria-hidden="true" hidden', false)
+            ->assertDontSee('data-order-note-input', false);
+
+        $script = (string) file_get_contents(public_path('js/cargo-order-picker.js'));
+        $this->assertStringContainsString("view: 'grid'", $script);
+        $this->assertStringNotContainsString("view: 'list'", $script);
+
+        $theme = (string) file_get_contents(public_path('css/filament-admin-theme.css'));
+        $this->assertStringContainsString('repeat(8, minmax(0, 1fr))', $theme);
+        $this->assertStringContainsString('repeat(8,minmax(0,1fr))', $theme);
+    }
+
     public function test_quick_order_applies_matched_amounts_to_order_form(): void
     {
         $this->actingAsAdmin();

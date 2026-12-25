@@ -6,6 +6,7 @@ use App\Filament\Admin\Concerns\SavesCustomerCollectionVisibility;
 use App\Filament\Admin\Resources\Pages\EditRecord;
 use App\Filament\Admin\Resources\Users\UserResource;
 use App\Filament\Admin\Support\ExportUserLoginSnapshotAction;
+use App\Models\Invoice;
 use App\Models\User;
 use App\Services\AdminHomepage;
 use App\Services\InAppNotificationPreferences;
@@ -133,6 +134,12 @@ class EditUser extends EditRecord
             $data['notification_overrides'] = null;
             foreach (array_keys(InAppNotificationPreferences::formStateFromOverrides(null)) as $key) {
                 unset($data[$key]);
+            }
+
+            if (array_key_exists('payment_term', $data)
+                && ($data['payment_term'] === null || $data['payment_term'] === '')
+            ) {
+                $data['payment_term'] = Invoice::DEFAULT_PAYMENT_TERM_DAYS;
             }
         }
 

@@ -25,18 +25,18 @@ use App\Services\WarehouseOrderSuggester;
 use App\Support\Money;
 use App\Support\SingleOptionField;
 use App\Support\UploadLimits;
-use Filament\Forms\Components\Select;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -152,7 +152,7 @@ class CargoResource extends Resource
                     ->label('Actual date')
                     ->helperText('Defaults to today when the order is received; you can change it.'),
 
-                Forms\Components\Select::make('status')
+                Select::make('status')
                     ->options(CargoStatus::class)
                     ->required()
                     ->native(false)
@@ -167,6 +167,13 @@ class CargoResource extends Resource
                             $set('actual_date', Carbon::today()->toDateString());
                         }
                     }),
+
+                Forms\Components\Textarea::make('comment')
+                    ->label('Comment')
+                    ->rows(3)
+                    ->maxLength(5000)
+                    ->helperText('One comment for the whole factory order. Included in the supplier email.')
+                    ->columnSpanFull(),
 
                 Section::make('Costs')
                     ->columnSpanFull()
@@ -390,15 +397,14 @@ class CargoResource extends Resource
     }
 
     /**
-     * @return list<\Filament\Forms\Components\Hidden|Section>
+     * @return list<Hidden|Section>
      */
     private static function cargoLineItemSections(): array
     {
         return [
             // Keep array state dehydratable without one Filament field per product (OOM on Cloud).
-            Forms\Components\Hidden::make('cargo_amounts')->default([])->dehydrated(),
-            Forms\Components\Hidden::make('cargo_costs')->default([])->dehydrated(),
-            Forms\Components\Hidden::make('cargo_notes')->default([])->dehydrated(),
+            Hidden::make('cargo_amounts')->default([])->dehydrated(),
+            Hidden::make('cargo_costs')->default([])->dehydrated(),
 
             Section::make('Products')
                 ->description('Artificial leather for this supplier. Collections start collapsed — search or Expand all, then enter amounts.')
@@ -406,7 +412,7 @@ class CargoResource extends Resource
                 ->compact()
                 ->visible(fn (Get $get): bool => filled($get('supplier_id')))
                 ->extraAttributes(fn (Get $get): array => [
-                    'class' => 'fi-cargo-order-wrap',
+                    'class' => 'fi-cargo-order-wrap fi-cargo-order-wrap--grid',
                     // Avoid re-morphing hundreds of product rows on every amount sync.
                     // Recreate the tree when the supplier changes.
                     'wire:ignore' => true,
@@ -422,7 +428,6 @@ class CargoResource extends Resource
                                 'collections' => self::cargoOrderCollectionsForSupplier($supplierId),
                                 'amounts' => is_array($get('cargo_amounts')) ? $get('cargo_amounts') : [],
                                 'costs' => is_array($get('cargo_costs')) ? $get('cargo_costs') : [],
-                                'notes' => is_array($get('cargo_notes')) ? $get('cargo_notes') : [],
                                 'isEdit' => self::$costContextCargo instanceof Cargo,
                                 'linesEditable' => ! (self::$costContextCargo instanceof Cargo)
                                     || self::$costContextCargo->allowsLineEdit(),
@@ -650,7 +655,6 @@ class CargoResource extends Resource
         unset(
             $data['cargo_amounts'],
             $data['cargo_costs'],
-            $data['cargo_notes'],
             $data['cargo_line_filters'],
             $data['cargo_recommended'],
             $data['customs_document_uploads'],
@@ -736,16 +740,6 @@ class CargoResource extends Resource
     }
 
     /**
-     * Prefill notes for auto-order lines (Darbai default factory note).
-     *
-     * @return array<int|string, string> product_id => note
-     */
-    public static function lowStockDefaultOrderNotes(int $supplierId, ?int $excludeCargoId = null): array
-    {
-        return WarehouseOrderSuggester::mustOrderForSupplier($supplierId, $excludeCargoId)['notes'];
-    }
-
-    /**
      * @return array<int>
      */
     public static function productIdsForSupplier(?int $supplierId): array
@@ -800,9 +794,8 @@ class CargoResource extends Resource
     /**
      * @param  array<string|int, mixed>  $amounts
      * @param  array<string|int, mixed>  $costs
-     * @param  array<string|int, mixed>  $notes
      */
-    public static function syncCargoItemsFromAmounts(Cargo $cargo, array $amounts, array $costs = [], array $notes = []): void
+    public static function syncCargoItemsFromAmounts(Cargo $cargo, array $amounts, array $costs = []): void
     {
         $amounts = self::filterAmountsForSupplier($cargo->supplier_id, $amounts);
         $allowedProductIds = self::productIdsForSupplier($cargo->supplier_id);
@@ -830,12 +823,10 @@ class CargoResource extends Resource
             $selfCost = isset($costs[$productId]) || isset($costs[(string) $productId])
                 ? (float) ($costs[$productId] ?? $costs[(string) $productId])
                 : ($defaultCosts[$productId] ?? 0.0);
-            $note = trim((string) ($notes[$productId] ?? $notes[(string) $productId] ?? ''));
 
             $cargo->cargoItems()->create([
                 'product_id' => $productId,
                 'amount' => $amount,
-                'notes' => $note !== '' ? $note : null,
                 'self_cost' => $selfCost,
             ]);
         }
@@ -984,7 +975,11 @@ class CargoResource extends Resource
     {
         $supplierId = $cargo->supplier_id ? (int) $cargo->supplier_id : null;
 
-        return WarehouseOrderMailer::preview($supplierId, self::amountsFromCargo($cargo));
+        return WarehouseOrderMailer::preview(
+            $supplierId,
+            self::amountsFromCargo($cargo),
+            filled($cargo->comment) ? (string) $cargo->comment : null,
+        );
     }
 
     /**
@@ -1114,7 +1109,7 @@ class CargoResource extends Resource
                             ->modalWidth('md')
                             ->modalSubmitActionLabel('Update')
                             ->schema([
-                                Forms\Components\Select::make('status')
+                                Select::make('status')
                                     ->label('Status')
                                     ->options(fn (Cargo $record): array => self::statusUpdateOptions($record))
                                     ->required()
@@ -1161,7 +1156,7 @@ class CargoResource extends Resource
 
                                 Forms\Components\DatePicker::make('actual_date')
                                     ->label('Actual date')
-                    ->native(false)
+                                    ->native(false)
                                     ->required()
                                     ->default(fn (): string => Carbon::today()->toDateString())
                                     ->visible(function (Get $get, Cargo $record): bool {
@@ -1344,6 +1339,9 @@ class CargoResource extends Resource
                         $addableProducts = $editable && method_exists($livewire, 'quickViewAddableProducts')
                             ? $livewire->quickViewAddableProducts($record)
                             : [];
+                        $comment = property_exists($livewire, 'quickViewComment')
+                            ? $livewire->quickViewComment
+                            : $record->comment;
 
                         return new HtmlString(
                             view('filament.admin.components.cargo-items-quick-view', [
@@ -1351,6 +1349,7 @@ class CargoResource extends Resource
                                 'items' => $items,
                                 'editable' => $editable,
                                 'addableProducts' => $addableProducts,
+                                'comment' => $comment,
                             ])->render()
                         );
                     })

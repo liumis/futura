@@ -29,11 +29,6 @@ class CreateOrder extends CreateRecord
      */
     protected ?array $pendingOrderAmounts = null;
 
-    /**
-     * @var array<string|int, mixed>|null
-     */
-    protected ?array $pendingOrderNotes = null;
-
     protected bool $saveAsDraft = false;
 
     public function mount(): void
@@ -103,10 +98,7 @@ class CreateOrder extends CreateRecord
         $this->pendingOrderAmounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : ($data['order_amounts'] ?? []);
-        $this->pendingOrderNotes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : ($data['order_notes'] ?? []);
-        unset($data['order_amounts'], $data['order_notes']);
+        unset($data['order_amounts']);
         $data['amount'] = '0.00';
         $data['status'] = $this->saveAsDraft
             ? OrderStatus::Draft->value
@@ -142,7 +134,6 @@ class CreateOrder extends CreateRecord
         AdminOrderResource::syncOrderItemsFromAmounts(
             $this->record,
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
-            is_array($this->pendingOrderNotes) ? $this->pendingOrderNotes : [],
         );
         OrderStockAllocator::applyCreated($this->record->fresh(['orderItems']));
         AdminOrderResource::recalculateOrderAmount($this->record->fresh());
@@ -169,6 +160,6 @@ class CreateOrder extends CreateRecord
     {
         return $this->record?->status === OrderStatus::Draft
             ? 'Order saved as draft'
-            : 'Order submitted';
+            : 'Order submitted. You can edit it for 2 hours.';
     }
 }

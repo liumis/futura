@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\InvoiceLanguage;
+use App\Models\Invoice;
 use App\Models\OriginCountry;
 use App\Models\User;
 use App\Models\VatRate;
@@ -28,13 +29,14 @@ class FuturaAddressBookCustomerImporter
                 $existing = $this->findExisting($payload);
 
                 if ($existing !== null) {
-                    $existing->fill(collect($payload)->except(['password', 'email'])->all());
+                    $existing->fill(collect($payload)->except(['password', 'email', 'payment_term'])->all());
                     // Keep existing login email unless blank/placeholder
                     if ($this->isPlaceholderEmail($existing->email) && ! $this->isPlaceholderEmail($payload['email'])) {
                         $existing->email = $payload['email'];
                     }
                     $existing->save();
                     $existing->assignRole($role);
+                    $existing->ensureDefaultPaymentTerm();
                     $updated++;
 
                     continue;
@@ -49,6 +51,7 @@ class FuturaAddressBookCustomerImporter
                 $user = User::query()->create($payload);
                 $user->forceFill(['email_verified_at' => now()])->save();
                 $user->assignRole($role);
+                $user->ensureDefaultPaymentTerm();
                 $created++;
             }
         });
@@ -137,6 +140,7 @@ class FuturaAddressBookCustomerImporter
             'invoice_language' => $isLithuania
                 ? InvoiceLanguage::Lithuanian->value
                 : InvoiceLanguage::English->value,
+            'payment_term' => Invoice::DEFAULT_PAYMENT_TERM_DAYS,
         ];
     }
 

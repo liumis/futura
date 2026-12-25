@@ -11,7 +11,7 @@
             chrome.__fiCargoOrderState = {
                 filter: 'all',
                 search: '',
-                view: 'list',
+                view: 'grid',
                 collapsed: {},
                 recEditor: { open: false, colorId: 0, value: 0, top: 0, left: 0 },
             };
@@ -452,17 +452,6 @@
                     }
                 }
 
-                if (event.target.matches('[data-order-note-input]')) {
-                    const productId = parseInt(event.target.getAttribute('data-order-note-input') || '0', 10);
-                    const wire = findLivewireComponent(chrome);
-                    if (productId > 0 && wire && typeof wire.onOrderNoteInputUpdated === 'function') {
-                        clearTimeout(event.target.__fiOrderNoteSyncTimer);
-                        event.target.__fiOrderNoteSyncTimer = setTimeout(() => {
-                            wire.onOrderNoteInputUpdated(productId, String(event.target.value || ''));
-                        }, 300);
-                    }
-                }
-
                 if (event.target.matches('[data-cargo-product-amount]')) {
                     const productId = parseInt(event.target.getAttribute('data-cargo-product-amount') || '0', 10);
                     let v = parseInt(event.target.value || '0', 10);
@@ -474,17 +463,6 @@
                         clearTimeout(event.target.__fiCargoAmountSyncTimer);
                         event.target.__fiCargoAmountSyncTimer = setTimeout(() => {
                             wire.onCargoAmountInputUpdated(productId, v);
-                        }, 300);
-                    }
-                }
-
-                if (event.target.matches('[data-cargo-product-note]')) {
-                    const productId = parseInt(event.target.getAttribute('data-cargo-product-note') || '0', 10);
-                    const wire = findLivewireComponent(chrome);
-                    if (productId > 0 && wire && typeof wire.onCargoNoteInputUpdated === 'function') {
-                        clearTimeout(event.target.__fiCargoNoteSyncTimer);
-                        event.target.__fiCargoNoteSyncTimer = setTimeout(() => {
-                            wire.onCargoNoteInputUpdated(productId, String(event.target.value || ''));
                         }, 300);
                     }
                 }
@@ -529,17 +507,6 @@
                     return;
                 }
 
-                if (event.target.matches('[data-cargo-product-note]')) {
-                    const productId = parseInt(event.target.getAttribute('data-cargo-product-note') || '0', 10);
-                    clearTimeout(event.target.__fiCargoNoteSyncTimer);
-                    const wire = findLivewireComponent(chrome);
-                    if (productId > 0 && wire && typeof wire.onCargoNoteInputUpdated === 'function') {
-                        wire.onCargoNoteInputUpdated(productId, String(event.target.value || ''));
-                    }
-
-                    return;
-                }
-
                 if (event.target.matches('[data-cargo-product-cost]')) {
                     const productId = parseInt(event.target.getAttribute('data-cargo-product-cost') || '0', 10);
                     clearTimeout(event.target.__fiCargoCostSyncTimer);
@@ -569,17 +536,6 @@
                     const wire = findLivewireComponent(chrome);
                     if (productId > 0 && wire && typeof wire.onOrderAmountInputUpdated === 'function') {
                         wire.onOrderAmountInputUpdated(productId, amount);
-                    }
-
-                    return;
-                }
-
-                if (event.target.matches('[data-order-note-input]')) {
-                    const productId = parseInt(event.target.getAttribute('data-order-note-input') || '0', 10);
-                    clearTimeout(event.target.__fiOrderNoteSyncTimer);
-                    const wire = findLivewireComponent(chrome);
-                    if (productId > 0 && wire && typeof wire.onOrderNoteInputUpdated === 'function') {
-                        wire.onOrderNoteInputUpdated(productId, String(event.target.value || ''));
                     }
 
                     return;
@@ -671,7 +627,7 @@
         filter: 'all',
         search: '',
         bump: 0,
-        view: 'list',
+        view: 'grid',
         collapsed: {},
         recEditor: { open: false, colorId: 0, value: 0, top: 0, left: 0 },
         init() {},

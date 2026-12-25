@@ -15,8 +15,8 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Schemas\Components\Component;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Component;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -216,7 +216,7 @@ class StockSettings extends Page implements HasTable
                 ->numeric()
                 ->integer()
                 ->minValue(1)
-                ->default(1)
+                ->default(20)
                 ->required(),
 
             TextInput::make('euroaluse_price')
@@ -274,7 +274,7 @@ class StockSettings extends Page implements HasTable
      */
     public static function normalizeShippingProviderFormData(array $data): array
     {
-        $data['items_on_euroaluse'] = (int) ($data['items_on_euroaluse'] ?? 1);
+        $data['items_on_euroaluse'] = (int) ($data['items_on_euroaluse'] ?? 20);
         $data['default_buffer'] = (int) ($data['default_buffer'] ?? 0);
 
         foreach ([

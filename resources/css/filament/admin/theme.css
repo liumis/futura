@@ -617,8 +617,7 @@ html.fi,
     font-size: 13px;
 }
 
-.fi-cargo-order-amount-input,
-.fi-cargo-order-notes-input {
+.fi-cargo-order-amount-input {
     font-size: 13px !important;
     line-height: 1.25 !important;
     padding-block: 0.2rem !important;
@@ -1421,14 +1420,14 @@ html.fi,
 /* Plain HTML warehouse rows — no nested .fi-sc; do not require wrap ancestor. */
 .fi-cargo-order-row {
     display: grid;
-    /* swatch | name | code | stock | amount/cost | notes */
-    grid-template-columns: 2.25rem minmax(7rem, 1.4fr) minmax(5.5rem, 1fr) minmax(12rem, 1.6fr) minmax(9rem, 1fr) minmax(7rem, 0.9fr);
+    /* swatch | name | code | stock | amount/cost */
+    grid-template-columns: 2.25rem minmax(7rem, 1.4fr) minmax(5.5rem, 1fr) minmax(12rem, 1.6fr) minmax(9rem, 1fr);
     align-items: center;
     gap: 0.35rem 0.65rem;
-    min-width: 52rem;
+    min-width: 44rem;
 }
 
-/* Customer orders: swatch | name | code | size | stock | upcoming | amount | notes */
+/* Customer orders: swatch | name | code | size | stock | upcoming | amount */
 .fi-cargo-order-wrap--sales .fi-cargo-order-head,
 .fi-cargo-order-wrap--sales .fi-cargo-order-row > .fi-sc,
 .fi-cargo-order-wrap--sales .fi-cargo-order-row.fi-sc {
@@ -1439,9 +1438,8 @@ html.fi,
         minmax(3.25rem, 0.5fr)
         minmax(10rem, 1.35fr)
         minmax(6rem, 0.8fr)
-        minmax(4.5rem, 0.6fr)
-        minmax(7rem, 0.9fr);
-    min-width: 64rem;
+        minmax(4.5rem, 0.6fr);
+    min-width: 56rem;
 }
 
 .fi-cargo-order-wrap--sales .fi-order-product-upcoming {
@@ -1456,11 +1454,6 @@ html.fi,
 .fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row.fi-sc > :nth-child(7) .fi-input-wrp,
 .fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row .fi-cargo-order-amount {
     @apply max-w-[5.5rem];
-}
-
-.fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row .fi-cargo-order-notes,
-.fi-cargo-order-wrap--sales:not(.fi-cargo-order-wrap--grid) .fi-cargo-order-row .fi-cargo-order-notes-input {
-    @apply max-w-none;
 }
 
 .fi-cargo-order-amount-input {
@@ -1644,7 +1637,6 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-cargo-order-row .fi-cargo-order-amount input,
-.fi-cargo-order-row .fi-cargo-order-notes input,
 .fi-cargo-order-row .fi-cargo-order-cost input {
     @apply w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-950 shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white;
 }
@@ -1741,13 +1733,13 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection {
-    --cols-default: repeat(5, minmax(0, 1fr));
-    --cols-sm: repeat(5, minmax(0, 1fr));
-    --cols-md: repeat(5, minmax(0, 1fr));
-    --cols-lg: repeat(5, minmax(0, 1fr));
-    --cols-xl: repeat(5, minmax(0, 1fr));
+    --cols-default: repeat(2, minmax(0, 1fr));
+    --cols-sm: repeat(3, minmax(0, 1fr));
+    --cols-md: repeat(4, minmax(0, 1fr));
+    --cols-lg: repeat(6, minmax(0, 1fr));
+    --cols-xl: repeat(8, minmax(0, 1fr));
     display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     /* auto — not 1fr: 1fr stretches a lone title row to fill the section. */
     grid-auto-rows: auto;
     align-items: stretch;
@@ -1759,11 +1751,43 @@ span.ss-cell-edit.ss-cell-edit--armed {
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection.fi-sc,
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-sc {
     display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     grid-auto-rows: auto;
     align-items: stretch;
     height: fit-content;
     gap: 0.4rem;
+}
+
+@media (min-width: 640px) {
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection.fi-sc,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-sc {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (min-width: 768px) {
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection.fi-sc,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-sc {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (min-width: 1024px) {
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection.fi-sc,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-sc {
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (min-width: 1280px) {
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection.fi-sc,
+    .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-sc {
+        grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    }
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-collection > .fi-cargo-order-collection-title,
@@ -1793,13 +1817,19 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-row {
-    @apply box-border h-full rounded-md border border-gray-200 bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-900;
+    @apply box-border h-full rounded-md border border-gray-200 bg-white p-1.5 shadow-sm dark:border-gray-700 dark:bg-gray-900;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     grid-template-columns: none;
     min-width: 0;
     min-height: 100%;
-    gap: 0.25rem;
+    gap: 0.2rem;
+}
+
+.fi-cargo-order-wrap--grid .fi-cargo-order-row > div:has(.fi-order-product-swatch) {
+    width: 100%;
+    min-width: 0;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-row:not(.fi-cargo-order-row--ordered) {
@@ -1915,7 +1945,7 @@ span.ss-cell-edit.ss-cell-edit--armed {
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-amount .fi-input {
-    @apply py-2 text-lg;
+    @apply py-1.5 text-base;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-amount-input {
@@ -1924,6 +1954,13 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-cost {
     @apply whitespace-nowrap text-sm font-medium text-gray-950 dark:text-white;
+}
+
+.fi-cargo-order-wrap--grid .fi-cargo-order-name,
+.fi-cargo-order-wrap--grid .fi-cargo-order-code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-code,
@@ -1935,22 +1972,9 @@ span.ss-cell-edit.ss-cell-edit--armed {
 
 .fi-cargo-order-wrap--grid .fi-cargo-order-meta-formula,
 .fi-cargo-order-wrap--grid .fi-cargo-order-meta-rec {
-    @apply whitespace-nowrap;
-}
-
-.fi-cargo-order-notes,
-.fi-cargo-order-notes-input {
-    @apply w-full rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs text-gray-950 shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white;
-}
-
-.fi-cargo-order-wrap--grid .fi-cargo-order-notes .fi-input-wrp,
-.fi-cargo-order-wrap--grid .fi-cargo-order-notes-input {
-    @apply max-w-none;
-}
-
-.fi-cargo-order-wrap--grid .fi-cargo-order-notes .fi-input,
-.fi-cargo-order-wrap--grid .fi-cargo-order-notes-input {
-    @apply py-1 text-xs;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* User menu profile row: allow long email + icon (Filament defaults to whitespace-nowrap on items). */

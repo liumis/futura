@@ -43,6 +43,11 @@
         </div>
     </div>
 
+    <div>
+        <p class="font-medium text-gray-500 dark:text-gray-400">Comment</p>
+        <p>{{ filled($order->warehouse_comment) ? $order->warehouse_comment : '—' }}</p>
+    </div>
+
     @if ($lines === [])
         <p class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-6 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
             No items in this order.

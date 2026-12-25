@@ -2,7 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Services\DefaultCustomerPaymentTerm;
+use App\Services\DefaultPalletRollCapacity;
 use App\Services\DocumentNoApprovalNeeded;
+use App\Services\HistoricalOrderInvoiceReconciler;
+use App\Services\PendingOrderAutoConfirm;
 use App\Services\ProdDatabaseBootstrap;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +70,18 @@ class CloudDeployDatabase extends Command
         if ($case !== self::SUCCESS) {
             return $case;
         }
+
+        // Dump reload happens after migrate, so historical invoice gaps are closed again here.
+        app(HistoricalOrderInvoiceReconciler::class)->reconcile();
+
+        // Dump reload can restore customers without a stored payment term.
+        app(DefaultCustomerPaymentTerm::class)->apply();
+
+        // Dump snapshot still stores 16 rolls on the package profile.
+        app(DefaultPalletRollCapacity::class)->apply();
+
+        // Dump reload can restore pending orders without submitted_at.
+        app(PendingOrderAutoConfirm::class)->confirmExpired();
 
         // Dump reload happens after migrate, so no-workflow statuses are applied again here.
         DocumentNoApprovalNeeded::syncAllOpenDocuments();

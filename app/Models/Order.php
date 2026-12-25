@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Services\PendingOrderAutoConfirm;
 use App\Support\Money;
 use Carbon\CarbonInterface;
 use Database\Factories\OrderFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
@@ -37,6 +39,7 @@ class Order extends Model
         'tracking_number',
         'customer_order_number',
         'order_date',
+        'submitted_at',
         'warehouse_email_sent_at',
         'warehouse_email_sent_to',
         'warehouse_email_sent_cc',
@@ -60,6 +63,7 @@ class Order extends Model
             'amount' => 'decimal:2',
             'shipping_cost' => 'decimal:2',
             'order_date' => 'date',
+            'submitted_at' => 'datetime',
             'warehouse_email_sent_at' => 'datetime',
             'pallet_count' => 'integer',
             'customer_courier' => 'boolean',
@@ -69,6 +73,41 @@ class Order extends Model
     public function usesCustomerCourier(): bool
     {
         return (bool) $this->customer_courier;
+    }
+
+    public function isCustomerEditable(): bool
+    {
+        $status = OrderStatus::fromMixed($this->status);
+
+        if ($status === OrderStatus::Draft) {
+            return true;
+        }
+
+        if ($status !== OrderStatus::Pending) {
+            return false;
+        }
+
+        $expiresAt = $this->pendingEditExpiresAt();
+
+        return $expiresAt !== null && $expiresAt->isFuture();
+    }
+
+    public function pendingSubmittedAt(): ?Carbon
+    {
+        if ($this->submitted_at instanceof Carbon) {
+            return $this->submitted_at;
+        }
+
+        if (OrderStatus::fromMixed($this->status) !== OrderStatus::Pending) {
+            return null;
+        }
+
+        return $this->created_at instanceof Carbon ? $this->created_at : null;
+    }
+
+    public function pendingEditExpiresAt(): ?Carbon
+    {
+        return $this->pendingSubmittedAt()?->copy()->addHours(PendingOrderAutoConfirm::EDIT_HOURS);
     }
 
     public function hasCourierLabel(): bool

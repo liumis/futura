@@ -56,7 +56,7 @@ class WarehouseOrderMailerItemsListTest extends TestCase
         $this->assertStringContainsString('Hello', $html);
     }
 
-    public function test_items_list_includes_line_comment_column_when_notes_present(): void
+    public function test_factory_order_email_includes_one_order_comment(): void
     {
         $supplier = Supplier::query()->create(['name' => 'Mayur']);
         $collection = Collection::factory()->create([
@@ -76,20 +76,15 @@ class WarehouseOrderMailerItemsListTest extends TestCase
             'dsv_code' => null,
         ]);
 
-        $list = WarehouseOrderMailer::formatItemsList(
+        $body = WarehouseOrderMailer::buildBody(
+            $supplier,
             [$product->id => 1],
-            [$product->id => '...'],
+            'mark fault visible outside',
         );
 
-        $this->assertMatchesRegularExpression('/\|\s*Item\s*\|\s*Code\s*\|\s*Qty\s*\|\s*Comment\s*\|/', $list);
-        $this->assertMatchesRegularExpression(
-            '/\|\s*Agnona: Coffee \(109\)\s*\|\s*AGNONA109COFFEE30\s*\|\s*1\s*\|\s*\.\.\.\s*\|/',
-            $list,
-        );
-
-        $html = WarehouseOrderMailer::enrichPlainBodyWithHtmlTables($list);
-        $this->assertStringContainsString('Comment', $html);
-        $this->assertStringContainsString('...', $html);
+        $this->assertStringContainsString('Comment:', $body);
+        $this->assertStringContainsString('mark fault visible outside', $body);
+        $this->assertStringNotContainsString('| Comment |', $body);
     }
 
     public function test_items_list_appends_collection_warehouse_notes(): void

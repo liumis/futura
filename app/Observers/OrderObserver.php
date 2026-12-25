@@ -12,6 +12,18 @@ use App\Services\OrderStockAllocator;
 
 class OrderObserver
 {
+    public function creating(Order $order): void
+    {
+        $this->stampSubmittedAt($order);
+    }
+
+    public function updating(Order $order): void
+    {
+        if ($order->isDirty('status')) {
+            $this->stampSubmittedAt($order);
+        }
+    }
+
     public function created(Order $order): void
     {
         ActivityLogger::log(
@@ -146,6 +158,19 @@ class OrderObserver
             null,
             ['deleted_order_id' => $order->getKey()],
         );
+    }
+
+    private function stampSubmittedAt(Order $order): void
+    {
+        if (OrderStatus::fromMixed($order->status) !== OrderStatus::Pending) {
+            return;
+        }
+
+        if ($order->submitted_at !== null) {
+            return;
+        }
+
+        $order->submitted_at = now();
     }
 
     private function formatScalar(mixed $value): string

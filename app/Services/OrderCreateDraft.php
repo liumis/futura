@@ -84,15 +84,12 @@ class OrderCreateDraft
 
         $amounts = collect($form['order_amounts'] ?? [])
             ->filter(fn ($amount): bool => (int) $amount > 0);
-        $notes = collect($form['order_notes'] ?? [])
-            ->filter(fn ($note): bool => trim((string) $note) !== '');
 
         $hasForm = filled($form['user_id'] ?? null)
             || filled($form['warehouse_comment'] ?? null)
             || filled($form['package_id'] ?? null)
             || filled($form['pallet_count'] ?? null)
-            || $amounts->isNotEmpty()
-            || $notes->isNotEmpty();
+            || $amounts->isNotEmpty();
 
         $hasQuick = trim((string) ($quick['raw_text'] ?? '')) !== ''
             || trim((string) ($quick['summary'] ?? '')) !== ''
@@ -104,7 +101,6 @@ class OrderCreateDraft
     }
 
     /**
-     * @param  mixed  $raw
      * @return array{
      *     form: array<string, mixed>,
      *     quick_order: array{raw_text: string, lines: list<array<string, mixed>>, summary: string, warehouse_comment: string, user_id: int|null},
@@ -125,15 +121,6 @@ class OrderCreateDraft
                 continue;
             }
             $amounts[(string) (int) $productId] = $qty;
-        }
-
-        $notes = [];
-        foreach ((array) ($form['order_notes'] ?? []) as $productId => $note) {
-            $text = trim((string) $note);
-            if ($text === '') {
-                continue;
-            }
-            $notes[(string) (int) $productId] = $text;
         }
 
         $lines = [];
@@ -159,7 +146,6 @@ class OrderCreateDraft
                     ? trim((string) $form['warehouse_comment'])
                     : null,
                 'order_amounts' => $amounts,
-                'order_notes' => $notes,
             ],
             'quick_order' => [
                 'raw_text' => (string) ($quick['raw_text'] ?? ''),

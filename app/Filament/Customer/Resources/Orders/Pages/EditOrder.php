@@ -20,15 +20,35 @@ class EditOrder extends EditRecord
 
     protected static string $resource = OrderResource::class;
 
-    /**
-     * @var array<string|int, mixed>|null
-     */
-    protected ?array $pendingOrderAmounts = null;
+    public function getSubheading(): ?string
+    {
+        $record = $this->getRecord();
+        if (! $record instanceof Order) {
+            return null;
+        }
+
+        if ($record->status === OrderStatus::Draft) {
+            return 'This draft is saved for you. Submit it when the order is ready.';
+        }
+
+        if ($record->status !== OrderStatus::Pending) {
+            return null;
+        }
+
+        $expiresAt = $record->pendingEditExpiresAt();
+        if ($expiresAt === null) {
+            return 'You can edit this pending order for 2 hours after submit.';
+        }
+
+        return 'You can edit this pending order until '.$expiresAt
+            ->timezone((string) config('app.display_timezone', 'Europe/Vilnius'))
+            ->format('Y-m-d H:i').'. After that it is confirmed automatically.';
+    }
 
     /**
      * @var array<string|int, mixed>|null
      */
-    protected ?array $pendingOrderNotes = null;
+    protected ?array $pendingOrderAmounts = null;
 
     public function content(Schema $schema): Schema
     {
@@ -42,14 +62,11 @@ class EditOrder extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $amounts = [];
-        $notes = [];
         $this->record->loadMissing('orderItems');
         foreach ($this->record->orderItems as $item) {
             $amounts[(string) $item->product_id] = $item->amount;
-            $notes[(string) $item->product_id] = (string) ($item->notes ?? '');
         }
         $data['order_amounts'] = $amounts;
-        $data['order_notes'] = $notes;
 
         return $data;
     }
@@ -63,7 +80,7 @@ class EditOrder extends EditRecord
         /** @var Order $record */
         $record = $this->record;
 
-        if (! $record->status->isCustomerEditable() || (int) $record->user_id !== (int) auth()->id()) {
+        if (! $record->isCustomerEditable() || (int) $record->user_id !== (int) auth()->id()) {
             Notification::make()
                 ->title('This order can no longer be edited')
                 ->warning()
@@ -75,10 +92,7 @@ class EditOrder extends EditRecord
         $this->pendingOrderAmounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : ($data['order_amounts'] ?? []);
-        $this->pendingOrderNotes = is_array($this->data['order_notes'] ?? null)
-            ? $this->data['order_notes']
-            : ($data['order_notes'] ?? []);
-        unset($data['order_amounts'], $data['order_notes'], $data['status'], $data['tracking_number'], $data['pallet_count']);
+        unset($data['order_amounts'], $data['status'], $data['tracking_number'], $data['pallet_count']);
         $data['user_id'] = auth()->id();
         $data['package_id'] = AdminOrderResource::packageIdFromAmounts(
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
@@ -93,11 +107,9 @@ class EditOrder extends EditRecord
             AdminOrderResource::syncOrderItemsFromAmounts(
                 $this->record,
                 $this->pendingOrderAmounts,
-                is_array($this->pendingOrderNotes) ? $this->pendingOrderNotes : [],
             );
             AdminOrderResource::recalculateOrderAmount($this->record->fresh());
             $this->pendingOrderAmounts = null;
-            $this->pendingOrderNotes = null;
         }
     }
 
@@ -114,7 +126,7 @@ class EditOrder extends EditRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalHeading('Submit this order?')
-                ->modalDescription('The order will be sent for review. Staff with Customer orders notifications will be notified.')
+                ->modalDescription('The order will be sent for review. You can still edit it for 2 hours, then it is confirmed automatically.')
                 ->visible(fn (): bool => $this->record?->status === OrderStatus::Draft)
                 ->action(function (): void {
                     $this->submitDraftOrder();
@@ -151,7 +163,7 @@ class EditOrder extends EditRecord
 
         Notification::make()
             ->title('Order submitted')
-            ->body('Order #'.$record->id.' is now pending review.')
+            ->body('Order #'.$record->id.' is pending. You can edit it for 2 hours.')
             ->success()
             ->send();
 

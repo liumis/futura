@@ -122,16 +122,6 @@
             })
         }
 
-        const syncCargoNoteInputs = (productId, note) => {
-            const value = String(note ?? '')
-            document.querySelectorAll(`[data-cargo-product-note="${productId}"]`).forEach((input) => {
-                if (input.value === value) {
-                    return
-                }
-                input.value = value
-            })
-        }
-
         const refreshCargoCartChrome = () => {
             let count = 0
             document.querySelectorAll('[data-cargo-product-amount]').forEach((input) => {
@@ -160,9 +150,6 @@
                     return
                 }
                 syncCargoAmountInputs(productId, amount, { silent: true })
-                if (Object.prototype.hasOwnProperty.call(item, 'note')) {
-                    syncCargoNoteInputs(productId, item.note)
-                }
             })
 
             refreshCargoCartChrome()

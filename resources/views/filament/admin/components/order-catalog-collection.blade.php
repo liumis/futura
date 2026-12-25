@@ -42,15 +42,6 @@
                         aria-label="Amount"
                     />
                 </div>
-                <input
-                    type="text"
-                    class="fi-cargo-order-notes-input"
-                    data-order-note-input="{{ (int) $row['product_id'] }}"
-                    value="{{ e((string) ($row['notes'] ?? '')) }}"
-                    placeholder="Notes"
-                    maxlength="2000"
-                    aria-label="Notes"
-                />
             </div>
         </div>
     @endforeach

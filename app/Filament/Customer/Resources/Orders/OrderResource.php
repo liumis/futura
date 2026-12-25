@@ -163,21 +163,21 @@ class OrderResource extends Resource
                     ->modalCancelActionLabel('Close')
                     ->modalWidth('5xl'),
                 EditAction::make()
-                    ->visible(fn (Order $record): bool => $record->status->isCustomerEditable()),
+                    ->visible(fn (Order $record): bool => $record->isCustomerEditable()),
                 Action::make('submitOrder')
                     ->label('Submit')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('Submit this order?')
-                    ->modalDescription('Staff with Customer orders notifications will be notified.')
+                    ->modalDescription('Staff will be notified. You can still edit the order for 2 hours, then it is confirmed automatically.')
                     ->visible(fn (Order $record): bool => $record->status === OrderStatus::Draft)
                     ->action(function (Order $record): void {
                         $record->update(['status' => OrderStatus::Pending]);
 
                         Notification::make()
                             ->title('Order submitted')
-                            ->body('Order #'.$record->id.' is now pending review.')
+                            ->body('Order #'.$record->id.' is pending. You can edit it for 2 hours.')
                             ->success()
                             ->send();
                     }),
@@ -213,7 +213,7 @@ class OrderResource extends Resource
         }
 
         return (int) $record->user_id === (int) auth()->id()
-            && $record->status->isCustomerEditable();
+            && $record->isCustomerEditable();
     }
 
     public static function canDelete($record): bool
