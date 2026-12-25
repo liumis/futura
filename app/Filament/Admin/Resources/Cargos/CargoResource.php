@@ -407,7 +407,7 @@ class CargoResource extends Resource
             Hidden::make('cargo_costs')->default([])->dehydrated(),
 
             Section::make('Products')
-                ->description('Artificial leather for this supplier. Collections start collapsed — search or Expand all, then enter amounts.')
+                ->description('Artificial leather for this supplier. Choose one collection at the top, or search across collections, then enter amounts.')
                 ->columnSpanFull()
                 ->compact()
                 ->visible(fn (Get $get): bool => filled($get('supplier_id')))

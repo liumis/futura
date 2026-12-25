@@ -73,11 +73,16 @@ class CreateOrder extends CreateRecord
         return [
             Action::make('create')
                 ->label('Submit order')
-                ->action(function (): void {
+                ->modalHeading('Submit order')
+                ->modalDescription('Review the package summary, add a comment if needed, then confirm.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
                     $this->saveAsDraft = false;
                     $this->create();
-                })
-                ->keyBindings(['mod+s']),
+                }),
             Action::make('saveAsDraft')
                 ->label('Save as draft')
                 ->color('gray')
@@ -118,13 +123,16 @@ class CreateOrder extends CreateRecord
             unset($data['shipping_cost']);
         }
 
-        unset($data['tracking_number']);
+        unset($data['tracking_number'], $data['customer_courier'], $data['attachment'], $data['attachment_name']);
         $data['pallet_count'] = null;
-        $data = AdminOrderResource::normalizeCustomerCourierData($data);
+        $data['customer_courier'] = false;
 
         $data['package_id'] = AdminOrderResource::packageIdFromAmounts(
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
         );
+
+        $comment = $data['warehouse_comment'] ?? $this->data['warehouse_comment'] ?? null;
+        $data['warehouse_comment'] = filled($comment) ? trim((string) $comment) : null;
 
         return $data;
     }

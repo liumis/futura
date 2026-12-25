@@ -15,11 +15,6 @@
                 <button type="button" data-cargo-order-filter="unordered">Unordered</button>
             </div>
 
-            <div class="fi-cargo-order-collapse-actions">
-                <button type="button" data-cargo-order-expand>Expand all</button>
-                <button type="button" data-cargo-order-collapse>Collapse all</button>
-            </div>
-
             <div class="fi-cargo-order-view-switch" role="group" aria-label="Product layout">
                 <button
                     type="button"
@@ -45,6 +40,13 @@
         </div>
     </div>
 
+    <div
+        class="fi-cargo-order-collections"
+        data-cargo-order-collections
+        role="tablist"
+        aria-label="Collections"
+    ></div>
+
     <div class="fi-cargo-order-head" data-cargo-order-head aria-hidden="true" hidden>
         @foreach (($headings ?? ['', 'Color / product', 'Code', 'Stock', 'Amount / cost']) as $heading)
             <div>{{ $heading }}</div>
@@ -52,7 +54,7 @@
     </div>
 
     <div class="fi-cargo-order-empty" data-cargo-order-empty hidden role="status">
-        No products match this search or filter. Clear search, choose <strong>All</strong>, or expand collections.
+        No products match this search or filter. Clear search, choose <strong>All</strong>, or pick another collection.
     </div>
 
     <div

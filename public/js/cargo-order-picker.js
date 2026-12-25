@@ -3,7 +3,7 @@
         view: 'fi-cargo-order-view',
         filter: 'fi-cargo-order-filter',
         search: 'fi-cargo-order-search',
-        collapsed: 'fi-cargo-order-collapsed',
+        collection: 'fi-cargo-order-collection',
     };
 
     const stateFor = (chrome) => {
@@ -12,7 +12,7 @@
                 filter: 'all',
                 search: '',
                 view: 'grid',
-                collapsed: {},
+                collection: '',
                 recEditor: { open: false, colorId: 0, value: 0, top: 0, left: 0 },
             };
         }
@@ -41,42 +41,48 @@
                 localStorage.removeItem(STORAGE.search);
             } catch (error) {}
 
-            const collapsed = JSON.parse(localStorage.getItem(STORAGE.collapsed) || '{}');
-            if (collapsed && typeof collapsed === 'object') {
-                state.collapsed = collapsed;
+            const collection = localStorage.getItem(STORAGE.collection);
+            if (collection) {
+                state.collection = collection;
             }
         } catch (error) {}
     };
 
-    const defaultCollapseAllIfUnset = (chrome) => {
+    const collectionKeys = (wrap) => [...(wrap?.querySelectorAll('[data-collection-key]') || [])]
+        .map((el) => el.dataset.collectionKey)
+        .filter(Boolean);
+
+    const collectionOrderedCount = (collection) => {
+        let total = 0;
+        collection.querySelectorAll('.fi-cargo-order-row').forEach((row) => {
+            total += rowAmount(row);
+        });
+
+        return total;
+    };
+
+    const ensureSelectedCollection = (chrome) => {
         const state = stateFor(chrome);
         const wrap = wrapFor(chrome);
-        if (! wrap) {
-            return;
-        }
-
-        const keys = [...wrap.querySelectorAll('[data-collection-key]')]
-            .map((el) => el.dataset.collectionKey)
-            .filter(Boolean);
+        const keys = collectionKeys(wrap);
 
         if (keys.length === 0) {
+            state.collection = '';
+
             return;
         }
 
-        // First visit (or cleared storage): start collapsed so large catalogs are usable.
-        if (Object.keys(state.collapsed).length === 0) {
-            const next = {};
-            keys.forEach((key) => {
-                next[key] = true;
-            });
-            state.collapsed = next;
-            persistCollapsed(state);
+        if (! keys.includes(state.collection)) {
+            state.collection = keys[0];
+            persistCollection(state);
         }
     };
 
-    const persistCollapsed = (state) => {
+    const persistCollection = (state) => {
         try {
-            localStorage.setItem(STORAGE.collapsed, JSON.stringify(state.collapsed));
+            if (state.collection) {
+                localStorage.setItem(STORAGE.collection, state.collection);
+            }
         } catch (error) {}
     };
 
@@ -116,13 +122,7 @@
         return recommended > 0 && stock < recommended;
     };
 
-    const isCollectionCollapsed = (state, key) => {
-        if ((state.search || '').trim()) {
-            return false;
-        }
-
-        return !! state.collapsed[key];
-    };
+    const isSearching = (state) => (state.search || '').trim() !== '';
 
     const syncOrderedClasses = (wrap) => {
         if (! wrap) {
@@ -142,17 +142,14 @@
             return;
         }
 
-        let visibleCount = 0;
-
         wrap.querySelectorAll('.fi-cargo-order-row').forEach((row) => {
             const visible = rowVisible(state, row);
             row.classList.toggle('is-filtered-out', ! visible);
             row.classList.toggle('fi-cargo-order-row--low-stock', isLowStock(row));
             row.classList.toggle('fi-cargo-order-row--ordered', rowAmount(row) > 0);
-            if (visible) {
-                visibleCount++;
-            }
         });
+
+        let visibleCount = 0;
 
         wrap.querySelectorAll('[data-collection-key]').forEach((collection) => {
             const rows = collection.querySelectorAll('.fi-cargo-order-row');
@@ -162,8 +159,23 @@
                     anyVisible = true;
                 }
             });
-            collection.classList.toggle('is-filtered-out', ! anyVisible);
+
+            const selected = isSearching(state) || collection.dataset.collectionKey === state.collection;
+            const hidden = ! selected || ! anyVisible;
+            collection.classList.toggle('is-filtered-out', hidden);
+            collection.classList.remove('is-collapsed');
+            collection.setAttribute('data-collapsed', 'false');
+
+            if (! hidden) {
+                rows.forEach((row) => {
+                    if (! row.classList.contains('is-filtered-out')) {
+                        visibleCount++;
+                    }
+                });
+            }
         });
+
+        syncCollectionTabs(chrome);
 
         const empty = chrome.querySelector('[data-cargo-order-empty]');
         if (empty) {
@@ -186,24 +198,81 @@
         }
     };
 
-    const syncCollapsedClasses = (chrome) => {
+    const collectionLabel = (collection) => {
+        const name = collection.querySelector('.fi-cargo-order-collection-name');
+
+        return (name?.textContent || collection.dataset.collectionKey || '').trim();
+    };
+
+    const syncCollectionTabs = (chrome) => {
         const state = stateFor(chrome);
         const wrap = wrapFor(chrome);
-        if (! wrap) {
+        const host = chrome.querySelector('[data-cargo-order-collections]');
+        if (! wrap || ! host) {
             return;
         }
 
-        wrap.querySelectorAll('[data-collection-key]').forEach((el) => {
-            const collapsed = isCollectionCollapsed(state, el.dataset.collectionKey);
-            el.classList.toggle('is-collapsed', collapsed);
-            el.setAttribute('data-collapsed', collapsed ? 'true' : 'false');
-            el.querySelectorAll('.fi-cargo-order-collection-title').forEach((btn) => {
-                btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        ensureSelectedCollection(chrome);
+
+        const collections = [...wrap.querySelectorAll('[data-collection-key]')];
+        const signature = collections.map((collection) => collection.dataset.collectionKey).join('|');
+
+        if (host.dataset.collectionSignature !== signature) {
+            host.dataset.collectionSignature = signature;
+            host.replaceChildren();
+
+            collections.forEach((collection) => {
+                const key = collection.dataset.collectionKey;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'fi-cargo-order-collection-tab';
+                button.dataset.cargoOrderCollection = key;
+                button.setAttribute('role', 'tab');
+
+                const label = document.createElement('span');
+                label.textContent = collectionLabel(collection);
+
+                const count = document.createElement('span');
+                count.className = 'fi-cargo-order-collection-tab__count';
+                count.dataset.cargoOrderCollectionCount = key;
+
+                button.append(label, count);
+                host.append(button);
             });
-            el.querySelectorAll('.fi-cargo-order-collection-chevron').forEach((chevron) => {
-                chevron.classList.toggle('is-collapsed', collapsed);
-            });
+        }
+
+        host.querySelectorAll('[data-cargo-order-collection]').forEach((button) => {
+            const key = button.dataset.cargoOrderCollection;
+            const collection = wrap.querySelector(`[data-collection-key="${key}"]`);
+            const ordered = collection ? collectionOrderedCount(collection) : 0;
+            const count = button.querySelector('[data-cargo-order-collection-count]');
+
+            button.classList.toggle('is-active', key === state.collection && ! isSearching(state));
+            button.classList.toggle('is-ordered', ordered > 0);
+            button.setAttribute('aria-selected', key === state.collection ? 'true' : 'false');
+
+            if (count) {
+                count.textContent = '(' + ordered + ')';
+            }
         });
+    };
+
+    const syncCollapsedClasses = (chrome) => {
+        applyFilters(chrome);
+    };
+
+    const setCollection = (chrome, key) => {
+        const state = stateFor(chrome);
+        state.collection = key || '';
+        if (isSearching(state)) {
+            state.search = '';
+            const search = chrome.querySelector('[data-cargo-order-search]');
+            if (search) {
+                search.value = '';
+            }
+        }
+        persistCollection(state);
+        applyFilters(chrome);
     };
 
     const syncToolbar = (chrome) => {
@@ -326,7 +395,7 @@
         } catch (error) {}
         syncToolbar(chrome);
         applyViewClass(chrome);
-        syncCollapsedClasses(chrome);
+        applyFilters(chrome);
     };
 
     const setSearch = (chrome, value) => {
@@ -336,41 +405,12 @@
             localStorage.setItem(STORAGE.search, state.search);
         } catch (error) {}
         applyFilters(chrome);
-        syncCollapsedClasses(chrome);
-    };
-
-    const toggleCollection = (chrome, key) => {
-        const state = stateFor(chrome);
-        state.collapsed = { ...state.collapsed, [key]: ! state.collapsed[key] };
-        persistCollapsed(state);
-        syncCollapsedClasses(chrome);
-    };
-
-    const expandAll = (chrome) => {
-        const state = stateFor(chrome);
-        state.collapsed = {};
-        persistCollapsed(state);
-        syncCollapsedClasses(chrome);
-    };
-
-    const collapseAll = (chrome) => {
-        const state = stateFor(chrome);
-        const wrap = wrapFor(chrome);
-        const next = {};
-        if (wrap) {
-            wrap.querySelectorAll('[data-collection-key]').forEach((el) => {
-                next[el.dataset.collectionKey] = true;
-            });
-        }
-        state.collapsed = next;
-        persistCollapsed(state);
-        syncCollapsedClasses(chrome);
     };
 
     const ensureCatalogVisible = (chrome) => {
         const wrapAfter = wrapFor(chrome);
         if (wrapAfter && stateFor(chrome).filter !== 'all') {
-            const visibleRows = wrapAfter.querySelectorAll('.fi-cargo-order-row:not(.is-filtered-out)');
+            const visibleRows = wrapAfter.querySelectorAll('[data-collection-key]:not(.is-filtered-out) .fi-cargo-order-row:not(.is-filtered-out)');
             if (visibleRows.length === 0 && wrapAfter.querySelector('.fi-cargo-order-row')) {
                 setFilter(chrome, 'all');
             }
@@ -380,10 +420,9 @@
     const bindChrome = (chrome) => {
         if (chrome.dataset.fiCargoOrderBound === '1') {
             readStorage(chrome);
-            defaultCollapseAllIfUnset(chrome);
+            ensureSelectedCollection(chrome);
             syncToolbar(chrome);
             applyViewClass(chrome);
-            syncCollapsedClasses(chrome);
             applyFilters(chrome);
             ensureCatalogVisible(chrome);
             syncOrderedClasses(wrapFor(chrome));
@@ -393,10 +432,9 @@
 
         chrome.dataset.fiCargoOrderBound = '1';
         readStorage(chrome);
-        defaultCollapseAllIfUnset(chrome);
+        ensureSelectedCollection(chrome);
         syncToolbar(chrome);
         applyViewClass(chrome);
-        syncCollapsedClasses(chrome);
         applyFilters(chrome);
         ensureCatalogVisible(chrome);
         syncOrderedClasses(wrapFor(chrome));
@@ -412,8 +450,12 @@
             btn.addEventListener('click', () => setView(chrome, btn.dataset.cargoOrderView));
         });
 
-        chrome.querySelector('[data-cargo-order-expand]')?.addEventListener('click', () => expandAll(chrome));
-        chrome.querySelector('[data-cargo-order-collapse]')?.addEventListener('click', () => collapseAll(chrome));
+        chrome.querySelector('[data-cargo-order-collections]')?.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-cargo-order-collection]');
+            if (button?.dataset.cargoOrderCollection) {
+                setCollection(chrome, button.dataset.cargoOrderCollection);
+            }
+        });
 
         chrome.querySelector('[data-cargo-order-rec-save]')?.addEventListener('click', () => {
             void saveRecommendedEditor(chrome);
@@ -547,16 +589,6 @@
             });
 
             wrap.addEventListener('click', (event) => {
-                const title = event.target.closest('.fi-cargo-order-collection-title');
-                if (title) {
-                    const root = title.closest('[data-collection-key]');
-                    if (root?.dataset.collectionKey) {
-                        toggleCollection(chrome, root.dataset.collectionKey);
-                    }
-
-                    return;
-                }
-
                 const recBtn = event.target.closest('[data-recommended-stock]');
                 if (recBtn && ! recBtn.classList.contains('is-disabled')) {
                     openRecommendedEditor(chrome, recBtn.dataset.colorId, {
@@ -628,13 +660,12 @@
         search: '',
         bump: 0,
         view: 'grid',
-        collapsed: {},
+        collection: '',
         recEditor: { open: false, colorId: 0, value: 0, top: 0, left: 0 },
         init() {},
         setFilter() {},
         setView() {},
-        expandAll() {},
-        collapseAll() {},
+        setCollection() {},
         closeRecommendedEditor() {},
         saveRecommendedEditor() {},
         applyFilters() {},

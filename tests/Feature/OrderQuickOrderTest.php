@@ -38,11 +38,16 @@ class OrderQuickOrderTest extends TestCase
             ->assertSee('Comment')
             ->assertSee('fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid', false)
             ->assertSee('data-cargo-order-head aria-hidden="true" hidden', false)
+            ->assertSee('data-cargo-order-collections', false)
+            ->assertDontSee('Expand all')
+            ->assertDontSee('Collapse all')
             ->assertDontSee('data-order-note-input', false);
 
         $script = (string) file_get_contents(public_path('js/cargo-order-picker.js'));
         $this->assertStringContainsString("view: 'grid'", $script);
         $this->assertStringNotContainsString("view: 'list'", $script);
+        $this->assertStringContainsString('data-cargo-order-collection', $script);
+        $this->assertStringNotContainsString('fi-cargo-order-collapsed', $script);
 
         $theme = (string) file_get_contents(public_path('css/filament-admin-theme.css'));
         $this->assertStringContainsString('repeat(8, minmax(0, 1fr))', $theme);

@@ -65,7 +65,7 @@
         );
     @endphp
     <div
-        class="fi-cargo-order-collection"
+        class="fi-cargo-order-collection{{ $loop->first ? '' : ' is-filtered-out' }}"
         data-collection-key="{{ $sectionKey }}"
         data-fi-order-section="1"
         data-fi-order-product-ids="{{ json_encode(array_values($productIds)) }}"

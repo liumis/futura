@@ -4,10 +4,11 @@
     $sectionKey = (string) ($sectionKey ?? '');
     $heading = (string) ($heading ?? '');
     $productIds = array_values(array_map('intval', $productIds ?? []));
+    $initiallyVisible = (bool) ($initiallyVisible ?? false);
 @endphp
 
 <div
-    class="fi-cargo-order-collection"
+    class="fi-cargo-order-collection{{ $initiallyVisible ? '' : ' is-filtered-out' }}"
     data-collection-key="{{ $sectionKey }}"
     data-fi-order-section="1"
     data-fi-order-product-ids="{{ e(json_encode($productIds)) }}"

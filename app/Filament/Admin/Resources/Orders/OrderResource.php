@@ -135,8 +135,8 @@ class OrderResource extends Resource
                     ->visible(fn (Get $get): bool => ! self::isCustomerUser() || filled($get('customer_order_number'))),
 
                 Forms\Components\Checkbox::make('customer_courier')
-                    ->label('I will collect with my own courier and send the label')
-                    ->helperText('The shipping label can be uploaded now or later. DSV is emailed only after the label is on the order.')
+                    ->label('Customer will collect with own courier')
+                    ->helperText('Mark this if the customer asked for their own courier in the comment. The shipping label can be uploaded now or later. DSV is emailed only after the label is on the order.')
                     ->live()
                     ->default(false)
                     ->visible(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record))
@@ -158,7 +158,7 @@ class OrderResource extends Resource
                     ->storeFileNamesIn('attachment_name')
                     ->visible(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record) && (bool) $get('customer_courier'))
                     ->dehydrated(fn (Get $get, ?Order $record): bool => self::customerCourierFieldsVisible($get, $record) && (bool) $get('customer_courier'))
-                    ->helperText(UploadLimits::withExistingNote('Optional now. Upload the courier shipping label (PDF, JPG, or PNG) when you have it. Draft and pending orders can still be edited to add the label.'))
+                    ->helperText(UploadLimits::withExistingNote('Optional now. Upload the courier shipping label (PDF, JPG, or PNG) when you have it.'))
                     ->columnSpanFull(),
 
                 Forms\Components\Hidden::make('attachment_name'),
@@ -197,8 +197,11 @@ class OrderResource extends Resource
                     ->rows(3)
                     ->maxLength(5000)
                     ->helperText(fn (): string => self::isCustomerUser()
-                        ? 'One comment for the whole order.'
+                        ? 'One comment for the whole order. If you will collect with your own courier, write that here.'
                         : 'One comment for the whole order. Included in the warehouse email.')
+                    ->visible(fn (?Order $record): bool => ! self::isCustomerUser()
+                        || $record?->status === OrderStatus::Pending)
+                    ->dehydrated()
                     ->columnSpanFull(),
 
                 View::make('filament.admin.components.order-package-summary')
@@ -206,16 +209,25 @@ class OrderResource extends Resource
                         'packageProfiles' => self::packageProfiles(),
                         'initialPackageId' => self::defaultPackageProfileId(),
                         'productPackageIds' => self::productPackageIds(),
-                        'resolvePackageFromProducts' => self::isCustomerUser(),
-                        'customerView' => self::isCustomerUser(),
+                        'resolvePackageFromProducts' => false,
+                        'customerView' => false,
                     ])
                     ->columnSpanFull()
-                    ->visible(fn (): bool => self::packageProfiles() !== []),
+                    ->visible(fn (): bool => self::packageProfiles() !== [] && ! self::isCustomerUser()),
 
                 View::make('filament.admin.components.order-line-section-totals')
                     ->columnSpanFull(),
 
                 ...self::orderLineItemSections(),
+
+                View::make('filament.admin.components.customer-order-package-counts')
+                    ->viewData([
+                        'packageProfiles' => self::packageProfiles(),
+                        'initialPackageId' => self::defaultPackageProfileId(),
+                        'productPackageIds' => self::productPackageIds(),
+                    ])
+                    ->columnSpanFull()
+                    ->visible(fn (): bool => self::isCustomerUser()),
             ]);
     }
 
@@ -274,15 +286,11 @@ class OrderResource extends Resource
 
     public static function customerCourierFieldsVisible(Get $get, ?Order $record): bool
     {
-        if (! SchemaFacade::hasColumn('orders', 'customer_courier')) {
+        if (self::isCustomerUser() || ! SchemaFacade::hasColumn('orders', 'customer_courier')) {
             return false;
         }
 
         $customer = self::resolveCustomerForStatusOptions($get('user_id'), $record);
-
-        if (! $customer instanceof User && self::isCustomerUser()) {
-            $customer = auth()->user();
-        }
 
         return ! ($customer instanceof User && $customer->hasNoShipping());
     }
@@ -335,6 +343,32 @@ class OrderResource extends Resource
                 return filled($packageId) ? [(int) $product->id => (int) $packageId] : [];
             })
             ->all();
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $amounts
+     * @return array{packages: int, palletes: int}
+     */
+    public static function customerPackageCountsFromAmounts(array $amounts): array
+    {
+        $normalized = self::normalizeAmounts($amounts);
+        $packages = array_sum($normalized);
+
+        if ($packages <= 0) {
+            return [
+                'packages' => 0,
+                'palletes' => 0,
+            ];
+        }
+
+        $packageId = self::packageIdFromAmounts($normalized);
+        $package = filled($packageId) ? Package::query()->find($packageId) : null;
+        $itemsOnPalette = OrderPackageCalculator::resolveItemsOnPalette($package);
+
+        return [
+            'packages' => $packages,
+            'palletes' => max(1, (int) ceil($packages / max(1, $itemsOnPalette))),
+        ];
     }
 
     /**
@@ -483,10 +517,11 @@ class OrderResource extends Resource
                 heading: self::collectionSectionHeading($collection),
                 products: $products->all(),
                 upcomingByProductId: self::upcomingCargoByProductIds($products->pluck('id')->all()),
+                initiallyVisible: $groups === [],
             );
         }
 
-        $catalogGroup = self::catalogOrderCatalogGroup();
+        $catalogGroup = self::catalogOrderCatalogGroup(initiallyVisible: $groups === []);
 
         if ($catalogGroup !== null) {
             $groups[] = $catalogGroup;
@@ -494,7 +529,7 @@ class OrderResource extends Resource
 
         return [
             Section::make('Products')
-                ->description('Collections start collapsed. Search or Expand all to browse — amounts sync without loading every product as a Livewire field. Low-stock colors are highlighted (recommended stock is read-only here).')
+                ->description('Choose one collection at the top to browse products. Search still looks across every collection. Low-stock colors are highlighted (recommended stock is read-only here).')
                 ->columnSpanFull()
                 ->compact()
                 ->extraAttributes([
@@ -512,7 +547,7 @@ class OrderResource extends Resource
         ];
     }
 
-    private static function catalogOrderCatalogGroup(): ?View
+    private static function catalogOrderCatalogGroup(bool $initiallyVisible = false): ?View
     {
         $products = Product::query()
             ->catalog()
@@ -531,6 +566,7 @@ class OrderResource extends Resource
             heading: $typeName,
             products: $products->all(),
             upcomingByProductId: self::upcomingCargoByProductIds($products->pluck('id')->all()),
+            initiallyVisible: $initiallyVisible,
         );
     }
 
@@ -543,6 +579,7 @@ class OrderResource extends Resource
         string $heading,
         array $products,
         array $upcomingByProductId,
+        bool $initiallyVisible = false,
     ): View {
         $productIds = array_values(array_map(
             fn (Product $product): int => (int) $product->id,
@@ -553,13 +590,14 @@ class OrderResource extends Resource
         return View::make('filament.admin.components.order-catalog-collection')
             ->key('order-line-section-'.$sectionKey)
             ->columnSpanFull()
-            ->viewData(function (?Order $record, Get $get) use ($sectionKey, $heading, $products, $upcomingByProductId, $productIds, $colorStockMetersById): array {
+            ->viewData(function (?Order $record, Get $get) use ($sectionKey, $heading, $products, $upcomingByProductId, $productIds, $colorStockMetersById, $initiallyVisible): array {
                 $amounts = is_array($get('order_amounts')) ? $get('order_amounts') : [];
 
                 return [
                     'sectionKey' => $sectionKey,
                     'heading' => $heading,
                     'productIds' => $productIds,
+                    'initiallyVisible' => $initiallyVisible,
                     'rows' => array_map(
                         fn (Product $product): array => self::orderCatalogRowData(
                             $product,

@@ -5,10 +5,12 @@ namespace App\Filament\Admin\Resources\Orders\Concerns;
 use App\Enums\CargoStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Models\CargoItem;
+use App\Models\Package;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\CargoQuickOrderParser;
 use App\Services\OrderCreateDraft;
+use App\Services\OrderPackageCalculator;
 use App\Support\CustomerVisibleStock;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -278,6 +280,7 @@ trait HandlesOrderQuickOrder
                                 ->rows(3)
                                 ->maxLength(5000)
                                 ->helperText('One comment for the whole order.')
+                                ->visible(fn (): bool => ! CustomerVisibleStock::isCustomerViewer())
                                 ->columnSpanFull(),
                         ])->columnSpan(1),
                     ]),
@@ -334,7 +337,9 @@ trait HandlesOrderQuickOrder
 
                 $this->data['user_id'] = $customerId;
                 $this->applyQuickOrderLines($lines);
-                $this->data['warehouse_comment'] = $warehouseComment !== '' ? $warehouseComment : null;
+                if (! CustomerVisibleStock::isCustomerViewer()) {
+                    $this->data['warehouse_comment'] = $warehouseComment !== '' ? $warehouseComment : null;
+                }
                 $this->orderCartOpen = $this->orderCartCount() > 0;
             });
     }
@@ -711,6 +716,64 @@ trait HandlesOrderQuickOrder
         return collect($amounts)
             ->filter(fn ($amount): bool => (int) $amount > 0)
             ->count();
+    }
+
+    /**
+     * @return array{packages: int, palletes: int}
+     */
+    public function customerOrderPackageCounts(): array
+    {
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+
+        return OrderResource::customerPackageCountsFromAmounts($amounts);
+    }
+
+    public function customerOrderItemsOnPalette(): int
+    {
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+        $packageId = OrderResource::packageIdFromAmounts($amounts);
+        $package = filled($packageId) ? Package::query()->find($packageId) : null;
+
+        return OrderPackageCalculator::resolveItemsOnPalette($package);
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    protected function customerSubmitOrderModalSchema(): array
+    {
+        return [
+            View::make('filament.admin.components.customer-order-submit-summary')
+                ->viewData(fn (): array => $this->customerOrderPackageCounts()),
+            Forms\Components\Textarea::make('warehouse_comment')
+                ->label('Comment')
+                ->rows(3)
+                ->maxLength(5000)
+                ->helperText('One comment for the whole order. If you will collect with your own courier, write that here.'),
+        ];
+    }
+
+    /**
+     * @return array{warehouse_comment: string}
+     */
+    protected function customerSubmitCommentFill(): array
+    {
+        return [
+            'warehouse_comment' => (string) ($this->data['warehouse_comment'] ?? ''),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function applyCustomerSubmitComment(array $data): void
+    {
+        $comment = trim((string) ($data['warehouse_comment'] ?? ''));
+        $this->data['warehouse_comment'] = $comment !== '' ? $comment : null;
     }
 
     /**

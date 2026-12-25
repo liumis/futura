@@ -33,6 +33,16 @@
                 <div class="fi-cargo-order-cart__subtitle">
                     <span data-order-cart-count>{{ $this->orderCartCount() }}</span> item(s) on this order
                 </div>
+                @if (\App\Support\CustomerVisibleStock::isCustomerViewer())
+                    @php($customerCounts = $this->customerOrderPackageCounts())
+                    <div
+                        class="fi-cargo-order-cart__package-counts"
+                        data-customer-items-on-palette="{{ $this->customerOrderItemsOnPalette() }}"
+                    >
+                        <span>Packages: <strong data-customer-package-count>{{ $customerCounts['packages'] }}</strong></span>
+                        <span>Pallets: <strong data-customer-pallet-count>{{ $customerCounts['palletes'] }}</strong></span>
+                    </div>
+                @endif
             </div>
             <button type="button" class="fi-cargo-order-cart__close" wire:click="toggleOrderCart" title="Close">×</button>
         </div>
@@ -137,6 +147,23 @@
             })
             document.querySelectorAll('[data-order-cart-count]').forEach((el) => {
                 el.textContent = String(count)
+            })
+
+            let packages = 0
+            document.querySelectorAll('[data-order-amount-input]').forEach((input) => {
+                const amount = parseInt(input.value || '0', 10)
+                if (Number.isFinite(amount) && amount > 0) {
+                    packages += amount
+                }
+            })
+            document.querySelectorAll('[data-customer-package-count]').forEach((el) => {
+                el.textContent = String(packages)
+            })
+            const paletteHolder = document.querySelector('[data-customer-items-on-palette]')
+            const itemsOnPalette = Math.max(1, parseInt(paletteHolder?.dataset.customerItemsOnPalette || '20', 10) || 20)
+            const pallets = packages > 0 ? Math.max(1, Math.ceil(packages / itemsOnPalette)) : 0
+            document.querySelectorAll('[data-customer-pallet-count]').forEach((el) => {
+                el.textContent = String(pallets)
             })
             document.querySelectorAll('[data-order-cart-clear]').forEach((el) => {
                 el.hidden = count <= 0

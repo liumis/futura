@@ -9,6 +9,7 @@ use App\Filament\Customer\Resources\Orders\Pages\EditOrder;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -28,6 +29,7 @@ class CustomerOrderFormFieldsTest extends TestCase
             ->assertFormFieldIsHidden('shipping_cost')
             ->assertFormFieldIsHidden('customer_order_number')
             ->assertFormFieldIsHidden('order_date')
+            ->assertFormFieldIsHidden('warehouse_comment')
             ->call('create')
             ->assertHasNoFormErrors();
 
@@ -57,6 +59,7 @@ class CustomerOrderFormFieldsTest extends TestCase
             ->assertFormFieldIsVisible('customer_order_number')
             ->assertFormFieldIsReadOnly('customer_order_number')
             ->assertFormFieldIsHidden('order_date')
+            ->assertFormFieldIsHidden('warehouse_comment')
             ->call('save')
             ->assertHasNoFormErrors();
 
@@ -72,14 +75,65 @@ class CustomerOrderFormFieldsTest extends TestCase
         $this->packageProfile();
         $customer = $this->customer();
 
-        $html = Livewire::actingAs($customer)
-            ->test(CreateOrder::class)
-            ->html();
+        $component = Livewire::actingAs($customer)
+            ->test(CreateOrder::class);
 
-        $this->assertStringContainsString('max-w-xl', $html);
-        $this->assertStringContainsString('bg-gray-100', $html);
+        $html = $component->html();
+
+        $this->assertStringContainsString('Number of packages', $html);
+        $this->assertStringContainsString('Number of pallets', $html);
+        $this->assertStringNotContainsString('Total package weight', $html);
+        $this->assertStringNotContainsString('Wood (palletes)', $html);
         $this->assertStringNotContainsString('Recalculate', $html);
         $this->assertStringNotContainsString('Pallet count', $html);
+
+        $submitAction = TestAction::make('create')->schemaComponent('content.form-actions', schema: '');
+
+        $component
+            ->mountAction($submitAction)
+            ->assertActionMounted($submitAction)
+            ->assertMountedActionModalSee('Number of packages')
+            ->assertMountedActionModalSee('Number of pallets')
+            ->assertMountedActionModalSee('Comment')
+            ->assertMountedActionModalDontSee('Total package weight')
+            ->callAction($submitAction, data: [
+                'warehouse_comment' => 'Please call before delivery.',
+            ])
+            ->assertHasNoFormErrors();
+
+        $order = Order::query()->first();
+        $this->assertNotNull($order);
+        $this->assertSame('Please call before delivery.', $order->warehouse_comment);
+        $this->assertSame(OrderStatus::Pending, $order->status);
+    }
+
+    public function test_customer_draft_submit_shows_package_counts_and_comment(): void
+    {
+        $this->packageProfile();
+        $customer = $this->customer();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Draft,
+            'warehouse_comment' => 'saved on draft',
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(EditOrder::class, ['record' => $order->getKey()])
+            ->assertFormFieldIsHidden('warehouse_comment')
+            ->mountAction('submitOrder')
+            ->assertActionMounted('submitOrder')
+            ->assertMountedActionModalSee('Number of packages')
+            ->assertMountedActionModalSee('Number of pallets')
+            ->assertMountedActionModalSee('Comment')
+            ->unmountAction()
+            ->callAction('submitOrder', data: [
+                'warehouse_comment' => 'from draft submit',
+            ])
+            ->assertHasNoFormErrors();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Pending, $order->status);
+        $this->assertSame('from draft submit', $order->warehouse_comment);
     }
 
     public function test_admin_package_summary_stays_editable(): void

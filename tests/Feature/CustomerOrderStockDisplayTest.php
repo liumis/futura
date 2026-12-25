@@ -27,6 +27,8 @@ class CustomerOrderStockDisplayTest extends TestCase
         $html = Livewire::actingAs($customer)
             ->test(CreateOrder::class)
             ->assertOk()
+            ->assertSee('data-cargo-order-collections', false)
+            ->assertDontSee('Expand all')
             ->html();
 
         $this->assertStringContainsString('data-order-amount-input="'.$low->id.'"', $html);

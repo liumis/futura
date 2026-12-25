@@ -92,13 +92,26 @@ class EditOrder extends EditRecord
         $this->pendingOrderAmounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : ($data['order_amounts'] ?? []);
-        unset($data['order_amounts'], $data['status'], $data['tracking_number'], $data['pallet_count']);
+        unset(
+            $data['order_amounts'],
+            $data['status'],
+            $data['tracking_number'],
+            $data['pallet_count'],
+            $data['customer_courier'],
+            $data['attachment'],
+            $data['attachment_name'],
+        );
         $data['user_id'] = auth()->id();
         $data['package_id'] = AdminOrderResource::packageIdFromAmounts(
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
         );
 
-        return AdminOrderResource::normalizeCustomerCourierData($data);
+        if ($record->status === OrderStatus::Draft) {
+            $comment = $this->data['warehouse_comment'] ?? $data['warehouse_comment'] ?? $record->warehouse_comment;
+            $data['warehouse_comment'] = filled($comment) ? trim((string) $comment) : null;
+        }
+
+        return $data;
     }
 
     protected function afterSave(): void
@@ -124,11 +137,14 @@ class EditOrder extends EditRecord
             Action::make('submitOrder')
                 ->label('Submit order')
                 ->color('success')
-                ->requiresConfirmation()
-                ->modalHeading('Submit this order?')
-                ->modalDescription('The order will be sent for review. You can still edit it for 2 hours, then it is confirmed automatically.')
+                ->modalHeading('Submit order')
+                ->modalDescription('Review the package summary, add a comment if needed, then confirm. You can still edit the order for 2 hours after submit.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
                 ->visible(fn (): bool => $this->record?->status === OrderStatus::Draft)
-                ->action(function (): void {
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
                     $this->submitDraftOrder();
                 }),
             ...parent::buildHeaderActions(),

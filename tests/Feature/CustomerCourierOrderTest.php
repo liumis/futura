@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\OrderStatus;
 use App\Enums\SystemEmailType;
 use App\Filament\Admin\Resources\Orders\Pages\CreateOrder as AdminCreateOrder;
 use App\Filament\Admin\Resources\Orders\Pages\EditOrder as AdminEditOrder;
@@ -26,18 +27,76 @@ class CustomerCourierOrderTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_customer_can_order_with_own_courier_and_label_is_attached_to_dsv_email(): void
+    public function test_customer_order_form_hides_own_courier_option(): void
+    {
+        $customer = $this->customer();
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertFormFieldIsHidden('customer_courier')
+            ->assertFormFieldIsHidden('attachment')
+            ->assertDontSee('Customer will collect with own courier')
+            ->assertDontSee('I will collect with my own courier and send the label')
+            ->assertFormFieldIsHidden('warehouse_comment')
+            ->fillForm([
+                'customer_courier' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $order = Order::query()->first();
+        $this->assertNotNull($order);
+        $this->assertFalse((bool) $order->customer_courier);
+        $this->assertNull($order->attachment);
+    }
+
+    public function test_customer_edit_does_not_clear_an_internal_courier_mark(): void
+    {
+        $customer = $this->customer();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending,
+            'submitted_at' => now(),
+            'customer_courier' => true,
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(CustomerEditOrder::class, ['record' => $order->getKey()])
+            ->assertFormFieldIsHidden('customer_courier')
+            ->assertFormFieldIsHidden('attachment')
+            ->assertFormFieldIsVisible('warehouse_comment')
+            ->fillForm([
+                'warehouse_comment' => 'Please use our courier.',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $order->refresh();
+        $this->assertTrue($order->customer_courier);
+        $this->assertSame('Please use our courier.', $order->warehouse_comment);
+    }
+
+    public function test_admin_can_mark_own_courier_and_attach_the_label_to_dsv_email(): void
     {
         Storage::fake((string) config('filesystems.default', 'local'));
         Mail::fake();
 
         $customer = $this->customer();
+        $admin = $this->admin();
         $label = UploadedFile::fake()->create('courier-label.pdf', 80, 'application/pdf');
 
-        Livewire::actingAs($customer)
-            ->test(CreateOrder::class)
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending,
+            'submitted_at' => now(),
+            'customer_courier' => false,
+            'warehouse_comment' => 'We will collect with our own courier.',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(AdminEditOrder::class, ['record' => $order->getKey()])
             ->assertFormFieldIsVisible('customer_courier')
-            ->assertSee('I will collect with my own courier and send the label')
+            ->assertSee('Customer will collect with own courier')
             ->assertFormFieldIsHidden('attachment')
             ->fillForm([
                 'customer_courier' => true,
@@ -47,11 +106,10 @@ class CustomerCourierOrderTest extends TestCase
                 'customer_courier' => true,
                 'attachment' => $label,
             ])
-            ->call('create')
+            ->call('save')
             ->assertHasNoFormErrors();
 
-        $order = Order::query()->first();
-        $this->assertNotNull($order);
+        $order->refresh();
         $this->assertTrue($order->customer_courier);
         $this->assertNotNull($order->attachment);
         $this->assertSame('courier-label.pdf', $order->attachment_name);
@@ -59,7 +117,6 @@ class CustomerCourierOrderTest extends TestCase
         $this->assertStringContainsString('Customer courier:', FulfillmentOrderMailer::preview($order));
 
         $this->prepareWarehouseMail();
-        $admin = $this->admin();
 
         Livewire::actingAs($admin)
             ->test(AdminEditOrder::class, ['record' => $order->getKey()])
@@ -75,83 +132,20 @@ class CustomerCourierOrderTest extends TestCase
         $this->assertNotNull($order->warehouse_email_sent_at);
     }
 
-    public function test_customer_can_submit_own_courier_order_before_the_label_arrives(): void
-    {
-        Storage::fake((string) config('filesystems.default', 'local'));
-
-        $customer = $this->customer();
-
-        Livewire::actingAs($customer)
-            ->test(CreateOrder::class)
-            ->fillForm([
-                'customer_courier' => true,
-            ])
-            ->assertFormFieldIsVisible('attachment')
-            ->assertSee('Optional now. Upload the courier shipping label')
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $order = Order::query()->first();
-        $this->assertNotNull($order);
-        $this->assertTrue($order->customer_courier);
-        $this->assertNull($order->attachment);
-        $this->assertStringContainsString('shipping label is not uploaded yet', FulfillmentOrderMailer::preview($order));
-    }
-
-    public function test_customer_can_upload_the_courier_label_after_submitting_the_order(): void
-    {
-        Storage::fake((string) config('filesystems.default', 'local'));
-
-        $customer = $this->customer();
-        $label = UploadedFile::fake()->create('later-label.pdf', 80, 'application/pdf');
-
-        Livewire::actingAs($customer)
-            ->test(CreateOrder::class)
-            ->fillForm([
-                'customer_courier' => true,
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $order = Order::query()->first();
-        $this->assertNotNull($order);
-        $this->assertNull($order->attachment);
-
-        Livewire::actingAs($customer)
-            ->test(CustomerEditOrder::class, ['record' => $order->getKey()])
-            ->fillForm([
-                'customer_courier' => true,
-                'attachment' => $label,
-            ])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $order->refresh();
-        $this->assertNotNull($order->attachment);
-        $this->assertSame('later-label.pdf', $order->attachment_name);
-        Storage::disk($order->courierLabelDisk())->assertExists((string) $order->attachment);
-    }
-
     public function test_dsv_email_is_blocked_until_the_courier_label_is_uploaded(): void
     {
         Storage::fake((string) config('filesystems.default', 'local'));
         Mail::fake();
 
         $customer = $this->customer();
-
-        Livewire::actingAs($customer)
-            ->test(CreateOrder::class)
-            ->fillForm([
-                'customer_courier' => true,
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $order = Order::query()->first();
-        $this->assertNotNull($order);
+        $admin = $this->admin();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Approved,
+            'customer_courier' => true,
+        ]);
 
         $this->prepareWarehouseMail();
-        $admin = $this->admin();
 
         Livewire::actingAs($admin)
             ->test(AdminEditOrder::class, ['record' => $order->getKey()])
@@ -168,12 +162,16 @@ class CustomerCourierOrderTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_no_shipping_customer_does_not_see_own_courier_option(): void
+    public function test_no_shipping_customer_does_not_see_own_courier_option_on_admin_form(): void
     {
         $customer = $this->customer(['no_shipping' => true]);
+        $admin = $this->admin();
 
-        Livewire::actingAs($customer)
-            ->test(CreateOrder::class)
+        Livewire::actingAs($admin)
+            ->test(AdminCreateOrder::class)
+            ->fillForm([
+                'user_id' => $customer->id,
+            ])
             ->assertFormFieldIsHidden('customer_courier')
             ->assertFormFieldIsHidden('attachment');
     }
@@ -185,7 +183,8 @@ class CustomerCourierOrderTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(AdminCreateOrder::class)
-            ->assertFormFieldIsVisible('customer_courier');
+            ->assertFormFieldIsVisible('customer_courier')
+            ->assertSee('Customer will collect with own courier');
     }
 
     /**

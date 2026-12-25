@@ -12,9 +12,11 @@ use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Enums\FiltersLayout;
@@ -168,12 +170,34 @@ class OrderResource extends Resource
                     ->label('Submit')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Submit this order?')
-                    ->modalDescription('Staff will be notified. You can still edit the order for 2 hours, then it is confirmed automatically.')
+                    ->modalHeading('Submit order')
+                    ->modalDescription('Review the package summary, add a comment if needed, then confirm. You can still edit the order for 2 hours after submit.')
+                    ->modalSubmitActionLabel('Confirm')
+                    ->schema([
+                        View::make('filament.admin.components.customer-order-submit-summary')
+                            ->viewData(function (Order $record): array {
+                                $record->loadMissing('orderItems');
+
+                                return AdminOrderResource::customerPackageCountsFromAmounts(
+                                    $record->orderItems->pluck('amount', 'product_id')->all(),
+                                );
+                            }),
+                        Forms\Components\Textarea::make('warehouse_comment')
+                            ->label('Comment')
+                            ->rows(3)
+                            ->maxLength(5000)
+                            ->helperText('One comment for the whole order. If you will collect with your own courier, write that here.'),
+                    ])
+                    ->fillForm(fn (Order $record): array => [
+                        'warehouse_comment' => (string) ($record->warehouse_comment ?? ''),
+                    ])
                     ->visible(fn (Order $record): bool => $record->status === OrderStatus::Draft)
-                    ->action(function (Order $record): void {
-                        $record->update(['status' => OrderStatus::Pending]);
+                    ->action(function (Order $record, array $data): void {
+                        $comment = trim((string) ($data['warehouse_comment'] ?? ''));
+                        $record->update([
+                            'status' => OrderStatus::Pending,
+                            'warehouse_comment' => $comment !== '' ? $comment : null,
+                        ]);
 
                         Notification::make()
                             ->title('Order submitted')
