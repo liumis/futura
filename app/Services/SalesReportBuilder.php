@@ -29,6 +29,7 @@ final class SalesReportBuilder
         return [
             OrderStatus::Placed,
             OrderStatus::Approved,
+            OrderStatus::Ordered,
             OrderStatus::Shipped,
             OrderStatus::Completed,
         ];

@@ -13,6 +13,11 @@ class CustomerVisibleStock
         return $items > self::CAP ? self::CAP.'+' : (string) $items;
     }
 
+    public static function orderableItems(int $available): int
+    {
+        return min(max(0, $available), self::CAP);
+    }
+
     public static function isCustomerViewer(): bool
     {
         return auth()->user()?->hasRole('customer') ?? false;

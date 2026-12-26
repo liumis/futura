@@ -4,6 +4,8 @@ namespace App\Filament\Admin\Resources\Orders\Concerns;
 
 use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource;
+use App\Models\Collection;
+use App\Models\Color;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\Product;
@@ -142,6 +144,7 @@ trait HandlesOrderQuickOrder
                         Group::make([
                             Forms\Components\Repeater::make('lines')
                                 ->label('Recognized items')
+                                ->extraAttributes(['class' => 'fi-quick-order-recognized'])
                                 ->schema([
                                     Forms\Components\Hidden::make('product_id'),
                                     Forms\Components\Hidden::make('matched'),
@@ -338,10 +341,10 @@ trait HandlesOrderQuickOrder
                         return;
                     }
 
-                    if (! $this->cartHasReservableUpcoming()) {
+                    if (! $this->cartHasReservableItems()) {
                         Notification::make()
                             ->title('Nothing to reserve')
-                            ->body('Add upcoming items to the cart, then make a reservation.')
+                            ->body('Add items to the cart, then reserve.')
                             ->warning()
                             ->send();
 
@@ -456,9 +459,14 @@ trait HandlesOrderQuickOrder
                 [
                     'items' => $this->orderCartExpandedItems,
                     'customerStock' => CustomerVisibleStock::isCustomerViewer(),
+                    'canAddLine' => true,
+                    'addLineField' => true,
                 ],
             ))
-            ->extraModalFooterActions(fn (): array => $this->customerExpandedCartFooterActions());
+            ->extraModalFooterActions(fn (): array => [
+                ...$this->customerExpandedCartFooterActions(),
+                ...$this->customerPendingCartFooterActions(),
+            ]);
     }
 
     /**
@@ -471,32 +479,75 @@ trait HandlesOrderQuickOrder
         }
 
         return [
-            Action::make('confirmOrderFromCart')
-                ->label('Confirm order')
-                ->modalHeading('Submit order')
-                ->modalDescription('Review the package summary, add a comment if needed, then confirm.')
-                ->modalSubmitActionLabel('Confirm')
-                ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
-                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
-                ->disabled(fn (): bool => $this->orderCartCount() === 0)
-                ->action(function (array $data): void {
-                    $this->applyCustomerSubmitComment($data);
-                    $this->confirmCustomerOrderFromCart();
-                }),
-            Action::make('reserveFromCart')
-                ->label('Reserve')
-                ->color('gray')
-                ->modalHeading('Reserve')
-                ->modalDescription('Review the upcoming items, add a comment if needed, then confirm.')
-                ->modalSubmitActionLabel('Confirm')
-                ->schema(fn (): array => $this->customerMakeReservationModalSchema())
-                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
-                ->disabled(fn (): bool => ! $this->cartHasReservableUpcoming())
-                ->action(function (array $data): void {
-                    $this->applyCustomerSubmitComment($data);
-                    $this->reserveCustomerOrderFromCart();
-                }),
+            $this->confirmOrderFromCartAction(hidden: false)->label('Confirm order'),
+            $this->reserveFromCartAction(hidden: false),
         ];
+    }
+
+    public function confirmOrderFromCartAction(bool $hidden = true): Action
+    {
+        $action = Action::make('confirmOrderFromCart')
+            ->label('Submit')
+            ->modalHeading('Submit order')
+            ->modalDescription('Review the package summary, add a comment if needed, then confirm.')
+            ->modalSubmitActionLabel('Confirm')
+            ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
+            ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+            ->disabled(fn (): bool => $this->orderCartCount() === 0)
+            ->visible(fn (): bool => $this->customerCanActFromExpandedCart())
+            ->action(function (array $data): void {
+                if (! $this->customerCanActFromExpandedCart()) {
+                    return;
+                }
+
+                $this->applyCustomerSubmitComment($data);
+                $this->confirmCustomerOrderFromCart();
+            });
+
+        if ($hidden) {
+            $action->extraAttributes([
+                'class' => 'hidden',
+                'style' => 'display:none !important',
+            ]);
+        }
+
+        return $action;
+    }
+
+    public function reserveFromCartAction(bool $hidden = true): Action
+    {
+        $action = Action::make('reserveFromCart')
+            ->label('Reserve')
+            ->color('gray')
+            ->modalHeading('Reserve')
+            ->modalDescription('Reserved items are held for 48 working hours. Add a comment if needed, then confirm.')
+            ->modalSubmitActionLabel('Confirm')
+            ->schema(fn (): array => $this->customerMakeReservationModalSchema())
+            ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+            ->disabled(fn (): bool => ! $this->cartHasReservableItems())
+            ->visible(fn (): bool => $this->customerCanActFromExpandedCart())
+            ->action(function (array $data): void {
+                if (! $this->customerCanActFromExpandedCart()) {
+                    return;
+                }
+
+                $this->applyCustomerSubmitComment($data);
+                $this->reserveCustomerOrderFromCart();
+            });
+
+        if ($hidden) {
+            $action->extraAttributes([
+                'class' => 'hidden',
+                'style' => 'display:none !important',
+            ]);
+        }
+
+        return $action;
+    }
+
+    public function customerCanSubmitFromCart(): bool
+    {
+        return $this->customerCanActFromExpandedCart();
     }
 
     protected function customerCanActFromExpandedCart(): bool
@@ -516,6 +567,79 @@ trait HandlesOrderQuickOrder
         }
 
         return false;
+    }
+
+    /**
+     * @return list<Action>
+     */
+    protected function customerPendingCartFooterActions(): array
+    {
+        $order = $this->expandedCartOrder();
+
+        if (! CustomerVisibleStock::isCustomerViewer()
+            || ! $order instanceof Order
+            || $order->status !== OrderStatus::Pending
+            || ! $order->isCustomerEditable()) {
+            return [];
+        }
+
+        return [
+            Action::make('savePendingOrderFromCart')
+                ->label('Save')
+                ->disabled(fn (): bool => $this->orderCartCount() === 0)
+                ->action(function (): void {
+                    $this->savePendingOrderFromCart();
+                }),
+        ];
+    }
+
+    public function savePendingOrderFromCart(): void
+    {
+        $order = $this->expandedCartOrder();
+
+        if (! $order instanceof Order
+            || $order->status !== OrderStatus::Pending
+            || ! $order->isCustomerEditable()
+            || (int) $order->user_id !== (int) auth()->id()) {
+            Notification::make()
+                ->title('This order can no longer be edited')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+
+        $result = app(ReservationService::class)->finalizeCustomerSubmission($order, $amounts);
+
+        if ($result['order'] === null && $result['reservation'] !== null) {
+            Notification::make()
+                ->title('Reservation created')
+                ->body('We will email you when the products are in stock.')
+                ->success()
+                ->send();
+
+            $this->redirect(\App\Filament\Customer\Resources\Reservations\ReservationResource::getUrl('index'));
+
+            return;
+        }
+
+        Notification::make()
+            ->title('Order updated')
+            ->body('Order #'.$order->id.' is still pending. You can edit it until the edit window ends.')
+            ->success()
+            ->send();
+
+        if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\EditOrder && $this->quickCartOnly) {
+            $this->redirect(\App\Filament\Customer\Resources\Orders\OrderResource::getUrl('index'));
+
+            return;
+        }
+
+        $this->unmountAction();
     }
 
     protected function confirmCustomerOrderFromCart(): void
@@ -780,6 +904,13 @@ trait HandlesOrderQuickOrder
                 continue;
             }
 
+            $amount = $this->clampCustomerOrderAmount($productId, $amount);
+            if ($amount <= 0) {
+                $skipped++;
+
+                continue;
+            }
+
             $key = (string) $productId;
             $amounts[$key] = $amount;
             $updated[] = [
@@ -816,7 +947,8 @@ trait HandlesOrderQuickOrder
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
-        $amounts[(string) $productId] = max(0, $amount);
+        $amount = $this->clampCustomerOrderAmount($productId, $amount);
+        $amounts[(string) $productId] = $amount;
         $this->data['order_amounts'] = $amounts;
         $this->persistOrderCreateDraft();
 
@@ -824,14 +956,14 @@ trait HandlesOrderQuickOrder
             $this->orderCartOpen = true;
         }
 
-        $this->dispatch('order-amount-synced', productId: $productId, amount: max(0, $amount));
+        $this->dispatch('order-amount-synced', productId: $productId, amount: $amount);
         $this->dispatch('order-amounts-changed');
     }
 
     #[Renderless]
     public function updateOrderCartAmount(int $productId, mixed $amount = null): void
     {
-        $qty = max(0, (int) $amount);
+        $qty = $this->clampCustomerOrderAmount($productId, (int) $amount);
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
@@ -886,6 +1018,188 @@ trait HandlesOrderQuickOrder
     public function removeExpandedCartItem(int $productId): void
     {
         $this->updateExpandedCartAmount($productId, 0);
+    }
+
+    /**
+     * @return list<array{id: int, label: string}>
+     */
+    #[Renderless]
+    public function searchExpandedCartProducts(string $search): array
+    {
+        $viewer = auth()->user();
+        $term = trim($search);
+
+        $query = Product::query()
+            ->with(['color.collection', 'productType'])
+            ->where(function (Builder $builder) use ($viewer): void {
+                $builder
+                    ->whereHas(
+                        'color.collection',
+                        fn (Builder $collectionQuery) => $collectionQuery->visibleTo($viewer instanceof User ? $viewer : null),
+                    )
+                    ->orWhere(fn (Builder $catalogQuery) => $catalogQuery->catalog());
+            })
+            ->orderBy('product_code')
+            ->limit(80);
+
+        if ($term !== '') {
+            $like = '%'.$term.'%';
+            $query->where(function (Builder $builder) use ($like): void {
+                $builder
+                    ->where('product_code', 'like', $like)
+                    ->orWhere('alternative_code', 'like', $like)
+                    ->orWhere('name', 'like', $like)
+                    ->orWhereHas('color', function (Builder $colorQuery) use ($like): void {
+                        $colorQuery
+                            ->where('color_code', 'like', $like)
+                            ->orWhere('color_name', 'like', $like)
+                            ->orWhereHas('collection', fn (Builder $collectionQuery) => $collectionQuery->where('name', 'like', $like));
+                    });
+            });
+        }
+
+        $products = $query->get();
+        $upcoming = UpcomingStock::byProductIds($products->pluck('id')->all());
+        $order = $this->expandedCartOrder();
+
+        return $products
+            ->filter(function (Product $product) use ($upcoming, $order): bool {
+                $productId = (int) $product->getKey();
+
+                return $this->expandedCartMaxAmount($product, (int) ($upcoming[$productId]['amount'] ?? 0), $order) > 0;
+            })
+            ->take(40)
+            ->map(fn (Product $product): array => [
+                'id' => (int) $product->getKey(),
+                'label' => $this->expandedCartProductOptionLabel($product),
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function addExpandedCartProductFromSearch(int $productId): void
+    {
+        $product = Product::query()->with(['color.collection', 'productType'])->find($productId);
+
+        if (! $product instanceof Product || ! $this->expandedCartProductIsOrderable($product)) {
+            Notification::make()
+                ->title('Product not found')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $amounts = is_array($this->data['order_amounts'] ?? null)
+            ? $this->data['order_amounts']
+            : [];
+        $current = (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0);
+        $upcoming = UpcomingStock::byProductIds([$productId]);
+        $max = $this->expandedCartMaxAmount(
+            $product,
+            (int) ($upcoming[$productId]['amount'] ?? 0),
+            $this->expandedCartOrder(),
+        );
+
+        if ($max <= 0 || $current >= $max) {
+            Notification::make()
+                ->title('No more available')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->updateOrderCartAmount($productId, $current + 1);
+    }
+
+    protected function expandedCartOrder(): ?Order
+    {
+        if (! $this instanceof EditRecord) {
+            return null;
+        }
+
+        $record = $this->getRecord();
+
+        return $record instanceof Order ? $record : null;
+    }
+
+    protected function expandedCartMaxAmount(Product $product, int $upcomingAmount, ?Order $order): int
+    {
+        $max = OrderResource::availableOrderAmount(
+            $product,
+            $upcomingAmount,
+            OrderResource::reservedAmountOnOrder($order, (int) $product->getKey()),
+        );
+
+        return CustomerVisibleStock::isCustomerViewer()
+            ? CustomerVisibleStock::orderableItems($max)
+            : $max;
+    }
+
+    protected function clampCustomerOrderAmount(int $productId, int $amount): int
+    {
+        $amount = max(0, $amount);
+
+        if ($amount === 0 || ! CustomerVisibleStock::isCustomerViewer()) {
+            return $amount;
+        }
+
+        $product = Product::query()->find($productId);
+        if (! $product instanceof Product) {
+            return 0;
+        }
+
+        $upcoming = UpcomingStock::byProductIds([$productId]);
+
+        return min($amount, $this->expandedCartMaxAmount(
+            $product,
+            (int) ($upcoming[$productId]['amount'] ?? 0),
+            $this->expandedCartOrder(),
+        ));
+    }
+
+    protected function expandedCartProductIsOrderable(Product $product): bool
+    {
+        if ($product->isCatalog()) {
+            return true;
+        }
+
+        $viewer = auth()->user();
+        $collection = $product->color?->collection;
+
+        if (! $collection instanceof Collection) {
+            return false;
+        }
+
+        return Collection::query()
+            ->whereKey($collection->getKey())
+            ->visibleTo($viewer instanceof User ? $viewer : null)
+            ->exists();
+    }
+
+    protected function expandedCartProductOptionLabel(Product $product): string
+    {
+        if ($product->isCatalog()) {
+            $name = trim((string) ($product->name ?: $product->oldSystemCode()));
+
+            return $name !== '' ? $name : (string) $product->getKey();
+        }
+
+        $code = trim($product->oldSystemCode());
+        $colorModel = $product->color instanceof Color ? $product->color : null;
+        $collectionModel = $colorModel?->collection instanceof Collection
+            ? $colorModel->collection
+            : null;
+        $collection = $collectionModel !== null ? trim((string) $collectionModel->name) : '';
+        $colorCode = $colorModel !== null ? trim((string) $colorModel->color_code) : '';
+        $colorName = $colorModel !== null ? trim((string) $colorModel->color_name) : '';
+        $color = $colorCode !== '' && $colorName !== ''
+            ? $colorCode.'-'.$colorName
+            : ($colorName !== '' ? $colorName : $colorCode);
+        $description = trim(implode(' ', array_filter([$collection, $color])));
+
+        return $description !== '' ? $code.' — '.$description : $code;
     }
 
     #[Renderless]
@@ -967,14 +1281,7 @@ trait HandlesOrderQuickOrder
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
-        $order = null;
-
-        if ($this instanceof EditRecord) {
-            $record = $this->getRecord();
-            $order = $record instanceof Order ? $record : null;
-        }
-
-        return OrderResource::customerPackageCountsFromAmounts($amounts, $order);
+        return OrderResource::customerPackageCountsFromAmounts($amounts, $this->expandedCartOrder());
     }
 
     public function customerOrderItemsOnPalette(): int
@@ -999,8 +1306,7 @@ trait HandlesOrderQuickOrder
             Forms\Components\Textarea::make('warehouse_comment')
                 ->label('Comment')
                 ->rows(3)
-                ->maxLength(5000)
-                ->helperText('One comment for the whole order. If you will collect with your own courier, write that here.'),
+                ->maxLength(5000),
         ];
     }
 
@@ -1017,14 +1323,18 @@ trait HandlesOrderQuickOrder
             Forms\Components\Textarea::make('warehouse_comment')
                 ->label('Comment')
                 ->rows(3)
-                ->maxLength(5000)
-                ->helperText('One comment for the whole reservation. If you will collect with your own courier, write that here.'),
+                ->maxLength(5000),
         ];
     }
 
-    protected function cartHasReservableUpcoming(): bool
+    public function cartHasReservableItems(): bool
     {
         return $this->customerReservableItemCount() > 0;
+    }
+
+    public function cartHasReservableUpcoming(): bool
+    {
+        return $this->cartHasReservableItems();
     }
 
     protected function customerReservableItemCount(): int
@@ -1032,9 +1342,8 @@ trait HandlesOrderQuickOrder
         $amounts = is_array($this->data['order_amounts'] ?? null)
             ? $this->data['order_amounts']
             : [];
-        $split = app(ReservationService::class)->splitAmounts($amounts);
 
-        return (int) array_sum($split['reservation']);
+        return (int) array_sum(app(ReservationService::class)->reservableAmounts($amounts));
     }
 
     /**
@@ -1129,9 +1438,15 @@ trait HandlesOrderQuickOrder
             $onOrderMeters = $size !== null && $size > 0
                 ? $rollsOnOrder * $size
                 : (float) $rollsOnOrder;
+            $max = $this->expandedCartMaxAmount(
+                $product,
+                $rollsOnOrder,
+                $this->expandedCartOrder(),
+            );
 
             $items[] = [
                 'product_id' => $productId,
+                'max' => $max,
                 'code' => (string) ($product->alternative_code ?: $product->product_code ?: $productId),
                 'label' => trim(implode(' · ', array_filter([
                     $collection,
@@ -1142,7 +1457,10 @@ trait HandlesOrderQuickOrder
                     $collection,
                     $colorCode !== '' && $colorName !== '' ? $colorCode.'-'.$colorName : ($color !== '' ? $color : null),
                 ]))),
-                'amount' => (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
+                'amount' => min(
+                    (int) ($amounts[(string) $productId] ?? $amounts[$productId] ?? 0),
+                    $max,
+                ),
                 'size_meters' => $size,
                 'stock' => (int) $product->current_amount,
                 'stock_meters' => $stockMeters,

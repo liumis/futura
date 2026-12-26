@@ -11,7 +11,6 @@ use App\Models\Product;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
@@ -33,8 +32,6 @@ class OrderResource extends Resource
     protected static ?string $model = Order::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
-
-    protected static ?string $navigationLabel = 'My orders';
 
     protected static ?string $modelLabel = 'Order';
 
@@ -60,6 +57,22 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('pending_edit_time_left')
+                    ->label('Time left')
+                    ->getStateUsing(fn (Order $record): string => $record->pendingEditTimeLeftLabel()),
+
+                Tables\Columns\TextColumn::make('pending_auto_confirm_at')
+                    ->label('Auto confirmed')
+                    ->getStateUsing(fn (Order $record): string => $record->pendingAutoConfirmAtLabel()),
+
+                Tables\Columns\TextColumn::make('item_count')
+                    ->label('Items')
+                    ->getStateUsing(fn (Order $record): int => $record->itemCount()),
+
+                Tables\Columns\TextColumn::make('pallets')
+                    ->label('Pallets')
+                    ->getStateUsing(fn (Order $record): int => $record->palletCount()),
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Total')
@@ -144,6 +157,9 @@ class OrderResource extends Resource
             ->filtersLayout(FiltersLayout::AboveContent)
             ->filtersFormColumns(3)
             ->deferFilters(false)
+            ->recordUrl(fn (Order $record): ?string => $record->isCustomerEditable()
+                ? static::getUrl('edit', ['record' => $record])
+                : null)
             ->defaultSort('id', 'desc')
             ->recordActions([
                 Action::make('downloadInvoice')
@@ -153,7 +169,7 @@ class OrderResource extends Resource
                     ->visible(fn (Order $record): bool => $record->customerInvoice() instanceof Invoice)
                     ->url(fn (Order $record): string => route('customer-orders.invoice', $record)),
                 Action::make('quick_view')
-                    ->label('Quick view')
+                    ->label('Details')
                     ->icon('heroicon-o-eye')
                     ->modalHeading(fn (Order $record): string => 'Order #'.$record->id.' items')
                     ->modalContent(fn (Order $record): Htmlable => new HtmlString(
@@ -164,8 +180,11 @@ class OrderResource extends Resource
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
                     ->modalWidth('5xl'),
-                EditAction::make()
-                    ->visible(fn (Order $record): bool => $record->isCustomerEditable()),
+                Action::make('edit')
+                    ->label('Edit')
+                    ->icon('heroicon-m-pencil-square')
+                    ->visible(fn (Order $record): bool => $record->isCustomerEditable())
+                    ->url(fn (Order $record): string => static::getUrl('edit', ['record' => $record])),
                 Action::make('submitOrder')
                     ->label('Submit')
                     ->icon('heroicon-o-paper-airplane')
@@ -186,8 +205,7 @@ class OrderResource extends Resource
                         Forms\Components\Textarea::make('warehouse_comment')
                             ->label('Comment')
                             ->rows(3)
-                            ->maxLength(5000)
-                            ->helperText('One comment for the whole order. If you will collect with your own courier, write that here.'),
+                            ->maxLength(5000),
                     ])
                     ->fillForm(fn (Order $record): array => [
                         'warehouse_comment' => (string) ($record->warehouse_comment ?? ''),
@@ -217,6 +235,31 @@ class OrderResource extends Resource
                     }),
             ])
             ->toolbarActions([]);
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'My orders ('.static::inProgressCount().')';
+    }
+
+    public static function inProgressCount(): int
+    {
+        $userId = auth()->id();
+
+        if ($userId === null) {
+            return 0;
+        }
+
+        return Order::query()
+            ->where('user_id', $userId)
+            ->whereIn('status', [
+                OrderStatus::Pending,
+                OrderStatus::Placed,
+                OrderStatus::Approved,
+                OrderStatus::Ordered,
+                OrderStatus::Shipped,
+            ])
+            ->count();
     }
 
     public static function getEloquentQuery(): Builder

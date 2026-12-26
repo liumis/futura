@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Filament\Customer\Resources\Orders\OrderResource;
+use App\Filament\Customer\Resources\Orders\Pages\EditOrder;
 use App\Filament\Customer\Resources\Orders\Pages\ListOrders;
 use App\Models\Invoice;
 use App\Models\Order;
@@ -11,6 +13,7 @@ use App\Models\Product;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -18,6 +21,108 @@ use Tests\TestCase;
 class CustomerOrderListTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_customer_order_list_shows_item_and_pallet_counts(): void
+    {
+        $customer = $this->customer();
+        $product = Product::factory()->create();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending,
+            'pallet_count' => null,
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'amount' => 2,
+        ]);
+
+        $order->load('orderItems');
+
+        Livewire::actingAs($customer)
+            ->test(ListOrders::class)
+            ->assertSee('Items')
+            ->assertSee('Pallets');
+
+        $this->assertSame(2, $order->itemCount());
+        $this->assertSame(1, $order->palletCount());
+    }
+
+    public function test_customer_edit_opens_the_order_cart_and_can_save_a_pending_order(): void
+    {
+        $customer = $this->customer();
+        $product = Product::factory()->create(['current_amount' => 10]);
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending,
+            'submitted_at' => now(),
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'amount' => 2,
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(ListOrders::class)
+            ->assertSee('Edit')
+            ->assertTableActionHasUrl('edit', OrderResource::getUrl('edit', ['record' => $order]));
+
+        Livewire::actingAs($customer)
+            ->test(EditOrder::class, ['record' => $order->getKey()])
+            ->assertSee('fi-customer-order-quick-cart-boot', false)
+            ->mountAction('expandOrderCart')
+            ->assertActionMounted('expandOrderCart')
+            ->assertSee('Order cart')
+            ->unmountAction()
+            ->assertRedirect(OrderResource::getUrl('index'));
+
+        Livewire::actingAs($customer)
+            ->test(EditOrder::class, ['record' => $order->getKey()])
+            ->mountAction('expandOrderCart')
+            ->assertActionMounted('expandOrderCart')
+            ->assertSee('Order cart')
+            ->set('data.order_amounts.'.((string) $product->id), 3)
+            ->call('savePendingOrderFromCart')
+            ->assertHasNoErrors();
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+        $this->assertSame(3, (int) $order->fresh()->orderItems()->where('product_id', $product->id)->value('amount'));
+    }
+
+    public function test_customer_order_list_shows_pending_edit_time_left_and_auto_confirm_time(): void
+    {
+        Carbon::setTestNow('2026-12-26 16:00:00');
+
+        $customer = $this->customer();
+        $pending = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending,
+            'submitted_at' => '2026-12-26 15:24:56',
+        ]);
+        $completed = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Completed,
+            'submitted_at' => '2026-12-20 10:00:00',
+        ]);
+
+        $this->assertSame('1 h 24 min', $pending->pendingEditTimeLeftLabel());
+        $this->assertSame('2026-12-26 19:24', $pending->pendingAutoConfirmAtLabel());
+        $this->assertSame('—', $completed->pendingEditTimeLeftLabel());
+        $this->assertSame('—', $completed->pendingAutoConfirmAtLabel());
+
+        Livewire::actingAs($customer)
+            ->test(ListOrders::class)
+            ->assertSee('Time left')
+            ->assertSee('Auto confirmed')
+            ->assertSee('Details')
+            ->assertDontSee('Quick view')
+            ->assertSee('1 h 24 min')
+            ->assertSee('2026-12-26 19:24')
+            ->assertCanSeeTableRecords([$pending, $completed]);
+
+        Carbon::setTestNow();
+    }
 
     public function test_customer_filters_orders_by_date_status_and_product(): void
     {

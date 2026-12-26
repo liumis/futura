@@ -13,6 +13,9 @@ class CustomerVisibleStockTest extends TestCase
         $this->assertSame('5', CustomerVisibleStock::itemsLabel(5));
         $this->assertSame('5+', CustomerVisibleStock::itemsLabel(6));
         $this->assertSame('5+', CustomerVisibleStock::itemsLabel(18));
+        $this->assertSame(3, CustomerVisibleStock::orderableItems(3));
+        $this->assertSame(5, CustomerVisibleStock::orderableItems(5));
+        $this->assertSame(5, CustomerVisibleStock::orderableItems(12));
     }
 
     public function test_quick_order_detail_masks_stock_above_five(): void

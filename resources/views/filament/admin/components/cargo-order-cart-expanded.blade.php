@@ -3,6 +3,7 @@
 
     $customerStock = (bool) ($customerStock ?? false);
     $canAddLine = (bool) ($canAddLine ?? false);
+    $addLineField = (bool) ($addLineField ?? false);
     $formatMeters = static function (float $meters): string {
         return rtrim(rtrim(number_format($meters, 2, '.', ''), '0'), '.');
     };
@@ -35,7 +36,9 @@
 
     @if ($items === [])
         <div class="fi-cargo-cart-expanded__empty">
-            @if ($canAddLine)
+            @if ($canAddLine && $addLineField)
+                Cart is empty. Search below, use Quick order, or set quantities in the product list.
+            @elseif ($canAddLine)
                 Cart is empty. Use <strong>+</strong>, Auto order, Quick order, or set quantities in the product list.
             @else
                 Cart is empty. Use Quick order or set quantities in the product list.
@@ -112,6 +115,7 @@
                                     type="number"
                                     min="0"
                                     step="1"
+                                    @if ($customerStock) max="{{ (int) ($item['max'] ?? 0) }}" @endif
                                     class="fi-cargo-cart-expanded__qty-input"
                                     value="{{ $customerStock ? $amountRolls : $formatMeters($qtyMeters) }}"
                                     wire:change="{{ $customerStock ? 'updateExpandedCartAmount' : 'updateExpandedCartMeters' }}({{ $productId }}, $event.target.value)"
@@ -126,9 +130,9 @@
 
     @if ($canAddLine)
         <div
-            class="fi-cargo-cart-expanded__add"
+            class="fi-cargo-cart-expanded__add{{ $addLineField ? ' fi-cargo-cart-expanded__add--field' : '' }}"
             x-data="{
-                open: false,
+                open: {{ $addLineField ? 'true' : 'false' }},
                 query: '',
                 results: [],
                 loading: false,
@@ -141,28 +145,41 @@
                     await $wire.addExpandedCartProductFromSearch(id);
                     this.query = '';
                     this.results = [];
-                    this.open = false;
+                    this.open = {{ $addLineField ? 'true' : 'false' }};
                 },
             }"
         >
-            <button
-                type="button"
-                class="fi-cargo-cart-expanded__add-btn"
-                aria-label="Add product"
-                title="Add product"
-                @click="open = true; $nextTick(() => { $refs.search.focus(); search(); })"
-            >+</button>
-            <div class="fi-cargo-cart-expanded__add-search" x-show="open" x-cloak @click.outside="open = false">
+            @unless ($addLineField)
+                <button
+                    type="button"
+                    class="fi-cargo-cart-expanded__add-btn"
+                    aria-label="Add product"
+                    title="Add product"
+                    @click="open = true; $nextTick(() => { $refs.search.focus(); search(); })"
+                >+</button>
+            @endunless
+            <div
+                class="fi-cargo-cart-expanded__add-search"
+                @unless ($addLineField)
+                    x-show="open" x-cloak @click.outside="open = false"
+                @endunless
+            >
                 <input
                     type="search"
                     x-ref="search"
                     x-model="query"
-                    placeholder="Search code, color, collection…"
+                    placeholder="{{ $addLineField ? 'Add product' : 'Search code, color, collection…' }}"
                     autocomplete="off"
-                    @input.debounce.200ms="search()"
-                    @keydown.escape.prevent="open = false"
+                    @if ($addLineField)
+                        @focus="query !== '' && search()"
+                        @input.debounce.200ms="query === '' ? results = [] : search()"
+                    @else
+                        @focus="search()"
+                        @input.debounce.200ms="search()"
+                    @endif
+                    @keydown.escape.prevent="results = []; query = ''"
                 >
-                <div class="fi-cargo-cart-expanded__add-results" x-show="results.length > 0">
+                <div class="fi-cargo-cart-expanded__add-results" x-show="results.length > 0 && {{ $addLineField ? "query !== ''" : 'true' }}">
                     <template x-for="result in results" :key="result.id">
                         <button type="button" class="fi-cargo-cart-expanded__add-option" @click="choose(result.id)" x-text="result.label"></button>
                     </template>

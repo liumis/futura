@@ -26,6 +26,11 @@
             data-order-cart-code="{{ e((string) ($row['cart_code'] ?? '')) }}"
             data-order-stock="{{ (int) ($row['stock'] ?? 0) }}"
             data-order-upcoming="{{ (int) ($row['upcoming'] ?? 0) }}"
+            data-order-est="{{ (string) ($row['estimated_arrival'] ?? '') }}"
+            @if (filled($row['unavailable_title'] ?? null))
+                data-unavailable-title="{{ $row['unavailable_title'] }}"
+                aria-label="{{ $row['unavailable_title'] }}"
+            @endif
         >
             {!! $row['thumb_html'] !!}
             <div class="fi-cargo-order-identity">

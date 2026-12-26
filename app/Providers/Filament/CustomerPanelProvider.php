@@ -90,7 +90,7 @@ class CustomerPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.darbai-fonts')->render()
-                    .'<script src="'.asset('js/cargo-order-picker.js').'?v=16"></script>',
+                    .'<script src="'.asset('js/cargo-order-picker.js').'?v=23"></script>',
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
@@ -101,8 +101,8 @@ class CustomerPanelProvider extends PanelProvider
                 'Documents',
             ])
             ->navigationItems([
-                NavigationItem::make('New order')
-                    ->label('New order')
+                NavigationItem::make('NEW')
+                    ->label('NEW')
                     ->icon('heroicon-o-plus-circle')
                     ->url(fn (): string => OrderResource::getUrl('create'))
                     ->group('Orders')

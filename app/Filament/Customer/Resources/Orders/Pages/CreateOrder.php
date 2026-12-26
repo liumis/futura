@@ -71,6 +71,8 @@ class CreateOrder extends CreateRecord
             $this->quickOrderAction(),
             $this->clearOrderCreateDraftAction(),
             $this->expandOrderCartAction(),
+            $this->confirmOrderFromCartAction(),
+            $this->reserveFromCartAction(),
         ];
     }
 
@@ -98,11 +100,12 @@ class CreateOrder extends CreateRecord
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Review the upcoming items, add a comment if needed, then confirm.')
+                ->modalDescription('Reserved items are held for 48 working hours. Add a comment if needed, then confirm.')
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
-                ->disabled(fn (): bool => ! $this->cartHasReservableUpcoming())
+                ->disabled(fn (): bool => ! $this->cartHasReservableItems())
+                ->extraAttributes(['data-order-page-reserve' => 'true'])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->makeReservation = true;
@@ -234,8 +237,8 @@ class CreateOrder extends CreateRecord
             return;
         }
 
-        $split = app(ReservationService::class)->splitAmounts($amounts, $order);
-        if ($split['reservation'] === []) {
+        $reservable = app(ReservationService::class)->reservableAmounts($amounts, $order);
+        if ($reservable === []) {
             AdminOrderResource::syncOrderItemsFromAmounts($order, $amounts);
             AdminOrderResource::recalculateOrderAmount($order->fresh());
             $this->createdOrderKept = true;
@@ -243,7 +246,7 @@ class CreateOrder extends CreateRecord
 
             Notification::make()
                 ->title('Nothing to reserve')
-                ->body('Add upcoming items to the cart, then make a reservation.')
+                ->body('Add items to the cart, then reserve.')
                 ->warning()
                 ->send();
 
@@ -253,20 +256,10 @@ class CreateOrder extends CreateRecord
         $comment = $order->warehouse_comment;
         $reservation = app(ReservationService::class)->createForUser(
             $user,
-            $split['reservation'],
+            $reservable,
             is_string($comment) ? $comment : null,
         );
         $this->createdReservationId = $reservation->id;
-
-        if ($split['order'] !== []) {
-            AdminOrderResource::syncOrderItemsFromAmounts($order, $split['order']);
-            AdminOrderResource::recalculateOrderAmount($order->fresh());
-            $this->createdOrderKept = true;
-            $this->createdDraftFromReservation = true;
-
-            return;
-        }
-
         $order->delete();
         $this->createdOrderKept = false;
     }
@@ -287,7 +280,7 @@ class CreateOrder extends CreateRecord
         }
 
         if ($this->createdReservationId !== null && ! $this->createdOrderKept) {
-            return 'Reservation created. We will email you when the products are in stock.';
+            return 'Reservation created. In-stock items are held for 48 working hours.';
         }
 
         if ($this->record?->status === OrderStatus::Draft) {
@@ -295,7 +288,7 @@ class CreateOrder extends CreateRecord
         }
 
         if (! $this->createdOrderKept && $this->createdReservationId !== null) {
-            return 'Reservation created. We will email you when the products are in stock.';
+            return 'Reservation created. In-stock items are held for 48 working hours.';
         }
 
         if ($this->createdReservationId !== null) {

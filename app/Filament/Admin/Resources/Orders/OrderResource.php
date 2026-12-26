@@ -196,8 +196,8 @@ class OrderResource extends Resource
                     ->label('Comment')
                     ->rows(3)
                     ->maxLength(5000)
-                    ->helperText(fn (): string => self::isCustomerUser()
-                        ? 'One comment for the whole order. If you will collect with your own courier, write that here.'
+                    ->helperText(fn (): ?string => self::isCustomerUser()
+                        ? null
                         : 'One comment for the whole order. Included in the warehouse email.')
                     ->visible(fn (?Order $record): bool => ! self::isCustomerUser()
                         || $record?->status === OrderStatus::Pending)
@@ -531,10 +531,7 @@ class OrderResource extends Resource
         }
 
         return [
-            Section::make('Products')
-                ->description(self::isCustomerUser()
-                    ? 'Choose one collection at the top to browse products.'
-                    : 'Choose one collection at the top to browse products. Low-stock colors are highlighted (recommended stock is read-only here).')
+            Section::make()
                 ->columnSpanFull()
                 ->compact()
                 ->extraAttributes([
@@ -687,12 +684,13 @@ class OrderResource extends Resource
             : '<div class="fi-cargo-order-name">'.e(self::catalogColorLabel($product)).'</div>';
 
         $upcomingAmount = (int) ($upcoming['amount'] ?? 0);
+        $estimatedArrival = filled($upcoming['estimated_arrival'] ?? null)
+            ? Carbon::parse((string) $upcoming['estimated_arrival'])->format('m-d')
+            : null;
 
         $upcomingHtml = '<div class="fi-cargo-order-upcoming">—</div>';
         if ($upcoming !== null) {
-            $date = filled($upcoming['estimated_arrival'] ?? null)
-                ? e(Carbon::parse((string) $upcoming['estimated_arrival'])->format('m-d'))
-                : '—';
+            $date = $estimatedArrival !== null ? e($estimatedArrival) : '—';
             $upcomingLabel = self::isCustomerUser()
                 ? CustomerVisibleStock::itemsLabel($upcomingAmount)
                 : (string) $upcomingAmount;
@@ -721,7 +719,7 @@ class OrderResource extends Resource
         $stockHtml = e((string) $displayStockRolls);
         if (self::isCustomerUser()) {
             $customerStockLabel = CustomerVisibleStock::itemsLabel($displayStockRolls);
-            $stockHtml = '<div class="fi-cargo-order-stock-label" title="'.e($customerStockLabel).' in stock">stock '.e($customerStockLabel).'</div>';
+            $stockHtml = '<div class="fi-cargo-order-stock-label" title="'.e($customerStockLabel).' in stock">'.e($customerStockLabel).'</div>';
         } elseif (! $product->isCatalog() && $sizeMeters !== null) {
             $recommendedControl = $colorId > 0
                 ? '<span class="fi-cargo-order-rec-btn is-disabled"'
@@ -750,6 +748,10 @@ class OrderResource extends Resource
             $upcomingAmount,
             $reservedOnOrder,
         );
+        if (self::isCustomerUser()) {
+            $max = CustomerVisibleStock::orderableItems($max);
+            $amount = min($amount, $max);
+        }
 
         $cartColorModel = $product->color;
         $cartColorCode = trim((string) ($cartColorModel !== null ? $cartColorModel->color_code : ''));
@@ -781,7 +783,20 @@ class OrderResource extends Resource
             'max' => $max,
             'stock' => $orderableStock,
             'upcoming' => $upcomingAmount,
+            'estimated_arrival' => $estimatedArrival,
+            'unavailable_title' => $max <= 0
+                ? self::unavailableOrderTitle($estimatedArrival)
+                : null,
         ];
+    }
+
+    public static function unavailableOrderTitle(?string $estimatedArrival): string
+    {
+        if (filled($estimatedArrival)) {
+            return 'Out of stock · Est. '.$estimatedArrival;
+        }
+
+        return 'Out of stock';
     }
 
     /**
@@ -845,7 +860,7 @@ class OrderResource extends Resource
      * @param  array<string|int, mixed>  $amounts
      * @return array<int, int>
      */
-    public static function clampAmountsToAvailability(array $amounts): array
+    public static function clampAmountsToAvailability(array $amounts, bool $limitCustomerOrder = false): array
     {
         $normalized = self::normalizeAmounts($amounts);
 
@@ -863,6 +878,9 @@ class OrderResource extends Resource
 
         foreach ($normalized as $productId => $amount) {
             $max = max(0, (int) ($stocks[$productId] ?? 0) + (int) ($upcoming[$productId]['amount'] ?? 0));
+            if ($limitCustomerOrder) {
+                $max = CustomerVisibleStock::orderableItems($max);
+            }
             $amount = min($amount, $max);
 
             if ($amount > 0) {
@@ -886,7 +904,7 @@ class OrderResource extends Resource
 
         $order->orderItems()->delete();
 
-        foreach (self::clampAmountsToAvailability($amounts) as $productId => $amount) {
+        foreach (self::clampAmountsToAvailability($amounts, CustomerVisibleStock::isCustomerViewer()) as $productId => $amount) {
             $order->orderItems()->create([
                 'product_id' => $productId,
                 'amount' => $amount,
@@ -1030,18 +1048,18 @@ class OrderResource extends Resource
             ->all();
     }
 
-    public static function isApprovedStatus(mixed $status): bool
+    public static function isOrderedStatus(mixed $status): bool
     {
         if ($status instanceof OrderStatus) {
-            return $status === OrderStatus::Approved;
+            return $status === OrderStatus::Ordered;
         }
 
-        return (string) $status === OrderStatus::Approved->value;
+        return (string) $status === OrderStatus::Ordered->value;
     }
 
-    public static function isTransitionToApproved(mixed $newStatus, mixed $oldStatus): bool
+    public static function isTransitionToOrdered(mixed $newStatus, mixed $oldStatus): bool
     {
-        return self::isApprovedStatus($newStatus) && ! self::isApprovedStatus($oldStatus);
+        return self::isOrderedStatus($newStatus) && ! self::isOrderedStatus($oldStatus);
     }
 
     public static function isShippedStatus(mixed $status): bool
@@ -1159,8 +1177,8 @@ class OrderResource extends Resource
                         Action::make('changeStatus')
                             ->modalHeading('Change order status')
                             ->modalDescription(fn (Order $record): string => $record->skipsShipping()
-                                ? 'No-shipping customer: confirm with warehouse email, then mark Completed (creates invoice). Shipped is skipped.'
-                                : 'When confirming or shipping an order, you can review the email before sending it.')
+                                ? 'No-shipping customer: mark Ordered with warehouse email, then mark Completed (creates invoice). Shipped is skipped.'
+                                : 'When marking an order as Ordered or shipping it, you can review the email before sending it.')
                             ->schema([
                                 Select::make('status')
                                     ->options(function (Order $record): array {
@@ -1174,7 +1192,7 @@ class OrderResource extends Resource
                                     ->native(false)
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set, Order $record): void {
-                                        if (self::isTransitionToApproved($state, $record->status)) {
+                                        if (self::isTransitionToOrdered($state, $record->status)) {
                                             $record->loadMissing('user');
                                             $customer = $record->user instanceof User ? $record->user : null;
                                             $set('email_subject', FulfillmentOrderMailer::defaultSubject((int) $record->getKey(), $customer));
@@ -1216,7 +1234,7 @@ class OrderResource extends Resource
                                     ->helperText('Template subject + company name + order id (editable).')
                                     ->maxLength(500)
                                     ->columnSpanFull()
-                                    ->visible(fn (Get $get, Order $record): bool => self::isTransitionToApproved($get('status'), $record->status)),
+                                    ->visible(fn (Get $get, Order $record): bool => self::isTransitionToOrdered($get('status'), $record->status)),
 
                                 Forms\Components\Textarea::make('email_body')
                                     ->label('Email preview')
@@ -1225,7 +1243,7 @@ class OrderResource extends Resource
                                         'style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre;',
                                     ])
                                     ->columnSpanFull()
-                                    ->visible(fn (Get $get, Order $record): bool => self::isTransitionToApproved($get('status'), $record->status)
+                                    ->visible(fn (Get $get, Order $record): bool => self::isTransitionToOrdered($get('status'), $record->status)
                                         || (self::isTransitionToShipped($get('status'), $record->status) && ! $record->skipsShipping())),
                             ])
                             ->fillForm(fn (Order $record): array => [
@@ -1289,7 +1307,7 @@ class OrderResource extends Resource
                                     return;
                                 }
 
-                                if (self::isTransitionToApproved($newStatus, $oldStatus)) {
+                                if (self::isTransitionToOrdered($newStatus, $oldStatus)) {
                                     try {
                                         FulfillmentOrderMailer::send(
                                             $record->fresh(['orderItems.product.color.collection', 'user']),

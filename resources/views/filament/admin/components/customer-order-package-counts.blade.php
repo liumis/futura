@@ -101,7 +101,7 @@
         update() {
             const counts = this.splitCounts();
             this.packageCount = counts.packages;
-            this.reserveCount = counts.reserve;
+            this.reserveCount = counts.packages + counts.reserve;
 
             if (counts.packages <= 0) {
                 this.paletteCount = 0;

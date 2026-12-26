@@ -14,7 +14,9 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class ReservationResource extends Resource
@@ -78,13 +80,19 @@ class ReservationResource extends Resource
                             ->implode(', ');
                     })
                     ->wrap(),
+                Tables\Columns\TextColumn::make('item_count')
+                    ->label('Items')
+                    ->getStateUsing(fn (Reservation $record): int => $record->itemCount()),
+                Tables\Columns\TextColumn::make('pallet_count')
+                    ->label('Pallets')
+                    ->getStateUsing(fn (Reservation $record): int => $record->palletCount()),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Total')
                     ->formatStateUsing(fn ($state): string => Money::format($state))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('expires_at')
-                    ->label('Confirm by')
-                    ->dateTime('Y-m-d H:i')
+                    ->label('Reserved till')
+                    ->formatStateUsing(fn (mixed $state, Reservation $record): string => $record->reservedUntilLabel())
                     ->placeholder('—')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('order_id')
@@ -104,6 +112,21 @@ class ReservationResource extends Resource
             ])
             ->defaultSort('id', 'desc')
             ->recordActions([
+                Action::make('quick_view')
+                    ->label('Quick view')
+                    ->icon('heroicon-o-eye')
+                    ->iconButton()
+                    ->tooltip('Quick view')
+                    ->modalHeading(fn (Reservation $record): string => 'Reservation #'.$record->id)
+                    ->modalContent(fn (Reservation $record): Htmlable => new HtmlString(
+                        view('filament.admin.components.reservation-items-quick-view', [
+                            'reservation' => $record->loadMissing(['items.product.color.collection', 'items.product.productType', 'user']),
+                            'showCustomer' => true,
+                        ])->render()
+                    ))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->modalWidth('5xl'),
                 Action::make('cancel')
                     ->label('Cancel')
                     ->color('danger')

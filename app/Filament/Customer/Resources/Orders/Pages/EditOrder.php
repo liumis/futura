@@ -13,6 +13,7 @@ use App\Services\ReservationService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 
@@ -52,9 +53,27 @@ class EditOrder extends EditRecord
      */
     protected ?array $pendingOrderAmounts = null;
 
+    public bool $quickCartOnly = true;
+
     public function content(Schema $schema): Schema
     {
-        return $this->orderPageContent($schema);
+        return $schema->components([
+            View::make('filament.customer.order-quick-cart-boot'),
+            $this->getFormContentComponent(),
+            View::make('filament.admin.components.order-order-cart'),
+        ]);
+    }
+
+    public function unmountAction(bool $canCancelParentActions = true): void
+    {
+        $closingCart = $this->quickCartOnly
+            && $this->getMountedAction()?->getName() === 'expandOrderCart';
+
+        parent::unmountAction($canCancelParentActions);
+
+        if ($closingCart && blank($this->mountedActions)) {
+            $this->redirect(OrderResource::getUrl('index'));
+        }
     }
 
     /**
@@ -153,7 +172,12 @@ class EditOrder extends EditRecord
     {
         return [
             $this->quickOrderAction(),
-            $this->expandOrderCartAction(),
+            $this->expandOrderCartAction()
+                ->modalCancelAction(fn (Action $action): Action => $action
+                    ->label('Close')
+                    ->url(OrderResource::getUrl('index'))),
+            $this->confirmOrderFromCartAction(),
+            $this->reserveFromCartAction(),
             Action::make('submitOrder')
                 ->label('Submit order')
                 ->color('success')
@@ -175,7 +199,7 @@ class EditOrder extends EditRecord
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Review the upcoming items, add a comment if needed, then confirm.')
+                ->modalDescription('Reserved items are held for 48 working hours. Add a comment if needed, then confirm.')
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
@@ -184,7 +208,8 @@ class EditOrder extends EditRecord
 
                     return $record instanceof Order && $record->status === OrderStatus::Draft;
                 })
-                ->disabled(fn (): bool => ! $this->cartHasReservableUpcoming())
+                ->disabled(fn (): bool => ! $this->cartHasReservableItems())
+                ->extraAttributes(['data-order-page-reserve' => 'true'])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->makeReservationFromDraft();
@@ -218,11 +243,11 @@ class EditOrder extends EditRecord
         }
 
         $amounts = $record->orderItems()->pluck('amount', 'product_id')->all();
-        $split = app(ReservationService::class)->splitAmounts($amounts, $record);
-        if ($split['reservation'] === []) {
+        $reservable = app(ReservationService::class)->reservableAmounts($amounts, $record);
+        if ($reservable === []) {
             Notification::make()
                 ->title('Nothing to reserve')
-                ->body('Add upcoming items to the cart, then make a reservation.')
+                ->body('Add items to the cart, then reserve.')
                 ->warning()
                 ->send();
 
@@ -231,30 +256,15 @@ class EditOrder extends EditRecord
 
         app(ReservationService::class)->createForUser(
             $user,
-            $split['reservation'],
+            $reservable,
             $record->warehouse_comment,
         );
-
-        if ($split['order'] !== []) {
-            AdminOrderResource::syncOrderItemsFromAmounts($record, $split['order']);
-            AdminOrderResource::recalculateOrderAmount($record->fresh());
-
-            Notification::make()
-                ->title('Reservation created')
-                ->body('In-stock items were kept on this draft.')
-                ->success()
-                ->send();
-
-            $this->redirect($this->getResource()::getUrl('edit', ['record' => $record]));
-
-            return;
-        }
 
         $record->delete();
 
         Notification::make()
             ->title('Reservation created')
-            ->body('We will email you when the products are in stock.')
+            ->body('In-stock items are held for 48 working hours. If something is still arriving, we will email you when it is in stock.')
             ->success()
             ->send();
 

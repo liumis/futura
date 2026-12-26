@@ -10,11 +10,14 @@ use App\Services\ReservationService;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class ReservationResource extends Resource
@@ -22,8 +25,6 @@ class ReservationResource extends Resource
     protected static ?string $model = Reservation::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-bookmark';
-
-    protected static ?string $navigationLabel = 'My reservations';
 
     protected static ?string $modelLabel = 'Reservation';
 
@@ -67,13 +68,19 @@ class ReservationResource extends Resource
                             ->implode(', ');
                     })
                     ->wrap(),
+                Tables\Columns\TextColumn::make('item_count')
+                    ->label('Items')
+                    ->getStateUsing(fn (Reservation $record): int => $record->itemCount()),
+                Tables\Columns\TextColumn::make('pallet_count')
+                    ->label('Pallets')
+                    ->getStateUsing(fn (Reservation $record): int => $record->palletCount()),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Total')
                     ->formatStateUsing(fn ($state): string => Money::format($state))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('expires_at')
-                    ->label('Confirm by')
-                    ->dateTime('Y-m-d H:i')
+                    ->label('Reserved till')
+                    ->formatStateUsing(fn (mixed $state, Reservation $record): string => $record->reservedUntilLabel())
                     ->placeholder('—')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
@@ -83,16 +90,39 @@ class ReservationResource extends Resource
             ])
             ->defaultSort('id', 'desc')
             ->recordActions([
+                Action::make('quick_view')
+                    ->label('Details')
+                    ->icon('heroicon-o-eye')
+                    ->modalHeading(fn (Reservation $record): string => 'Reservation #'.$record->id)
+                    ->modalContent(fn (Reservation $record): Htmlable => new HtmlString(
+                        view('filament.admin.components.reservation-items-quick-view', [
+                            'reservation' => $record->loadMissing(['items.product.color.collection', 'items.product.productType', 'user']),
+                            'showCustomer' => false,
+                        ])->render()
+                    ))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->modalWidth('5xl'),
                 Action::make('confirm')
                     ->label('Submit order')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Submit reserved items as an order?')
+                    ->modalHeading('Submit order')
                     ->modalDescription('This creates a pending order. You can edit it for 2 hours.')
+                    ->modalSubmitActionLabel('Confirm')
+                    ->schema([
+                        Forms\Components\Textarea::make('warehouse_comment')
+                            ->label('Comment')
+                            ->rows(3)
+                            ->maxLength(5000),
+                    ])
+                    ->fillForm(fn (Reservation $record): array => [
+                        'warehouse_comment' => (string) ($record->warehouse_comment ?? ''),
+                    ])
                     ->visible(fn (Reservation $record): bool => $record->isCustomerConfirmable())
-                    ->action(function (Reservation $record): void {
-                        $order = app(ReservationService::class)->convertToPending($record, auth()->user());
+                    ->action(function (Reservation $record, array $data): void {
+                        $comment = isset($data['warehouse_comment']) ? (string) $data['warehouse_comment'] : null;
+                        $order = app(ReservationService::class)->convertToPending($record, auth()->user(), $comment);
 
                         Notification::make()
                             ->title('Order submitted')
@@ -117,7 +147,29 @@ class ReservationResource extends Resource
                     }),
             ])
             ->emptyStateHeading('No reservations')
-            ->emptyStateDescription('Upcoming products you order are saved here until they arrive in stock.');
+            ->emptyStateDescription('Reserved products are held here for 48 working hours.');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'My reservations ('.static::activeCount().')';
+    }
+
+    public static function activeCount(): int
+    {
+        $userId = auth()->id();
+
+        if ($userId === null) {
+            return 0;
+        }
+
+        return Reservation::query()
+            ->where('user_id', $userId)
+            ->whereIn('status', [
+                ReservationStatus::Reserved,
+                ReservationStatus::Ready,
+            ])
+            ->count();
     }
 
     public static function getEloquentQuery(): Builder

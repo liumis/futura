@@ -6,6 +6,7 @@
 @endphp
 
 <div class="space-y-4 text-sm text-gray-700 dark:text-gray-200">
+    <div class="rounded-lg border border-gray-300 p-4 dark:border-gray-600">
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
             <p class="font-medium text-gray-500 dark:text-gray-400">Order</p>
@@ -41,19 +42,42 @@
             <p class="font-medium text-gray-500 dark:text-gray-400">Order date</p>
             <p>{{ $order->order_date?->format('Y-m-d H:i') ?: '—' }}</p>
         </div>
+
+        <div>
+            <p class="font-medium text-gray-500 dark:text-gray-400">Items</p>
+            <p>{{ $order->itemCount() }}</p>
+        </div>
+
+        <div>
+            <p class="font-medium text-gray-500 dark:text-gray-400">Pallets</p>
+            <p>{{ $order->palletCount() }}</p>
+        </div>
+
+        @if ($order->status === \App\Enums\OrderStatus::Pending)
+            <div>
+                <p class="font-medium text-gray-500 dark:text-gray-400">Time left</p>
+                <p>{{ $order->pendingEditTimeLeftLabel() }}</p>
+            </div>
+
+            <div>
+                <p class="font-medium text-gray-500 dark:text-gray-400">Auto confirmed</p>
+                <p>{{ $order->pendingAutoConfirmAtLabel() }}</p>
+            </div>
+        @endif
     </div>
 
-    <div>
+    <div class="mt-4">
         <p class="font-medium text-gray-500 dark:text-gray-400">Comment</p>
         <p>{{ filled($order->warehouse_comment) ? $order->warehouse_comment : '—' }}</p>
     </div>
+    </div>
 
     @if ($lines === [])
-        <p class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-6 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+        <p class="rounded-lg border border-gray-300 bg-gray-50 px-4 py-6 text-center text-gray-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400">
             No items in this order.
         </p>
     @else
-        <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <div class="overflow-x-auto rounded-lg border border-gray-300 dark:border-gray-600">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>

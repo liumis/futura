@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Services\OrderPackageCalculator;
 use App\Services\PendingOrderAutoConfirm;
 use App\Support\Money;
 use Carbon\CarbonInterface;
@@ -111,6 +112,56 @@ class Order extends Model
         return $this->pendingSubmittedAt()?->copy()->addHours(PendingOrderAutoConfirm::EDIT_HOURS);
     }
 
+    public function pendingEditTimeLeftLabel(): string
+    {
+        if (OrderStatus::fromMixed($this->status) !== OrderStatus::Pending) {
+            return '—';
+        }
+
+        $expiresAt = $this->pendingEditExpiresAt();
+        if ($expiresAt === null) {
+            return '—';
+        }
+
+        $seconds = $expiresAt->getTimestamp() - now()->getTimestamp();
+        if ($seconds <= 0) {
+            return 'Expired';
+        }
+
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        if ($hours > 0 && $minutes > 0) {
+            return $hours.' h '.$minutes.' min';
+        }
+
+        if ($hours > 0) {
+            return $hours.' h';
+        }
+
+        if ($minutes > 0) {
+            return $minutes.' min';
+        }
+
+        return '< 1 min';
+    }
+
+    public function pendingAutoConfirmAtLabel(): string
+    {
+        if (OrderStatus::fromMixed($this->status) !== OrderStatus::Pending) {
+            return '—';
+        }
+
+        $expiresAt = $this->pendingEditExpiresAt();
+        if ($expiresAt === null) {
+            return '—';
+        }
+
+        return $expiresAt
+            ->timezone((string) config('app.display_timezone', 'Europe/Vilnius'))
+            ->format('Y-m-d H:i');
+    }
+
     public function hasCourierLabel(): bool
     {
         return trim((string) ($this->attachment ?? '')) !== '';
@@ -197,7 +248,7 @@ class Order extends Model
     }
 
     /**
-     * Customer flagged No shipping — no DSV ship step; Confirmed → Completed.
+     * Customer flagged No shipping — no DSV ship step; Ordered → Completed.
      */
     public function skipsShipping(): bool
     {
@@ -217,6 +268,39 @@ class Order extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function itemCount(): int
+    {
+        $this->loadMissing('orderItems');
+
+        return (int) $this->orderItems->sum('amount');
+    }
+
+    public function palletCount(): int
+    {
+        $this->loadMissing('orderItems');
+
+        $amounts = $this->orderItems
+            ->mapWithKeys(fn (OrderItem $item): array => [(int) $item->product_id => (int) $item->amount])
+            ->all();
+
+        $items = array_sum($amounts);
+        if ($items <= 0) {
+            return 0;
+        }
+
+        if (filled($this->pallet_count) && (int) $this->pallet_count > 0) {
+            return (int) $this->pallet_count;
+        }
+
+        $packageId = filled($this->package_id)
+            ? (int) $this->package_id
+            : \App\Filament\Admin\Resources\Orders\OrderResource::packageIdFromAmounts($amounts);
+        $package = filled($packageId) ? Package::query()->find($packageId) : null;
+        $itemsOnPalette = OrderPackageCalculator::resolveItemsOnPalette($package);
+
+        return max(1, (int) ceil($items / max(1, $itemsOnPalette)));
     }
 
     /**

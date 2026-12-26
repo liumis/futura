@@ -69,4 +69,18 @@ class OrderAmountAvailabilityTest extends TestCase
 
         $this->assertSame(6, $clamped[$product->id]);
     }
+
+    public function test_customer_clamp_caps_amount_at_five(): void
+    {
+        $product = Product::factory()->create(['current_amount' => 12]);
+
+        $clamped = OrderResource::clampAmountsToAvailability([
+            $product->id => 11,
+        ], true);
+
+        $this->assertSame(5, $clamped[$product->id]);
+        $this->assertSame(11, OrderResource::clampAmountsToAvailability([
+            $product->id => 11,
+        ])[$product->id]);
+    }
 }

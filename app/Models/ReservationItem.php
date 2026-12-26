@@ -14,6 +14,7 @@ class ReservationItem extends Model
         'reservation_id',
         'product_id',
         'amount',
+        'held_amount',
     ];
 
     /**
@@ -23,6 +24,7 @@ class ReservationItem extends Model
     {
         return [
             'amount' => 'integer',
+            'held_amount' => 'integer',
         ];
     }
 

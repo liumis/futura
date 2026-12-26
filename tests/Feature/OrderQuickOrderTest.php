@@ -50,6 +50,11 @@ class OrderQuickOrderTest extends TestCase
             ->assertDontSee('Search collections, colors, codes...')
             ->assertDontSee('data-cargo-order-search', false)
             ->assertSee('data-cargo-order-ordered', false)
+            ->assertSee('Review order')
+            ->assertSee('quick add')
+            ->assertDontSee('data-order-cart-submit', false)
+            ->assertDontSee('data-order-cart-reserve', false)
+            ->assertDontSee('Edit quick order')
             ->assertDontSee('data-cargo-order-filter="all"', false)
             ->assertDontSee('data-cargo-order-filter="unordered"', false)
             ->assertDontSee('Unordered')
@@ -62,12 +67,14 @@ class OrderQuickOrderTest extends TestCase
         $this->assertStringNotContainsString("view: 'list'", $script);
         $this->assertStringContainsString('data-cargo-order-collection', $script);
         $this->assertStringContainsString('data-order-amount-step', $script);
+        $this->assertStringContainsString('Out of stock · Est.', $script);
         $this->assertStringContainsString("mountAction('expandOrderCart')", $script);
+        $this->assertStringContainsString('alignOrderToolbarWithHeader', $script);
         $this->assertStringNotContainsString('fi-cargo-order-collapsed', $script);
 
         $theme = (string) file_get_contents(public_path('css/filament-admin-theme.css'));
-        $this->assertStringContainsString('repeat(8, minmax(0, 1fr))', $theme);
-        $this->assertStringContainsString('repeat(8,minmax(0,1fr))', $theme);
+        $this->assertStringContainsString('--cargo-order-card-min:10.875rem', $theme);
+        $this->assertStringContainsString('repeat(auto-fill, minmax(min(100%, max(var(--cargo-order-card-min)', $theme);
     }
 
     public function test_quick_order_applies_matched_amounts_to_order_form(): void

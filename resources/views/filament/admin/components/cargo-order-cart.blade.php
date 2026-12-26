@@ -69,32 +69,31 @@
         </div>
 
         <div class="fi-cargo-order-cart__footer">
-            <div class="fi-cargo-order-cart__footer-start">
-                <button
-                    type="button"
-                    class="fi-btn fi-size-sm fi-btn-color-gray fi-cargo-order-cart__expand"
-                    wire:click="mountAction('expandOrderCart')"
-                >
-                    Expand
-                </button>
-                <x-filament::button
-                    color="gray"
-                    size="sm"
-                    wire:click="mountAction('quickOrder')"
-                >
-                    Edit quick order
-                </x-filament::button>
-            </div>
             <button
                 type="button"
+                class="fi-btn fi-size-sm fi-btn-color-gray fi-cargo-order-cart__expand"
+                wire:click="mountAction('expandOrderCart')"
+            >
+                review
+            </button>
+            <x-filament::button
+                color="gray"
+                size="sm"
+                wire:click="mountAction('quickOrder')"
+            >
+                quick add
+            </x-filament::button>
+            <x-filament::button
+                color="gray"
+                size="sm"
                 class="fi-cargo-order-cart__clear"
                 data-cargo-cart-clear
-                @if ($this->orderCartCount() === 0) hidden @endif
                 wire:click="clearOrderCart"
                 wire:confirm="Clear all quantities on this order?"
+                :hidden="$this->orderCartCount() === 0"
             >
-                Clear
-            </button>
+                clear
+            </x-filament::button>
         </div>
     </div>
 

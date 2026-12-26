@@ -100,6 +100,7 @@ trait HandlesCargoQuickOrder
                         Group::make([
                             Forms\Components\Repeater::make('lines')
                                 ->label('Recognized items')
+                                ->extraAttributes(['class' => 'fi-quick-order-recognized'])
                                 ->schema([
                                     Forms\Components\Hidden::make('product_id'),
                                     Forms\Components\Hidden::make('matched'),

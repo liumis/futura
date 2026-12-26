@@ -75,7 +75,7 @@ class UpcomingStock
         $held = [];
 
         $rows = ReservationItem::query()
-            ->selectRaw('reservation_items.product_id as product_id, SUM(reservation_items.amount) as amount')
+            ->selectRaw('reservation_items.product_id as product_id, SUM(reservation_items.amount - reservation_items.held_amount) as amount')
             ->join('reservations', 'reservations.id', '=', 'reservation_items.reservation_id')
             ->whereIn('reservation_items.product_id', $productIds)
             ->where('reservations.status', ReservationStatus::Reserved->value)

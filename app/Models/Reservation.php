@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\ReservationStatus;
+use App\Filament\Admin\Resources\Orders\OrderResource;
+use App\Services\OrderPackageCalculator;
+use App\Support\WorkingHours;
 use Database\Factories\ReservationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -69,6 +72,37 @@ class Reservation extends Model
         return $this->statusEnum()?->isOpen() ?? false;
     }
 
+    public function itemCount(): int
+    {
+        $this->loadMissing('items');
+
+        return (int) $this->items->sum('amount');
+    }
+
+    public function palletCount(): int
+    {
+        $items = $this->itemCount();
+        if ($items <= 0) {
+            return 0;
+        }
+
+        $amounts = $this->items->pluck('amount', 'product_id')->all();
+        $packageId = OrderResource::packageIdFromAmounts($amounts);
+        $package = filled($packageId) ? Package::query()->find($packageId) : null;
+        $itemsOnPalette = OrderPackageCalculator::resolveItemsOnPalette($package);
+
+        return max(1, (int) ceil($items / max(1, $itemsOnPalette)));
+    }
+
+    public function reservedUntilLabel(): string
+    {
+        if ($this->statusEnum() !== ReservationStatus::Ready || $this->expires_at === null) {
+            return '—';
+        }
+
+        return WorkingHours::remainingLabel(\Illuminate\Support\Carbon::parse($this->expires_at));
+    }
+
     public function isCustomerConfirmable(): bool
     {
         if ($this->statusEnum() !== ReservationStatus::Ready) {
@@ -80,5 +114,74 @@ class Reservation extends Model
         }
 
         return \Illuminate\Support\Carbon::parse($this->expires_at)->isFuture();
+    }
+
+    /**
+     * @return list<array{collection: string, color: string, product_code: string, size: string, amount: int, unit_price: float, line_total: float}>
+     */
+    public function lineItemsSummary(): array
+    {
+        $this->loadMissing(['items.product.productType', 'items.product.color.collection', 'user']);
+        $user = $this->user;
+        $customerLevelId = $user instanceof User ? $user->customer_level_id : null;
+        $lines = [];
+
+        foreach ($this->items as $item) {
+            if (! $item instanceof ReservationItem) {
+                continue;
+            }
+
+            $product = $item->product;
+            $amount = (int) $item->amount;
+
+            if (! $product instanceof Product) {
+                $lines[] = [
+                    'collection' => '—',
+                    'color' => '—',
+                    'product_code' => '#'.$item->product_id,
+                    'size' => '—',
+                    'amount' => $amount,
+                    'unit_price' => 0.0,
+                    'line_total' => 0.0,
+                ];
+
+                continue;
+            }
+
+            if ($product->isCatalog()) {
+                $unit = $product->collectionUnitPrice();
+                $lines[] = [
+                    'collection' => $product->productType->name,
+                    'color' => $product->name ?? '—',
+                    'product_code' => $product->oldSystemCode(),
+                    'size' => '—',
+                    'amount' => $amount,
+                    'unit_price' => $unit,
+                    'line_total' => OrderResource::catalogLineTotal($unit, $amount),
+                ];
+
+                continue;
+            }
+
+            $collection = $product->color?->collection;
+            $unit = $collection !== null
+                ? (float) OrderResource::unitPriceForCollection($collection, $customerLevelId)
+                : 0.0;
+            $color = $product->color;
+
+            $lines[] = [
+                'collection' => $collection->name,
+                'color' => $color !== null
+                    ? sprintf('%s (%s)', $color->color_name, $color->color_code)
+                    : '—',
+                'product_code' => $product->oldSystemCode(),
+                'size' => $product->name ?? '—',
+                'amount' => $amount,
+                'unit_price' => $unit,
+                'line_total' => OrderResource::lineTotal($unit, $product->name, $amount),
+            ];
+        }
+
+        return $lines;
     }
 }

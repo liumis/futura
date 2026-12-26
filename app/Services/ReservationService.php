@@ -12,6 +12,7 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\ReservationCancelledNotification;
 use App\Notifications\ReservationReadyNotification;
+use App\Support\CustomerVisibleStock;
 use App\Support\Money;
 use App\Support\WorkingHours;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,9 @@ class ReservationService
         foreach ($normalized as $productId => $amount) {
             $stock = max(0, (int) ($stocks[$productId] ?? 0) + OrderResource::reservedAmountOnOrder($order, (int) $productId));
             $upcomingAmount = max(0, (int) ($upcoming[$productId]['amount'] ?? 0));
+            if (CustomerVisibleStock::isCustomerViewer()) {
+                $amount = min($amount, CustomerVisibleStock::orderableItems($stock + $upcomingAmount));
+            }
             $orderAmount = min($amount, $stock);
             $reservationAmount = min(max(0, $amount - $orderAmount), $upcomingAmount);
 
@@ -122,11 +126,44 @@ class ReservationService
     }
 
     /**
+     * @param  array<string|int, mixed>  $amounts
+     * @return array<int, int>
+     */
+    public function reservableAmounts(array $amounts, ?Order $order = null): array
+    {
+        $normalized = OrderResource::normalizeAmounts($amounts);
+        $productIds = array_keys($normalized);
+        $stocks = $productIds === []
+            ? collect()
+            : Product::query()->whereIn('id', $productIds)->pluck('current_amount', 'id');
+        $upcoming = UpcomingStock::byProductIds($productIds);
+        $reservable = [];
+
+        foreach ($normalized as $productId => $amount) {
+            $stock = max(0, (int) ($stocks[$productId] ?? 0) + OrderResource::reservedAmountOnOrder($order, (int) $productId));
+            $upcomingAmount = max(0, (int) ($upcoming[$productId]['amount'] ?? 0));
+            $available = $stock + $upcomingAmount;
+
+            if (CustomerVisibleStock::isCustomerViewer()) {
+                $available = CustomerVisibleStock::orderableItems($available);
+            }
+
+            $amount = min($amount, $available);
+
+            if ($amount > 0) {
+                $reservable[$productId] = $amount;
+            }
+        }
+
+        return $reservable;
+    }
+
+    /**
      * @param  array<int, int>  $amounts
      */
     public function createForUser(User $user, array $amounts, ?string $comment = null): Reservation
     {
-        return DB::transaction(function () use ($user, $amounts, $comment): Reservation {
+        $reservation = DB::transaction(function () use ($user, $amounts, $comment): Reservation {
             $reservation = Reservation::query()->create([
                 'user_id' => $user->id,
                 'status' => ReservationStatus::Reserved,
@@ -142,12 +179,59 @@ class ReservationService
                 $reservation->items()->create([
                     'product_id' => (int) $productId,
                     'amount' => (int) $amount,
+                    'held_amount' => 0,
                 ]);
             }
 
             $this->recalculateAmount($reservation->fresh(['items.product.color.collection', 'user.customerLevel']));
 
             return $reservation->fresh(['items']) ?? $reservation;
+        });
+
+        $this->holdAvailableStock($reservation);
+        $this->markReadyIfStockAvailable($reservation->fresh(['items']) ?? $reservation);
+
+        return $reservation->fresh(['items']) ?? $reservation;
+    }
+
+    public function holdAvailableStock(Reservation $reservation): void
+    {
+        DB::transaction(function () use ($reservation): void {
+            $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->first();
+
+            if (! $locked instanceof Reservation || $locked->statusEnum() !== ReservationStatus::Reserved) {
+                return;
+            }
+
+            $locked->loadMissing('items');
+
+            foreach ($locked->items as $item) {
+                if (! $item instanceof \App\Models\ReservationItem) {
+                    continue;
+                }
+
+                $needed = max(0, (int) $item->amount - (int) $item->held_amount);
+                if ($needed <= 0) {
+                    continue;
+                }
+
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if ($product === null) {
+                    continue;
+                }
+
+                $hold = min($needed, max(0, (int) $product->current_amount));
+                if ($hold <= 0) {
+                    continue;
+                }
+
+                $product->update([
+                    'current_amount' => (int) $product->current_amount - $hold,
+                ]);
+                $item->update([
+                    'held_amount' => (int) $item->held_amount + $hold,
+                ]);
+            }
         });
     }
 
@@ -162,6 +246,8 @@ class ReservationService
             ->get();
 
         foreach ($reservations as $reservation) {
+            $this->holdAvailableStock($reservation);
+
             if ($this->markReadyIfStockAvailable($reservation)) {
                 $ready++;
             }
@@ -186,8 +272,9 @@ class ReservationService
                     continue;
                 }
 
+                $needed = max(0, (int) $item->amount - (int) $item->held_amount);
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                if ($product === null || (int) $product->current_amount < (int) $item->amount) {
+                if ($product === null || (int) $product->current_amount < $needed) {
                     return false;
                 }
             }
@@ -197,13 +284,20 @@ class ReservationService
                     continue;
                 }
 
+                $needed = max(0, (int) $item->amount - (int) $item->held_amount);
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                 if ($product === null) {
                     return false;
                 }
 
-                $product->update([
-                    'current_amount' => max(0, (int) $product->current_amount - (int) $item->amount),
+                if ($needed > 0) {
+                    $product->update([
+                        'current_amount' => max(0, (int) $product->current_amount - $needed),
+                    ]);
+                }
+
+                $item->update([
+                    'held_amount' => (int) $item->amount,
                 ]);
             }
 
@@ -211,7 +305,7 @@ class ReservationService
             $locked->forceFill([
                 'status' => ReservationStatus::Ready,
                 'ready_at' => $readyAt,
-                'expires_at' => WorkingHours::add($readyAt, self::READY_WORKING_HOURS),
+                'expires_at' => WorkingHours::add($readyAt, self::READY_WORKING_HOURS)->utc(),
             ])->save();
 
             $this->notifyReady($locked->fresh(['user', 'items']) ?? $locked);
@@ -220,9 +314,9 @@ class ReservationService
         });
     }
 
-    public function convertToPending(Reservation $reservation, ?User $actor = null): Order
+    public function convertToPending(Reservation $reservation, ?User $actor = null, ?string $comment = null): Order
     {
-        $order = DB::transaction(function () use ($reservation, $actor): Order {
+        $order = DB::transaction(function () use ($reservation, $actor, $comment): Order {
             $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->first();
 
             if (! $locked instanceof Reservation || ! $locked->isCustomerConfirmable()) {
@@ -235,6 +329,9 @@ class ReservationService
 
             $locked->loadMissing('items');
             $amounts = $locked->items->pluck('amount', 'product_id')->all();
+            $warehouseComment = $comment !== null
+                ? (filled($comment) ? trim($comment) : null)
+                : $locked->warehouse_comment;
 
             $order = Order::query()->create([
                 'name' => '',
@@ -246,7 +343,7 @@ class ReservationService
                 'user_id' => $locked->user_id,
                 'reservation_id' => $locked->id,
                 'package_id' => OrderResource::packageIdFromAmounts($amounts),
-                'warehouse_comment' => $locked->warehouse_comment,
+                'warehouse_comment' => $warehouseComment,
                 'customer_courier' => false,
                 'pallet_count' => null,
             ]);
@@ -264,6 +361,7 @@ class ReservationService
                 'status' => ReservationStatus::Converted,
                 'order_id' => $order->id,
                 'converted_at' => now(),
+                'warehouse_comment' => $warehouseComment,
             ])->save();
 
             return $order->fresh(['orderItems', 'user']) ?? $order;
@@ -285,21 +383,29 @@ class ReservationService
 
             $locked->loadMissing(['items', 'user']);
 
-            if ($locked->statusEnum() === ReservationStatus::Ready) {
-                foreach ($locked->items as $item) {
-                    if (! $item instanceof \App\Models\ReservationItem) {
-                        continue;
-                    }
-
-                    $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
-                    if ($product === null) {
-                        continue;
-                    }
-
-                    $product->update([
-                        'current_amount' => (int) $product->current_amount + (int) $item->amount,
-                    ]);
+            foreach ($locked->items as $item) {
+                if (! $item instanceof \App\Models\ReservationItem) {
+                    continue;
                 }
+
+                $restore = (int) $item->held_amount;
+                if ($restore <= 0 && $locked->statusEnum() === ReservationStatus::Ready) {
+                    $restore = (int) $item->amount;
+                }
+
+                if ($restore <= 0) {
+                    continue;
+                }
+
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if ($product === null) {
+                    continue;
+                }
+
+                $product->update([
+                    'current_amount' => (int) $product->current_amount + $restore,
+                ]);
+                $item->update(['held_amount' => 0]);
             }
 
             $locked->forceFill([

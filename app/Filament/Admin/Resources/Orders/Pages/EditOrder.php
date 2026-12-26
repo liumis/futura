@@ -268,8 +268,8 @@ class EditOrder extends EditRecord
     public function confirmOrderApprovalAction(): Action
     {
         return Action::make('confirmOrderApproval')
-            ->modalHeading('Confirm order')
-            ->modalDescription('Review the fulfillment email and choose how to confirm the order.')
+            ->modalHeading('Mark as Ordered')
+            ->modalDescription('Review the fulfillment email and choose how to send the order to the warehouse.')
             ->schema([
                 Forms\Components\TextInput::make('email_subject')
                     ->label('Subject')
@@ -492,7 +492,7 @@ class EditOrder extends EditRecord
                 ->action(function (): void {
                     $this->form->validate();
 
-                    if ($this->isTransitioningToApproved()) {
+                    if ($this->isTransitioningToOrdered()) {
                         $this->replaceMountedAction('confirmOrderApproval');
 
                         return;
@@ -512,7 +512,7 @@ class EditOrder extends EditRecord
             ->action(function (): void {
                 $this->form->validate();
 
-                if ($this->isTransitioningToApproved()) {
+                if ($this->isTransitioningToOrdered()) {
                     $this->replaceMountedAction('confirmOrderApproval');
 
                     return;
@@ -681,12 +681,12 @@ class EditOrder extends EditRecord
         return FulfillmentOrderMailer::withCustomerCourierNote($body, $previewOrder);
     }
 
-    protected function isTransitioningToApproved(): bool
+    protected function isTransitioningToOrdered(): bool
     {
         $data = $this->form->getRawState();
         $newStatus = $data['status'] ?? $this->record->status;
 
-        return OrderResource::isTransitionToApproved($newStatus, $this->record->status);
+        return OrderResource::isTransitionToOrdered($newStatus, $this->record->status);
     }
 
     protected function afterSave(): void

@@ -34,6 +34,9 @@ class CargoQuickOrderTest extends TestCase
             ->assertActionExists('quickOrder')
             ->assertActionExists('autoOrder')
             ->assertActionExists('expandOrderCart')
+            ->assertSee('review')
+            ->assertSee('quick add')
+            ->assertDontSee('Edit quick order')
             ->assertDontSee('data-cargo-product-note', false);
     }
 

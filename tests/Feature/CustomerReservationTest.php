@@ -63,6 +63,31 @@ class CustomerReservationTest extends TestCase
             ->assertDontSee('Make reservation');
     }
 
+    public function test_customer_cart_can_submit_and_reserve(): void
+    {
+        $customer = $this->customer();
+        $product = Product::factory()->create(['current_amount' => 2]);
+        $this->upcoming($product, 5);
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertSee('data-order-cart-submit', false)
+            ->assertSee('data-order-cart-reserve', false)
+            ->set('data.order_amounts.'.$product->id, 3)
+            ->mountAction('confirmOrderFromCart')
+            ->assertActionMounted('confirmOrderFromCart')
+            ->assertMountedActionModalSee('Submit order')
+            ->assertMountedActionModalSee('Comment');
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->set('data.order_amounts.'.$product->id, 3)
+            ->mountAction('reserveFromCart')
+            ->assertActionMounted('reserveFromCart')
+            ->assertMountedActionModalSee('Reserve')
+            ->assertMountedActionModalSee('Comment');
+    }
+
     public function test_customer_expanded_cart_can_confirm_order_and_reserve(): void
     {
         $customer = $this->customer();
@@ -159,7 +184,10 @@ class CustomerReservationTest extends TestCase
         $reservation = Reservation::query()->first();
         $this->assertNotNull($reservation);
         $this->assertSame('Quick reserve.', $reservation->warehouse_comment);
-        $this->assertSame(3, (int) $reservation->items()->first()?->amount);
+        $this->assertSame(2, (int) $reservation->items()->where('product_id', $inStock->id)->value('amount'));
+        $this->assertSame(2, (int) $reservation->items()->where('product_id', $inStock->id)->value('held_amount'));
+        $this->assertSame(3, (int) $reservation->items()->where('product_id', $upcoming->id)->value('amount'));
+        $this->assertSame(2, (int) $inStock->fresh()->current_amount);
     }
 
     public function test_customer_counts_split_in_stock_packages_and_upcoming_reserve(): void
@@ -174,7 +202,7 @@ class CustomerReservationTest extends TestCase
             ->html();
 
         $this->assertMatchesRegularExpression('/data-customer-package-count[^>]*>2</', $html);
-        $this->assertMatchesRegularExpression('/data-customer-reserve-count[^>]*>4</', $html);
+        $this->assertMatchesRegularExpression('/data-customer-reserve-count[^>]*>5</', $html);
     }
 
     public function test_make_reservation_creates_reservation_for_upcoming_items(): void
@@ -202,7 +230,35 @@ class CustomerReservationTest extends TestCase
         $this->assertSame(4, (int) $reservation->items()->first()?->amount);
     }
 
-    public function test_make_reservation_keeps_in_stock_items_as_a_draft(): void
+    public function test_make_reservation_holds_in_stock_items_for_forty_eight_working_hours(): void
+    {
+        $customer = $this->customer();
+        $product = Product::factory()->create(['current_amount' => 4]);
+
+        $action = TestAction::make('makeReservation')->schemaComponent('content.form-actions', schema: '');
+
+        Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->set('data.order_amounts.'.$product->id, 2)
+            ->assertSee('data-order-page-reserve', false)
+            ->callAction($action)
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(0, Order::query()->count());
+        $reservation = Reservation::query()->first();
+        $this->assertNotNull($reservation);
+        $this->assertSame(ReservationStatus::Ready, $reservation->status);
+        $this->assertNotNull($reservation->expires_at);
+        $this->assertSame(
+            \App\Support\WorkingHours::add($reservation->ready_at, 48)->utc()->format('Y-m-d H:i:s'),
+            $reservation->expires_at->utc()->format('Y-m-d H:i:s'),
+        );
+        $this->assertSame(2, (int) $reservation->items()->first()?->amount);
+        $this->assertSame(2, (int) $reservation->items()->first()?->held_amount);
+        $this->assertSame(2, (int) $product->fresh()->current_amount);
+    }
+
+    public function test_make_reservation_holds_available_stock_and_waits_for_upcoming_items(): void
     {
         $customer = $this->customer();
         $product = Product::factory()->create(['current_amount' => 2]);
@@ -216,14 +272,13 @@ class CustomerReservationTest extends TestCase
             ->callAction($action)
             ->assertHasNoFormErrors();
 
-        $order = Order::query()->first();
-        $this->assertNotNull($order);
-        $this->assertSame(OrderStatus::Draft, $order->status);
-        $this->assertSame(2, (int) $order->orderItems()->first()?->amount);
-
+        $this->assertSame(0, Order::query()->count());
         $reservation = Reservation::query()->first();
         $this->assertNotNull($reservation);
-        $this->assertSame(4, (int) $reservation->items()->first()?->amount);
+        $this->assertSame(ReservationStatus::Reserved, $reservation->status);
+        $this->assertSame(5, (int) $reservation->items()->first()?->amount);
+        $this->assertSame(2, (int) $reservation->items()->first()?->held_amount);
+        $this->assertSame(0, (int) $product->fresh()->current_amount);
     }
 
     public function test_mixed_submit_keeps_in_stock_items_on_the_order(): void
@@ -245,7 +300,7 @@ class CustomerReservationTest extends TestCase
 
         $reservation = Reservation::query()->first();
         $this->assertNotNull($reservation);
-        $this->assertSame(4, (int) $reservation->items()->first()?->amount);
+        $this->assertSame(3, (int) $reservation->items()->first()?->amount);
     }
 
     public function test_import_to_stock_marks_reservation_ready_and_emails_customer(): void
@@ -277,6 +332,78 @@ class CustomerReservationTest extends TestCase
         Notification::assertSentTo($customer, ReservationReadyNotification::class);
     }
 
+    public function test_customer_reservation_quick_view_shows_every_reserved_item(): void
+    {
+        $customer = $this->customer();
+        $white = Product::factory()->create([
+            'alternative_code' => 'BORGA101WHITE30',
+            'name' => '30',
+            'current_amount' => 0,
+        ]);
+        $safari = Product::factory()->create([
+            'alternative_code' => 'BORGA104SAFARI30',
+            'name' => '30',
+            'current_amount' => 0,
+        ]);
+        $reservation = Reservation::factory()->create([
+            'user_id' => $customer->id,
+            'status' => ReservationStatus::Ready,
+            'ready_at' => now(),
+            'expires_at' => now()->addDay(),
+            'warehouse_comment' => 'Hold both rolls.',
+        ]);
+        $reservation->items()->create([
+            'product_id' => $white->id,
+            'amount' => 1,
+        ]);
+        $reservation->items()->create([
+            'product_id' => $safari->id,
+            'amount' => 1,
+        ]);
+
+        Livewire::actingAs($customer)
+            ->test(ListReservations::class)
+            ->assertSee('Details')
+            ->mountTableAction('quick_view', $reservation)
+            ->assertMountedActionModalSee('BORGA101WHITE30')
+            ->assertMountedActionModalSee('BORGA104SAFARI30')
+            ->assertMountedActionModalSee('Hold both rolls.')
+            ->assertMountedActionModalSee('Reserved till')
+            ->assertMountedActionModalSee('Items')
+            ->assertMountedActionModalSee('Pallets');
+
+        $reservation->load('items');
+        $this->assertSame(2, $reservation->itemCount());
+        $this->assertSame(1, $reservation->palletCount());
+    }
+
+    public function test_customer_reservation_list_shows_reserved_until(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-19 12:00:00', 'Europe/Vilnius'));
+
+        $customer = $this->customer();
+        $reservation = Reservation::factory()->create([
+            'user_id' => $customer->id,
+            'status' => ReservationStatus::Ready,
+            'ready_at' => Carbon::parse('2026-12-18 16:00:00', 'Europe/Vilnius')->utc(),
+            'expires_at' => Carbon::parse('2026-12-22 16:00:00', 'Europe/Vilnius')->utc(),
+        ]);
+
+        $label = $reservation->reservedUntilLabel();
+
+        Livewire::actingAs($customer)
+            ->test(ListReservations::class)
+            ->assertSee('Reserved till')
+            ->assertSee('Items')
+            ->assertSee('Pallets')
+            ->assertSee($label)
+            ->assertDontSee('2026-12-22 16:00');
+
+        $this->assertMatchesRegularExpression('/^\d+ h( \d+ min)?$/', $label);
+
+        Carbon::setTestNow();
+    }
+
     public function test_customer_can_confirm_a_ready_reservation_as_pending_order(): void
     {
         $customer = $this->customer();
@@ -286,6 +413,7 @@ class CustomerReservationTest extends TestCase
             'status' => ReservationStatus::Ready,
             'ready_at' => now(),
             'expires_at' => now()->addDay(),
+            'warehouse_comment' => 'Original reservation comment.',
         ]);
         $reservation->items()->create([
             'product_id' => $product->id,
@@ -294,7 +422,12 @@ class CustomerReservationTest extends TestCase
 
         Livewire::actingAs($customer)
             ->test(ListReservations::class)
-            ->callTableAction('confirm', $reservation);
+            ->mountTableAction('confirm', $reservation)
+            ->assertMountedActionModalSee('Comment')
+            ->setTableActionData([
+                'warehouse_comment' => 'Updated before submit.',
+            ])
+            ->callMountedTableAction();
 
         $reservation->refresh();
         $this->assertSame(ReservationStatus::Converted, $reservation->status);
@@ -304,6 +437,8 @@ class CustomerReservationTest extends TestCase
         $this->assertTrue($order->stock_reserved);
         $this->assertSame($reservation->id, $order->reservation_id);
         $this->assertSame(2, (int) $order->orderItems()->first()?->amount);
+        $this->assertSame('Updated before submit.', $order->warehouse_comment);
+        $this->assertSame('Updated before submit.', $reservation->warehouse_comment);
 
         $order->update(['status' => OrderStatus::Rejected]);
 

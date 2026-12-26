@@ -11,6 +11,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     case Placed = 'placed';
     case Pending = 'pending';
     case Approved = 'approved';
+    case Ordered = 'ordered';
     case Rejected = 'rejected';
     case Shipped = 'shipped';
     case Completed = 'completed';
@@ -22,6 +23,7 @@ enum OrderStatus: string implements HasColor, HasLabel
             self::Placed => 'Placed',
             self::Pending => 'Pending',
             self::Approved => 'Confirmed',
+            self::Ordered => 'Ordered',
             self::Rejected => 'Rejected',
             self::Shipped => 'Shipped',
             self::Completed => 'Completed',
@@ -35,6 +37,7 @@ enum OrderStatus: string implements HasColor, HasLabel
             self::Placed => 'info',
             self::Pending => 'warning',
             self::Approved => 'success',
+            self::Ordered => 'info',
             self::Rejected => 'danger',
             self::Shipped => 'info',
             self::Completed => 'success',
@@ -49,7 +52,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function reservesStock(): bool
     {
         return match ($this) {
-            self::Placed, self::Approved, self::Shipped, self::Completed => true,
+            self::Placed, self::Approved, self::Ordered, self::Shipped, self::Completed => true,
             default => false,
         };
     }

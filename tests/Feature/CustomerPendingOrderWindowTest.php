@@ -64,6 +64,7 @@ class CustomerPendingOrderWindowTest extends TestCase
 
         $this->assertSame(1, $confirmed);
         $this->assertSame(OrderStatus::Approved, $order->fresh()->status);
+        $this->assertNotSame(OrderStatus::Ordered, $order->fresh()->status);
 
         Carbon::setTestNow();
     }

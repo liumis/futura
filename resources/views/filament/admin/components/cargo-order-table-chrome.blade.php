@@ -2,7 +2,7 @@
     <div class="fi-cargo-order-toolbar">
         <div class="fi-cargo-order-toolbar-end">
             <div class="fi-cargo-order-filters" role="group" aria-label="Show items">
-                <button type="button" data-cargo-order-ordered title="Open ordered items">Ordered</button>
+                <button type="button" data-cargo-order-ordered title="Review order">Review order</button>
             </div>
 
             <div class="fi-cargo-order-view-switch" role="group" aria-label="Product layout">

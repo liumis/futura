@@ -49,7 +49,19 @@
         }
 
         input.disabled = max <= 0;
-        input.closest('.fi-cargo-order-row')?.classList.toggle('fi-cargo-order-row--unavailable', max <= 0);
+        const row = input.closest('.fi-cargo-order-row');
+        if (row) {
+            row.classList.toggle('fi-cargo-order-row--unavailable', max <= 0);
+            if (max <= 0) {
+                const est = row.getAttribute('data-order-est') || '';
+                const label = est ? `Out of stock · Est. ${est}` : 'Out of stock';
+                row.setAttribute('data-unavailable-title', label);
+                row.setAttribute('aria-label', label);
+            } else {
+                row.removeAttribute('data-unavailable-title');
+                row.removeAttribute('aria-label');
+            }
+        }
     };
 
     const syncAmountSteppers = (root) => {
@@ -633,10 +645,117 @@
         };
 
         syncAmountSteppers(wrapFor(chrome) || document);
+        (wrapFor(chrome) || document).querySelectorAll('[data-order-amount-input]').forEach((input) => {
+            const { value } = amountValue(input);
+            if (input.value !== String(value)) {
+                input.value = String(value);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+    };
+
+    let unavailableTip = null;
+
+    const unavailableTipEl = () => {
+        if (unavailableTip && document.body.contains(unavailableTip)) {
+            return unavailableTip;
+        }
+
+        unavailableTip = document.createElement('div');
+        unavailableTip.className = 'fi-cargo-order-stock-tip';
+        unavailableTip.hidden = true;
+        document.body.appendChild(unavailableTip);
+
+        return unavailableTip;
+    };
+
+    const hideUnavailableTip = () => {
+        if (unavailableTip) {
+            unavailableTip.hidden = true;
+        }
+    };
+
+    const showUnavailableTip = (row) => {
+        const label = row.getAttribute('data-unavailable-title') || '';
+        if (label === '') {
+            hideUnavailableTip();
+            return;
+        }
+
+        const tip = unavailableTipEl();
+        const rect = row.getBoundingClientRect();
+        tip.textContent = label;
+        tip.hidden = false;
+        tip.style.left = `${Math.round(rect.left + (rect.width / 2))}px`;
+        tip.style.top = `${Math.round(rect.top)}px`;
+    };
+
+    document.addEventListener('pointerover', (event) => {
+        const row = event.target instanceof Element
+            ? event.target.closest('.fi-cargo-order-row--unavailable')
+            : null;
+        if (row) {
+            showUnavailableTip(row);
+        }
+    });
+
+    document.addEventListener('pointerout', (event) => {
+        const row = event.target instanceof Element
+            ? event.target.closest('.fi-cargo-order-row--unavailable')
+            : null;
+        if (! row) {
+            return;
+        }
+
+        const next = event.relatedTarget instanceof Element
+            ? event.relatedTarget.closest('.fi-cargo-order-row--unavailable')
+            : null;
+        if (next !== row) {
+            hideUnavailableTip();
+        }
+    });
+
+    document.addEventListener('scroll', hideUnavailableTip, true);
+
+    const alignOrderToolbarWithHeader = () => {
+        const header = document.querySelector('.fi-page .fi-header');
+        const actions = header?.querySelector('.fi-header-actions-ctn');
+        const toolbar = document.querySelector('.fi-cargo-order-chrome .fi-cargo-order-toolbar');
+
+        if (! header || ! actions || ! toolbar) {
+            return;
+        }
+
+        toolbar.style.marginTop = '';
+        toolbar.style.paddingRight = '';
+        toolbar.style.top = '';
+        toolbar.style.left = '';
+        toolbar.style.width = '';
+
+        const actionsBox = actions.getBoundingClientRect();
+        if (actionsBox.width < 1 || actionsBox.height < 1) {
+            return;
+        }
+
+        const host = header.parentElement;
+        if (! host) {
+            return;
+        }
+
+        const hostBox = host.getBoundingClientRect();
+        const chromeBox = toolbar.parentElement?.getBoundingClientRect() ?? hostBox;
+        toolbar.style.top = `${Math.round(actionsBox.top - hostBox.top)}px`;
+        toolbar.style.left = `${Math.round(chromeBox.left - hostBox.left)}px`;
+        toolbar.style.width = `${Math.round(chromeBox.width)}px`;
+        toolbar.style.paddingRight = `${Math.ceil(actionsBox.width + 8)}px`;
+        toolbar.classList.add('fi-cargo-order-toolbar--header-row');
+        header.classList.add('fi-header-has-order-toolbar');
+        host.classList.add('fi-page-header-main-ctn--order-toolbar');
     };
 
     const boot = () => {
         document.querySelectorAll('.fi-cargo-order-chrome').forEach(bindChrome);
+        alignOrderToolbarWithHeader();
     };
 
     document.addEventListener('keydown', (event) => {
@@ -669,6 +788,7 @@
         boot();
     }
 
+    window.addEventListener('resize', alignOrderToolbarWithHeader);
     document.addEventListener('livewire:navigated', boot);
     document.addEventListener('livewire:init', () => {
         if (! window.Livewire?.hook) {

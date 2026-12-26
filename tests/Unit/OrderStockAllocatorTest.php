@@ -64,6 +64,18 @@ class OrderStockAllocatorTest extends TestCase
         $this->assertTrue($order->fresh()->stock_reserved);
     }
 
+    public function test_ordering_a_confirmed_order_does_not_reduce_stock_again(): void
+    {
+        $product = Product::factory()->create(['current_amount' => 10]);
+        $order = $this->orderWithItem($product, 4, OrderStatus::Draft);
+
+        $order->update(['status' => OrderStatus::Approved]);
+        $order->update(['status' => OrderStatus::Ordered]);
+
+        $this->assertSame(6, (int) $product->fresh()->current_amount);
+        $this->assertTrue($order->fresh()->stock_reserved);
+    }
+
     public function test_pending_does_not_reserve_stock(): void
     {
         $product = Product::factory()->create(['current_amount' => 10]);
@@ -127,10 +139,11 @@ class OrderStockAllocatorTest extends TestCase
     public function test_status_labels_and_order(): void
     {
         $this->assertSame(
-            ['draft', 'placed', 'pending', 'approved', 'rejected', 'shipped', 'completed'],
+            ['draft', 'placed', 'pending', 'approved', 'ordered', 'rejected', 'shipped', 'completed'],
             array_map(fn (OrderStatus $status): string => $status->value, OrderStatus::cases()),
         );
         $this->assertSame('Confirmed', OrderStatus::Approved->getLabel());
+        $this->assertSame('Ordered', OrderStatus::Ordered->getLabel());
         $this->assertSame('Placed', OrderStatus::Placed->getLabel());
         $this->assertSame('Draft', OrderStatus::Draft->getLabel());
     }

@@ -79,8 +79,8 @@ class CreateOrder extends CreateRecord
     public function confirmOrderApprovalAction(): Action
     {
         return Action::make('confirmOrderApproval')
-            ->modalHeading('Confirm order')
-            ->modalDescription('Review the fulfillment email and choose how to confirm the order.')
+            ->modalHeading('Mark as Ordered')
+            ->modalDescription('Review the fulfillment email and choose how to send the order to the warehouse.')
             ->schema([
                 Forms\Components\TextInput::make('email_subject')
                     ->label('Subject')
@@ -124,7 +124,7 @@ class CreateOrder extends CreateRecord
                     $this->saveAsDraft = false;
                     $this->form->validate();
 
-                    if ($this->isApprovedStatus()) {
+                    if ($this->isOrderedStatus()) {
                         $this->replaceMountedAction('confirmOrderApproval');
 
                         return;
@@ -300,11 +300,11 @@ class CreateOrder extends CreateRecord
         return FulfillmentOrderMailer::withCustomerCourierNote($body, $previewOrder);
     }
 
-    protected function isApprovedStatus(): bool
+    protected function isOrderedStatus(): bool
     {
         $status = $this->form->getRawState()['status'] ?? OrderStatus::Placed->value;
 
-        return OrderResource::isApprovedStatus($status);
+        return OrderResource::isOrderedStatus($status);
     }
 
     protected function getCreatedNotificationTitle(): ?string
