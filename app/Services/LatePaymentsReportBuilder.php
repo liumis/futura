@@ -20,6 +20,12 @@ final class LatePaymentsReportBuilder
 
     public const STATUS_LATE = 'late';
 
+    public const STATUS_DUE_SOON = 'due_soon';
+
+    public const STATUS_LATE_OR_DUE_SOON = 'late_or_due_soon';
+
+    public const DUE_SOON_DAYS = 10;
+
     /**
      * @return array{
      *     title: string,
@@ -42,12 +48,19 @@ final class LatePaymentsReportBuilder
      *         company: string,
      *         due_date: ?string,
      *         amount: float,
-     *         late: bool
+     *         late: bool,
+     *         due_soon: bool,
+     *         days: int|null,
+     *         days_label: string,
+     *         payable: bool,
+     *         selection_key: string
      *     }>,
      *     grand_total: float,
      *     late_total: float,
+     *     due_soon_total: float,
      *     count: int,
      *     late_count: int,
+     *     due_soon_count: int,
      *     invoice_count: int,
      *     contract_count: int
      * }
@@ -79,6 +92,13 @@ final class LatePaymentsReportBuilder
 
         if ($status === self::STATUS_LATE) {
             $rows = array_values(array_filter($rows, fn (array $row): bool => $row['late']));
+        } elseif ($status === self::STATUS_DUE_SOON) {
+            $rows = array_values(array_filter($rows, fn (array $row): bool => $row['due_soon']));
+        } elseif ($status === self::STATUS_LATE_OR_DUE_SOON) {
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $row): bool => $row['late'] || $row['due_soon'],
+            ));
         }
 
         usort($rows, function (array $left, array $right): int {
@@ -97,7 +117,9 @@ final class LatePaymentsReportBuilder
 
         $grandTotal = 0.0;
         $lateTotal = 0.0;
+        $dueSoonTotal = 0.0;
         $lateCount = 0;
+        $dueSoonCount = 0;
         $invoiceCount = 0;
         $contractCount = 0;
 
@@ -106,6 +128,10 @@ final class LatePaymentsReportBuilder
             if ($row['late']) {
                 $lateTotal += $row['amount'];
                 $lateCount++;
+            }
+            if ($row['due_soon']) {
+                $dueSoonTotal += $row['amount'];
+                $dueSoonCount++;
             }
             if ($row['source'] === self::SOURCE_INVOICE) {
                 $invoiceCount++;
@@ -127,8 +153,10 @@ final class LatePaymentsReportBuilder
             'rows' => $rows,
             'grand_total' => round($grandTotal, 2),
             'late_total' => round($lateTotal, 2),
+            'due_soon_total' => round($dueSoonTotal, 2),
             'count' => count($rows),
             'late_count' => $lateCount,
+            'due_soon_count' => $dueSoonCount,
             'invoice_count' => $invoiceCount,
             'contract_count' => $contractCount,
         ];
@@ -152,8 +180,10 @@ final class LatePaymentsReportBuilder
     public static function statusOptions(): array
     {
         return [
-            self::STATUS_OUTSTANDING => 'Unpaid',
+            self::STATUS_LATE_OR_DUE_SOON => 'Late and due in 10 days',
             self::STATUS_LATE => 'Late only',
+            self::STATUS_DUE_SOON => 'Due in 10 days',
+            self::STATUS_OUTSTANDING => 'All unpaid',
         ];
     }
 
@@ -257,7 +287,12 @@ final class LatePaymentsReportBuilder
      *     company: string,
      *     due_date: ?string,
      *     amount: float,
-     *     late: bool
+     *     late: bool,
+     *     due_soon: bool,
+     *     days: int|null,
+     *     days_label: string,
+     *     payable: bool,
+     *     selection_key: string
      * }>
      */
     private static function invoiceRows(?Carbon $from, ?Carbon $until, Carbon $asOf): array
@@ -281,18 +316,26 @@ final class LatePaymentsReportBuilder
                 continue;
             }
 
+            $days = self::daysUntil($due, $asOf);
+            $recordId = (int) $invoice->getKey();
+
             $rows[] = [
-                'key' => 'invoice-'.$invoice->getKey(),
+                'key' => 'invoice-'.$recordId,
+                'selection_key' => 'invoice_'.$recordId,
                 'source' => self::SOURCE_INVOICE,
                 'source_label' => 'Invoice',
-                'record_id' => (int) $invoice->getKey(),
+                'record_id' => $recordId,
                 'number' => $invoice->displayNumber(),
                 'date' => $invoice->invoice_date?->toDateString(),
                 'contact_id' => filled($invoice->contact_id) ? (int) $invoice->contact_id : null,
                 'company' => $invoice->contact?->company_name ?: '—',
                 'due_date' => $due?->toDateString(),
                 'amount' => $amount,
-                'late' => $invoice->isOverdue($asOf),
+                'late' => $days !== null && $days < 0,
+                'due_soon' => self::isDueSoon($days),
+                'days' => $days,
+                'days_label' => self::daysLabel($days),
+                'payable' => self::invoiceIsPayable($invoice),
             ];
         }
 
@@ -311,7 +354,12 @@ final class LatePaymentsReportBuilder
      *     company: string,
      *     due_date: ?string,
      *     amount: float,
-     *     late: bool
+     *     late: bool,
+     *     due_soon: bool,
+     *     days: int|null,
+     *     days_label: string,
+     *     payable: bool,
+     *     selection_key: string
      * }>
      */
     private static function contractRows(?Carbon $from, ?Carbon $until, Carbon $asOf): array
@@ -333,20 +381,29 @@ final class LatePaymentsReportBuilder
             }
 
             foreach (self::contractOccurrenceDates($payment, $from, $until, $asOf) as $due) {
+                $recordId = (int) $payment->getKey();
+                $dueDate = $due->toDateString();
+                $days = self::daysUntil($due, $asOf);
+
                 $rows[] = [
-                    'key' => 'payment-'.$payment->getKey().'-'.$due->toDateString(),
+                    'key' => 'payment-'.$recordId.'-'.$dueDate,
+                    'selection_key' => 'contract_'.$recordId.'_'.str_replace('-', '', $dueDate),
                     'source' => self::SOURCE_CONTRACT,
                     'source_label' => 'Contract',
-                    'record_id' => (int) $payment->getKey(),
+                    'record_id' => $recordId,
                     'number' => (string) $payment->name,
                     'date' => $payment->isOneTime()
                         ? $payment->due_date?->toDateString()
                         : $payment->start_date?->toDateString(),
                     'contact_id' => filled($payment->contact_id) ? (int) $payment->contact_id : null,
                     'company' => $payment->contact?->company_name ?: '—',
-                    'due_date' => $due->toDateString(),
+                    'due_date' => $dueDate,
                     'amount' => $amount,
-                    'late' => $due->lt($asOf),
+                    'late' => $days !== null && $days < 0,
+                    'due_soon' => self::isDueSoon($days),
+                    'days' => $days,
+                    'days_label' => self::daysLabel($days),
+                    'payable' => true,
                 ];
             }
         }
@@ -387,6 +444,50 @@ final class LatePaymentsReportBuilder
         }
 
         return $dates;
+    }
+
+    private static function daysUntil(?Carbon $due, Carbon $asOf): ?int
+    {
+        if ($due === null) {
+            return null;
+        }
+
+        return (int) $asOf->copy()->startOfDay()->diffInDays($due->copy()->startOfDay(), false);
+    }
+
+    private static function isDueSoon(?int $days): bool
+    {
+        return $days !== null && $days >= 0 && $days < self::DUE_SOON_DAYS;
+    }
+
+    private static function daysLabel(?int $days): string
+    {
+        if ($days === null) {
+            return '—';
+        }
+
+        if ($days < 0) {
+            return abs($days).' overdue';
+        }
+
+        if ($days === 0) {
+            return 'due today';
+        }
+
+        return $days.' left';
+    }
+
+    private static function invoiceIsPayable(Invoice $invoice): bool
+    {
+        if ($invoice->isDraft() || $invoice->is_own_account || $invoice->looksLikeOwnAccountTransfer()) {
+            return false;
+        }
+
+        if ($invoice->looksLikeSalesInvoice() || $invoice->displayAmountKind() === 'income') {
+            return false;
+        }
+
+        return true;
     }
 
     private static function inRange(?Carbon $date, ?Carbon $from, ?Carbon $until): bool

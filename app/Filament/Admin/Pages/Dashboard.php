@@ -1443,7 +1443,9 @@ class Dashboard extends Page
 
     public function latePaymentsUrl(): string
     {
-        return ReportsLatePayments::getUrl();
+        return OpenInvoices::getUrl([
+            'bucket' => \App\Services\OpenInvoicesReportBuilder::BUCKET_LATE,
+        ]);
     }
 
     /**

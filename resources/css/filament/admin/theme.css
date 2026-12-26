@@ -3651,6 +3651,32 @@ span.ss-cell-edit.ss-cell-edit--armed {
     @apply relative z-10 overflow-visible p-4;
 }
 
+.fi-open-invoices__sides {
+    @apply flex shrink-0 flex-wrap items-center justify-end gap-2;
+}
+
+.fi-open-invoices__side,
+.fi-open-invoices__bucket {
+    @apply inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800;
+}
+
+.fi-open-invoices__side.is-on,
+.fi-open-invoices__bucket.is-on {
+    @apply border-primary-600 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-950/30 dark:text-primary-300;
+}
+
+.fi-open-invoices__buckets {
+    @apply flex flex-wrap gap-2;
+}
+
+.fi-open-invoices__bucket strong {
+    @apply tabular-nums text-gray-950 dark:text-white;
+}
+
+.fi-open-invoices__bucket.is-on strong {
+    @apply text-primary-700 dark:text-primary-300;
+}
+
 .fi-report-stat-summary {
     @apply overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm ring-1 ring-gray-950/5 dark:border-gray-700 dark:bg-gray-900 dark:ring-white/10;
 }

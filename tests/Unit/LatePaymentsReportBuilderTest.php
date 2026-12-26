@@ -214,6 +214,54 @@ class LatePaymentsReportBuilderTest extends TestCase
         $this->assertFalse($report['rows'][2]['late']);
     }
 
+    public function test_due_soon_filter_keeps_rows_with_less_than_ten_days_left(): void
+    {
+        $this->createInvoice(
+            number: 'SOON-6',
+            company: 'Soon Co',
+            invoiceDate: '2026-08-20',
+            paymentTerm: 12,
+            amount: 80,
+        );
+        $this->createInvoice(
+            number: 'LATER-20',
+            company: 'Later Co',
+            invoiceDate: '2026-08-20',
+            paymentTerm: 30,
+            amount: 90,
+        );
+        $this->createInvoice(
+            number: 'LATE-1',
+            company: 'Late Co',
+            invoiceDate: '2026-06-01',
+            paymentTerm: 14,
+            amount: 50,
+        );
+
+        $dueSoon = LatePaymentsReportBuilder::build(
+            '2026-06-01',
+            '2026-09-30',
+            LatePaymentsReportBuilder::SOURCE_INVOICE,
+            LatePaymentsReportBuilder::STATUS_DUE_SOON,
+            '2026-08-26',
+        );
+        $queue = LatePaymentsReportBuilder::build(
+            '2026-06-01',
+            '2026-09-30',
+            LatePaymentsReportBuilder::SOURCE_INVOICE,
+            LatePaymentsReportBuilder::STATUS_LATE_OR_DUE_SOON,
+            '2026-08-26',
+        );
+
+        $this->assertSame(['SOON-6'], array_column($dueSoon['rows'], 'number'));
+        $this->assertTrue($dueSoon['rows'][0]['due_soon']);
+        $this->assertSame('6 left', $dueSoon['rows'][0]['days_label']);
+        $this->assertSame(1, $dueSoon['due_soon_count']);
+        $this->assertEqualsCanonicalizing(['LATE-1', 'SOON-6'], array_column($queue['rows'], 'number'));
+        $this->assertSame(1, $queue['late_count']);
+        $this->assertSame(1, $queue['due_soon_count']);
+    }
+
     public function test_late_only_filter_hides_upcoming_payments(): void
     {
         $this->createInvoice(

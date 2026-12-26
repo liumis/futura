@@ -10,6 +10,7 @@ use App\Filament\Admin\Pages\ContactsBoard;
 use App\Filament\Admin\Pages\CustomizeMenu;
 use App\Filament\Admin\Pages\EditProfile;
 use App\Filament\Admin\Pages\Kanban;
+use App\Filament\Admin\Pages\OpenInvoices;
 use App\Filament\Admin\Pages\OrderCharts;
 use App\Filament\Admin\Pages\ProjectsBoard;
 use App\Filament\Admin\Pages\ReportsBankPayments;
@@ -252,7 +253,7 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SCRIPTS_AFTER,
                 fn (): string => '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>'
                     .'<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.1.0/dist/chartjs-plugin-annotation.min.js"></script>',
-                scopes: [Charts::class, OrderCharts::class, ReportsStockChart::class, ReportsOrdersChart::class, ReportsBankPayments::class, ReportsInvoicesChart::class, ReportsForecast::class],
+                scopes: [Charts::class, OrderCharts::class, ReportsStockChart::class, ReportsOrdersChart::class, ReportsBankPayments::class, ReportsInvoicesChart::class, OpenInvoices::class, ReportsForecast::class],
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
