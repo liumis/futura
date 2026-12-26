@@ -112,16 +112,41 @@
                                 />
                             </th>
                         @endif
-                        <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Company</th>
-                        <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">{{ $this->side === \App\Services\OpenInvoicesReportBuilder::SIDE_CONTRACT ? 'Contract' : 'Invoice' }}</th>
-                        <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Due</th>
-                        @if ($this->side !== \App\Services\OpenInvoicesReportBuilder::SIDE_CONTRACT)
-                            <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Term</th>
-                        @endif
-                        <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Days</th>
-                        <th class="px-4 py-3 text-right font-medium text-gray-700 dark:text-gray-200">Total</th>
-                        <th class="px-4 py-3 text-right font-medium text-gray-700 dark:text-gray-200">Paid</th>
-                        <th class="px-4 py-3 text-right font-medium text-gray-700 dark:text-gray-200">Still open</th>
+                        @php
+                            $listHeaders = [
+                                'company' => ['label' => 'Company', 'align' => 'left'],
+                                'number' => ['label' => $this->side === \App\Services\OpenInvoicesReportBuilder::SIDE_CONTRACT ? 'Contract' : 'Invoice', 'align' => 'left'],
+                                'due_date' => ['label' => 'Due', 'align' => 'left'],
+                            ];
+                            if ($this->side !== \App\Services\OpenInvoicesReportBuilder::SIDE_CONTRACT) {
+                                $listHeaders['term_days'] = ['label' => 'Term', 'align' => 'left'];
+                            }
+                            $listHeaders['days'] = ['label' => 'Days', 'align' => 'left'];
+                            $listHeaders['total'] = ['label' => 'Total', 'align' => 'right'];
+                            $listHeaders['paid'] = ['label' => 'Paid', 'align' => 'right'];
+                            $listHeaders['outstanding'] = ['label' => 'Still open', 'align' => 'right'];
+                        @endphp
+                        @foreach ($listHeaders as $column => $meta)
+                            <th class="px-4 py-3 text-{{ $meta['align'] }} font-medium text-gray-700 dark:text-gray-200">
+                                <button
+                                    type="button"
+                                    wire:click="sortListBy('{{ $column }}')"
+                                    class="inline-flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400 {{ $meta['align'] === 'right' ? 'w-full justify-end' : '' }}"
+                                    title="Sort by {{ $meta['label'] }}"
+                                >
+                                    <span>{{ $meta['label'] }}</span>
+                                    @if ($this->isListSortedBy($column))
+                                        @if ($this->listSortDirectionFor($column) === 'asc')
+                                            <x-heroicon-m-chevron-up class="h-3.5 w-3.5" />
+                                        @else
+                                            <x-heroicon-m-chevron-down class="h-3.5 w-3.5" />
+                                        @endif
+                                    @else
+                                        <x-heroicon-m-chevron-up-down class="h-3.5 w-3.5 text-gray-400" />
+                                    @endif
+                                </button>
+                            </th>
+                        @endforeach
                         @if ($canPay)
                             <th class="px-4 py-3 text-right font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap">Pay now</th>
                         @endif
@@ -175,13 +200,14 @@
                                     {{ $row['term_days'] }}d
                                 </td>
                             @endif
-                            <td @class([
-                                'px-4 py-3 whitespace-nowrap font-medium',
-                                'text-danger-600 dark:text-danger-400' => $row['days_tone'] === 'late',
-                                'text-amber-600 dark:text-amber-400' => $row['days_tone'] === 'soon',
-                                'text-gray-500 dark:text-gray-400' => in_array($row['days_tone'], ['ok', 'muted'], true),
-                            ])>
-                                {{ $row['days_label'] }}
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                @if (($row['days_tone'] ?? '') === 'late')
+                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-red-600 text-white">{{ $row['days_label'] }}</span>
+                                @elseif (($row['days_tone'] ?? '') === 'soon')
+                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-warning-600 text-white">{{ $row['days_label'] }}</span>
+                                @else
+                                    <span class="text-gray-400">{{ $row['days_label'] }}</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3 text-right tabular-nums text-gray-700 dark:text-gray-200">
                                 {{ \App\Services\OpenInvoicesReportBuilder::money($row['total']) }}

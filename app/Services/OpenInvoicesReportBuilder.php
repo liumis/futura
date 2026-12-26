@@ -488,7 +488,7 @@ final class OpenInvoicesReportBuilder
         }
 
         if ($days < 0) {
-            return abs($days).' overdue';
+            return abs($days).' late';
         }
 
         if ($days === 0) {
@@ -508,11 +508,7 @@ final class OpenInvoicesReportBuilder
             return 'late';
         }
 
-        if (self::isDueSoon($days)) {
-            return 'soon';
-        }
-
-        return 'ok';
+        return 'soon';
     }
 
     private static function asOf(mixed $asOf): Carbon

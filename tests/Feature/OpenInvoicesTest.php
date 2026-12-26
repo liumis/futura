@@ -115,7 +115,7 @@ class OpenInvoicesTest extends TestCase
             ->assertOk()
             ->assertSee('REMVESTA')
             ->assertSee('FTE-200')
-            ->assertSee('56 overdue')
+            ->assertSee('56 late')
             ->assertSee('€200.00')
             ->assertDontSee('SUP-200')
             ->call('setBucket', OpenInvoicesReportBuilder::BUCKET_CURRENT)
@@ -128,6 +128,67 @@ class OpenInvoicesTest extends TestCase
             ->assertSee('Still to pay')
             ->assertSee('Generate SEPA')
             ->assertDontSee('FTE-200');
+    }
+
+    public function test_open_invoices_list_sorts_columns(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $alpha = Contact::query()->create([
+            'company_name' => 'Alpha Buyer',
+            'company_id' => '901',
+            'company_address' => 'Vilnius',
+        ]);
+        $zeta = Contact::query()->create([
+            'company_name' => 'Zeta Buyer',
+            'company_id' => '902',
+            'company_address' => 'Kaunas',
+        ]);
+
+        Invoice::query()->create([
+            'contact_id' => $zeta->getKey(),
+            'invoice_number' => 'FTE-ZETA',
+            'invoice_date' => '2026-11-01',
+            'upload_date' => '2026-11-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 80,
+            'vat' => 0,
+            'sum_inc_vat' => 80,
+            'payment_term' => 10,
+            'paid_amount' => 0,
+            'paid' => false,
+        ]);
+        Invoice::query()->create([
+            'contact_id' => $alpha->getKey(),
+            'invoice_number' => 'FTE-ALPHA',
+            'invoice_date' => '2026-12-01',
+            'upload_date' => '2026-12-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 40,
+            'vat' => 0,
+            'sum_inc_vat' => 40,
+            'payment_term' => 30,
+            'paid_amount' => 0,
+            'paid' => false,
+        ]);
+
+        Livewire::test(OpenInvoices::class)
+            ->assertSee('FTE-ZETA')
+            ->assertSee('FTE-ALPHA')
+            ->assertSee('late')
+            ->assertSee('left')
+            ->call('sortListBy', 'company')
+            ->assertSet('listSort', 'company')
+            ->assertSet('listSortDirection', 'asc')
+            ->assertSeeInOrder(['FTE-ALPHA', 'FTE-ZETA'])
+            ->call('sortListBy', 'company')
+            ->assertSet('listSortDirection', 'desc')
+            ->assertSeeInOrder(['FTE-ZETA', 'FTE-ALPHA'])
+            ->call('sortListBy', 'outstanding')
+            ->assertSet('listSort', 'outstanding')
+            ->assertSet('listSortDirection', 'desc')
+            ->assertSeeInOrder(['FTE-ZETA', 'FTE-ALPHA']);
     }
 
     public function test_due_soon_and_late_buckets_and_contracts_tab(): void

@@ -66,6 +66,12 @@ class OpenInvoices extends Page implements HasActions, HasForms
     #[Url(as: 'chart_dir')]
     public string $chartSortDirection = 'asc';
 
+    #[Url(as: 'sort')]
+    public string $listSort = '';
+
+    #[Url(as: 'dir')]
+    public string $listSortDirection = 'asc';
+
     /**
      * @var array<string, mixed>|null
      */
@@ -134,6 +140,34 @@ class OpenInvoices extends Page implements HasActions, HasForms
     public function chartSortDirectionFor(string $column): ?string
     {
         return $this->isChartSortedBy($column) ? $this->chartSortDirection : null;
+    }
+
+    public function sortListBy(string $column): void
+    {
+        if (! in_array($column, $this->sortableListColumns(), true)) {
+            return;
+        }
+
+        if ($this->listSort === $column) {
+            $this->listSortDirection = $this->listSortDirection === 'asc' ? 'desc' : 'asc';
+
+            return;
+        }
+
+        $this->listSort = $column;
+        $this->listSortDirection = in_array($column, ['term_days', 'total', 'paid', 'outstanding'], true)
+            ? 'desc'
+            : 'asc';
+    }
+
+    public function isListSortedBy(string $column): bool
+    {
+        return $this->listSort === $column;
+    }
+
+    public function listSortDirectionFor(string $column): ?string
+    {
+        return $this->isListSortedBy($column) ? $this->listSortDirection : null;
     }
 
     public function updatedData(): void
@@ -216,7 +250,10 @@ class OpenInvoices extends Page implements HasActions, HasForms
             return $this->chartReport();
         }
 
-        return OpenInvoicesReportBuilder::build($this->side, $this->bucket);
+        $report = OpenInvoicesReportBuilder::build($this->side, $this->bucket);
+        $report['rows'] = $this->sortListRows($report['rows'] ?? []);
+
+        return $report;
     }
 
     /**
@@ -757,6 +794,67 @@ class OpenInvoices extends Page implements HasActions, HasForms
             'late' => (int) ($row['days_until_due'] ?? 9999),
             'status' => mb_strtolower(trim((string) ($row['status_label'] ?? $row['status'] ?? ''))),
             'invoice_date', 'due_date' => (string) ($row[$column] ?? ''),
+            default => mb_strtolower(trim((string) ($row[$column] ?? ''))),
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sortableListColumns(): array
+    {
+        return [
+            'company',
+            'number',
+            'due_date',
+            'term_days',
+            'days',
+            'total',
+            'paid',
+            'outstanding',
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function sortListRows(array $rows): array
+    {
+        $column = in_array($this->listSort, $this->sortableListColumns(), true)
+            ? $this->listSort
+            : '';
+
+        if ($column === '') {
+            return $rows;
+        }
+
+        $direction = $this->listSortDirection === 'desc' ? 'desc' : 'asc';
+
+        usort($rows, function (array $left, array $right) use ($column, $direction): int {
+            $comparison = $this->listSortValue($left, $column) <=> $this->listSortValue($right, $column);
+
+            if ($comparison === 0) {
+                $comparison = [(string) ($left['company'] ?? ''), (string) ($left['number'] ?? '')]
+                    <=> [(string) ($right['company'] ?? ''), (string) ($right['number'] ?? '')];
+            }
+
+            return $direction === 'desc' ? -$comparison : $comparison;
+        });
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function listSortValue(array $row, string $column): float|int|string
+    {
+        return match ($column) {
+            'total', 'paid', 'outstanding' => round((float) ($row[$column] ?? 0), 2),
+            'term_days' => (int) ($row['term_days'] ?? 0),
+            'days' => $row['days'] === null ? 9999 : (int) $row['days'],
+            'due_date' => (string) ($row['due_date'] ?? ''),
             default => mb_strtolower(trim((string) ($row[$column] ?? ''))),
         };
     }

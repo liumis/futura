@@ -86,7 +86,7 @@ class OpenInvoicesReportBuilderTest extends TestCase
         $this->assertSame(60.0, $report['due_soon_total']);
         $this->assertSame('Still to collect', $report['still_label']);
         $this->assertSame(['FTE-100', 'FTE-101'], array_column($report['rows'], 'number'));
-        $this->assertSame('56 overdue', $report['rows'][0]['days_label']);
+        $this->assertSame('56 late', $report['rows'][0]['days_label']);
         $this->assertSame('5 left', $report['rows'][1]['days_label']);
         $this->assertSame(20.0, $report['rows'][1]['paid']);
         $this->assertSame(60.0, $report['rows'][1]['outstanding']);
