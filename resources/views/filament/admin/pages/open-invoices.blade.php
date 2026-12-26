@@ -31,6 +31,19 @@
             <div class="fi-report-filters__body">
                 {{ $this->form }}
             </div>
+            <div class="fi-open-invoices__buckets px-4 pb-4" role="tablist" aria-label="Payment status">
+                @foreach (\App\Services\InvoicesChartReportBuilder::tableStatusOptions() as $status => $label)
+                    <button
+                        type="button"
+                        class="fi-open-invoices__bucket {{ ($this->data['status'] ?? \App\Services\InvoicesChartReportBuilder::STATUS_ALL) === $status ? 'is-on' : '' }}"
+                        wire:click="setChartStatus('{{ $status }}')"
+                        role="tab"
+                        aria-selected="{{ ($this->data['status'] ?? \App\Services\InvoicesChartReportBuilder::STATUS_ALL) === $status ? 'true' : 'false' }}"
+                    >
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
         @endif
     </section>
 

@@ -1,6 +1,6 @@
 @include('filament.admin.components.report-stat-summary', [
     'title' => $report['title'],
-    'description' => $report['period_label'].' · '.$report['date_basis_label'].' · '.$report['status_label'].' · '.$report['late_days_label'].' · '.$report['contact_label'].' · '.$report['country_label'],
+    'description' => $report['period_label'].' · '.$report['date_basis_label'].' · '.($report['direction_label'] ?? 'All').' · '.$report['status_label'].' · '.$report['late_days_label'].' · '.$report['contact_label'].' · '.$report['country_label'],
     'footer' => $report['invoice_count'].' invoice(s) across '.count($report['days']).' day(s). Outstanding still due: '.\App\Services\InvoicesChartReportBuilder::formatEuro($report['outstanding_total']).(($report['date_basis'] ?? '') === \App\Services\InvoicesChartReportBuilder::DATE_BASIS_DUE ? ' · To pay in period: '.\App\Services\InvoicesChartReportBuilder::formatEuro($report['due_to_pay_total'] ?? 0) : '').'.',
     'stats' => $report['invoice_count'] === 0 ? [] : array_values(array_filter([
         ['label' => 'Paid', 'value' => \App\Services\InvoicesChartReportBuilder::formatEuro($report['paid_total']).' ('.$report['paid_count'].')'],
@@ -65,14 +65,39 @@
     <table class="invoice-table invoices-chart-table min-w-full table-auto text-sm">
         <thead class="bg-gray-50 dark:bg-gray-800">
             <tr>
-                <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Number</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Invoice date</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Company</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Due date</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200">Status</th>
-                <th class="px-4 py-3 text-right font-medium text-gray-700 dark:text-gray-200">Sum</th>
-                <th class="px-4 py-3 text-right font-medium text-gray-700 dark:text-gray-200">Still to pay</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-700 dark:text-gray-200"></th>
+                @php
+                    $chartHeaders = [
+                        'number' => ['label' => 'Number', 'align' => 'left'],
+                        'invoice_date' => ['label' => 'Invoice date', 'align' => 'left'],
+                        'company' => ['label' => 'Company', 'align' => 'left'],
+                        'due_date' => ['label' => 'Due date', 'align' => 'left'],
+                        'status' => ['label' => 'Status', 'align' => 'left'],
+                        'amount' => ['label' => 'Sum', 'align' => 'right'],
+                        'outstanding' => ['label' => 'Still to pay', 'align' => 'right'],
+                        'late' => ['label' => 'Due', 'align' => 'left'],
+                    ];
+                @endphp
+                @foreach ($chartHeaders as $column => $meta)
+                    <th class="px-4 py-3 text-{{ $meta['align'] }} font-medium text-gray-700 dark:text-gray-200">
+                        <button
+                            type="button"
+                            wire:click="sortChartBy('{{ $column }}')"
+                            class="inline-flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400 {{ $meta['align'] === 'right' ? 'w-full justify-end' : '' }}"
+                            title="Sort by {{ $meta['label'] }}"
+                        >
+                            <span>{{ $meta['label'] }}</span>
+                            @if ($this->isChartSortedBy($column))
+                                @if ($this->chartSortDirectionFor($column) === 'asc')
+                                    <x-heroicon-m-chevron-up class="h-3.5 w-3.5" />
+                                @else
+                                    <x-heroicon-m-chevron-down class="h-3.5 w-3.5" />
+                                @endif
+                            @else
+                                <x-heroicon-m-chevron-up-down class="h-3.5 w-3.5 text-gray-400" />
+                            @endif
+                        </button>
+                    </th>
+                @endforeach
             </tr>
         </thead>
         <tbody class="bg-white dark:bg-gray-900">
@@ -80,6 +105,8 @@
                 @php
                     $outstanding = round((float) ($row['outstanding'] ?? 0), 2);
                     $url = $this->chartRowUrl($row);
+                    $dueTone = (string) ($row['due_tone'] ?? 'muted');
+                    $dueLabel = (string) ($row['due_label'] ?? '');
                 @endphp
                 <tr class="even:bg-gray-50 dark:even:bg-gray-800/40">
                     <td class="px-4 py-3 text-gray-700 dark:text-gray-200">
@@ -116,9 +143,11 @@
                     <td class="px-4 py-3 text-right tabular-nums font-medium text-gray-900 dark:text-gray-100">
                         {{ \App\Services\InvoicesChartReportBuilder::formatEuro($outstanding) }}
                     </td>
-                    <td class="px-4 py-3">
-                        @if (! empty($row['late']))
-                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-red-600 text-white">Late</span>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        @if ($dueLabel !== '' && $dueTone === 'late')
+                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-red-600 text-white">{{ $dueLabel }}</span>
+                        @elseif ($dueLabel !== '' && $dueTone === 'soon')
+                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-warning-600 text-white">{{ $dueLabel }}</span>
                         @endif
                     </td>
                 </tr>

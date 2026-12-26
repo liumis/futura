@@ -1329,9 +1329,10 @@
                         <td class="inv-td inv-td--pay">
                             @php
                                 $outstandingPay = $invoice->outstandingAmount();
+                                $canPay = \App\Services\OpenInvoicesReportBuilder::isPayableInvoice($invoice);
                                 $rowSelected = in_array((string) $invoice->getKey(), array_map('strval', $this->selectedInvoiceIds), true);
                             @endphp
-                            @if ($outstandingPay >= 0.01)
+                            @if ($canPay && $outstandingPay >= 0.01)
                                 <input
                                     type="number"
                                     min="0.01"

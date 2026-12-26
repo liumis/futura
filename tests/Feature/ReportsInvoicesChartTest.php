@@ -210,6 +210,83 @@ class ReportsInvoicesChartTest extends TestCase
         );
         $this->assertSame(1, $late['invoice_count']);
         $this->assertSame(80.0, $late['unpaid_total']);
+
+        $lateStatus = InvoicesChartReportBuilder::build(
+            '2026-08-01',
+            '2026-09-30',
+            InvoicesChartReportBuilder::STATUS_LATE,
+            InvoicesChartReportBuilder::LATE_ANY,
+            null,
+            null,
+            '2026-10-01',
+        );
+        $this->assertSame(2, $lateStatus['invoice_count']);
+        $this->assertEqualsCanonicalizing(['INV-UNPAID', 'INV-PART'], collect($lateStatus['rows'])->pluck('number')->all());
+        $this->assertTrue(collect($lateStatus['rows'])->every(fn (array $row): bool => $row['late'] === true));
+        $unpaidLate = collect($lateStatus['rows'])->firstWhere('number', 'INV-UNPAID');
+        $this->assertSame(54, $unpaidLate['days_late']);
+        $this->assertSame('54 late', $unpaidLate['due_label']);
+        $this->assertSame('late', $unpaidLate['due_tone']);
+
+        $this->makeInvoice($admin, $lithuania, [
+            'invoice_number' => 'INV-SOON',
+            'invoice_date' => '2026-09-20',
+            'sum_inc_vat' => 30,
+            'paid_amount' => 0,
+            'paid' => false,
+            'payment_term' => 14,
+        ]);
+        $soon = InvoicesChartReportBuilder::build(
+            '2026-08-01',
+            '2026-09-30',
+            InvoicesChartReportBuilder::STATUS_ALL,
+            InvoicesChartReportBuilder::LATE_ANY,
+            null,
+            null,
+            '2026-09-28',
+        );
+        $soonRow = collect($soon['rows'])->firstWhere('number', 'INV-SOON');
+        $this->assertSame(6, $soonRow['days_until_due']);
+        $this->assertSame('6 left', $soonRow['due_label']);
+        $this->assertSame('soon', $soonRow['due_tone']);
+
+        $this->makeInvoice($admin, $lithuania, [
+            'invoice_number' => 'FTE-INCOME',
+            'invoice_date' => '2026-09-12',
+            'sum_inc_vat' => 60,
+            'paid_amount' => 0,
+            'paid' => false,
+            'payment_term' => 14,
+        ]);
+
+        $income = InvoicesChartReportBuilder::build(
+            '2026-08-01',
+            '2026-09-30',
+            InvoicesChartReportBuilder::STATUS_ALL,
+            InvoicesChartReportBuilder::LATE_ANY,
+            null,
+            null,
+            null,
+            InvoicesChartReportBuilder::DATE_BASIS_INVOICE,
+            InvoicesChartReportBuilder::DIRECTION_INCOME,
+        );
+        $this->assertSame(1, $income['invoice_count']);
+        $this->assertSame('FTE-INCOME', $income['rows'][0]['number']);
+        $this->assertSame('Income', $income['direction_label']);
+
+        $expense = InvoicesChartReportBuilder::build(
+            '2026-08-01',
+            '2026-09-30',
+            InvoicesChartReportBuilder::STATUS_ALL,
+            InvoicesChartReportBuilder::LATE_ANY,
+            null,
+            null,
+            null,
+            InvoicesChartReportBuilder::DATE_BASIS_INVOICE,
+            InvoicesChartReportBuilder::DIRECTION_EXPENSE,
+        );
+        $this->assertSame(4, $expense['invoice_count']);
+        $this->assertNotContains('FTE-INCOME', collect($expense['rows'])->pluck('number')->all());
     }
 
     public function test_livewire_applies_status_filter(): void

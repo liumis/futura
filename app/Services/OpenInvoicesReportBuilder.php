@@ -95,6 +95,16 @@ final class OpenInvoicesReportBuilder
         return $side === self::SIDE_PAYABLE || $side === self::SIDE_CONTRACT;
     }
 
+    public static function isPayableInvoice(Invoice $invoice): bool
+    {
+        return self::sideFor($invoice) === self::SIDE_PAYABLE;
+    }
+
+    public static function isReceivableInvoice(Invoice $invoice): bool
+    {
+        return self::sideFor($invoice) === self::SIDE_RECEIVABLE;
+    }
+
     /**
      * @return array{
      *     side: string,

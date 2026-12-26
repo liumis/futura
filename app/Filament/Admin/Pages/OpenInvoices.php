@@ -60,6 +60,12 @@ class OpenInvoices extends Page implements HasActions, HasForms
     #[Url]
     public string $bucket = OpenInvoicesReportBuilder::BUCKET_ALL;
 
+    #[Url(as: 'chart_sort')]
+    public string $chartSort = '';
+
+    #[Url(as: 'chart_dir')]
+    public string $chartSortDirection = 'asc';
+
     /**
      * @var array<string, mixed>|null
      */
@@ -97,6 +103,39 @@ class OpenInvoices extends Page implements HasActions, HasForms
         $this->pruneSelectionToReport();
     }
 
+    public function setChartStatus(string $status): void
+    {
+        $this->data['status'] = InvoicesChartReportBuilder::normalizeStatus($status);
+    }
+
+    public function sortChartBy(string $column): void
+    {
+        if (! in_array($column, $this->sortableChartColumns(), true)) {
+            return;
+        }
+
+        if ($this->chartSort === $column) {
+            $this->chartSortDirection = $this->chartSortDirection === 'asc' ? 'desc' : 'asc';
+
+            return;
+        }
+
+        $this->chartSort = $column;
+        $this->chartSortDirection = in_array($column, ['invoice_date', 'due_date', 'amount', 'outstanding', 'late'], true)
+            ? 'desc'
+            : 'asc';
+    }
+
+    public function isChartSortedBy(string $column): bool
+    {
+        return $this->chartSort === $column;
+    }
+
+    public function chartSortDirectionFor(string $column): ?string
+    {
+        return $this->isChartSortedBy($column) ? $this->chartSortDirection : null;
+    }
+
     public function updatedData(): void
     {
         $this->pruneSelectionToReport();
@@ -120,6 +159,13 @@ class OpenInvoices extends Page implements HasActions, HasForms
                     ->options(InvoicesChartReportBuilder::dateBasisOptions())
                     ->default(InvoicesChartReportBuilder::DATE_BASIS_DUE)
                     ->helperText('Payment due date = invoice date + payment term (cashflow).')
+                    ->native(false)
+                    ->live(),
+
+                Select::make('direction')
+                    ->label('Direction')
+                    ->options(InvoicesChartReportBuilder::directionOptions())
+                    ->default(InvoicesChartReportBuilder::DIRECTION_ALL)
                     ->native(false)
                     ->live(),
 
@@ -178,7 +224,7 @@ class OpenInvoices extends Page implements HasActions, HasForms
      */
     public function chartReport(): array
     {
-        return InvoicesChartReportBuilder::build(
+        $report = InvoicesChartReportBuilder::build(
             $this->data['from'] ?? null,
             $this->data['until'] ?? null,
             $this->data['status'] ?? InvoicesChartReportBuilder::STATUS_ALL,
@@ -187,7 +233,12 @@ class OpenInvoices extends Page implements HasActions, HasForms
             $this->data['country'] ?? null,
             null,
             $this->data['date_basis'] ?? InvoicesChartReportBuilder::DATE_BASIS_DUE,
+            $this->data['direction'] ?? InvoicesChartReportBuilder::DIRECTION_ALL,
         );
+
+        $report['rows'] = $this->sortChartRows($report['rows'] ?? []);
+
+        return $report;
     }
 
     public function invoiceUrl(int $invoiceId): string
@@ -641,11 +692,73 @@ class OpenInvoices extends Page implements HasActions, HasForms
         return [
             ...ReportDateRange::lastMonthFill(),
             'date_basis' => InvoicesChartReportBuilder::DATE_BASIS_DUE,
+            'direction' => InvoicesChartReportBuilder::DIRECTION_ALL,
             'status' => InvoicesChartReportBuilder::STATUS_ALL,
             'late_days' => InvoicesChartReportBuilder::LATE_ANY,
             'contact_id' => null,
             'country' => null,
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sortableChartColumns(): array
+    {
+        return [
+            'number',
+            'invoice_date',
+            'company',
+            'due_date',
+            'status',
+            'amount',
+            'outstanding',
+            'late',
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function sortChartRows(array $rows): array
+    {
+        $column = in_array($this->chartSort, $this->sortableChartColumns(), true)
+            ? $this->chartSort
+            : '';
+
+        if ($column === '') {
+            return $rows;
+        }
+
+        $direction = $this->chartSortDirection === 'desc' ? 'desc' : 'asc';
+
+        usort($rows, function (array $left, array $right) use ($column, $direction): int {
+            $comparison = $this->chartSortValue($left, $column) <=> $this->chartSortValue($right, $column);
+
+            if ($comparison === 0) {
+                $comparison = [(string) ($left['company'] ?? ''), (string) ($left['number'] ?? '')]
+                    <=> [(string) ($right['company'] ?? ''), (string) ($right['number'] ?? '')];
+            }
+
+            return $direction === 'desc' ? -$comparison : $comparison;
+        });
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function chartSortValue(array $row, string $column): float|int|string
+    {
+        return match ($column) {
+            'amount', 'outstanding' => round((float) ($row[$column] ?? 0), 2),
+            'late' => (int) ($row['days_until_due'] ?? 9999),
+            'status' => mb_strtolower(trim((string) ($row['status_label'] ?? $row['status'] ?? ''))),
+            'invoice_date', 'due_date' => (string) ($row[$column] ?? ''),
+            default => mb_strtolower(trim((string) ($row[$column] ?? ''))),
+        };
     }
 
     public static function canAccess(): bool

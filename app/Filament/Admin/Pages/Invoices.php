@@ -25,6 +25,7 @@ use App\Services\InvoiceDefaultFinanceLines;
 use App\Services\InvoiceMailer;
 use App\Services\InvoicePdfGenerator;
 use App\Services\InvoiceSepaExporter;
+use App\Services\OpenInvoicesReportBuilder;
 use App\Services\OrderInvoiceCreator;
 use App\Services\VatRateResolver;
 use App\Support\Money;
@@ -817,7 +818,8 @@ class Invoices extends Page implements HasForms
     public function sepaPaymentFormRows(): array
     {
         return $this->selectedInvoices(['contact'])
-            ->filter(fn (Invoice $invoice): bool => $invoice->outstandingAmount() > 0)
+            ->filter(fn (Invoice $invoice): bool => OpenInvoicesReportBuilder::isPayableInvoice($invoice)
+                && $invoice->outstandingAmount() > 0)
             ->sortBy('id')
             ->values()
             ->map(function (Invoice $invoice): array {
@@ -877,7 +879,7 @@ class Invoices extends Page implements HasForms
         if ($rows->isEmpty()) {
             Notification::make()
                 ->title('Nothing to pay')
-                ->body('Select unpaid invoices and set an amount greater than zero.')
+                ->body('Select unpaid supplier invoices and set an amount greater than zero.')
                 ->warning()
                 ->send();
 
@@ -893,11 +895,14 @@ class Invoices extends Page implements HasForms
             ->with('contact')
             ->whereIn('id', $ids)
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->filter(fn (Invoice $invoice): bool => OpenInvoicesReportBuilder::isPayableInvoice($invoice))
+            ->values();
 
         if ($invoices->isEmpty()) {
             Notification::make()
-                ->title('No invoice selected')
+                ->title('Nothing to pay')
+                ->body('Select unpaid supplier invoices and set an amount greater than zero.')
                 ->warning()
                 ->send();
 
@@ -4236,7 +4241,8 @@ class Invoices extends Page implements HasForms
 
         $outstandingById = Invoice::query()
             ->whereIn('id', $selectedIds)
-            ->get(['id', 'sum_inc_vat', 'paid_amount', 'paid'])
+            ->get()
+            ->filter(fn (Invoice $invoice): bool => OpenInvoicesReportBuilder::isPayableInvoice($invoice))
             ->mapWithKeys(fn (Invoice $invoice): array => [
                 (string) $invoice->getKey() => $invoice->outstandingAmount(),
             ]);

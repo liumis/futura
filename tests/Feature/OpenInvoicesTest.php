@@ -268,12 +268,96 @@ class OpenInvoicesTest extends TestCase
             ->set('data.from', null)
             ->set('data.until', null)
             ->assertSee('Group by')
+            ->assertSee('Direction')
             ->assertSee('Payment due date')
             ->assertSee('Invoices by payment due date')
             ->assertSee('INV-LIVE')
             ->assertDontSee('Generate SEPA')
             ->set('data.date_basis', InvoicesChartReportBuilder::DATE_BASIS_INVOICE)
-            ->assertSee('Invoices by payment status');
+            ->assertSee('Invoices by payment status')
+            ->assertSee('Paid')
+            ->assertSee('Unpaid')
+            ->assertSee('Late')
+            ->call('setChartStatus', InvoicesChartReportBuilder::STATUS_UNPAID)
+            ->assertSee('INV-LIVE')
+            ->call('sortChartBy', 'company')
+            ->assertSet('chartSort', 'company')
+            ->assertSet('chartSortDirection', 'asc')
+            ->set('data.direction', InvoicesChartReportBuilder::DIRECTION_EXPENSE)
+            ->assertSee('INV-LIVE')
+            ->set('data.direction', InvoicesChartReportBuilder::DIRECTION_INCOME)
+            ->assertDontSee('INV-LIVE');
+    }
+
+    public function test_chart_tab_filters_late_and_sorts_columns(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $alpha = Contact::query()->create([
+            'company_name' => 'Alpha Co',
+            'company_id' => '801',
+            'company_address' => 'Vilnius',
+        ]);
+        $zeta = Contact::query()->create([
+            'company_name' => 'Zeta Co',
+            'company_id' => '802',
+            'company_address' => 'Kaunas',
+        ]);
+
+        Invoice::query()->create([
+            'contact_id' => $zeta->getKey(),
+            'invoice_number' => 'INV-ZETA',
+            'invoice_date' => '2026-11-01',
+            'upload_date' => '2026-11-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 80,
+            'vat' => 0,
+            'sum_inc_vat' => 80,
+            'payment_term' => 10,
+            'paid_amount' => 0,
+            'paid' => false,
+        ]);
+        Invoice::query()->create([
+            'contact_id' => $alpha->getKey(),
+            'invoice_number' => 'INV-ALPHA',
+            'invoice_date' => '2026-11-20',
+            'upload_date' => '2026-11-20',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 40,
+            'vat' => 0,
+            'sum_inc_vat' => 40,
+            'payment_term' => 30,
+            'paid_amount' => 40,
+            'paid' => true,
+        ]);
+
+        $component = Livewire::test(OpenInvoices::class)
+            ->call('setSide', OpenInvoicesReportBuilder::SIDE_CHART)
+            ->set('data.month', 'any')
+            ->set('data.from', null)
+            ->set('data.until', null)
+            ->set('data.date_basis', InvoicesChartReportBuilder::DATE_BASIS_INVOICE)
+            ->assertSee('INV-ZETA')
+            ->assertSee('INV-ALPHA')
+            ->call('setChartStatus', InvoicesChartReportBuilder::STATUS_PAID)
+            ->assertSee('INV-ALPHA')
+            ->assertDontSee('INV-ZETA')
+            ->call('setChartStatus', InvoicesChartReportBuilder::STATUS_LATE)
+            ->assertSee('INV-ZETA')
+            ->assertSee('late')
+            ->assertDontSee('INV-ALPHA')
+            ->call('setChartStatus', InvoicesChartReportBuilder::STATUS_ALL)
+            ->call('sortChartBy', 'company')
+            ->assertSeeInOrder(['INV-ALPHA', 'INV-ZETA'])
+            ->call('sortChartBy', 'company')
+            ->assertSeeInOrder(['INV-ZETA', 'INV-ALPHA'])
+            ->call('sortChartBy', 'amount')
+            ->assertSet('chartSort', 'amount')
+            ->assertSet('chartSortDirection', 'desc')
+            ->assertSeeInOrder(['INV-ZETA', 'INV-ALPHA']);
+
+        $this->assertSame('amount', $component->get('chartSort'));
     }
 
     private function actingAsAdmin(): User

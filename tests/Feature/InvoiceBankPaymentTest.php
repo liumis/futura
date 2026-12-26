@@ -199,6 +199,38 @@ class InvoiceBankPaymentTest extends TestCase
             ->assertFileDownloaded();
     }
 
+    public function test_pay_now_and_sepa_are_only_for_supplier_invoices(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $customer = Contact::query()->create([
+            'company_name' => 'Customer UAB',
+            'company_id' => '321',
+            'company_address' => 'Vilnius',
+        ]);
+        $sales = Invoice::query()->create([
+            'contact_id' => $customer->getKey(),
+            'invoice_number' => 'FTE-SALE-1',
+            'invoice_date' => '2026-08-01',
+            'upload_date' => '2026-08-01',
+            'uploaded_by' => $admin->getKey(),
+            'pdf_path' => '',
+            'sum_without_vat' => 100,
+            'vat' => 21,
+            'sum_inc_vat' => 121,
+            'paid_amount' => 0,
+            'paid' => false,
+        ]);
+
+        $component = Livewire::test(Invoices::class)
+            ->set('filters.month', 'any')
+            ->assertSee('FTE-SALE-1')
+            ->assertDontSeeHtml('wire:model.blur="paymentAmounts.'.$sales->getKey().'"')
+            ->set('selectedInvoiceIds', [(string) $sales->getKey()]);
+
+        $this->assertSame([], $component->instance()->sepaPaymentFormRows());
+        $this->assertArrayNotHasKey((string) $sales->getKey(), $component->get('paymentAmounts'));
+    }
+
     public function test_mass_mark_as_paid_updates_selected_invoices(): void
     {
         $admin = $this->actingAsAdmin();

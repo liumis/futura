@@ -18,11 +18,19 @@ final class InvoicesChartReportBuilder
 
     public const STATUS_UNPAID = 'unpaid';
 
+    public const STATUS_LATE = 'late';
+
     public const LATE_ANY = 'any';
 
     public const DATE_BASIS_INVOICE = 'invoice_date';
 
     public const DATE_BASIS_DUE = 'due_date';
+
+    public const DIRECTION_ALL = 'all';
+
+    public const DIRECTION_INCOME = 'income';
+
+    public const DIRECTION_EXPENSE = 'expense';
 
     /**
      * @return array<string, string>
@@ -34,6 +42,20 @@ final class InvoicesChartReportBuilder
             self::STATUS_PAID => 'Paid',
             self::STATUS_PARTLY_PAID => 'Partly paid',
             self::STATUS_UNPAID => 'Unpaid',
+            self::STATUS_LATE => 'Late',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function tableStatusOptions(): array
+    {
+        return [
+            self::STATUS_ALL => 'All',
+            self::STATUS_PAID => 'Paid',
+            self::STATUS_UNPAID => 'Unpaid',
+            self::STATUS_LATE => 'Late',
         ];
     }
 
@@ -71,12 +93,34 @@ final class InvoicesChartReportBuilder
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function directionOptions(): array
+    {
+        return [
+            self::DIRECTION_ALL => 'All',
+            self::DIRECTION_INCOME => 'Income',
+            self::DIRECTION_EXPENSE => 'Expense',
+        ];
+    }
+
+    public static function normalizeDirection(mixed $direction): string
+    {
+        return match ((string) $direction) {
+            self::DIRECTION_INCOME => self::DIRECTION_INCOME,
+            self::DIRECTION_EXPENSE => self::DIRECTION_EXPENSE,
+            default => self::DIRECTION_ALL,
+        };
+    }
+
     public static function normalizeStatus(mixed $status): string
     {
         return match ((string) $status) {
             self::STATUS_PAID => self::STATUS_PAID,
             self::STATUS_PARTLY_PAID => self::STATUS_PARTLY_PAID,
             self::STATUS_UNPAID => self::STATUS_UNPAID,
+            self::STATUS_LATE => self::STATUS_LATE,
             default => self::STATUS_ALL,
         };
     }
@@ -106,6 +150,8 @@ final class InvoicesChartReportBuilder
      *     country_label: string,
      *     date_basis: string,
      *     date_basis_label: string,
+     *     direction: string,
+     *     direction_label: string,
      *     from: ?string,
      *     until: ?string,
      *     as_of: string,
@@ -138,6 +184,9 @@ final class InvoicesChartReportBuilder
      *         amount: float,
      *         outstanding: float,
      *         days_late: int,
+     *         days_until_due: ?int,
+     *         due_label: string,
+     *         due_tone: string,
      *         late: bool,
      *         sort_day: string
      *     }>
@@ -152,9 +201,11 @@ final class InvoicesChartReportBuilder
         mixed $country = null,
         mixed $asOf = null,
         mixed $dateBasis = self::DATE_BASIS_INVOICE,
+        mixed $direction = self::DIRECTION_ALL,
     ): array {
         $status = self::normalizeStatus($status);
         $dateBasis = self::normalizeDateBasis($dateBasis);
+        $direction = self::normalizeDirection($direction);
         $minLateDays = self::normalizeLateDays($lateDays);
         $fromDate = self::normalizeDate($from);
         $untilDate = self::normalizeDate($until);
@@ -205,10 +256,12 @@ final class InvoicesChartReportBuilder
         }
 
         $invoices = $query
+            ->with(['expenseType:id,name'])
             ->orderBy('invoice_date')
             ->get([
                 'id',
                 'contact_id',
+                'order_id',
                 'invoice_number',
                 'invoice_date',
                 'payment_term',
@@ -218,6 +271,9 @@ final class InvoicesChartReportBuilder
                 'currency_rate',
                 'paid',
                 'paid_amount',
+                'income_type_id',
+                'expense_type_id',
+                'is_own_account',
             ]);
 
         $paidTotal = 0.0;
@@ -232,13 +288,26 @@ final class InvoicesChartReportBuilder
         $rows = [];
 
         foreach ($invoices as $invoice) {
-            $settlement = $invoice->paymentSettlementStatus();
-
-            if ($status !== self::STATUS_ALL && $settlement !== $status) {
+            if ($direction === self::DIRECTION_INCOME && ! OpenInvoicesReportBuilder::isReceivableInvoice($invoice)) {
                 continue;
             }
 
+            if ($direction === self::DIRECTION_EXPENSE && ! OpenInvoicesReportBuilder::isPayableInvoice($invoice)) {
+                continue;
+            }
+
+            $settlement = $invoice->paymentSettlementStatus();
             $daysLate = self::daysLate($invoice, $asOfDate);
+            $daysUntilDue = self::daysUntilDue($invoice, $asOfDate);
+            $paid = $settlement === self::STATUS_PAID;
+
+            if ($status === self::STATUS_LATE) {
+                if ($daysLate < 1) {
+                    continue;
+                }
+            } elseif ($status !== self::STATUS_ALL && $settlement !== $status) {
+                continue;
+            }
 
             if ($minLateDays !== null && $daysLate < $minLateDays) {
                 continue;
@@ -312,6 +381,9 @@ final class InvoicesChartReportBuilder
                 'amount' => $amount,
                 'outstanding' => $outstanding,
                 'days_late' => $daysLate,
+                'days_until_due' => $daysUntilDue,
+                'due_label' => self::dueLabel($paid, $daysUntilDue),
+                'due_tone' => self::dueTone($paid, $daysUntilDue),
                 'late' => $daysLate > 0,
                 'sort_day' => $dayKey,
             ];
@@ -346,6 +418,8 @@ final class InvoicesChartReportBuilder
             'period_label' => self::periodLabel($fromDate, $untilDate),
             'date_basis' => $dateBasis,
             'date_basis_label' => self::dateBasisOptions()[$dateBasis] ?? 'Invoice date',
+            'direction' => $direction,
+            'direction_label' => self::directionOptions()[$direction] ?? 'All',
             'status' => $status,
             'status_label' => self::statusOptions()[$status] ?? 'All',
             'late_days' => $minLateDays,
@@ -417,19 +491,54 @@ final class InvoicesChartReportBuilder
             return 0;
         }
 
+        $daysUntilDue = self::daysUntilDue($invoice, $asOf);
+        if ($daysUntilDue === null || $daysUntilDue >= 0) {
+            return 0;
+        }
+
+        return abs($daysUntilDue);
+    }
+
+    public static function daysUntilDue(Invoice $invoice, ?Carbon $asOf = null): ?int
+    {
         $due = $invoice->dueDate();
         if ($due === null) {
-            return 0;
+            return null;
         }
 
         $asOfDate = ($asOf ?? now())->copy()->startOfDay();
-        $dueDay = $due->copy()->startOfDay();
 
-        if ($dueDay->gte($asOfDate)) {
-            return 0;
+        return (int) $asOfDate->diffInDays($due->copy()->startOfDay(), false);
+    }
+
+    public static function dueLabel(bool $paid, ?int $daysUntilDue): string
+    {
+        if ($paid || $daysUntilDue === null) {
+            return '';
         }
 
-        return (int) $dueDay->diffInDays($asOfDate);
+        if ($daysUntilDue < 0) {
+            return abs($daysUntilDue).' late';
+        }
+
+        if ($daysUntilDue === 0) {
+            return 'due today';
+        }
+
+        return $daysUntilDue.' left';
+    }
+
+    public static function dueTone(bool $paid, ?int $daysUntilDue): string
+    {
+        if ($paid || $daysUntilDue === null) {
+            return 'muted';
+        }
+
+        if ($daysUntilDue < 0) {
+            return 'late';
+        }
+
+        return 'soon';
     }
 
     private static function contactLabel(?int $contactId): string
