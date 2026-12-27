@@ -225,7 +225,7 @@ class ReportsInvoicesChartTest extends TestCase
         $this->assertTrue(collect($lateStatus['rows'])->every(fn (array $row): bool => $row['late'] === true));
         $unpaidLate = collect($lateStatus['rows'])->firstWhere('number', 'INV-UNPAID');
         $this->assertSame(54, $unpaidLate['days_late']);
-        $this->assertSame('54 late', $unpaidLate['due_label']);
+        $this->assertSame('Late 54d', $unpaidLate['due_label']);
         $this->assertSame('late', $unpaidLate['due_tone']);
 
         $this->makeInvoice($admin, $lithuania, [
@@ -247,7 +247,7 @@ class ReportsInvoicesChartTest extends TestCase
         );
         $soonRow = collect($soon['rows'])->firstWhere('number', 'INV-SOON');
         $this->assertSame(6, $soonRow['days_until_due']);
-        $this->assertSame('6 left', $soonRow['due_label']);
+        $this->assertSame('Left 6d', $soonRow['due_label']);
         $this->assertSame('soon', $soonRow['due_tone']);
 
         $this->makeInvoice($admin, $lithuania, [

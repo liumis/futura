@@ -86,8 +86,8 @@ class OpenInvoicesReportBuilderTest extends TestCase
         $this->assertSame(60.0, $report['due_soon_total']);
         $this->assertSame('Still to collect', $report['still_label']);
         $this->assertSame(['FTE-100', 'FTE-101'], array_column($report['rows'], 'number'));
-        $this->assertSame('56 late', $report['rows'][0]['days_label']);
-        $this->assertSame('5 left', $report['rows'][1]['days_label']);
+        $this->assertSame('Late 56d', $report['rows'][0]['days_label']);
+        $this->assertSame('Left 5d', $report['rows'][1]['days_label']);
         $this->assertSame(20.0, $report['rows'][1]['paid']);
         $this->assertSame(60.0, $report['rows'][1]['outstanding']);
         $this->assertSame((int) $overdue->getKey(), $report['rows'][0]['id']);
@@ -177,7 +177,7 @@ class OpenInvoicesReportBuilderTest extends TestCase
         );
 
         $this->assertSame(['SUP-SOON'], array_column($soon['rows'], 'number'));
-        $this->assertSame('6 left', $soon['rows'][0]['days_label']);
+        $this->assertSame('Left 6d', $soon['rows'][0]['days_label']);
         $this->assertSame(1, $soon['due_soon_count']);
         $this->assertSame(['SUP-LATE'], array_column($late['rows'], 'number'));
         $this->assertSame(1, $late['overdue_count']);

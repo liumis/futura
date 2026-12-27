@@ -518,14 +518,14 @@ final class InvoicesChartReportBuilder
         }
 
         if ($daysUntilDue < 0) {
-            return abs($daysUntilDue).' late';
+            return 'Late '.abs($daysUntilDue).'d';
         }
 
         if ($daysUntilDue === 0) {
-            return 'due today';
+            return 'Due today';
         }
 
-        return $daysUntilDue.' left';
+        return 'Left '.$daysUntilDue.'d';
     }
 
     public static function dueTone(bool $paid, ?int $daysUntilDue): string

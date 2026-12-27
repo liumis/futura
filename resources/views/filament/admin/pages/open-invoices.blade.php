@@ -202,9 +202,9 @@
                             @endif
                             <td class="px-4 py-3 whitespace-nowrap">
                                 @if (($row['days_tone'] ?? '') === 'late')
-                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-red-600 text-white">{{ $row['days_label'] }}</span>
+                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide bg-red-600 text-white">{{ $row['days_label'] }}</span>
                                 @elseif (($row['days_tone'] ?? '') === 'soon')
-                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-warning-600 text-white">{{ $row['days_label'] }}</span>
+                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide bg-warning-600 text-white">{{ $row['days_label'] }}</span>
                                 @else
                                     <span class="text-gray-400">{{ $row['days_label'] }}</span>
                                 @endif

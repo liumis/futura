@@ -145,9 +145,9 @@
                     </td>
                     <td class="px-4 py-3 whitespace-nowrap">
                         @if ($dueLabel !== '' && $dueTone === 'late')
-                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-red-600 text-white">{{ $dueLabel }}</span>
+                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide bg-red-600 text-white">{{ $dueLabel }}</span>
                         @elseif ($dueLabel !== '' && $dueTone === 'soon')
-                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-warning-600 text-white">{{ $dueLabel }}</span>
+                            <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide bg-warning-600 text-white">{{ $dueLabel }}</span>
                         @endif
                     </td>
                 </tr>

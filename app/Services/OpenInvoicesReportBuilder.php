@@ -488,14 +488,14 @@ final class OpenInvoicesReportBuilder
         }
 
         if ($days < 0) {
-            return abs($days).' late';
+            return 'Late '.abs($days).'d';
         }
 
         if ($days === 0) {
-            return 'due today';
+            return 'Due today';
         }
 
-        return $days.' left';
+        return 'Left '.$days.'d';
     }
 
     private static function daysTone(?int $days): string
