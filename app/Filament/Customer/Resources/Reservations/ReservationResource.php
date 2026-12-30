@@ -147,7 +147,7 @@ class ReservationResource extends Resource
                     }),
             ])
             ->emptyStateHeading('No reservations')
-            ->emptyStateDescription('Reserved products are held here for 48 working hours.');
+            ->emptyStateDescription('Reserved products are held here for 7 calendar days.');
     }
 
     public static function getNavigationLabel(): string

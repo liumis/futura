@@ -11,16 +11,16 @@ use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\ReservationCancelledNotification;
+use App\Notifications\ReservationCreatedNotification;
 use App\Notifications\ReservationReadyNotification;
 use App\Support\CustomerVisibleStock;
 use App\Support\Money;
-use App\Support\WorkingHours;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class ReservationService
 {
-    public const READY_WORKING_HOURS = 48;
+    public const READY_HOLD_DAYS = 7;
 
     /**
      * @param  array<string|int, mixed>  $amounts
@@ -191,7 +191,11 @@ class ReservationService
         $this->holdAvailableStock($reservation);
         $this->markReadyIfStockAvailable($reservation->fresh(['items']) ?? $reservation);
 
-        return $reservation->fresh(['items']) ?? $reservation;
+        $reservation = $reservation->fresh(['items', 'user']) ?? $reservation;
+        ReservationNotifier::created($reservation);
+        $this->notifyCreatedIfWaiting($reservation);
+
+        return $reservation;
     }
 
     public function holdAvailableStock(Reservation $reservation): void
@@ -305,7 +309,10 @@ class ReservationService
             $locked->forceFill([
                 'status' => ReservationStatus::Ready,
                 'ready_at' => $readyAt,
-                'expires_at' => WorkingHours::add($readyAt, self::READY_WORKING_HOURS)->utc(),
+                'expires_at' => $readyAt->copy()
+                    ->timezone((string) config('app.display_timezone', 'Europe/Vilnius'))
+                    ->addDays(self::READY_HOLD_DAYS)
+                    ->utc(),
             ])->save();
 
             $this->notifyReady($locked->fresh(['user', 'items']) ?? $locked);
@@ -470,6 +477,24 @@ class ReservationService
         $reservation->forceFill(['amount' => round($total, 2)])->save();
     }
 
+    private function notifyCreatedIfWaiting(Reservation $reservation): void
+    {
+        if ($reservation->statusEnum() !== ReservationStatus::Reserved) {
+            return;
+        }
+
+        $user = $reservation->user;
+        if (! $user instanceof User || blank($user->email)) {
+            return;
+        }
+
+        $user->notify(new ReservationCreatedNotification(
+            reservationId: (int) $reservation->id,
+            reservationUrl: CustomerReservationResource::getUrl('index', panel: 'customer'),
+            totalFormatted: Money::format($reservation->amount),
+        ));
+    }
+
     private function notifyReady(Reservation $reservation): void
     {
         $user = $reservation->user;
@@ -478,7 +503,9 @@ class ReservationService
         }
 
         $expires = $reservation->expires_at !== null
-            ? \Illuminate\Support\Carbon::parse($reservation->expires_at)->timezone(WorkingHours::timezone())->format('Y-m-d H:i')
+            ? \Illuminate\Support\Carbon::parse($reservation->expires_at)
+                ->timezone((string) config('app.display_timezone', 'Europe/Vilnius'))
+                ->format('Y-m-d H:i')
             : '—';
 
         $user->notify(new ReservationReadyNotification(

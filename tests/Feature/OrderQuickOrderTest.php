@@ -27,6 +27,7 @@ class OrderQuickOrderTest extends TestCase
             ->assertActionExists('expandOrderCart')
             ->assertActionDoesNotExist('autoOrder')
             ->assertDontSee('Auto order')
+            ->assertSee('Save as draft')
             ->mountAction('quickOrder')
             ->assertMountedActionModalDontSee('Paste plain text from an email.')
             ->assertMountedActionModalDontSee('Orders are items/rolls (not meters).')
@@ -34,7 +35,7 @@ class OrderQuickOrderTest extends TestCase
             ->assertMountedActionModalDontSee('101 - 2 rit')
             ->assertMountedActionModalSee('Comment')
             ->assertMountedActionModalDontSee('Confirm order')
-            ->assertMountedActionModalDontSee('Reserve');
+            ->assertMountedActionModalSee('Reserve');
     }
 
     public function test_create_order_product_picker_defaults_to_grid_view(): void
@@ -50,10 +51,13 @@ class OrderQuickOrderTest extends TestCase
             ->assertDontSee('Search collections, colors, codes...')
             ->assertDontSee('data-cargo-order-search', false)
             ->assertSee('data-cargo-order-ordered', false)
+            ->assertSee('data-cargo-order-view="list"', false)
+            ->assertSee('data-cargo-order-view="grid"', false)
             ->assertSee('Review order')
             ->assertSee('quick add')
             ->assertDontSee('data-order-cart-submit', false)
-            ->assertDontSee('data-order-cart-reserve', false)
+            ->assertSee('data-order-cart-reserve', false)
+            ->assertSee('Reserve')
             ->assertDontSee('Edit quick order')
             ->assertDontSee('data-cargo-order-filter="all"', false)
             ->assertDontSee('data-cargo-order-filter="unordered"', false)
@@ -65,6 +69,7 @@ class OrderQuickOrderTest extends TestCase
         $script = (string) file_get_contents(public_path('js/cargo-order-picker.js'));
         $this->assertStringContainsString("view: 'grid'", $script);
         $this->assertStringNotContainsString("view: 'list'", $script);
+        $this->assertStringContainsString('fi-cargo-order-wrap--customer', $script);
         $this->assertStringContainsString('data-cargo-order-collection', $script);
         $this->assertStringContainsString('data-order-amount-step', $script);
         $this->assertStringContainsString('Out of stock · Est.', $script);
@@ -179,21 +184,22 @@ class OrderQuickOrderTest extends TestCase
 
         $html = Livewire::test(CreateOrder::class)->html();
 
+        $this->assertStringNotContainsString('data-order-amount-input="'.$emptyPartial->id.'"', $html);
         $this->assertTrue(
             (bool) preg_match(
-                '/class="([^"]*fi-cargo-order-row[^"]*)"[^>]*data-stock-meters="([^"]*)"[^>]*>[\s\S]*?data-order-amount-input="'.$emptyPartial->id.'"/',
+                '/class="([^"]*fi-cargo-order-row[^"]*)"[^>]*data-stock-meters="([^"]*)"[^>]*>[\s\S]*?data-order-amount-input="'.$color->products()->where('name', '30')->value('id').'"/',
                 $html,
                 $match,
             ),
-            'AG103-25 catalog row not found',
+            'AG103-30 catalog row not found',
         );
 
         $this->assertStringNotContainsString(
             'fi-cargo-order-row--low-stock',
             $match[1],
-            'Empty size SKU should not be low-stock when color total meters meet recommended',
+            'In-stock 30 m row should not be low-stock when color total meters meet recommended',
         );
-        $this->assertSame('210', $match[2], 'data-stock-meters should be the color total, not the empty SKU');
+        $this->assertSame('210', $match[2], 'data-stock-meters should be the color total');
     }
 
     public function test_amount_input_updates_cart_without_auto_order(): void

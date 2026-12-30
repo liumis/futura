@@ -100,7 +100,7 @@ class CreateOrder extends CreateRecord
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Reserved items are held for 48 working hours. Add a comment if needed, then confirm.')
+                ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
@@ -109,13 +109,6 @@ class CreateOrder extends CreateRecord
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->makeReservation = true;
-                    $this->saveAsDraft = true;
-                    $this->create();
-                }),
-            Action::make('saveAsDraft')
-                ->label('Save as draft')
-                ->color('gray')
-                ->action(function (): void {
                     $this->saveAsDraft = true;
                     $this->create();
                 }),
@@ -280,7 +273,7 @@ class CreateOrder extends CreateRecord
         }
 
         if ($this->createdReservationId !== null && ! $this->createdOrderKept) {
-            return 'Reservation created. In-stock items are held for 48 working hours.';
+            return 'Reservation created. In-stock items are held for 7 calendar days.';
         }
 
         if ($this->record?->status === OrderStatus::Draft) {
@@ -288,7 +281,7 @@ class CreateOrder extends CreateRecord
         }
 
         if (! $this->createdOrderKept && $this->createdReservationId !== null) {
-            return 'Reservation created. In-stock items are held for 48 working hours.';
+            return 'Reservation created. In-stock items are held for 7 calendar days.';
         }
 
         if ($this->createdReservationId !== null) {

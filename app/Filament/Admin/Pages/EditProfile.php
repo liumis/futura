@@ -9,12 +9,46 @@ use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\IconSize;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
+use Illuminate\View\ComponentAttributeBag;
+
+use function Filament\Support\generate_icon_html;
 
 class EditProfile extends BaseEditProfile
 {
     public static function getLabel(): string
     {
         return 'Edit profile';
+    }
+
+    public static function userMenuLabel(): HtmlString
+    {
+        $user = auth()->user();
+        $email = e($user instanceof User ? $user->email : '');
+        $editIcon = generate_icon_html(
+            Heroicon::PencilSquare,
+            null,
+            (new ComponentAttributeBag)->class(['shrink-0', 'text-gray-500', 'dark:text-gray-400']),
+            IconSize::Small,
+        );
+
+        return new HtmlString(
+            '<div class="min-w-0 text-start">'
+            .'<div class="flex min-w-0 items-center justify-between gap-2">'
+            .'<span class="truncate text-sm text-gray-700 dark:text-gray-200">'.e(self::getLabel()).'</span>'
+            .($editIcon?->toHtml() ?? '')
+            .'</div>'
+            .'<div class="min-w-0 truncate text-sm text-gray-500 dark:text-gray-400">'.$email.'</div>'
+            .'</div>'
+        );
+    }
+
+    public function defaultForm(Schema $schema): Schema
+    {
+        return parent::defaultForm($schema)
+            ->inlineLabel(false);
     }
 
     public function form(Schema $schema): Schema
@@ -50,16 +84,6 @@ class EditProfile extends BaseEditProfile
                 $this->getPasswordFormComponent(),
                 $this->getPasswordConfirmationFormComponent(),
                 $this->getCurrentPasswordFormComponent(),
-
-                Forms\Components\Select::make('customer_level_id')
-                    ->relationship('customerLevel', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->label('Customer level')
-                    ->placeholder('Select level')
-                    ->visible($isCustomer)
-                    ->disabled()
-                    ->dehydrated(false),
 
                 Section::make('Company')
                     ->description('Optional company details')

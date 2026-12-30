@@ -34,11 +34,6 @@
         </div>
 
         <div>
-            <p class="font-medium text-gray-500 dark:text-gray-400">Package</p>
-            <p>{{ $order->package?->name ?: '—' }}</p>
-        </div>
-
-        <div>
             <p class="font-medium text-gray-500 dark:text-gray-400">Order date</p>
             <p>{{ $order->order_date?->format('Y-m-d H:i') ?: '—' }}</p>
         </div>

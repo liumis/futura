@@ -42,6 +42,6 @@ class ReservationReadyNotification extends Notification implements ShouldQueue
             ->line('Reservation #'.$this->reservationId.' · Total: '.$this->totalFormatted)
             ->line('Please confirm by submitting a pending order before '.$this->expiresAt.'.')
             ->action('Confirm reservation', $this->reservationUrl)
-            ->line('If you do not confirm within 48 working hours, the reservation will be cancelled.');
+            ->line('If you do not confirm within 7 calendar days, the reservation will be cancelled.');
     }
 }

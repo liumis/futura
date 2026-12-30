@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\ReservationStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Services\OrderPackageCalculator;
-use App\Support\WorkingHours;
 use Database\Factories\ReservationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +46,9 @@ class Reservation extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -100,7 +102,38 @@ class Reservation extends Model
             return '—';
         }
 
-        return WorkingHours::remainingLabel(\Illuminate\Support\Carbon::parse($this->expires_at));
+        $expiresAt = \Illuminate\Support\Carbon::parse($this->expires_at);
+        $seconds = $expiresAt->getTimestamp() - now()->getTimestamp();
+
+        if ($seconds <= 0) {
+            return 'Expired';
+        }
+
+        $days = intdiv($seconds, 86400);
+        $hours = intdiv($seconds % 86400, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        if ($days > 0 && $hours > 0) {
+            return $days.' d '.$hours.' h';
+        }
+
+        if ($days > 0) {
+            return $days.' d';
+        }
+
+        if ($hours > 0 && $minutes > 0) {
+            return $hours.' h '.$minutes.' min';
+        }
+
+        if ($hours > 0) {
+            return $hours.' h';
+        }
+
+        if ($minutes > 0) {
+            return $minutes.' min';
+        }
+
+        return '< 1 min';
     }
 
     public function isCustomerConfirmable(): bool

@@ -6,11 +6,8 @@ use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\Pages\CreateOrder as AdminCreateOrder;
 use App\Filament\Customer\Resources\Orders\Pages\CreateOrder;
 use App\Filament\Customer\Resources\Orders\Pages\EditOrder;
-use App\Models\Collection;
-use App\Models\Color;
 use App\Models\Order;
 use App\Models\Package;
-use App\Models\Product;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -65,6 +62,8 @@ class CustomerOrderFormFieldsTest extends TestCase
             ->assertFormFieldIsReadOnly('customer_order_number')
             ->assertFormFieldIsHidden('order_date')
             ->assertFormFieldIsHidden('warehouse_comment')
+            ->assertActionHidden('quickOrder')
+            ->assertDontSee('Quick order')
             ->call('save')
             ->assertHasNoFormErrors();
 
@@ -161,60 +160,16 @@ class CustomerOrderFormFieldsTest extends TestCase
         $this->assertStringNotContainsString('max-w-xl', $html);
     }
 
-    public function test_customer_quick_order_hides_customer_select_and_adds_lines_for_self(): void
+    public function test_customer_create_hides_quick_order(): void
     {
         $customer = $this->customer();
-        $collection = Collection::factory()->create(['name' => 'Agnona']);
-        $color = Color::factory()->create([
-            'collection_id' => $collection->id,
-            'color_code' => '102',
-            'color_name' => 'Arctic',
-        ]);
-        $product = Product::factory()->create([
-            'color_id' => $color->id,
-            'name' => '30',
-            'product_code' => 'AG102ARCTIC-30',
-            'alternative_code' => 'AGNONA102ARCTIC30',
-            'current_amount' => 4,
-        ]);
 
         Livewire::actingAs($customer)
             ->test(CreateOrder::class)
-            ->mountAction('quickOrder')
-            ->assertMountedActionModalDontSee('Optional while drafting — required when you add lines to the order.')
-            ->assertMountedActionModalDontSee('Select an option')
-            ->assertMountedActionModalDontSee('Paste plain text from an email.')
-            ->assertMountedActionModalDontSee('Orders are items/rolls (not meters).')
-            ->assertMountedActionModalDontSee('Arctic - 50')
-            ->assertMountedActionModalDontSee('101 - 2 rit')
-            ->assertMountedActionModalSee('Comment')
-            ->assertMountedActionModalSee('Confirm order')
-            ->assertMountedActionModalSee('Reserve')
-            ->unmountAction()
-            ->callAction('quickOrder', data: [
-                'raw_text' => 'AGNONA102ARCTIC30 — 2',
-                'lines' => [
-                    [
-                        'product_id' => $product->id,
-                        'code' => 'AGNONA102ARCTIC30',
-                        'label' => 'Agnona · 102 Arctic',
-                        'amount' => 2,
-                        'unit' => 'rolls',
-                        'matched' => true,
-                        'stock' => 4,
-                        'size_meters' => 30.0,
-                        'detail' => '',
-                    ],
-                ],
-                'summary' => 'Užsakymas:',
-            ])
-            ->assertSet('data.order_amounts.'.$product->id, 2)
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $order = Order::query()->first();
-        $this->assertNotNull($order);
-        $this->assertSame($customer->id, $order->user_id);
+            ->assertOk()
+            ->assertActionHidden('quickOrder')
+            ->assertDontSee('Quick order')
+            ->assertDontSee('quick add');
     }
 
     public function test_admin_create_still_shows_shipping_order_number_and_date(): void

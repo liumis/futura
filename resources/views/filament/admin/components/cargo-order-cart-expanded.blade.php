@@ -36,7 +36,9 @@
 
     @if ($items === [])
         <div class="fi-cargo-cart-expanded__empty">
-            @if ($canAddLine && $addLineField)
+            @if ($customerStock)
+                Cart is empty. Set quantities in the product list.
+            @elseif ($canAddLine && $addLineField)
                 Cart is empty. Search below, use Quick order, or set quantities in the product list.
             @elseif ($canAddLine)
                 Cart is empty. Use <strong>+</strong>, Auto order, Quick order, or set quantities in the product list.

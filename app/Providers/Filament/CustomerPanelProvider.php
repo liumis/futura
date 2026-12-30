@@ -15,9 +15,7 @@ use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Width;
-use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -25,10 +23,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\HtmlString;
-use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-
-use function Filament\Support\generate_icon_html;
 
 class CustomerPanelProvider extends PanelProvider
 {
@@ -41,28 +36,10 @@ class CustomerPanelProvider extends PanelProvider
 
         return $panel
             ->homeUrl(fn (): string => OrderResource::getUrl('index'))
-            ->profile(EditProfile::class)
+            ->profile(EditProfile::class, isSimple: false)
             ->userMenuItems([
                 'profile' => fn (Action $action): Action => $action
-                    ->label(function (): HtmlString {
-                        $user = auth()->user();
-                        $email = e($user?->email ?? '');
-                        $editIcon = generate_icon_html(
-                            Heroicon::PencilSquare,
-                            null,
-                            (new ComponentAttributeBag)->class(['shrink-0', 'text-gray-500', 'dark:text-gray-400']),
-                            IconSize::Small,
-                        );
-
-                        return new HtmlString(
-                            '<div class="flex min-w-0 items-center justify-between gap-2 text-start">'
-                            .'<span class="min-w-0 truncate text-sm text-gray-700 dark:text-gray-200">'
-                            .$email
-                            .'</span>'
-                            .($editIcon?->toHtml() ?? '')
-                            .'</div>'
-                        );
-                    })
+                    ->label(fn (): HtmlString => EditProfile::userMenuLabel())
                     ->icon(null)
                     ->extraAttributes([
                         'class' => 'fi-user-menu-profile',
@@ -90,7 +67,7 @@ class CustomerPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.darbai-fonts')->render()
-                    .'<script src="'.asset('js/cargo-order-picker.js').'?v=23"></script>',
+                    .'<script src="'.asset('js/cargo-order-picker.js').'?v=24"></script>',
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,

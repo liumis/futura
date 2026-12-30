@@ -31,6 +31,7 @@ class InAppNotificationPreferencesTest extends TestCase
         $admin->assignRole(User::ROLE_ADMIN);
 
         $this->assertTrue($admin->wantsNotification(NotificationType::CustomerOrders));
+        $this->assertTrue($admin->wantsNotification(NotificationType::CustomerReservations));
         $this->assertTrue($admin->wantsNotification(NotificationType::LowStock));
         $this->assertTrue($admin->wantsNotification(NotificationType::Personal));
         $this->assertTrue($admin->wantsNotification(NotificationType::Direct));

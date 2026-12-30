@@ -1,21 +1,25 @@
+@php
+    $customerCart = \App\Support\CustomerVisibleStock::isCustomerViewer();
+    $customerCounts = $customerCart ? $this->customerOrderPackageCounts() : null;
+    $cartItems = $customerCart
+        ? ((int) ($customerCounts['packages'] ?? 0) + (int) ($customerCounts['reserve'] ?? 0))
+        : $this->orderCartCount();
+    $cartPallets = $customerCart ? (int) ($customerCounts['palletes'] ?? 0) : 0;
+    $cartBadge = $customerCart ? $cartItems.' ('.$cartPallets.')' : (string) $cartItems;
+    $cartBadgeTitle = $customerCart
+        ? $cartItems.' item(s) · '.$cartPallets.' pallet(s)'
+        : 'Order cart';
+    $cartEmptyHint = $customerCart
+        ? 'Cart is empty. Set quantities in the product list.'
+        : 'Cart is empty. Use Quick order or set quantities in the product list.';
+@endphp
 <div
     class="fi-cargo-order-cart"
     wire:key="order-order-cart"
     x-data="{ open: @entangle('orderCartOpen') }"
     x-cloak
+    data-order-cart-empty-hint="{{ $cartEmptyHint }}"
 >
-    @php
-        $customerCart = \App\Support\CustomerVisibleStock::isCustomerViewer();
-        $customerCounts = $customerCart ? $this->customerOrderPackageCounts() : null;
-        $cartItems = $customerCart
-            ? ((int) ($customerCounts['packages'] ?? 0) + (int) ($customerCounts['reserve'] ?? 0))
-            : $this->orderCartCount();
-        $cartPallets = $customerCart ? (int) ($customerCounts['palletes'] ?? 0) : 0;
-        $cartBadge = $customerCart ? $cartItems.' ('.$cartPallets.')' : (string) $cartItems;
-        $cartBadgeTitle = $customerCart
-            ? $cartItems.' item(s) · '.$cartPallets.' pallet(s)'
-            : 'Order cart';
-    @endphp
     <button
         type="button"
         class="fi-cargo-order-cart__fab"
@@ -105,7 +109,7 @@
                 </div>
             @empty
                 <div class="fi-cargo-order-cart__empty" data-order-cart-empty>
-                    Cart is empty. Use Quick order or set quantities in the product list.
+                    {{ $cartEmptyHint }}
                 </div>
             @endforelse
         </div>
@@ -127,7 +131,7 @@
                     data-order-cart-submit
                     :disabled="$this->orderCartCount() === 0"
                 >
-                    submit
+                    order
                 </x-filament::button>
                 <x-filament::button
                     color="gray"
@@ -138,7 +142,18 @@
                 >
                     reserve
                 </x-filament::button>
+            @elseif ($this->staffCanReserveFromCart())
+                <x-filament::button
+                    color="gray"
+                    size="sm"
+                    wire:click="mountAction('reserveFromCart')"
+                    data-order-cart-reserve
+                    :disabled="! $this->cartHasReservableItems()"
+                >
+                    reserve
+                </x-filament::button>
             @endif
+            @unless ($customerCart)
             <x-filament::button
                 color="gray"
                 size="sm"
@@ -146,6 +161,7 @@
             >
                 quick add
             </x-filament::button>
+            @endunless
             <x-filament::button
                 color="gray"
                 size="sm"
@@ -385,7 +401,7 @@
                     const placeholder = document.createElement('div')
                     placeholder.className = 'fi-cargo-order-cart__empty'
                     placeholder.dataset.orderCartEmpty = ''
-                    placeholder.textContent = 'Cart is empty. Use Quick order or set quantities in the product list.'
+                    placeholder.textContent = document.querySelector('.fi-cargo-order-cart')?.dataset.orderCartEmptyHint || 'Cart is empty. Set quantities in the product list.'
                     body.appendChild(placeholder)
                 }
             } else if (empty) {

@@ -30,12 +30,18 @@ class CustomerOrderStockDisplayTest extends TestCase
         $html = Livewire::actingAs($customer)
             ->test(CreateOrder::class)
             ->assertOk()
+            ->assertSee('fi-cargo-order-wrap--sales fi-cargo-order-wrap--grid', false)
+            ->assertSee('fi-cargo-order-wrap--customer', false)
             ->assertSee('data-cargo-order-collections', false)
             ->assertDontSee('Search collections, colors, codes...')
             ->assertSee('data-cargo-order-ordered', false)
+            ->assertDontSee('data-cargo-order-view="list"', false)
+            ->assertDontSee('data-cargo-order-view="grid"', false)
+            ->assertDontSee('fi-cargo-order-view-switch', false)
             ->assertSee('Review order')
-            ->assertSee('quick add')
-            ->assertSee('submit')
+            ->assertDontSee('Quick order')
+            ->assertDontSee('quick add')
+            ->assertDontSee('Save as draft')
             ->assertSee('reserve')
             ->assertSee('clear')
             ->assertSee('data-order-cart-submit', false)
@@ -46,6 +52,9 @@ class CustomerOrderStockDisplayTest extends TestCase
             ->assertDontSee('Expand all')
             ->html();
 
+        $this->assertSame(1, preg_match('/<button[^>]*data-order-cart-submit[^>]*>[\s\S]*?<\/button>/', $html, $submitButton));
+        $submitButtonText = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($submitButton[0]))));
+        $this->assertSame('order', $submitButtonText);
         $this->assertStringContainsString('data-order-amount-input="'.$low->id.'"', $html);
         $this->assertStringContainsString('data-order-amount-input="'.$high->id.'"', $html);
         $this->assertMatchesRegularExpression(
@@ -64,6 +73,9 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('data-order-cart-step="1"', $cartHtml);
         $this->assertStringContainsString('data-order-cart-qty', $cartHtml);
         $this->assertStringContainsString('data-order-cart-label', $html);
+        $this->assertDoesNotMatchRegularExpression('/data-order-cart-label="[^"]*€/', $html);
+        $this->assertStringContainsString('fi-cargo-order-cart__label">Agnona LOW5 · ', $cartHtml);
+        $this->assertStringNotContainsString('fi-cargo-order-cart__label">Agnona LOW5 — ', $cartHtml);
         $this->assertStringContainsString('data-order-cart-code', $html);
         $this->assertStringContainsString('data-order-cart-badge', $html);
         $this->assertStringContainsString('data-order-stock="5"', $html);
@@ -107,6 +119,39 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('AGNONAHIGH1230', $html);
         $this->assertStringNotContainsString('fi-cargo-order-size', $html);
         $this->assertStringNotContainsString('>30 m<', $html);
+        $this->assertStringContainsString('fi-cargo-order-collection-name">Agnona LOW5</span>', $html);
+        $this->assertStringContainsString('fi-cargo-order-collection-name">Agnona HIGH12</span>', $html);
+        $this->assertDoesNotMatchRegularExpression('/fi-cargo-order-collection-name">Agnona (LOW5|HIGH12) — /', $html);
+    }
+
+    public function test_customer_catalog_hides_unavailable_sibling_roll_size(): void
+    {
+        $customer = $this->customer();
+        $onlyThirty = $this->colorWithRollSizes('PAIR30', 0, 4);
+        $onlyTwentyFive = $this->colorWithRollSizes('PAIR25', 3, 0);
+        $bothEmpty = $this->colorWithRollSizes('PAIR00', 0, 0);
+        $bothStocked = $this->colorWithRollSizes('PAIR99', 2, 5);
+
+        $html = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertOk()
+            ->html();
+
+        $this->assertStringNotContainsString('data-order-amount-input="'.$onlyThirty['25']->id.'"', $html);
+        $this->assertStringContainsString('data-order-amount-input="'.$onlyThirty['30']->id.'"', $html);
+
+        $this->assertStringContainsString('data-order-amount-input="'.$onlyTwentyFive['25']->id.'"', $html);
+        $this->assertStringNotContainsString('data-order-amount-input="'.$onlyTwentyFive['30']->id.'"', $html);
+
+        $this->assertStringNotContainsString('data-order-amount-input="'.$bothEmpty['25']->id.'"', $html);
+        $this->assertStringContainsString('data-order-amount-input="'.$bothEmpty['30']->id.'"', $html);
+        $this->assertMatchesRegularExpression(
+            '/data-unavailable-title="Out of stock"[\s\S]*?data-order-amount-input="'.$bothEmpty['30']->id.'"/',
+            $html,
+        );
+
+        $this->assertStringContainsString('data-order-amount-input="'.$bothStocked['25']->id.'"', $html);
+        $this->assertStringContainsString('data-order-amount-input="'.$bothStocked['30']->id.'"', $html);
     }
 
     public function test_admin_catalog_still_shows_meter_stock_formula(): void
@@ -128,6 +173,8 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringNotContainsString('fi-cargo-order-meta-formula">5+</span>', $html);
         $this->assertStringContainsString('AGNONAADMIN1230', $html);
         $this->assertStringContainsString('Arctic (ADMIN12)', $html);
+        $this->assertMatchesRegularExpression('/fi-cargo-order-collection-name">Agnona ADMIN12 — /', $html);
+        $this->assertMatchesRegularExpression('/data-order-cart-label="Agnona ADMIN12 — [^"]*€/', $html);
         $this->assertStringNotContainsString('fi-cargo-order-size', $html);
         $this->assertStringNotContainsString('>30 m<', $html);
         $this->assertStringNotContainsString('stock 5+', $html);
@@ -261,6 +308,37 @@ class CustomerOrderStockDisplayTest extends TestCase
             ->assertActionMounted('expandOrderCart')
             ->assertMountedActionModalSee('Add product')
             ->assertMountedActionModalSee('AGNONAEXTRAADD30');
+    }
+
+    /**
+     * @return array{25: Product, 30: Product}
+     */
+    private function colorWithRollSizes(string $code, int $rolls25, int $rolls30): array
+    {
+        $collection = Collection::factory()->create(['name' => 'Agnona '.$code]);
+        $color = Color::factory()->create([
+            'collection_id' => $collection->id,
+            'color_code' => $code,
+            'color_name' => 'White',
+            'recommended_stock' => 1000,
+        ]);
+
+        return [
+            25 => Product::factory()->create([
+                'color_id' => $color->id,
+                'name' => '25',
+                'product_code' => $code.'25',
+                'alternative_code' => 'AGNONA'.$code.'25',
+                'current_amount' => $rolls25,
+            ]),
+            30 => Product::factory()->create([
+                'color_id' => $color->id,
+                'name' => '30',
+                'product_code' => $code.'30',
+                'alternative_code' => 'AGNONA'.$code.'30',
+                'current_amount' => $rolls30,
+            ]),
+        ];
     }
 
     private function productWithStock(string $code, int $rolls): Product

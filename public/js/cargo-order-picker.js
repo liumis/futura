@@ -19,6 +19,8 @@
 
     const wrapFor = (chrome) => chrome.closest('.fi-cargo-order-wrap') || chrome.parentElement;
 
+    const customerPicker = (chrome) => wrapFor(chrome)?.classList.contains('fi-cargo-order-wrap--customer') === true;
+
     const amountValue = (input) => {
         const max = parseInt(input.getAttribute('max') || '0', 10);
         let value = parseInt(input.value || '0', 10);
@@ -74,9 +76,13 @@
         const state = stateFor(chrome);
 
         try {
-            const view = localStorage.getItem(STORAGE.view);
-            if (view === 'grid' || view === 'list') {
-                state.view = view;
+            if (customerPicker(chrome)) {
+                state.view = 'grid';
+            } else {
+                const view = localStorage.getItem(STORAGE.view);
+                if (view === 'grid' || view === 'list') {
+                    state.view = view;
+                }
             }
             try {
                 localStorage.removeItem('fi-cargo-order-search');
@@ -421,6 +427,14 @@
 
     const setView = (chrome, view) => {
         const state = stateFor(chrome);
+        if (customerPicker(chrome)) {
+            state.view = 'grid';
+            syncToolbar(chrome);
+            applyViewClass(chrome);
+            applyFilters(chrome);
+
+            return;
+        }
         state.view = view;
         try {
             localStorage.setItem(STORAGE.view, view);

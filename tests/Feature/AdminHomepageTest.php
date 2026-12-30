@@ -50,6 +50,16 @@ class AdminHomepageTest extends TestCase
         $this->assertSame(Dashboard::getUrl(), AdminHomepage::urlFor($pm));
     }
 
+    public function test_user_menu_labels_profile_edit(): void
+    {
+        $admin = $this->actingAsAdmin();
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Edit profile')
+            ->assertSee($admin->email);
+    }
+
     public function test_profile_can_save_homepage_module(): void
     {
         $this->actingAsAdmin();

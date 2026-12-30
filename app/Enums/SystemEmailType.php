@@ -23,6 +23,7 @@ enum SystemEmailType: string
     case TaskComment = 'task_comment';
     case PasswordReset = 'password_reset';
     case DraftOrderReminder = 'draft_order_reminder';
+    case ReservationCreated = 'reservation_created';
     case ReservationReady = 'reservation_ready';
     case ReservationCancelled = 'reservation_cancelled';
 
@@ -48,6 +49,7 @@ enum SystemEmailType: string
             self::TaskComment => 'Task comment',
             self::PasswordReset => 'Password reset',
             self::DraftOrderReminder => 'Draft order reminder',
+            self::ReservationCreated => 'Reservation created (customer)',
             self::ReservationReady => 'Reservation ready (customer)',
             self::ReservationCancelled => 'Reservation cancelled (customer)',
         };
@@ -56,7 +58,7 @@ enum SystemEmailType: string
     public function group(): string
     {
         return match ($this) {
-            self::FulfillmentOrder, self::OrderShipped, self::WarehouseOrder, self::CustomsDocs, self::ReservationReady, self::ReservationCancelled => 'Orders & stock',
+            self::FulfillmentOrder, self::OrderShipped, self::WarehouseOrder, self::CustomsDocs, self::ReservationCreated, self::ReservationReady, self::ReservationCancelled => 'Orders & stock',
             self::Invoice => 'Finances',
             self::Payslip, self::BonusApproval, self::BusinessTripApproval, self::PaymentReportApproval, self::EmployeeDocument, self::Document, self::DocumentConfirmation, self::DocumentExpiration, self::ContractExpiration, self::DokobitSigningInvite => 'HR & documents',
             self::TaskStatusChanged, self::TaskComment => 'Tasks',

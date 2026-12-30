@@ -66,6 +66,7 @@ class OrderSummaryModalTest extends TestCase
         $this->assertStringContainsString('Summary Customer Co', $editorHtml);
         $this->assertStringContainsString('Product code', $editorHtml);
         $this->assertStringContainsString('TRACK-99', $editorHtml);
+        $this->assertStringNotContainsString('>Package</p>', $editorHtml);
         $this->assertStringContainsString('updateSummaryLineAmount', $editorHtml);
         $this->assertStringContainsString('removeSummaryLine', $editorHtml);
         $this->assertStringNotContainsString('updateSummaryLineNote', $editorHtml);

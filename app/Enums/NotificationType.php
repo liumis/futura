@@ -5,6 +5,7 @@ namespace App\Enums;
 enum NotificationType: string
 {
     case CustomerOrders = 'customer_orders';
+    case CustomerReservations = 'customer_reservations';
     case LowStock = 'low_stock';
     case Personal = 'personal';
     case Direct = 'direct';
@@ -15,6 +16,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::CustomerOrders => 'Customer orders',
+            self::CustomerReservations => 'Customer reservations',
             self::LowStock => 'Low stock',
             self::Personal => 'Personal',
             self::Direct => 'Direct messages',

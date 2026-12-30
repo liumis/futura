@@ -619,6 +619,7 @@
         $lastContacts = $this->getLastContacts();
         $neverContacts = $this->getNewNeverContactedContacts();
         $orders = $this->getNewOrders();
+        $reservations = $this->getNewReservations();
         $notifications = $this->getNotifications();
         $regularPayments = $this->getRegularPayments();
         $myLatePayments = $this->getMyLatePayments();

@@ -38,7 +38,6 @@ use Filament\Notifications\Notification;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
@@ -50,11 +49,8 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\HtmlString;
-use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use RuntimeException;
-
-use function Filament\Support\generate_icon_html;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -71,25 +67,7 @@ class AdminPanelProvider extends PanelProvider
             ->profile(EditProfile::class)
             ->userMenuItems([
                 'profile' => fn (Action $action): Action => $action
-                    ->label(function (): HtmlString {
-                        $user = auth()->user();
-                        $email = e($user?->email ?? '');
-                        $editIcon = generate_icon_html(
-                            Heroicon::PencilSquare,
-                            null,
-                            (new ComponentAttributeBag)->class(['shrink-0', 'text-gray-500', 'dark:text-gray-400']),
-                            IconSize::Small,
-                        );
-
-                        return new HtmlString(
-                            '<div class="flex min-w-0 items-center justify-between gap-2 text-start">'
-                            .'<span class="min-w-0 truncate text-sm text-gray-700 dark:text-gray-200">'
-                            .$email
-                            .'</span>'
-                            .($editIcon?->toHtml() ?? '')
-                            .'</div>'
-                        );
-                    })
+                    ->label(fn (): HtmlString => EditProfile::userMenuLabel())
                     ->icon(null)
                     ->extraAttributes([
                         'class' => 'fi-user-menu-profile',
@@ -257,7 +235,7 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): string => '<script src="'.asset('js/cargo-order-picker.js').'?v=23"></script>'
+                fn (): string => '<script src="'.asset('js/cargo-order-picker.js').'?v=24"></script>'
                     .'<script src="'.asset('js/ss-double-click-cell-edit.js').'?v=5"></script>',
             )
             ->renderHook(

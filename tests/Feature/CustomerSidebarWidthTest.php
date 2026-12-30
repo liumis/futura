@@ -25,7 +25,9 @@ class CustomerSidebarWidthTest extends TestCase
             ->get('/customer/orders')
             ->assertOk()
             ->assertSee('--sidebar-width: 10rem', false)
-            ->assertDontSee('--sidebar-width: 20rem', false);
+            ->assertDontSee('--sidebar-width: 20rem', false)
+            ->assertSee('Edit profile')
+            ->assertSee($customer->email);
     }
 
     public function test_customer_sidebar_shows_in_progress_order_and_active_reservation_counts(): void
@@ -59,6 +61,23 @@ class CustomerSidebarWidthTest extends TestCase
             ->assertSee('NEW')
             ->assertDontSee('My orders (4)')
             ->assertDontSee('My reservations (3)');
+    }
+
+    public function test_customer_profile_uses_the_panel_layout_and_hides_customer_level(): void
+    {
+        Role::findOrCreate(User::ROLE_CUSTOMER, 'web');
+        $customer = User::factory()->create();
+        $customer->assignRole(User::ROLE_CUSTOMER);
+
+        $this->actingAs($customer)
+            ->get('/customer/profile')
+            ->assertOk()
+            ->assertSee('fi-sidebar', false)
+            ->assertSee('--sidebar-width: 10rem', false)
+            ->assertDontSee('fi-simple-layout', false)
+            ->assertSee('Edit profile')
+            ->assertSee('Company name')
+            ->assertDontSee('Customer level');
     }
 
     public function test_admin_panel_keeps_the_existing_sidebar_width(): void

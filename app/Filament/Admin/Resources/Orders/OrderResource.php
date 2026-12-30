@@ -518,6 +518,7 @@ class OrderResource extends Resource
             $groups[] = self::makeOrderCatalogCollectionGroup(
                 sectionKey: 'collection-'.$collection->id,
                 heading: self::collectionSectionHeading($collection),
+                cartCollectionName: (string) $collection->name,
                 products: $products->all(),
                 upcomingByProductId: self::upcomingCargoByProductIds($products->pluck('id')->all()),
                 initiallyVisible: $groups === [],
@@ -542,6 +543,7 @@ class OrderResource extends Resource
                     View::make('filament.admin.components.cargo-order-table-chrome')
                         ->viewData([
                             'headings' => ['', 'Color / product', 'Code', 'Stock', 'Upcoming', 'Amount'],
+                            'showViewSwitch' => ! self::isCustomerUser(),
                         ])
                         ->columnSpanFull(),
                     ...$groups,
@@ -583,6 +585,7 @@ class OrderResource extends Resource
         return self::makeOrderCatalogCollectionGroup(
             sectionKey: 'catalog',
             heading: $typeName,
+            cartCollectionName: $typeName,
             products: $products->all(),
             upcomingByProductId: self::upcomingCargoByProductIds($products->pluck('id')->all()),
             initiallyVisible: $initiallyVisible,
@@ -596,40 +599,151 @@ class OrderResource extends Resource
     private static function makeOrderCatalogCollectionGroup(
         string $sectionKey,
         string $heading,
+        string $cartCollectionName,
         array $products,
         array $upcomingByProductId,
         bool $initiallyVisible = false,
     ): View {
-        $productIds = array_values(array_map(
-            fn (Product $product): int => (int) $product->id,
-            $products,
-        ));
         $colorStockMetersById = self::colorStockMetersByColorId($products);
 
         return View::make('filament.admin.components.order-catalog-collection')
             ->key('order-line-section-'.$sectionKey)
             ->columnSpanFull()
-            ->viewData(function (?Order $record, Get $get) use ($sectionKey, $heading, $products, $upcomingByProductId, $productIds, $colorStockMetersById, $initiallyVisible): array {
+            ->viewData(function (?Order $record, Get $get) use ($sectionKey, $heading, $cartCollectionName, $products, $upcomingByProductId, $colorStockMetersById, $initiallyVisible): array {
                 $amounts = is_array($get('order_amounts')) ? $get('order_amounts') : [];
+                $visibleProducts = self::visibleOrderCatalogProducts(
+                    $products,
+                    $upcomingByProductId,
+                    $record,
+                    $amounts,
+                );
 
                 return [
                     'sectionKey' => $sectionKey,
                     'heading' => $heading,
-                    'productIds' => $productIds,
+                    'productIds' => array_values(array_map(
+                        fn (Product $product): int => (int) $product->id,
+                        $visibleProducts,
+                    )),
                     'initiallyVisible' => $initiallyVisible,
                     'rows' => array_map(
                         fn (Product $product): array => self::orderCatalogRowData(
                             $product,
                             $heading,
+                            self::isCustomerUser() ? $cartCollectionName : $heading,
                             $upcomingByProductId[$product->id] ?? null,
                             $record,
                             $amounts,
                             $colorStockMetersById,
                         ),
-                        $products,
+                        $visibleProducts,
                     ),
                 ];
             });
+    }
+
+    /**
+     * Same color with 25 m and 30 m: hide a size that cannot be ordered when the other size can.
+     * If neither size can be ordered, keep the 30 m row as out of stock.
+     *
+     * @param  list<Product>  $products
+     * @param  array<int, array{amount: int, estimated_arrival: string|null}>  $upcomingByProductId
+     * @param  array<string|int, mixed>  $amounts
+     * @return list<Product>
+     */
+    public static function visibleOrderCatalogProducts(
+        array $products,
+        array $upcomingByProductId,
+        ?Order $record,
+        array $amounts,
+    ): array {
+        $byColor = [];
+
+        foreach ($products as $product) {
+            $colorId = (int) ($product->color_id ?? 0);
+            if ($product->isCatalog() || $colorId <= 0) {
+                continue;
+            }
+
+            $byColor[$colorId][] = $product;
+        }
+
+        $hiddenIds = [];
+
+        foreach ($byColor as $colorProducts) {
+            $size25 = [];
+            $size30 = [];
+
+            foreach ($colorProducts as $product) {
+                $size = $product->sizeMeters();
+                if ($size === 25.0) {
+                    $size25[] = $product;
+                } elseif ($size === 30.0) {
+                    $size30[] = $product;
+                }
+            }
+
+            if ($size25 === [] || $size30 === []) {
+                continue;
+            }
+
+            $has25 = self::catalogSizeCanBeOrdered($size25, $upcomingByProductId, $record, $amounts);
+            $has30 = self::catalogSizeCanBeOrdered($size30, $upcomingByProductId, $record, $amounts);
+            $keep25 = $has25;
+            $keep30 = $has30 || ! $has25;
+
+            foreach ($size25 as $product) {
+                if (! $keep25 && ! self::catalogProductHasOrderedAmount($product, $amounts)) {
+                    $hiddenIds[(int) $product->id] = true;
+                }
+            }
+
+            foreach ($size30 as $product) {
+                if (! $keep30 && ! self::catalogProductHasOrderedAmount($product, $amounts)) {
+                    $hiddenIds[(int) $product->id] = true;
+                }
+            }
+        }
+
+        return array_values(array_filter(
+            $products,
+            fn (Product $product): bool => ! isset($hiddenIds[(int) $product->id]),
+        ));
+    }
+
+    /**
+     * @param  list<Product>  $products
+     * @param  array<int, array{amount: int, estimated_arrival: string|null}>  $upcomingByProductId
+     * @param  array<string|int, mixed>  $amounts
+     */
+    private static function catalogSizeCanBeOrdered(
+        array $products,
+        array $upcomingByProductId,
+        ?Order $record,
+        array $amounts,
+    ): bool {
+        foreach ($products as $product) {
+            if (self::catalogProductHasOrderedAmount($product, $amounts)) {
+                return true;
+            }
+
+            $upcoming = (int) ($upcomingByProductId[$product->id]['amount'] ?? 0);
+            $reserved = self::reservedAmountOnOrder($record, (int) $product->id);
+
+            if (self::availableOrderAmount($product, $upcoming, $reserved) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $amounts
+     */
+    private static function catalogProductHasOrderedAmount(Product $product, array $amounts): bool
+    {
+        return (int) ($amounts[(string) $product->id] ?? $amounts[$product->id] ?? 0) > 0;
     }
 
     /**
@@ -664,6 +778,7 @@ class OrderResource extends Resource
     private static function orderCatalogRowData(
         Product $product,
         string $collectionName,
+        string $cartCollectionName,
         ?array $upcoming,
         ?Order $record,
         array $amounts,
@@ -759,7 +874,7 @@ class OrderResource extends Resource
         $cartColor = trim(implode(' ', array_filter([$cartColorCode, $cartColorName])));
         $cartSize = $product->sizeMeters();
         $cartLabel = trim(implode(' · ', array_filter([
-            $collectionName,
+            $cartCollectionName,
             $cartColor !== '' ? $cartColor : null,
             $cartSize ? $cartSize.' m' : null,
         ])));
@@ -815,6 +930,10 @@ class OrderResource extends Resource
 
     private static function collectionSectionHeading(CollectionModel $collection): string
     {
+        if (self::isCustomerUser()) {
+            return (string) $collection->name;
+        }
+
         $price = number_format(self::effectiveDisplayUnitPriceForCollection($collection), 2);
 
         return sprintf('%s — %s', $collection->name, Money::format((float) $price));

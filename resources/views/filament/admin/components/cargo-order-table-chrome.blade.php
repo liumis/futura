@@ -5,6 +5,7 @@
                 <button type="button" data-cargo-order-ordered title="Review order">Review order</button>
             </div>
 
+            @if ($showViewSwitch ?? true)
             <div class="fi-cargo-order-view-switch" role="group" aria-label="Product layout">
                 <button
                     type="button"
@@ -27,6 +28,7 @@
                     </svg>
                 </button>
             </div>
+            @endif
         </div>
     </div>
 

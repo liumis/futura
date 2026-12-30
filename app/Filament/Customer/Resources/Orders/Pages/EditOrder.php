@@ -199,7 +199,7 @@ class EditOrder extends EditRecord
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Reserved items are held for 48 working hours. Add a comment if needed, then confirm.')
+                ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
@@ -264,7 +264,7 @@ class EditOrder extends EditRecord
 
         Notification::make()
             ->title('Reservation created')
-            ->body('In-stock items are held for 48 working hours. If something is still arriving, we will email you when it is in stock.')
+            ->body('In-stock items are held for 7 calendar days. If something is still arriving, we will email you when it is in stock.')
             ->success()
             ->send();
 

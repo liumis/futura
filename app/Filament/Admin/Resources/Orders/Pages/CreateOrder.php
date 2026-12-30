@@ -13,6 +13,7 @@ use App\Services\FulfillmentOrderMailer;
 use App\Services\OrderNotifier;
 use App\Services\OrderPackageCalculator;
 use App\Services\OrderStockAllocator;
+use App\Services\ReservationService;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -34,6 +35,10 @@ class CreateOrder extends CreateRecord
     protected bool $sendEmailAfterCreate = false;
 
     protected bool $saveAsDraft = false;
+
+    protected bool $makeReservation = false;
+
+    protected ?int $createdReservationId = null;
 
     protected ?string $pendingEmailBody = null;
 
@@ -68,6 +73,7 @@ class CreateOrder extends CreateRecord
             $this->quickOrderAction(),
             $this->clearOrderCreateDraftAction(),
             $this->expandOrderCartAction(),
+            $this->reserveFromCartAction(),
         ];
     }
 
@@ -136,11 +142,31 @@ class CreateOrder extends CreateRecord
                     $this->create();
                 })
                 ->keyBindings(['mod+s']),
+            Action::make('makeReservation')
+                ->label('Reserve')
+                ->color('gray')
+                ->modalHeading('Reserve')
+                ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
+                ->modalSubmitActionLabel('Confirm')
+                ->schema(fn (): array => $this->customerMakeReservationModalSchema())
+                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->disabled(fn (): bool => ! $this->cartHasReservableItems())
+                ->extraAttributes(['data-order-page-reserve' => 'true'])
+                ->action(function (array $data): void {
+                    $this->applyCustomerSubmitComment($data);
+                    $this->makeReservation = true;
+                    $this->saveAsDraft = true;
+                    $this->sendEmailAfterCreate = false;
+                    $this->pendingEmailBody = null;
+                    $this->pendingEmailSubject = null;
+                    $this->create();
+                }),
             Action::make('saveAsDraft')
                 ->label('Save as draft')
                 ->color('gray')
                 ->action(function (): void {
                     $this->saveAsDraft = true;
+                    $this->makeReservation = false;
                     $this->sendEmailAfterCreate = false;
                     $this->pendingEmailBody = null;
                     $this->pendingEmailSubject = null;
@@ -192,6 +218,17 @@ class CreateOrder extends CreateRecord
 
     protected function afterCreate(): void
     {
+        if ($this->makeReservation) {
+            $this->finishStaffReservation(
+                is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
+            );
+            $this->makeReservation = false;
+            $this->saveAsDraft = false;
+            $this->clearOrderCreateDraft(notify: false);
+
+            return;
+        }
+
         OrderResource::syncOrderItemsFromAmounts(
             $this->record,
             is_array($this->pendingOrderAmounts) ? $this->pendingOrderAmounts : [],
@@ -307,8 +344,70 @@ class CreateOrder extends CreateRecord
         return OrderResource::isOrderedStatus($status);
     }
 
+    /**
+     * @param  array<string|int, mixed>  $amounts
+     */
+    protected function finishStaffReservation(array $amounts): void
+    {
+        $order = $this->record;
+        if (! $order instanceof Order) {
+            return;
+        }
+
+        $customer = $order->user;
+        if (! $customer instanceof User) {
+            $customer = $this->resolveFormCustomer();
+        }
+
+        if (! $customer instanceof User) {
+            Notification::make()
+                ->title('Select a customer')
+                ->body('Choose a customer, then reserve.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $reservable = app(ReservationService::class)->reservableAmounts($amounts, $order);
+        if ($reservable === []) {
+            OrderResource::syncOrderItemsFromAmounts($order, $amounts);
+            OrderResource::recalculateOrderAmount($order->fresh());
+
+            Notification::make()
+                ->title('Nothing to reserve')
+                ->body('Add items to the cart, then reserve.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $comment = $order->warehouse_comment;
+        $reservation = app(ReservationService::class)->createForUser(
+            $customer,
+            $reservable,
+            is_string($comment) ? $comment : null,
+        );
+        $this->createdReservationId = $reservation->id;
+        $order->delete();
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        if ($this->createdReservationId !== null) {
+            return \App\Filament\Admin\Resources\Reservations\ReservationResource::getUrl('index');
+        }
+
+        return parent::getRedirectUrl();
+    }
+
     protected function getCreatedNotificationTitle(): ?string
     {
+        if ($this->createdReservationId !== null) {
+            return 'Reservation created. In-stock items are held for 7 calendar days.';
+        }
+
         $record = $this->record;
 
         return $record instanceof Order && $record->status === OrderStatus::Draft

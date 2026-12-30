@@ -39,6 +39,7 @@ class InAppNotificationPreferences
         return [
             User::ROLE_ADMIN => [
                 NotificationType::CustomerOrders->value,
+                NotificationType::CustomerReservations->value,
                 NotificationType::LowStock->value,
                 NotificationType::Personal->value,
                 NotificationType::Direct->value,
@@ -47,6 +48,7 @@ class InAppNotificationPreferences
             ],
             User::ROLE_MANAGER => [
                 NotificationType::CustomerOrders->value,
+                NotificationType::CustomerReservations->value,
                 NotificationType::Personal->value,
                 NotificationType::Direct->value,
                 NotificationType::ContractExpiration->value,

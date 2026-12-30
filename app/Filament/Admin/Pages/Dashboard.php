@@ -13,6 +13,7 @@ use App\Filament\Admin\Resources\DirectoryContacts\DirectoryContactResource;
 use App\Filament\Admin\Resources\Documents\DocumentResource;
 use App\Filament\Admin\Resources\Notes\NoteResource;
 use App\Filament\Admin\Resources\Orders\OrderResource;
+use App\Filament\Admin\Resources\Reservations\ReservationResource;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
 use App\Filament\Admin\Resources\RegularPayments\RegularPaymentResource;
 use App\Filament\Admin\Resources\Tasks\TaskResource;
@@ -23,6 +24,7 @@ use App\Models\DirectoryContact;
 use App\Models\Invoice;
 use App\Models\Note;
 use App\Models\Order;
+use App\Models\Reservation;
 use App\Models\Payment;
 use App\Models\RegularPayment;
 use App\Models\RegularPaymentPeriod;
@@ -1255,6 +1257,31 @@ class Dashboard extends Page
     }
 
     /**
+     * Latest customer reservations (any status).
+     *
+     * @return Collection<int, array{reservation: Reservation, status: string, open: bool, url: string}>
+     */
+    public function getNewReservations(): Collection
+    {
+        if (! $this->canSeeModule(AdminModule::Orders)) {
+            return collect();
+        }
+
+        return Reservation::query()
+            ->with('user')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($this->blockLimit(DashboardLayout::BLOCK_RESERVATIONS))
+            ->get()
+            ->map(fn (Reservation $reservation): array => [
+                'reservation' => $reservation,
+                'status' => $reservation->statusEnum()?->label() ?? '—',
+                'open' => $reservation->isOpen(),
+                'url' => ReservationResource::getUrl('index'),
+            ]);
+    }
+
+    /**
      * @return Collection<int, array{notification: DatabaseNotification, data: array<string, mixed>, unread: bool, badge: ?string}>
      */
     public function getNotifications(): Collection
@@ -1703,6 +1730,11 @@ class Dashboard extends Page
     public function ordersUrl(): string
     {
         return OrderResource::getUrl('index');
+    }
+
+    public function reservationsUrl(): string
+    {
+        return ReservationResource::getUrl('index');
     }
 
     public function createOrderUrl(): string

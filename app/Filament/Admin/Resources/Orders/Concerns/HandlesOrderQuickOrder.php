@@ -57,6 +57,7 @@ trait HandlesOrderQuickOrder
             ->label('Quick order')
             ->icon('heroicon-o-bolt')
             ->color('gray')
+            ->visible(fn (): bool => ! CustomerVisibleStock::isCustomerViewer())
             ->modalHeading('Quick order')
             ->modalWidth('5xl')
             ->schema([
@@ -319,12 +320,14 @@ trait HandlesOrderQuickOrder
      */
     protected function customerQuickOrderFooterActions(): array
     {
-        if (! $this->customerCanActFromExpandedCart()) {
+        if (! $this->canReserveFromCart()) {
             return [];
         }
 
-        return [
-            Action::make('confirmOrderFromQuickOrder')
+        $actions = [];
+
+        if ($this->customerCanActFromExpandedCart()) {
+            $actions[] = Action::make('confirmOrderFromQuickOrder')
                 ->label('Confirm order')
                 ->action(function (): void {
                     if (! $this->applyQuickOrderFromModal($this->quickOrderModalData())) {
@@ -332,28 +335,31 @@ trait HandlesOrderQuickOrder
                     }
 
                     $this->confirmCustomerOrderFromCart();
-                }),
-            Action::make('reserveFromQuickOrder')
-                ->label('Reserve')
-                ->color('gray')
-                ->action(function (): void {
-                    if (! $this->applyQuickOrderFromModal($this->quickOrderModalData())) {
-                        return;
-                    }
+                });
+        }
 
-                    if (! $this->cartHasReservableItems()) {
-                        Notification::make()
-                            ->title('Nothing to reserve')
-                            ->body('Add items to the cart, then reserve.')
-                            ->warning()
-                            ->send();
+        $actions[] = Action::make('reserveFromQuickOrder')
+            ->label('Reserve')
+            ->color('gray')
+            ->action(function (): void {
+                if (! $this->applyQuickOrderFromModal($this->quickOrderModalData())) {
+                    return;
+                }
 
-                        return;
-                    }
+                if (! $this->cartHasReservableItems()) {
+                    Notification::make()
+                        ->title('Nothing to reserve')
+                        ->body('Add items to the cart, then reserve.')
+                        ->warning()
+                        ->send();
 
-                    $this->reserveCustomerOrderFromCart();
-                }),
-        ];
+                    return;
+                }
+
+                $this->reserveCustomerOrderFromCart();
+            });
+
+        return $actions;
     }
 
     /**
@@ -474,20 +480,26 @@ trait HandlesOrderQuickOrder
      */
     protected function customerExpandedCartFooterActions(): array
     {
-        if (! $this->customerCanActFromExpandedCart()) {
-            return [];
+        if ($this->customerCanActFromExpandedCart()) {
+            return [
+                $this->confirmOrderFromCartAction(hidden: false)->label('Confirm order'),
+                $this->reserveFromCartAction(hidden: false),
+            ];
         }
 
-        return [
-            $this->confirmOrderFromCartAction(hidden: false)->label('Confirm order'),
-            $this->reserveFromCartAction(hidden: false),
-        ];
+        if ($this->staffCanReserveFromCart()) {
+            return [
+                $this->reserveFromCartAction(hidden: false),
+            ];
+        }
+
+        return [];
     }
 
     public function confirmOrderFromCartAction(bool $hidden = true): Action
     {
         $action = Action::make('confirmOrderFromCart')
-            ->label('Submit')
+            ->label('Order')
             ->modalHeading('Submit order')
             ->modalDescription('Review the package summary, add a comment if needed, then confirm.')
             ->modalSubmitActionLabel('Confirm')
@@ -520,14 +532,14 @@ trait HandlesOrderQuickOrder
             ->label('Reserve')
             ->color('gray')
             ->modalHeading('Reserve')
-            ->modalDescription('Reserved items are held for 48 working hours. Add a comment if needed, then confirm.')
+            ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
             ->modalSubmitActionLabel('Confirm')
             ->schema(fn (): array => $this->customerMakeReservationModalSchema())
             ->fillForm(fn (): array => $this->customerSubmitCommentFill())
             ->disabled(fn (): bool => ! $this->cartHasReservableItems())
-            ->visible(fn (): bool => $this->customerCanActFromExpandedCart())
+            ->visible(fn (): bool => $this->canReserveFromCart())
             ->action(function (array $data): void {
-                if (! $this->customerCanActFromExpandedCart()) {
+                if (! $this->canReserveFromCart()) {
                     return;
                 }
 
@@ -567,6 +579,17 @@ trait HandlesOrderQuickOrder
         }
 
         return false;
+    }
+
+    public function staffCanReserveFromCart(): bool
+    {
+        return $this instanceof \App\Filament\Admin\Resources\Orders\Pages\CreateOrder
+            && ! CustomerVisibleStock::isCustomerViewer();
+    }
+
+    public function canReserveFromCart(): bool
+    {
+        return $this->customerCanActFromExpandedCart() || $this->staffCanReserveFromCart();
     }
 
     /**
@@ -669,6 +692,14 @@ trait HandlesOrderQuickOrder
 
         if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\EditOrder) {
             $this->makeReservationFromDraft();
+
+            return;
+        }
+
+        if ($this instanceof \App\Filament\Admin\Resources\Orders\Pages\CreateOrder) {
+            $this->makeReservation = true;
+            $this->saveAsDraft = true;
+            $this->create();
         }
     }
 

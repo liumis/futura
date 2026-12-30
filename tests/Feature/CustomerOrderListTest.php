@@ -9,6 +9,7 @@ use App\Filament\Customer\Resources\Orders\Pages\ListOrders;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Package;
 use App\Models\Product;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -122,6 +123,35 @@ class CustomerOrderListTest extends TestCase
             ->assertCanSeeTableRecords([$pending, $completed]);
 
         Carbon::setTestNow();
+    }
+
+    public function test_customer_order_details_hide_package_profile(): void
+    {
+        $customer = $this->customer();
+        $package = Package::query()->create([
+            'name' => 'MAYUR UNIQUOTERS LTD DEFAULT',
+            'items_on_palette' => 20,
+        ]);
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Completed,
+            'package_id' => $package->id,
+        ]);
+
+        $html = view('filament.admin.components.order-items-quick-view', [
+            'order' => $order->loadMissing(['orderItems.product.color.collection', 'user', 'package']),
+        ])->render();
+
+        $this->assertStringNotContainsString('MAYUR UNIQUOTERS LTD DEFAULT', $html);
+        $this->assertStringNotContainsString('>Package</p>', $html);
+
+        Livewire::actingAs($customer)
+            ->test(ListOrders::class)
+            ->mountTableAction('quick_view', $order)
+            ->assertMountedActionModalSee('Order #'.$order->id.' items')
+            ->assertMountedActionModalSee('Pallets')
+            ->assertMountedActionModalDontSee('MAYUR UNIQUOTERS LTD DEFAULT')
+            ->assertMountedActionModalDontSee('>Package</p>', false);
     }
 
     public function test_customer_filters_orders_by_date_status_and_product(): void

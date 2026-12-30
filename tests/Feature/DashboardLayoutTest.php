@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Filament\Admin\Pages\Dashboard;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Services\DashboardLayout;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -75,6 +77,7 @@ class DashboardLayoutTest extends TestCase
             [
                 DashboardLayout::BLOCK_NOTIFICATIONS,
                 DashboardLayout::BLOCK_ORDERS,
+                DashboardLayout::BLOCK_RESERVATIONS,
                 DashboardLayout::BLOCK_STOCK_ALERTS,
                 DashboardLayout::BLOCK_REGULAR_PAYMENTS,
                 DashboardLayout::BLOCK_MY_LATE_PAYMENTS,
@@ -276,5 +279,40 @@ class DashboardLayoutTest extends TestCase
 
         $this->assertSame(7, $orders['limit']);
         $this->assertSame(7, DashboardLayout::limitMap($user->fresh())[DashboardLayout::BLOCK_ORDERS]);
+    }
+
+    public function test_dashboard_lists_newest_reservations(): void
+    {
+        $user = $this->staffUser();
+
+        $customer = User::factory()->create([
+            'company_name' => 'Reserve Co',
+            'email' => 'reserve-dash@example.com',
+        ]);
+
+        $older = Reservation::factory()->create([
+            'user_id' => $customer->id,
+            'amount' => 10,
+        ]);
+        $older->forceFill(['created_at' => now()->subDay()])->save();
+
+        $newer = Reservation::factory()->create([
+            'user_id' => $customer->id,
+            'amount' => 25,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $page = Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->assertOk()
+            ->assertSee('Reservations')
+            ->assertSee('Reserve Co');
+
+        $rows = $page->instance()->getNewReservations();
+        $this->assertSame($newer->id, $rows->first()['reservation']->id);
+        $this->assertTrue($rows->contains(
+            fn (array $row): bool => $row['reservation']->is($older),
+        ));
     }
 }
