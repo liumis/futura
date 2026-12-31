@@ -5,9 +5,14 @@ namespace App\Filament\Admin\Pages;
 use App\Models\OriginCountry;
 use App\Models\User;
 use App\Services\AdminHomepage;
+use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconSize;
 use Filament\Support\Icons\Heroicon;
@@ -18,6 +23,8 @@ use function Filament\Support\generate_icon_html;
 
 class EditProfile extends BaseEditProfile
 {
+    public bool $changingPassword = false;
+
     public static function getLabel(): string
     {
         return 'Edit profile';
@@ -80,6 +87,24 @@ class EditProfile extends BaseEditProfile
                     ->searchable()
                     ->placeholder('Dashboard')
                     ->visible(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false)),
+
+                Actions::make([
+                    Action::make('startChangingPassword')
+                        ->label('Change password')
+                        ->link()
+                        ->visible(fn (): bool => ! $this->changingPassword)
+                        ->action(function (): void {
+                            $this->changingPassword = true;
+                        }),
+                    Action::make('cancelChangingPassword')
+                        ->label('Cancel')
+                        ->link()
+                        ->color('gray')
+                        ->visible(fn (): bool => $this->changingPassword)
+                        ->action(function (): void {
+                            $this->stopChangingPassword();
+                        }),
+                ]),
 
                 $this->getPasswordFormComponent(),
                 $this->getPasswordConfirmationFormComponent(),
@@ -162,5 +187,51 @@ class EditProfile extends BaseEditProfile
         }
 
         return parent::mutateFormDataBeforeSave($data);
+    }
+
+    protected function getPasswordFormComponent(): Component
+    {
+        $component = parent::getPasswordFormComponent();
+
+        if ($component instanceof TextInput) {
+            $component
+                ->visible(fn (): bool => $this->changingPassword)
+                ->required(fn (): bool => $this->changingPassword);
+        }
+
+        return $component;
+    }
+
+    protected function getPasswordConfirmationFormComponent(): Component
+    {
+        $component = parent::getPasswordConfirmationFormComponent();
+
+        if ($component instanceof TextInput) {
+            $component
+                ->visible(fn (): bool => $this->changingPassword)
+                ->required(fn (): bool => $this->changingPassword);
+        }
+
+        return $component;
+    }
+
+    protected function getCurrentPasswordFormComponent(): Component
+    {
+        return parent::getCurrentPasswordFormComponent()
+            ->visible(fn (Get $get): bool => $this->changingPassword
+                || ($get('email') !== $this->getUser()->getAttributeValue('email')));
+    }
+
+    protected function afterSave(): void
+    {
+        $this->stopChangingPassword();
+    }
+
+    private function stopChangingPassword(): void
+    {
+        $this->changingPassword = false;
+        $this->data['password'] = null;
+        $this->data['passwordConfirmation'] = null;
+        $this->data['currentPassword'] = null;
     }
 }

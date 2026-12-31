@@ -77,6 +77,8 @@ class CustomerSidebarWidthTest extends TestCase
             ->assertDontSee('fi-simple-layout', false)
             ->assertSee('Edit profile')
             ->assertSee('Company name')
+            ->assertSee('Change password')
+            ->assertDontSee('New password')
             ->assertDontSee('Customer level');
     }
 

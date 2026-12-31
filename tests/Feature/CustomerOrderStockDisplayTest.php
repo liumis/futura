@@ -55,6 +55,9 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertSame(1, preg_match('/<button[^>]*data-order-cart-submit[^>]*>[\s\S]*?<\/button>/', $html, $submitButton));
         $submitButtonText = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($submitButton[0]))));
         $this->assertSame('order', $submitButtonText);
+        $this->assertStringContainsString('wire:target="mountAction(\'confirmOrderFromCart\')"', $html);
+        $this->assertStringContainsString('wire:target="mountAction(\'reserveFromCart\')"', $html);
+        $this->assertStringContainsString('wire:target="clearOrderCart"', $html);
         $this->assertStringContainsString('data-order-amount-input="'.$low->id.'"', $html);
         $this->assertStringContainsString('data-order-amount-input="'.$high->id.'"', $html);
         $this->assertMatchesRegularExpression(
@@ -64,6 +67,9 @@ class CustomerOrderStockDisplayTest extends TestCase
         $this->assertStringContainsString('data-order-amount-step="-1"', $html);
         $this->assertStringContainsString('data-order-amount-step="1"', $html);
         $this->assertStringContainsString('fi-cargo-order-amount-stepper', $html);
+        $theme = (string) file_get_contents(public_path('css/filament-admin-theme.css'));
+        $this->assertStringContainsString('--cargo-order-card-min:13.5rem', $theme);
+        $this->assertStringContainsString('calc((100% - 2.8rem) / 6)', $theme);
 
         $cartHtml = Livewire::actingAs($customer)
             ->test(CreateOrder::class)
@@ -111,7 +117,7 @@ class CustomerOrderStockDisplayTest extends TestCase
             $emptyHtml,
         );
         $this->assertMatchesRegularExpression(
-            '/fi-cargo-order-stock-label"[^>]*>0<\/div>[\s\S]*?data-order-amount-input="'.$empty->id.'"/',
+            '/fi-cargo-order-stock-label--empty"[^>]*>Out of stock<\/div>[\s\S]*?data-order-amount-input="'.$empty->id.'"/',
             $emptyHtml,
         );
         $this->assertStringNotContainsString('>stock 0</div>', $emptyHtml);
@@ -200,9 +206,10 @@ class CustomerOrderStockDisplayTest extends TestCase
             ->assertOk()
             ->html();
 
-        $this->assertStringContainsString('5+ · Est. 10-22', $html);
-        $this->assertStringNotContainsString('12 · Est. 10-22', $html);
-        $this->assertStringNotContainsString('Est. 2026-10-22', $html);
+        $this->assertStringContainsString('OCT22 5+', $html);
+        $this->assertStringNotContainsString('OCT22 12', $html);
+        $this->assertStringNotContainsString('Est.', $html);
+        $this->assertStringNotContainsString('5+ · Est. OCT22', $html);
 
         $held = $this->productWithStock('HELD0', 0);
         $heldCargo = Cargo::factory()->create([
@@ -220,14 +227,48 @@ class CustomerOrderStockDisplayTest extends TestCase
             ->test(CreateOrder::class)
             ->assertOk()
             ->html();
-        $this->assertStringContainsString('data-unavailable-title="Out of stock · Est. 11-17"', $heldHtml);
-        $this->assertStringContainsString('data-order-est="11-17"', $heldHtml);
+        $this->assertStringContainsString('data-unavailable-title="Out of stock · NOV17"', $heldHtml);
+        $this->assertStringContainsString('data-order-est="NOV17"', $heldHtml);
+        $this->assertStringContainsString('Out of stock', $heldHtml);
 
         $cartHtml = Livewire::actingAs($customer)
             ->test(CreateOrder::class)
             ->set('data.order_amounts.'.$product->id, 2)
             ->html();
         $this->assertMatchesRegularExpression('/data-order-cart-badge[^>]*>2 \(1\)</', $cartHtml);
+    }
+
+    public function test_customer_catalog_shows_out_of_stock_and_arrival_when_only_incoming(): void
+    {
+        $customer = $this->customer();
+        $product = $this->productWithStock('ONLYIN', 0);
+
+        $cargo = Cargo::factory()->create([
+            'status' => CargoStatus::Shipped,
+            'estimated_arrival' => '2026-09-21',
+        ]);
+        CargoItem::factory()->create([
+            'cargo_id' => $cargo->id,
+            'product_id' => $product->id,
+            'amount' => 4,
+        ]);
+
+        $html = Livewire::actingAs($customer)
+            ->test(CreateOrder::class)
+            ->assertOk()
+            ->html();
+
+        $this->assertMatchesRegularExpression(
+            '/fi-cargo-order-stock-label--empty"[^>]*>Out of stock<\/div>[\s\S]*?data-order-amount-input="'.$product->id.'"/',
+            $html,
+        );
+        $this->assertStringContainsString('SEP21 4', $html);
+        $this->assertStringNotContainsString('Est.', $html);
+        $this->assertStringContainsString('data-order-est="SEP21"', $html);
+        $this->assertDoesNotMatchRegularExpression(
+            '/fi-cargo-order-row--unavailable[\s\S]*?data-order-amount-input="'.$product->id.'"/',
+            $html,
+        );
     }
 
     public function test_customer_expanded_cart_shows_capped_item_stock(): void

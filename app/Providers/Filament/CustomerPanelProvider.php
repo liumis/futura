@@ -67,7 +67,7 @@ class CustomerPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.darbai-fonts')->render()
-                    .'<script src="'.asset('js/cargo-order-picker.js').'?v=24"></script>',
+                    .'<script src="'.asset('js/cargo-order-picker.js').'?v=26"></script>',
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,

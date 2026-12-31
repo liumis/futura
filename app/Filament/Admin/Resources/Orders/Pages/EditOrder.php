@@ -500,6 +500,7 @@ class EditOrder extends EditRecord
 
                     $this->save();
                 })
+                ->extraAttributes(['wire:target' => "mountAction('save')"])
                 ->keyBindings(['mod+s']),
             $this->getCancelFormAction(),
         ];

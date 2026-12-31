@@ -117,6 +117,10 @@ class CustomerReservationTest extends TestCase
             ->mountAction('reserveFromCart')
             ->assertActionMounted('reserveFromCart')
             ->assertMountedActionModalSee('Reserve')
+            ->assertMountedActionModalSee('Reservations are valid for')
+            ->assertMountedActionModalSee('7 days')
+            ->assertMountedActionModalDontSee('Items in stock are held for 7 calendar days')
+            ->assertMountedActionModalDontSee('Reserved items are held for 7 calendar days')
             ->assertMountedActionModalSee('Comment');
     }
 
@@ -147,6 +151,9 @@ class CustomerReservationTest extends TestCase
             ->mountAction('reserveFromCart')
             ->assertActionMounted('reserveFromCart')
             ->assertMountedActionModalSee('Reserve')
+            ->assertMountedActionModalSee('Reservations are valid for')
+            ->assertMountedActionModalSeeHtml('<strong>7 days</strong>')
+            ->assertMountedActionModalDontSee('Items in stock are held for 7 calendar days')
             ->assertMountedActionModalSee('Comment');
     }
 
@@ -200,6 +207,31 @@ class CustomerReservationTest extends TestCase
         $this->assertSame($customer->id, $reservation->user_id);
         $this->assertSame('Reserve these rolls.', $reservation->warehouse_comment);
         $this->assertSame(4, (int) $reservation->items()->first()?->amount);
+    }
+
+    public function test_waiting_reservation_shows_out_of_stock_and_arrival_day(): void
+    {
+        $customer = $this->customer();
+        $product = Product::factory()->create([
+            'current_amount' => 0,
+            'alternative_code' => 'WAITOCT22',
+        ]);
+        $this->upcoming($product, 6);
+
+        $reservation = app(ReservationService::class)->createForUser($customer, [$product->id => 4]);
+
+        $this->assertSame(ReservationStatus::Reserved, $reservation->status);
+        $this->assertSame('Out of stock · OCT22', $reservation->lineItemsSummary()[0]['availability']);
+        $this->assertSame('OCT22', $reservation->expectedArrivalLabel());
+        $this->assertStringContainsString('Out of stock · OCT22', $reservation->productsSummary());
+
+        Livewire::actingAs($customer)
+            ->test(ListReservations::class)
+            ->assertSee('Out of stock · OCT22')
+            ->mountTableAction('quick_view', $reservation)
+            ->assertMountedActionModalSee('Availability')
+            ->assertMountedActionModalSee('Out of stock · OCT22')
+            ->assertMountedActionModalDontSee('2026-10-22');
     }
 
     public function test_make_reservation_holds_in_stock_items_for_seven_calendar_days(): void

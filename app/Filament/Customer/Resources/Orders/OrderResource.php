@@ -6,8 +6,6 @@ use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource as AdminOrderResource;
 use App\Models\Invoice;
 use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\Product;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -135,27 +133,9 @@ class OrderResource extends Resource
                         fn (OrderStatus $status): array => [$status->value => $status->getLabel() ?? $status->value],
                     )->all())
                     ->native(false),
-                SelectFilter::make('product')
-                    ->label('Product')
-                    ->options(fn (): array => self::orderedProductOptions())
-                    ->searchable()
-                    ->preload()
-                    ->native(false)
-                    ->query(function (Builder $query, array $data): void {
-                        $productId = $data['value'] ?? null;
-
-                        if (blank($productId)) {
-                            return;
-                        }
-
-                        $query->whereHas(
-                            'orderItems',
-                            fn (Builder $items): Builder => $items->where('product_id', $productId),
-                        );
-                    }),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)
-            ->filtersFormColumns(3)
+            ->filtersFormColumns(2)
             ->deferFilters(false)
             ->recordUrl(fn (Order $record): ?string => $record->isCustomerEditable()
                 ? static::getUrl('edit', ['record' => $record])
@@ -310,31 +290,6 @@ class OrderResource extends Resource
         }
 
         return '#'.$record->getKey();
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private static function orderedProductOptions(): array
-    {
-        $userId = auth()->id();
-
-        if ($userId === null) {
-            return [];
-        }
-
-        return Product::query()
-            ->whereIn('id', OrderItem::query()
-                ->whereIn('order_id', Order::query()->where('user_id', $userId)->select('id'))
-                ->select('product_id'))
-            ->orderBy('product_code')
-            ->get(['id', 'product_code', 'name'])
-            ->mapWithKeys(fn (Product $product): array => [
-                (int) $product->id => filled($product->product_code)
-                    ? (string) $product->product_code
-                    : (string) $product->name,
-            ])
-            ->all();
     }
 
     public static function getPages(): array

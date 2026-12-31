@@ -88,6 +88,9 @@ class OrderCustomerOrderNumberTest extends TestCase
         $this->assertStringContainsString('Kliento užsakymo Nr.: / Your order / PO:', $html);
         $this->assertStringContainsString('CUST-ORD-42', $html);
         $this->assertStringContainsString('PVM sąskaita faktūra / VAT invoice', $html);
+        $this->assertStringContainsString('table-layout: fixed', $html);
+        $this->assertStringContainsString('Apmokestinamoji vertė', $html);
+        $this->assertStringContainsString('Taxable amount', $html);
 
         $order->forceFill(['customer_order_number' => null])->save();
         $empty = InvoicePdfGenerator::buildOrderInvoiceData(

@@ -61,6 +61,7 @@
                         <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Product code</th>
                         <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Size</th>
                         <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Amount</th>
+                        <th class="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">Availability</th>
                         <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Unit price</th>
                         <th class="px-3 py-2 text-right font-medium text-gray-500 dark:text-gray-400">Line total</th>
                     </tr>
@@ -73,6 +74,7 @@
                             <td class="px-3 py-2">{{ $line['product_code'] }}</td>
                             <td class="px-3 py-2">{{ $line['size'] }}</td>
                             <td class="px-3 py-2 text-right">{{ number_format($line['amount']) }}</td>
+                            <td class="px-3 py-2">{{ $line['availability'] }}</td>
                             <td class="px-3 py-2 text-right">{{ \App\Support\Money::format($line['unit_price']) }}</td>
                             <td class="px-3 py-2 text-right">{{ \App\Support\Money::format($line['line_total']) }}</td>
                         </tr>
@@ -80,7 +82,7 @@
                 </tbody>
                 <tfoot class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <td colspan="6" class="px-3 py-2 text-right font-semibold">Total</td>
+                        <td colspan="7" class="px-3 py-2 text-right font-semibold">Total</td>
                         <td class="px-3 py-2 text-right font-semibold">{{ \App\Support\Money::format($total) }}</td>
                     </tr>
                 </tfoot>

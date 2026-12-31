@@ -17,6 +17,7 @@ class ReservationCreatedNotification extends Notification implements ShouldQueue
         public int $reservationId,
         public string $reservationUrl,
         public string $totalFormatted,
+        public ?string $expectedArrival = null,
     ) {}
 
     /**
@@ -39,6 +40,9 @@ class ReservationCreatedNotification extends Notification implements ShouldQueue
             ->greeting($greeting)
             ->line('We received your reservation and will hold the products for 7 calendar days once they are in stock.')
             ->line('Reservation #'.$this->reservationId.' · Total: '.$this->totalFormatted)
+            ->line($this->expectedArrival !== null && $this->expectedArrival !== ''
+                ? 'The products are out of stock and expected on '.$this->expectedArrival.'.'
+                : 'The products are out of stock.')
             ->line('We will email you when the products are ready to confirm.')
             ->action('View reservation', $this->reservationUrl);
     }

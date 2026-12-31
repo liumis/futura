@@ -154,7 +154,7 @@ class CustomerOrderListTest extends TestCase
             ->assertMountedActionModalDontSee('>Package</p>', false);
     }
 
-    public function test_customer_filters_orders_by_date_status_and_product(): void
+    public function test_customer_filters_orders_by_date_and_status(): void
     {
         $customer = $this->customer();
         $agnona = Product::factory()->create(['product_code' => 'AGN-20']);
@@ -182,8 +182,12 @@ class CustomerOrderListTest extends TestCase
             'amount' => 1,
         ]);
 
-        Livewire::actingAs($customer)
+        $list = Livewire::actingAs($customer)
             ->test(ListOrders::class)
+            ->assertSee('Date')
+            ->assertSee('Status')
+            ->assertTableFilterExists('order_date')
+            ->assertTableFilterExists('status')
             ->assertCanSeeTableRecords([$january, $march])
             ->filterTable('status', OrderStatus::Shipped->value)
             ->assertCanSeeTableRecords([$january])
@@ -194,14 +198,10 @@ class CustomerOrderListTest extends TestCase
                 'until' => '2026-03-31',
             ])
             ->assertCanSeeTableRecords([$march])
-            ->assertCanNotSeeTableRecords([$january])
-            ->filterTable('order_date', [
-                'from' => null,
-                'until' => null,
-            ])
-            ->filterTable('product', $agnona->id)
-            ->assertCanSeeTableRecords([$january])
-            ->assertCanNotSeeTableRecords([$march]);
+            ->assertCanNotSeeTableRecords([$january]);
+
+        $this->assertNull($list->instance()->getTable()->getFilter('product'));
+        $this->assertStringNotContainsString('tableFilters.product', $list->html());
     }
 
     public function test_customer_downloads_a_generated_invoice_without_sharepoint(): void

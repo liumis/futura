@@ -91,6 +91,7 @@ class CreateOrder extends CreateRecord
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                ->extraAttributes(['wire:target' => "mountAction('create')"])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->saveAsDraft = false;
@@ -100,12 +101,15 @@ class CreateOrder extends CreateRecord
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
+                ->modalDescription(fn (): \Illuminate\Support\HtmlString => $this->reservationHoldModalDescription())
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
                 ->disabled(fn (): bool => ! $this->cartHasReservableItems())
-                ->extraAttributes(['data-order-page-reserve' => 'true'])
+                ->extraAttributes([
+                    'data-order-page-reserve' => 'true',
+                    'wire:target' => "mountAction('makeReservation')",
+                ])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->makeReservation = true;

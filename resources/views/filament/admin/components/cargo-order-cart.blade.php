@@ -80,6 +80,7 @@
                 color="gray"
                 size="sm"
                 wire:click="mountAction('quickOrder')"
+                wire:target="mountAction('quickOrder')"
             >
                 quick add
             </x-filament::button>
@@ -89,6 +90,7 @@
                 class="fi-cargo-order-cart__clear"
                 data-cargo-cart-clear
                 wire:click="clearOrderCart"
+                wire:target="clearOrderCart"
                 wire:confirm="Clear all quantities on this order?"
                 :hidden="$this->orderCartCount() === 0"
             >

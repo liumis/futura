@@ -191,6 +191,7 @@ class EditOrder extends EditRecord
 
                     return $record instanceof Order && $record->status === OrderStatus::Draft;
                 })
+                ->extraAttributes(['wire:target' => "mountAction('submitOrder')"])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->submitDraftOrder();
@@ -199,7 +200,7 @@ class EditOrder extends EditRecord
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
+                ->modalDescription(fn (): \Illuminate\Support\HtmlString => $this->reservationHoldModalDescription())
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
@@ -209,7 +210,10 @@ class EditOrder extends EditRecord
                     return $record instanceof Order && $record->status === OrderStatus::Draft;
                 })
                 ->disabled(fn (): bool => ! $this->cartHasReservableItems())
-                ->extraAttributes(['data-order-page-reserve' => 'true'])
+                ->extraAttributes([
+                    'data-order-page-reserve' => 'true',
+                    'wire:target' => "mountAction('makeReservation')",
+                ])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->makeReservationFromDraft();

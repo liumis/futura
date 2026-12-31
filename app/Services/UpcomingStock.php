@@ -63,6 +63,46 @@ class UpcomingStock
     }
 
     /**
+     * Earliest unreceived cargo arrival per product, including amounts already held on reservations.
+     *
+     * @param  array<int, int|string>  $productIds
+     * @return array<int, string|null>
+     */
+    public static function arrivalsByProductIds(array $productIds): array
+    {
+        $arrivals = [];
+
+        foreach (self::byProductIds($productIds) as $productId => $row) {
+            $arrivals[$productId] = $row['estimated_arrival'] ?? null;
+        }
+
+        $ids = array_values(array_unique(array_map('intval', $productIds)));
+        $missing = array_values(array_filter(
+            $ids,
+            fn (int $productId): bool => ! array_key_exists($productId, $arrivals),
+        ));
+
+        if ($missing === []) {
+            return $arrivals;
+        }
+
+        $rows = CargoItem::query()
+            ->selectRaw('cargo_items.product_id as product_id, MIN(cargos.estimated_arrival) as estimated_arrival')
+            ->join('cargos', 'cargos.id', '=', 'cargo_items.cargo_id')
+            ->whereIn('cargo_items.product_id', $missing)
+            ->where('cargos.status', '!=', CargoStatus::Received->value)
+            ->groupBy('cargo_items.product_id')
+            ->get();
+
+        foreach ($rows as $row) {
+            $estimatedArrival = $row->getAttribute('estimated_arrival');
+            $arrivals[(int) $row->getAttribute('product_id')] = is_string($estimatedArrival) ? $estimatedArrival : null;
+        }
+
+        return $arrivals;
+    }
+
+    /**
      * @param  list<int>  $productIds
      * @return array<int, int>
      */

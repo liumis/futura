@@ -30,6 +30,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Renderless;
 
 trait HandlesOrderQuickOrder
@@ -532,7 +533,7 @@ trait HandlesOrderQuickOrder
             ->label('Reserve')
             ->color('gray')
             ->modalHeading('Reserve')
-            ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
+            ->modalDescription(fn (): HtmlString => $this->reservationHoldModalDescription())
             ->modalSubmitActionLabel('Confirm')
             ->schema(fn (): array => $this->customerMakeReservationModalSchema())
             ->fillForm(fn (): array => $this->customerSubmitCommentFill())
@@ -967,6 +968,7 @@ trait HandlesOrderQuickOrder
         $this->dispatch('order-amounts-changed');
     }
 
+    #[Renderless]
     public function toggleOrderCart(): void
     {
         $this->orderCartOpen = ! $this->orderCartOpen;
@@ -1010,6 +1012,7 @@ trait HandlesOrderQuickOrder
         $this->dispatch('order-amounts-changed');
     }
 
+    #[Renderless]
     public function removeOrderCartItem(int $productId): void
     {
         $this->updateOrderCartAmount($productId, 0);
@@ -1339,6 +1342,11 @@ trait HandlesOrderQuickOrder
                 ->rows(3)
                 ->maxLength(5000),
         ];
+    }
+
+    protected function reservationHoldModalDescription(): HtmlString
+    {
+        return new HtmlString('Reservations are valid for <strong>7 days</strong>');
     }
 
     /**

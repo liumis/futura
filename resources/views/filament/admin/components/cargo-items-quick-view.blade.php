@@ -66,7 +66,7 @@
         <div><span>Order / Invoice no</span>{{ filled($cargo->tracking) ? $cargo->tracking : '—' }}</div>
         <div><span>Tracking</span>{{ filled($cargo->tracking_number) ? $cargo->tracking_number : '—' }}</div>
         <div><span>Order date</span>{{ $cargo->date_shipped?->format('Y-m-d') ?: '—' }}</div>
-        <div><span>Estimated arrival</span>{{ $cargo->estimated_arrival?->format('Y-m-d') ?: '—' }}</div>
+        <div><span>Estimated arrival</span>{{ filled($cargo->estimated_arrival) ? \App\Support\DateFormats::arrival($cargo->estimated_arrival) : '—' }}</div>
         <div><span>Actual date</span>{{ $cargo->actual_date?->format('Y-m-d') ?: '—' }}</div>
         <div><span>Lines</span>{{ count($items) }}</div>
     </div>

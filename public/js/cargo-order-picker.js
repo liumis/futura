@@ -56,7 +56,10 @@
             row.classList.toggle('fi-cargo-order-row--unavailable', max <= 0);
             if (max <= 0) {
                 const est = row.getAttribute('data-order-est') || '';
-                const label = est ? `Out of stock · Est. ${est}` : 'Out of stock';
+                const customer = row.closest('.fi-cargo-order-wrap--customer') !== null;
+                const label = est
+                    ? (customer ? `Out of stock · ${est}` : `Out of stock · Est. ${est}`)
+                    : 'Out of stock';
                 row.setAttribute('data-unavailable-title', label);
                 row.setAttribute('aria-label', label);
             } else {
@@ -383,6 +386,34 @@
         }
     };
 
+    const flushPendingOrderAmounts = async (chrome) => {
+        const wrap = wrapFor(chrome) || document;
+        const wire = findLivewireComponent(chrome);
+        if (! wire || typeof wire.onOrderAmountInputUpdated !== 'function') {
+            return;
+        }
+
+        const updates = [];
+        wrap.querySelectorAll('[data-order-amount-input]').forEach((input) => {
+            if (! input.__fiOrderAmountSyncTimer && input.__fiOrderAmountPending == null) {
+                return;
+            }
+
+            clearTimeout(input.__fiOrderAmountSyncTimer);
+            input.__fiOrderAmountSyncTimer = null;
+            const productId = parseInt(input.getAttribute('data-order-amount-input') || '0', 10);
+            const amount = input.__fiOrderAmountPending ?? (parseInt(input.value || '0', 10) || 0);
+            input.__fiOrderAmountPending = null;
+            if (productId > 0) {
+                updates.push(wire.onOrderAmountInputUpdated(productId, amount));
+            }
+        });
+
+        if (updates.length > 0) {
+            await Promise.all(updates);
+        }
+    };
+
     const findLivewireComponent = (chrome) => {
         const root = chrome.closest('[wire\\:id]');
         const id = root?.getAttribute('wire:id');
@@ -510,8 +541,12 @@
                     const wire = findLivewireComponent(chrome);
                     if (productId > 0 && wire && typeof wire.onOrderAmountInputUpdated === 'function') {
                         clearTimeout(event.target.__fiOrderAmountSyncTimer);
+                        event.target.__fiOrderAmountPending = v;
                         event.target.__fiOrderAmountSyncTimer = setTimeout(() => {
-                            wire.onOrderAmountInputUpdated(productId, v);
+                            event.target.__fiOrderAmountSyncTimer = null;
+                            const pending = event.target.__fiOrderAmountPending;
+                            event.target.__fiOrderAmountPending = null;
+                            wire.onOrderAmountInputUpdated(productId, pending);
                         }, 300);
                     }
                 }
@@ -601,6 +636,8 @@
                     }
 
                     clearTimeout(event.target.__fiOrderAmountSyncTimer);
+                    event.target.__fiOrderAmountSyncTimer = null;
+                    event.target.__fiOrderAmountPending = null;
                     const wire = findLivewireComponent(chrome);
                     if (productId > 0 && wire && typeof wire.onOrderAmountInputUpdated === 'function') {
                         wire.onOrderAmountInputUpdated(productId, amount);
@@ -656,6 +693,7 @@
             closeRecommendedEditor: () => closeRecommendedEditor(chrome),
             applyFilters: () => applyFilters(chrome),
             syncAmountSteppers: () => syncAmountSteppers(wrapFor(chrome) || document),
+            flushPendingOrderAmounts: () => flushPendingOrderAmounts(chrome),
         };
 
         syncAmountSteppers(wrapFor(chrome) || document);
@@ -810,9 +848,6 @@
         }
         window.Livewire.hook('morph.updated', () => {
             queueMicrotask(boot);
-        });
-        window.Livewire.hook('commit', ({ succeed }) => {
-            succeed(() => queueMicrotask(boot));
         });
     });
 

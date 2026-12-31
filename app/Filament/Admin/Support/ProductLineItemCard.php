@@ -3,13 +3,13 @@
 namespace App\Filament\Admin\Support;
 
 use App\Models\Product;
+use App\Support\DateFormats;
 use App\Support\Money;
 use Filament\Forms;
 use Filament\Forms\Components\Placeholder;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 
 class ProductLineItemCard
@@ -179,7 +179,7 @@ class ProductLineItemCard
         if ($upcoming !== null) {
             $estimated = $upcoming['estimated_arrival'] ?? null;
             $date = filled($estimated)
-                ? e(Carbon::parse((string) $estimated)->format('m-d'))
+                ? e(DateFormats::arrival((string) $estimated))
                 : '—';
 
             $html .= '<div class="fi-order-product-upcoming">Upcoming: '.(int) $upcoming['amount'].' · Est. '.$date.'</div>';

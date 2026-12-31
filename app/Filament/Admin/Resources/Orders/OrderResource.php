@@ -23,6 +23,7 @@ use App\Services\OrderStockAllocator;
 use App\Services\ReservationService;
 use App\Services\UpcomingStock;
 use App\Support\CustomerVisibleStock;
+use App\Support\DateFormats;
 use App\Support\Money;
 use App\Support\SingleOptionField;
 use App\Support\UploadLimits;
@@ -800,7 +801,7 @@ class OrderResource extends Resource
 
         $upcomingAmount = (int) ($upcoming['amount'] ?? 0);
         $estimatedArrival = filled($upcoming['estimated_arrival'] ?? null)
-            ? Carbon::parse((string) $upcoming['estimated_arrival'])->format('m-d')
+            ? DateFormats::arrival((string) $upcoming['estimated_arrival'])
             : null;
 
         $upcomingHtml = '<div class="fi-cargo-order-upcoming">—</div>';
@@ -809,7 +810,9 @@ class OrderResource extends Resource
             $upcomingLabel = self::isCustomerUser()
                 ? CustomerVisibleStock::itemsLabel($upcomingAmount)
                 : (string) $upcomingAmount;
-            $upcomingHtml = '<div class="fi-cargo-order-upcoming fi-order-product-upcoming">'.e($upcomingLabel).' · Est. '.$date.'</div>';
+            $upcomingHtml = self::isCustomerUser()
+                ? '<div class="fi-cargo-order-upcoming fi-order-product-upcoming">'.$date.' '.e($upcomingLabel).'</div>'
+                : '<div class="fi-cargo-order-upcoming fi-order-product-upcoming">'.e($upcomingLabel).' · Est. '.$date.'</div>';
         }
 
         $colorId = (int) ($product->color_id ?? 0);
@@ -833,8 +836,12 @@ class OrderResource extends Resource
         $displayStockRolls = (int) $product->current_amount;
         $stockHtml = e((string) $displayStockRolls);
         if (self::isCustomerUser()) {
-            $customerStockLabel = CustomerVisibleStock::itemsLabel($displayStockRolls);
-            $stockHtml = '<div class="fi-cargo-order-stock-label" title="'.e($customerStockLabel).' in stock">'.e($customerStockLabel).'</div>';
+            if ($displayStockRolls <= 0) {
+                $stockHtml = '<div class="fi-cargo-order-stock-label fi-cargo-order-stock-label--empty" title="Out of stock">Out of stock</div>';
+            } else {
+                $customerStockLabel = CustomerVisibleStock::itemsLabel($displayStockRolls);
+                $stockHtml = '<div class="fi-cargo-order-stock-label" title="'.e($customerStockLabel).' in stock">'.e($customerStockLabel).'</div>';
+            }
         } elseif (! $product->isCatalog() && $sizeMeters !== null) {
             $recommendedControl = $colorId > 0
                 ? '<span class="fi-cargo-order-rec-btn is-disabled"'
@@ -908,7 +915,9 @@ class OrderResource extends Resource
     public static function unavailableOrderTitle(?string $estimatedArrival): string
     {
         if (filled($estimatedArrival)) {
-            return 'Out of stock · Est. '.$estimatedArrival;
+            return self::isCustomerUser()
+                ? 'Out of stock · '.$estimatedArrival
+                : 'Out of stock · Est. '.$estimatedArrival;
         }
 
         return 'Out of stock';

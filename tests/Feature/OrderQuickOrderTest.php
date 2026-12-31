@@ -73,8 +73,11 @@ class OrderQuickOrderTest extends TestCase
         $this->assertStringContainsString('data-cargo-order-collection', $script);
         $this->assertStringContainsString('data-order-amount-step', $script);
         $this->assertStringContainsString('Out of stock · Est.', $script);
+        $this->assertStringContainsString('Out of stock · ${est}', $script);
         $this->assertStringContainsString("mountAction('expandOrderCart')", $script);
         $this->assertStringContainsString('alignOrderToolbarWithHeader', $script);
+        $this->assertStringContainsString('flushPendingOrderAmounts', $script);
+        $this->assertStringNotContainsString("Livewire.hook('commit'", $script);
         $this->assertStringNotContainsString('fi-cargo-order-collapsed', $script);
 
         $theme = (string) file_get_contents(public_path('css/filament-admin-theme.css'));
@@ -213,6 +216,18 @@ class OrderQuickOrderTest extends TestCase
             ->assertSet('data.order_amounts.'.$product->id, 3)
             ->assertSet('orderCartOpen', true)
             ->assertDispatched('order-amount-synced');
+    }
+
+    public function test_toggle_order_cart_updates_open_state(): void
+    {
+        $this->actingAsAdmin();
+
+        Livewire::test(CreateOrder::class)
+            ->assertSet('orderCartOpen', false)
+            ->call('toggleOrderCart')
+            ->assertSet('orderCartOpen', true)
+            ->call('toggleOrderCart')
+            ->assertSet('orderCartOpen', false);
     }
 
     private function actingAsAdmin(): User

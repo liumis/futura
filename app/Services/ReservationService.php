@@ -492,6 +492,7 @@ class ReservationService
             reservationId: (int) $reservation->id,
             reservationUrl: CustomerReservationResource::getUrl('index', panel: 'customer'),
             totalFormatted: Money::format($reservation->amount),
+            expectedArrival: $reservation->expectedArrivalLabel(),
         ));
     }
 

@@ -4,7 +4,6 @@ namespace App\Filament\Customer\Resources\Reservations;
 
 use App\Enums\ReservationStatus;
 use App\Filament\Customer\Resources\Orders\OrderResource as CustomerOrderResource;
-use App\Models\Product;
 use App\Models\Reservation;
 use App\Services\ReservationService;
 use App\Support\Money;
@@ -48,25 +47,7 @@ class ReservationResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('items_summary')
                     ->label('Products')
-                    ->getStateUsing(function (Reservation $record): string {
-                        $record->loadMissing('items.product');
-
-                        return $record->items
-                            ->map(function ($item): string {
-                                if (! $item instanceof \App\Models\ReservationItem) {
-                                    return '';
-                                }
-
-                                $product = $item->product;
-                                $code = $product instanceof Product
-                                    ? $product->oldSystemCode()
-                                    : '#'.$item->product_id;
-
-                                return trim($code.' × '.$item->amount);
-                            })
-                            ->filter()
-                            ->implode(', ');
-                    })
+                    ->getStateUsing(fn (Reservation $record): string => $record->productsSummary())
                     ->wrap(),
                 Tables\Columns\TextColumn::make('item_count')
                     ->label('Items')

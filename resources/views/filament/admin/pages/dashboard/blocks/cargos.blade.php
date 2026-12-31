@@ -39,7 +39,7 @@
                                     <div class="dash-row__note">
                                         {{ $cargo->status?->getLabel() }}
                                         @if ($cargo->estimated_arrival)
-                                            · {{ $cargo->estimated_arrival->format('Y-m-d') }}
+                                            · {{ \App\Support\DateFormats::arrival($cargo->estimated_arrival) }}
                                         @endif
                                     </div>
                                 </div>

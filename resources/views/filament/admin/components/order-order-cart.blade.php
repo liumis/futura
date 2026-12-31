@@ -128,6 +128,7 @@
                 <x-filament::button
                     size="sm"
                     wire:click="mountAction('confirmOrderFromCart')"
+                    wire:target="mountAction('confirmOrderFromCart')"
                     data-order-cart-submit
                     :disabled="$this->orderCartCount() === 0"
                 >
@@ -137,6 +138,7 @@
                     color="gray"
                     size="sm"
                     wire:click="mountAction('reserveFromCart')"
+                    wire:target="mountAction('reserveFromCart')"
                     data-order-cart-reserve
                     :disabled="! $this->cartHasReservableItems()"
                 >
@@ -147,6 +149,7 @@
                     color="gray"
                     size="sm"
                     wire:click="mountAction('reserveFromCart')"
+                    wire:target="mountAction('reserveFromCart')"
                     data-order-cart-reserve
                     :disabled="! $this->cartHasReservableItems()"
                 >
@@ -158,6 +161,7 @@
                 color="gray"
                 size="sm"
                 wire:click="mountAction('quickOrder')"
+                wire:target="mountAction('quickOrder')"
             >
                 quick add
             </x-filament::button>
@@ -168,6 +172,7 @@
                 class="fi-cargo-order-cart__clear"
                 data-order-cart-clear
                 wire:click="clearOrderCart"
+                wire:target="clearOrderCart"
                 wire:confirm="Clear all quantities on this order?"
                 :hidden="$this->orderCartCount() === 0"
             >
@@ -437,6 +442,10 @@
             body.addEventListener('click', (event) => {
                 const stepBtn = event.target.closest('[data-order-cart-step]')
                 if (stepBtn) {
+                    if (stepBtn.disabled) {
+                        return
+                    }
+
                     const row = stepBtn.closest('[data-order-cart-product]')
                     const productId = parseInt(row?.dataset.orderCartProduct || '0', 10)
                     const qty = row?.querySelector('[data-order-cart-qty]')
@@ -467,9 +476,44 @@
             refreshOrderCartChrome()
             refreshOrderCartPreview()
         })
-        bindOrderCartPreview()
+        const bindOrderCartFooterFlush = () => {
+            const footer = document.querySelector('.fi-cargo-order-cart__footer')
+            if (! footer || footer.dataset.orderCartFlushBound === '1') {
+                return
+            }
+
+            footer.dataset.orderCartFlushBound = '1'
+            footer.addEventListener('pointerdown', () => {
+                void window.__cargoOrderPicker?.flushPendingOrderAmounts?.()
+            })
+        }
+
+        const rebindOrderCart = () => {
+            bindOrderCartPreview()
+            bindOrderCartFooterFlush()
+        }
+
+        rebindOrderCart()
         refreshOrderCartChrome()
         refreshOrderCartPreview()
+
+        const hookOrderCartMorph = () => {
+            if (! window.Livewire?.hook || window.__fiOrderCartMorphHooked) {
+                return
+            }
+
+            window.__fiOrderCartMorphHooked = true
+            window.Livewire.hook('morph.updated', () => {
+                queueMicrotask(rebindOrderCart)
+            })
+        }
+
+        if (window.Livewire?.hook) {
+            hookOrderCartMorph()
+        } else {
+            document.addEventListener('livewire:init', hookOrderCartMorph)
+        }
+        document.addEventListener('livewire:navigated', rebindOrderCart)
 
         const applyOrderAmountBatch = (items) => {
             ;(items || []).forEach((item) => {

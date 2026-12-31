@@ -65,6 +65,7 @@ class IncomingStockTest extends TestCase
         $labels = array_column($incoming->shipments(), 'label');
 
         $this->assertSame(['9611000186', '9611000208'], $labels);
+        $this->assertSame(['OCT22', 'NOV17'], array_column($incoming->shipments(), 'eta'));
         $this->assertSame(1200.0, $incoming->metersFor((int) $product->id, (int) $ordered->id));
         $this->assertSame(800.0, $incoming->metersFor((int) $product->id, (int) $shipped->id));
         $this->assertSame(0.0, $incoming->metersFor((int) $product->id, (int) $received->id));

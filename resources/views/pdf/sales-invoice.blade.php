@@ -38,7 +38,7 @@
 
             font-size: 11px;
 
-            line-height: 1.45;
+            line-height: 1.35;
 
         }
 
@@ -50,9 +50,9 @@
 
             border-bottom: 2px solid {{ $brandColor }};
 
-            padding-bottom: 14px;
+            padding-bottom: 12px;
 
-            margin-bottom: 22px;
+            margin-bottom: 14px;
 
         }
 
@@ -138,7 +138,7 @@
 
             border-collapse: collapse;
 
-            margin-bottom: 22px;
+            margin-bottom: 14px;
 
         }
 
@@ -164,7 +164,7 @@
 
             padding: 12px 14px;
 
-            min-height: 118px;
+            min-height: 0;
 
         }
 
@@ -204,7 +204,7 @@
 
         .party-line {
 
-            margin: 0 0 3px;
+            margin: 0 0 2px;
 
             color: #4a5568;
 
@@ -216,9 +216,11 @@
 
             width: 100%;
 
+            table-layout: fixed;
+
             border-collapse: collapse;
 
-            margin-bottom: 16px;
+            margin-bottom: 12px;
 
         }
 
@@ -230,17 +232,23 @@
 
             color: #ffffff;
 
-            font-size: 9px;
+            font-size: 7.5px;
 
             font-weight: 700;
 
-            letter-spacing: 0.4px;
+            letter-spacing: 0.1px;
 
             text-transform: uppercase;
 
-            padding: 8px 7px;
+            padding: 6px 5px;
 
             text-align: left;
+
+            vertical-align: bottom;
+
+            line-height: 1.25;
+
+            white-space: normal;
 
         }
 
@@ -250,7 +258,21 @@
 
             text-align: right;
 
-            white-space: nowrap;
+            white-space: normal;
+
+        }
+
+
+
+        .items-table thead .th-en {
+
+            display: block;
+
+            margin-top: 1px;
+
+            font-weight: 600;
+
+            letter-spacing: 0.1px;
 
         }
 
@@ -260,11 +282,23 @@
 
             border-bottom: 1px solid #e8ecf1;
 
-            padding: 8px 7px;
+            padding: 5px 5px;
 
             vertical-align: top;
 
             color: #334155;
+
+            font-size: 10px;
+
+            line-height: 1.3;
+
+        }
+
+
+
+        .items-table tbody td.code {
+
+            word-break: break-all;
 
         }
 
@@ -346,7 +380,7 @@
 
         .totals-table td {
 
-            padding: 7px 10px;
+            padding: 5px 10px;
 
             border-bottom: 1px solid #edf2f7;
 
@@ -434,17 +468,19 @@
 
         .package-info {
 
-            margin-top: 18px;
+            margin-top: 8px;
 
-            padding-top: 12px;
+            padding-top: 6px;
 
             border-top: 1px solid #e2e8f0;
 
-            font-size: 10px;
+            font-size: 9px;
 
             color: #334155;
 
-            line-height: 1.55;
+            line-height: 1.35;
+
+            page-break-inside: avoid;
 
         }
 
@@ -452,7 +488,7 @@
 
         .package-info p {
 
-            margin: 0 0 4px;
+            margin: 0 0 2px;
 
         }
 
@@ -641,25 +677,37 @@
 
 
 
+    @php
+        $invoiceTh = static function (string $label): string {
+            $parts = explode(' / ', $label, 2);
+
+            if (count($parts) === 2) {
+                return e($parts[0]).'<span class="th-en">'.e($parts[1]).'</span>';
+            }
+
+            return e($label);
+        };
+    @endphp
+
     <table class="items-table">
 
         <thead>
 
             <tr>
 
-                <th style="width: 18%;">{{ $t['collection'] ?? 'Collection' }}</th>
+                <th style="width: 11%;">{!! $invoiceTh($t['collection'] ?? 'Collection') !!}</th>
 
-                <th style="width: 20%;">{{ $t['color'] ?? 'Color' }}</th>
+                <th style="width: 15%;">{!! $invoiceTh($t['color'] ?? 'Color') !!}</th>
 
-                <th style="width: 14%;">{{ $t['product_code'] ?? 'Product code' }}</th>
+                <th style="width: 21%;">{!! $invoiceTh($t['product_code'] ?? 'Product code') !!}</th>
 
-                <th class="num" style="width: 11%;">{{ $t['size_m'] ?? 'Size (m)' }}</th>
+                <th class="num" style="width: 9%;">{!! $invoiceTh($t['size_m'] ?? 'Size (m)') !!}</th>
 
-                <th class="num" style="width: 7%;">{{ $t['qty'] ?? 'Qty' }}</th>
+                <th class="num" style="width: 8%;">{!! $invoiceTh($t['qty'] ?? 'Qty') !!}</th>
 
-                <th class="num" style="width: 13%;">{{ $t['unit_price'] ?? 'Unit price' }}</th>
+                <th class="num" style="width: 18%;">{!! $invoiceTh($t['unit_price'] ?? 'Unit price') !!}</th>
 
-                <th class="num" style="width: 13%;">{{ $t['line_total'] ?? 'Line total' }}</th>
+                <th class="num" style="width: 18%;">{!! $invoiceTh($t['line_total'] ?? 'Line total') !!}</th>
 
             </tr>
 
@@ -675,7 +723,7 @@
 
                     <td>{{ $line['color'] }}</td>
 
-                    <td>{{ $line['product_code'] }}</td>
+                    <td class="code">{{ $line['product_code'] }}</td>
 
                     <td class="num">{{ $line['size'] }}</td>
 

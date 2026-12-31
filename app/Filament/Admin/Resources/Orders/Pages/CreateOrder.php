@@ -141,17 +141,21 @@ class CreateOrder extends CreateRecord
                     $this->pendingEmailSubject = null;
                     $this->create();
                 })
+                ->extraAttributes(['wire:target' => "mountAction('create')"])
                 ->keyBindings(['mod+s']),
             Action::make('makeReservation')
                 ->label('Reserve')
                 ->color('gray')
                 ->modalHeading('Reserve')
-                ->modalDescription('Reserved items are held for 7 calendar days. Add a comment if needed, then confirm.')
+                ->modalDescription(fn (): \Illuminate\Support\HtmlString => $this->reservationHoldModalDescription())
                 ->modalSubmitActionLabel('Confirm')
                 ->schema(fn (): array => $this->customerMakeReservationModalSchema())
                 ->fillForm(fn (): array => $this->customerSubmitCommentFill())
                 ->disabled(fn (): bool => ! $this->cartHasReservableItems())
-                ->extraAttributes(['data-order-page-reserve' => 'true'])
+                ->extraAttributes([
+                    'data-order-page-reserve' => 'true',
+                    'wire:target' => "mountAction('makeReservation')",
+                ])
                 ->action(function (array $data): void {
                     $this->applyCustomerSubmitComment($data);
                     $this->makeReservation = true;
@@ -164,6 +168,7 @@ class CreateOrder extends CreateRecord
             Action::make('saveAsDraft')
                 ->label('Save as draft')
                 ->color('gray')
+                ->extraAttributes(['wire:target' => "mountAction('saveAsDraft')"])
                 ->action(function (): void {
                     $this->saveAsDraft = true;
                     $this->makeReservation = false;

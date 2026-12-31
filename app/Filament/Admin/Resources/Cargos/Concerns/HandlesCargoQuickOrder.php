@@ -537,6 +537,7 @@ trait HandlesCargoQuickOrder
         return filled($supplierId) ? (int) $supplierId : null;
     }
 
+    #[Renderless]
     public function toggleOrderCart(): void
     {
         $this->orderCartOpen = ! $this->orderCartOpen;

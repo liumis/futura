@@ -20,4 +20,16 @@ final class DateFormats
 
         return \Illuminate\Support\Carbon::parse($date)->format(self::MONTH);
     }
+
+    /**
+     * Arrival day as month abbreviation + day, e.g. NOV18.
+     */
+    public static function arrival(\DateTimeInterface|string|null $date): string
+    {
+        if ($date === null || $date === '') {
+            return '';
+        }
+
+        return strtoupper(\Illuminate\Support\Carbon::parse($date)->format('Mj'));
+    }
 }

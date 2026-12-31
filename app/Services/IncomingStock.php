@@ -7,6 +7,7 @@ use App\Filament\Admin\Support\QuantityTableSummaries;
 use App\Models\Cargo;
 use App\Models\CargoItem;
 use App\Models\Product;
+use App\Support\DateFormats;
 
 /**
  * Unreceived factory-order meters, grouped by shipment, for Current stock.
@@ -84,7 +85,7 @@ final class IncomingStock
                 'label' => $label,
                 'status' => $status,
                 'eta' => filled($cargo->estimated_arrival)
-                    ? substr((string) $cargo->estimated_arrival, 0, 10)
+                    ? DateFormats::arrival($cargo->estimated_arrival)
                     : null,
             ];
 

@@ -22,6 +22,7 @@ use App\Services\FactoryOrderWindow;
 use App\Services\SharepointCustomsInvoiceUploader;
 use App\Services\WarehouseOrderMailer;
 use App\Services\WarehouseOrderSuggester;
+use App\Support\DateFormats;
 use App\Support\Money;
 use App\Support\SingleOptionField;
 use App\Support\UploadLimits;
@@ -1076,9 +1077,18 @@ class CargoResource extends Resource
                     ->placeholder('—'),
 
                 Tables\Columns\TextColumn::make('estimated_arrival')
-                    ->date()
+                    ->formatStateUsing(function (mixed $state): string {
+                        if ($state instanceof \DateTimeInterface || is_string($state)) {
+                            $label = DateFormats::arrival($state);
+
+                            return $label !== '' ? $label : '—';
+                        }
+
+                        return '—';
+                    })
                     ->sortable()
-                    ->label('Estimated date'),
+                    ->label('Estimated date')
+                    ->placeholder('—'),
 
                 Tables\Columns\TextColumn::make('actual_date')
                     ->date()
