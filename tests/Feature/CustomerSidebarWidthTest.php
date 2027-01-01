@@ -59,6 +59,7 @@ class CustomerSidebarWidthTest extends TestCase
             ->assertSee('My reservations (2)')
             ->assertSee('fi-sidebar-new-order', false)
             ->assertSee('NEW')
+            ->assertDontSee('New order')
             ->assertDontSee('My orders (4)')
             ->assertDontSee('My reservations (3)');
     }

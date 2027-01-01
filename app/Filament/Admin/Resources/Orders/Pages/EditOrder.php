@@ -218,6 +218,7 @@ class EditOrder extends EditRecord
                     // Keep the modal open so success/error stays visible until Close / X.
                     $action->halt();
                 }),
+            OrderResource::cancelOrderAction(),
             ...parent::buildHeaderActions(),
         ];
     }

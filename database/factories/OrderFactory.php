@@ -20,7 +20,10 @@ class OrderFactory extends Factory
     public function definition(): array
     {
         return [
-            'status' => fake()->randomElement(OrderStatus::cases()),
+            'status' => fake()->randomElement(array_values(array_filter(
+                OrderStatus::cases(),
+                fn (OrderStatus $status): bool => $status !== OrderStatus::Cancelled,
+            ))),
             'amount' => fake()->randomFloat(2, 10, 5000),
             'shipping_cost' => fake()->randomFloat(2, 0, 50),
             'order_date' => now(),

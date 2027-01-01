@@ -123,17 +123,21 @@ class CustomerOrderFormFieldsTest extends TestCase
             'warehouse_comment' => 'saved on draft',
         ]);
 
+        $submitAction = TestAction::make('submitOrder')->schemaComponent('content.form-actions', schema: '');
+
         Livewire::actingAs($customer)
             ->test(EditOrder::class, ['record' => $order->getKey()])
             ->assertFormFieldIsHidden('warehouse_comment')
-            ->mountAction('submitOrder')
-            ->assertActionMounted('submitOrder')
+            ->assertSee('fi-cargo-order-wrap--customer', false)
+            ->assertDontSee('fi-customer-order-quick-cart-boot', false)
+            ->mountAction($submitAction)
+            ->assertActionMounted($submitAction)
             ->assertMountedActionModalSee('Number of packages')
             ->assertMountedActionModalSee('Number of pallets')
             ->assertMountedActionModalSee('Reserve')
             ->assertMountedActionModalSee('Comment')
             ->unmountAction()
-            ->callAction('submitOrder', data: [
+            ->callAction($submitAction, data: [
                 'warehouse_comment' => 'from draft submit',
             ])
             ->assertHasNoFormErrors();

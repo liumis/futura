@@ -139,13 +139,29 @@ class OrderStockAllocatorTest extends TestCase
     public function test_status_labels_and_order(): void
     {
         $this->assertSame(
-            ['draft', 'placed', 'pending', 'approved', 'ordered', 'rejected', 'shipped', 'completed'],
+            ['draft', 'placed', 'pending', 'approved', 'ordered', 'rejected', 'cancelled', 'shipped', 'completed'],
             array_map(fn (OrderStatus $status): string => $status->value, OrderStatus::cases()),
         );
         $this->assertSame('Confirmed', OrderStatus::Approved->getLabel());
         $this->assertSame('Ordered', OrderStatus::Ordered->getLabel());
         $this->assertSame('Placed', OrderStatus::Placed->getLabel());
         $this->assertSame('Draft', OrderStatus::Draft->getLabel());
+        $this->assertSame('Cancelled', OrderStatus::Cancelled->getLabel());
+        $this->assertFalse(OrderStatus::Cancelled->reservesStock());
+    }
+
+    public function test_cancelling_a_confirmed_order_restores_stock(): void
+    {
+        $product = Product::factory()->create(['current_amount' => 10]);
+        $order = $this->orderWithItem($product, 4, OrderStatus::Draft);
+
+        $order->update(['status' => OrderStatus::Approved]);
+        $this->assertSame(6, (int) $product->fresh()->current_amount);
+
+        $order->update(['status' => OrderStatus::Cancelled]);
+
+        $this->assertSame(10, (int) $product->fresh()->current_amount);
+        $this->assertFalse($order->fresh()->stock_reserved);
     }
 
     private function orderWithItem(Product $product, int $amount, OrderStatus $status): Order

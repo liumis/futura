@@ -5,10 +5,12 @@ namespace App\Observers;
 use App\Enums\ActivityLogEvent;
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ColorReorderPolicy;
 use App\Services\OrderNotifier;
 use App\Services\OrderStockAllocator;
+use Illuminate\Validation\ValidationException;
 
 class OrderObserver
 {
@@ -20,6 +22,7 @@ class OrderObserver
     public function updating(Order $order): void
     {
         if ($order->isDirty('status')) {
+            $this->guardAdminOnlyCancellation($order);
             $this->stampSubmittedAt($order);
         }
     }
@@ -158,6 +161,23 @@ class OrderObserver
             null,
             ['deleted_order_id' => $order->getKey()],
         );
+    }
+
+    private function guardAdminOnlyCancellation(Order $order): void
+    {
+        if (OrderStatus::fromMixed($order->status) !== OrderStatus::Cancelled) {
+            return;
+        }
+
+        $actor = auth()->user();
+
+        if (! $actor instanceof User || $actor->isAdmin()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'status' => 'Only an admin can cancel an order.',
+        ]);
     }
 
     private function stampSubmittedAt(Order $order): void

@@ -11,9 +11,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\ReservationService;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 
@@ -53,27 +51,69 @@ class EditOrder extends EditRecord
      */
     protected ?array $pendingOrderAmounts = null;
 
-    public bool $quickCartOnly = true;
-
     public function content(Schema $schema): Schema
     {
-        return $schema->components([
-            View::make('filament.customer.order-quick-cart-boot'),
-            $this->getFormContentComponent(),
-            View::make('filament.admin.components.order-order-cart'),
-        ]);
+        return $this->orderPageContent($schema);
     }
 
-    public function unmountAction(bool $canCancelParentActions = true): void
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
     {
-        $closingCart = $this->quickCartOnly
-            && $this->getMountedAction()?->getName() === 'expandOrderCart';
+        return [
+            $this->quickOrderAction(),
+            $this->expandOrderCartAction(),
+            $this->confirmOrderFromCartAction(),
+            $this->reserveFromCartAction(),
+        ];
+    }
 
-        parent::unmountAction($canCancelParentActions);
+    protected function getFormActions(): array
+    {
+        $record = $this->getRecord();
+        $isDraft = $record instanceof Order && $record->status === OrderStatus::Draft;
 
-        if ($closingCart && blank($this->mountedActions)) {
-            $this->redirect(OrderResource::getUrl('index'));
+        if ($isDraft) {
+            return [
+                Action::make('submitOrder')
+                    ->label('Submit order')
+                    ->color('success')
+                    ->modalHeading('Submit order')
+                    ->modalDescription('Review the package summary, add a comment if needed, then confirm. You can still edit the order for 2 hours after submit.')
+                    ->modalSubmitActionLabel('Confirm')
+                    ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
+                    ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                    ->extraAttributes(['wire:target' => "mountAction('submitOrder')"])
+                    ->action(function (array $data): void {
+                        $this->applyCustomerSubmitComment($data);
+                        $this->submitDraftOrder();
+                    }),
+                Action::make('makeReservation')
+                    ->label('Reserve')
+                    ->color('gray')
+                    ->modalHeading('Reserve')
+                    ->modalDescription(fn (): \Illuminate\Support\HtmlString => $this->reservationHoldModalDescription())
+                    ->modalSubmitActionLabel('Confirm')
+                    ->schema(fn (): array => $this->customerMakeReservationModalSchema())
+                    ->fillForm(fn (): array => $this->customerSubmitCommentFill())
+                    ->disabled(fn (): bool => ! $this->cartHasReservableItems())
+                    ->extraAttributes([
+                        'data-order-page-reserve' => 'true',
+                        'wire:target' => "mountAction('makeReservation')",
+                    ])
+                    ->action(function (array $data): void {
+                        $this->applyCustomerSubmitComment($data);
+                        $this->makeReservationFromDraft();
+                    }),
+                $this->getCancelFormAction(),
+            ];
         }
+
+        return [
+            $this->getSaveFormAction(),
+            $this->getCancelFormAction(),
+        ];
     }
 
     /**
@@ -163,63 +203,6 @@ class EditOrder extends EditRecord
             }
             $this->pendingOrderAmounts = null;
         }
-    }
-
-    /**
-     * @return array<Action | ActionGroup>
-     */
-    protected function buildHeaderActions(): array
-    {
-        return [
-            $this->quickOrderAction(),
-            $this->expandOrderCartAction()
-                ->modalCancelAction(fn (Action $action): Action => $action
-                    ->label('Close')
-                    ->url(OrderResource::getUrl('index'))),
-            $this->confirmOrderFromCartAction(),
-            $this->reserveFromCartAction(),
-            Action::make('submitOrder')
-                ->label('Submit order')
-                ->color('success')
-                ->modalHeading('Submit order')
-                ->modalDescription('Review the package summary, add a comment if needed, then confirm. You can still edit the order for 2 hours after submit.')
-                ->modalSubmitActionLabel('Confirm')
-                ->schema(fn (): array => $this->customerSubmitOrderModalSchema())
-                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
-                ->visible(function (): bool {
-                    $record = $this->getRecord();
-
-                    return $record instanceof Order && $record->status === OrderStatus::Draft;
-                })
-                ->extraAttributes(['wire:target' => "mountAction('submitOrder')"])
-                ->action(function (array $data): void {
-                    $this->applyCustomerSubmitComment($data);
-                    $this->submitDraftOrder();
-                }),
-            Action::make('makeReservation')
-                ->label('Reserve')
-                ->color('gray')
-                ->modalHeading('Reserve')
-                ->modalDescription(fn (): \Illuminate\Support\HtmlString => $this->reservationHoldModalDescription())
-                ->modalSubmitActionLabel('Confirm')
-                ->schema(fn (): array => $this->customerMakeReservationModalSchema())
-                ->fillForm(fn (): array => $this->customerSubmitCommentFill())
-                ->visible(function (): bool {
-                    $record = $this->getRecord();
-
-                    return $record instanceof Order && $record->status === OrderStatus::Draft;
-                })
-                ->disabled(fn (): bool => ! $this->cartHasReservableItems())
-                ->extraAttributes([
-                    'data-order-page-reserve' => 'true',
-                    'wire:target' => "mountAction('makeReservation')",
-                ])
-                ->action(function (array $data): void {
-                    $this->applyCustomerSubmitComment($data);
-                    $this->makeReservationFromDraft();
-                }),
-            ...parent::buildHeaderActions(),
-        ];
     }
 
     protected function makeReservationFromDraft(): void

@@ -49,7 +49,7 @@ class CustomerOrderListTest extends TestCase
         $this->assertSame(1, $order->palletCount());
     }
 
-    public function test_customer_edit_opens_the_order_cart_and_can_save_a_pending_order(): void
+    public function test_customer_edit_opens_the_standard_order_page_and_can_save_a_pending_order(): void
     {
         $customer = $this->customer();
         $product = Product::factory()->create(['current_amount' => 10]);
@@ -71,21 +71,14 @@ class CustomerOrderListTest extends TestCase
 
         Livewire::actingAs($customer)
             ->test(EditOrder::class, ['record' => $order->getKey()])
-            ->assertSee('fi-customer-order-quick-cart-boot', false)
-            ->mountAction('expandOrderCart')
-            ->assertActionMounted('expandOrderCart')
-            ->assertSee('Order cart')
-            ->unmountAction()
-            ->assertRedirect(OrderResource::getUrl('index'));
-
-        Livewire::actingAs($customer)
-            ->test(EditOrder::class, ['record' => $order->getKey()])
-            ->mountAction('expandOrderCart')
-            ->assertActionMounted('expandOrderCart')
-            ->assertSee('Order cart')
+            ->assertOk()
+            ->assertSee('fi-cargo-order-wrap--customer', false)
+            ->assertSee('data-order-amount-input="'.$product->id.'"', false)
+            ->assertDontSee('fi-customer-order-quick-cart-boot', false)
+            ->assertDontSee('fi-customer-order-quick-edit', false)
             ->set('data.order_amounts.'.((string) $product->id), 3)
-            ->call('savePendingOrderFromCart')
-            ->assertHasNoErrors();
+            ->call('save')
+            ->assertHasNoFormErrors();
 
         $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
         $this->assertSame(3, (int) $order->fresh()->orderItems()->where('product_id', $product->id)->value('amount'));
@@ -186,6 +179,7 @@ class CustomerOrderListTest extends TestCase
             ->test(ListOrders::class)
             ->assertSee('Date')
             ->assertSee('Status')
+            ->assertDontSee('New order')
             ->assertTableFilterExists('order_date')
             ->assertTableFilterExists('status')
             ->assertCanSeeTableRecords([$january, $march])

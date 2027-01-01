@@ -657,12 +657,6 @@ trait HandlesOrderQuickOrder
             ->success()
             ->send();
 
-        if ($this instanceof \App\Filament\Customer\Resources\Orders\Pages\EditOrder && $this->quickCartOnly) {
-            $this->redirect(\App\Filament\Customer\Resources\Orders\OrderResource::getUrl('index'));
-
-            return;
-        }
-
         $this->unmountAction();
     }
 

@@ -80,6 +80,7 @@ class OrderResource extends Resource
                 Select::make('status')
                     ->options(fn (Get $get, ?Order $record): array => self::statusOptionsForCustomer(
                         self::resolveCustomerForStatusOptions($get('user_id'), $record),
+                        $record,
                     ))
                     ->required(fn (): bool => ! (auth()->user()?->hasRole('customer') ?? false))
                     ->native(false)
@@ -1221,19 +1222,72 @@ class OrderResource extends Resource
     /**
      * @return array<string, string>
      */
-    public static function statusOptionsForCustomer(?User $customer): array
+    public static function statusOptionsForCustomer(?User $customer, ?Order $record = null): array
     {
         $skipShipped = $customer?->hasNoShipping() ?? false;
+        $allowCancelled = (auth()->user()?->isAdmin() ?? false)
+            || $record?->status === OrderStatus::Cancelled;
 
         $options = [];
         foreach (OrderStatus::cases() as $status) {
             if ($skipShipped && $status === OrderStatus::Shipped) {
                 continue;
             }
+            if ($status === OrderStatus::Cancelled && ! $allowCancelled) {
+                continue;
+            }
             $options[$status->value] = $status->getLabel() ?? $status->name;
         }
 
         return $options;
+    }
+
+    public static function adminCanCancelOrder(Order $order): bool
+    {
+        return (auth()->user()?->isAdmin() ?? false)
+            && $order->status !== OrderStatus::Cancelled;
+    }
+
+    public static function cancelOrder(Order $order): void
+    {
+        $order->refresh();
+
+        if (! self::adminCanCancelOrder($order)) {
+            throw new \RuntimeException('Only an admin can cancel this order.');
+        }
+
+        $order->update(['status' => OrderStatus::Cancelled]);
+    }
+
+    public static function cancelOrderAction(): Action
+    {
+        return Action::make('cancelOrder')
+            ->label('Cancel')
+            ->icon('heroicon-o-x-circle')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Cancel order?')
+            ->modalDescription('The order will be cancelled and any reserved quantities will be returned to stock.')
+            ->modalSubmitActionLabel('Cancel order')
+            ->visible(fn (?Order $record): bool => $record instanceof Order && self::adminCanCancelOrder($record))
+            ->action(function (Order $record): void {
+                try {
+                    self::cancelOrder($record);
+                } catch (\RuntimeException $exception) {
+                    Notification::make()
+                        ->title($exception->getMessage())
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Order cancelled')
+                    ->body('Reserved quantities were returned to stock.')
+                    ->success()
+                    ->send();
+            });
     }
 
     public static function resolveCustomerForStatusOptions(mixed $userId, ?Order $record): ?User
@@ -1314,6 +1368,7 @@ class OrderResource extends Resource
 
                                         return self::statusOptionsForCustomer(
                                             $record->user instanceof User ? $record->user : null,
+                                            $record,
                                         );
                                     })
                                     ->required()
@@ -1391,6 +1446,15 @@ class OrderResource extends Resource
                                     ? $data['status']
                                     : OrderStatus::from($data['status']);
                                 $oldStatus = $record->status;
+
+                                if ($newStatus === OrderStatus::Cancelled && ! (auth()->user()?->isAdmin() ?? false)) {
+                                    Notification::make()
+                                        ->title('Only an admin can cancel an order')
+                                        ->warning()
+                                        ->send();
+
+                                    return;
+                                }
                                 $shouldSendEmail = (bool) ($arguments['sendEmail'] ?? false);
                                 $skipsShipping = $record->skipsShipping();
 
@@ -2030,6 +2094,9 @@ class OrderResource extends Resource
                     ->visible(fn (Order $record): bool => $record->invoiceCollection()->contains(
                         fn (Invoice $invoice): bool => filled($invoice->primarySharepointUrl()),
                     )),
+                self::cancelOrderAction()
+                    ->iconButton()
+                    ->tooltip('Cancel order'),
                 EditAction::make()
                     ->iconButton()
                     ->tooltip('Edit'),

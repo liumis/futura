@@ -13,6 +13,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     case Approved = 'approved';
     case Ordered = 'ordered';
     case Rejected = 'rejected';
+    case Cancelled = 'cancelled';
     case Shipped = 'shipped';
     case Completed = 'completed';
 
@@ -25,6 +26,7 @@ enum OrderStatus: string implements HasColor, HasLabel
             self::Approved => 'Confirmed',
             self::Ordered => 'Ordered',
             self::Rejected => 'Rejected',
+            self::Cancelled => 'Cancelled',
             self::Shipped => 'Shipped',
             self::Completed => 'Completed',
         };
@@ -39,6 +41,7 @@ enum OrderStatus: string implements HasColor, HasLabel
             self::Approved => 'success',
             self::Ordered => 'info',
             self::Rejected => 'danger',
+            self::Cancelled => 'danger',
             self::Shipped => 'info',
             self::Completed => 'success',
         };
